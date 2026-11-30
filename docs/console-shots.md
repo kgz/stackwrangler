@@ -30,17 +30,20 @@ PNG paths are under `docs/assets/console/` (docs-site serves them via `public/as
 
 ### Seed — `docs-demo-sfn` (Start execution modal)
 
-Linux host; stack already up (`./bin/stackwrangler up`). Endpoint `http://127.0.0.1:4566` via `aws --profile local`.
+Linux host; stack already up (`./bin/stackwrangler up`). Pass `--endpoint-url http://127.0.0.1:4566` for Step Functions — the managed `local` profile `services` block may omit `stepfunctions`.
 
 ```bash
+EP=http://127.0.0.1:4566
+export AWS_ACCESS_KEY_ID=stackwrangler AWS_SECRET_ACCESS_KEY=stackwranglerstackwrangler AWS_DEFAULT_REGION=us-east-1
+aws() { command aws --endpoint-url "$EP" --region us-east-1 "$@"; }
 TRUST='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"states.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
 DEF='{"Comment":"docs","StartAt":"Hi","States":{"Hi":{"Type":"Pass","Result":{"ok":true},"End":true}}}'
-aws --profile local iam create-role \
+aws iam create-role \
   --role-name docs-demo-sfn-role \
   --assume-role-policy-document "$TRUST"
-ROLE_ARN=$(aws --profile local iam get-role --role-name docs-demo-sfn-role \
+ROLE_ARN=$(aws iam get-role --role-name docs-demo-sfn-role \
   --query Role.Arn --output text)
-aws --profile local stepfunctions create-state-machine \
+aws stepfunctions create-state-machine \
   --name docs-demo-sfn \
   --definition "$DEF" \
   --role-arn "$ROLE_ARN"
