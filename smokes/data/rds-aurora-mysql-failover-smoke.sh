@@ -205,7 +205,7 @@ POST="$(mysql_q 127.0.0.1 "$R_PORT" "$W_USER" "$W_PASS" \
 }
 
 # Reader endpoint (same port; no readers left, so it reaches the writer like AWS).
-[[ "$RO_HOST" == "localhost" ]] && RO_HOST=127.0.0.1
+RO_HOST="$(rds_host_dial "$RO_HOST")"
 RO_NOTE="$(mysql_q "$RO_HOST" "$W_PORT" "$W_USER" "$W_PASS" \
 	"SELECT note FROM awsbox_fo WHERE id = 1")"
 [[ "$RO_NOTE" == "pre-failover" ]] || {

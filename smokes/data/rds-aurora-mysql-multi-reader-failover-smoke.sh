@@ -74,7 +74,7 @@ wait_reader_port() {
 			--query 'DBInstances[0].Endpoint.Address' --output text)"
 		port="$(aws rds describe-db-instances --db-instance-identifier "$id" \
 			--query 'DBInstances[0].Endpoint.Port' --output text)"
-		if [[ "$host" == "localhost" || "$host" == "127.0.0.1" ]] \
+		if rds_endpoint_ready "$host" \
 			&& [[ "$port" != "None" && -n "$port" && "$port" != "$writer_port" ]]; then
 			echo "$port"
 			return 0
@@ -120,14 +120,14 @@ for _ in $(seq 1 30); do
 		--query 'DBClusters[0].Port' --output text)"
 	W_ARN="$(aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" \
 		--query 'DBClusters[0].MasterUserSecret.SecretArn' --output text)"
-	if [[ "$W_HOST" == "localhost" || "$W_HOST" == "127.0.0.1" ]] \
+	if rds_endpoint_ready "$W_HOST" \
 		&& [[ "$W_PORT" != "None" && -n "$W_PORT" ]] \
 		&& [[ "$W_ARN" == arn:aws:secretsmanager:* ]]; then
 		break
 	fi
 	sleep 2
 done
-[[ "$W_HOST" == "localhost" || "$W_HOST" == "127.0.0.1" ]] || {
+rds_endpoint_ready "$W_HOST" || {
 	echo "FAIL: writer endpoint ${W_HOST}:${W_PORT} arn=${W_ARN}" >&2
 	exit 1
 }
@@ -170,32 +170,33 @@ aws rds failover-db-cluster \
 	--db-cluster-identifier "$CLUSTER" \
 	--target-db-instance-identifier "$READER1" >/dev/null
 
-NEW_PORT=""
+# #827: cluster Port stays on the original writer publish port (forwarder).
+CLUSTER_PORT=""
 WRITER_ID=""
 for _ in $(seq 1 45); do
-	NEW_PORT="$(aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" \
+	CLUSTER_PORT="$(aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" \
 		--query 'DBClusters[0].Port' --output text)"
 	WRITER_ID="$(aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" \
 		--query "DBClusters[0].DBClusterMembers[?IsClusterWriter==\`true\`].DBInstanceIdentifier | [0]" \
 		--output text)"
-	if [[ "$NEW_PORT" == "$R1_PORT" && "$WRITER_ID" == "$READER1" ]]; then
+	if [[ "$CLUSTER_PORT" == "$W_PORT" && "$WRITER_ID" == "$READER1" ]]; then
 		break
 	fi
 	sleep 2
 done
 
-[[ "$NEW_PORT" == "$R1_PORT" ]] || {
-	echo "FAIL: describe Port=${NEW_PORT} expected promoted reader ${R1_PORT}" >&2
-	aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" >&2 || true
-	exit 1
-}
 [[ "$WRITER_ID" == "$READER1" ]] || {
 	echo "FAIL: IsClusterWriter=${WRITER_ID} expected ${READER1}" >&2
 	aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" >&2 || true
 	exit 1
 }
+[[ "$CLUSTER_PORT" == "$W_PORT" ]] || {
+	echo "FAIL: describe Port=${CLUSTER_PORT} expected stable cluster endpoint ${W_PORT}" >&2
+	aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" >&2 || true
+	exit 1
+}
 
-# Sibling still listed as a non-writer member; cluster Endpoint follows new writer.
+# Sibling still listed as a non-writer member; writes go via stable cluster Port.
 MEMBERS="$(aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" \
 	--query 'DBClusters[0].DBClusterMembers[].DBInstanceIdentifier' --output text)"
 echo "$MEMBERS" | grep -qw "$READER2" || {
@@ -210,14 +211,14 @@ SIB_WRITER="$(aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" \
 	exit 1
 }
 
-wait_sql 127.0.0.1 "$NEW_PORT" "$W_USER" "$W_PASS"
-mysql_q 127.0.0.1 "$NEW_PORT" "$W_USER" "$W_PASS" \
+wait_sql 127.0.0.1 "$CLUSTER_PORT" "$W_USER" "$W_PASS"
+mysql_q 127.0.0.1 "$CLUSTER_PORT" "$W_USER" "$W_PASS" \
 	"INSERT INTO awsbox_mr (id, note) VALUES (3, 'post-failover')
 	 ON DUPLICATE KEY UPDATE note = VALUES(note);" >/dev/null
-POST="$(mysql_q 127.0.0.1 "$NEW_PORT" "$W_USER" "$W_PASS" \
+POST="$(mysql_q 127.0.0.1 "$CLUSTER_PORT" "$W_USER" "$W_PASS" \
 	"SELECT note FROM awsbox_mr WHERE id = 3")"
 [[ "$POST" == "post-failover" ]] || {
-	echo "FAIL: promoted reader did not accept writes (got '${POST}')" >&2
+	echo "FAIL: promoted reader did not accept writes via cluster endpoint (got '${POST}')" >&2
 	exit 1
 }
 
@@ -229,4 +230,4 @@ wait_note "$R2_PORT" "$W_USER" "$W_PASS" 3 post-failover >/dev/null \
 		exit 1
 	}
 
-echo "OK: aurora-mysql multi-reader failover ${CLUSTER} writer=${READER1} sibling=${READER2} @ 127.0.0.1:${NEW_PORT}"
+echo "OK: aurora-mysql multi-reader failover ${CLUSTER} writer=${READER1} sibling=${READER2} @ 127.0.0.1:${CLUSTER_PORT}"

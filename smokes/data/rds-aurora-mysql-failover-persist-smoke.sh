@@ -102,7 +102,7 @@ wait_cluster_port() {
 			--query 'DBClusters[0].Endpoint' --output text 2>/dev/null || true)"
 		port="$(aws rds describe-db-clusters --db-cluster-identifier "$cid" \
 			--query 'DBClusters[0].Port' --output text 2>/dev/null || true)"
-		if [[ "$port" == "$want" ]] && [[ "$host" == "localhost" || "$host" == "127.0.0.1" ]]; then
+		if [[ "$port" == "$want" ]] && rds_endpoint_ready "$host"; then
 			echo "${host} ${port}"
 			return 0
 		fi
@@ -120,7 +120,7 @@ wait_instance_port() {
 			--query 'DBInstances[0].Endpoint.Address' --output text 2>/dev/null || true)"
 		port="$(aws rds describe-db-instances --db-instance-identifier "$id" \
 			--query 'DBInstances[0].Endpoint.Port' --output text 2>/dev/null || true)"
-		if [[ "$port" == "$want" ]] && [[ "$host" == "localhost" || "$host" == "127.0.0.1" ]]; then
+		if [[ "$port" == "$want" ]] && rds_endpoint_ready "$host"; then
 			echo "${host} ${port}"
 			return 0
 		fi
