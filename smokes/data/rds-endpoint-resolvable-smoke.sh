@@ -2,6 +2,7 @@
 # DescribeDBInstances Endpoint.Address is reachable from a container and from
 # the host network namespace (#846). Uses the API-returned address (not a
 # hard-coded alias) with mysql VERIFY_IDENTITY + rds-ca.pem.
+# Sad: a hostname not on the leaf fails VERIFY_IDENTITY (same port / CA).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -107,6 +108,22 @@ expect_ok() {
 	exit 1
 }
 
+# Wrong hostname that resolves to the same publish path must not verify.
+expect_identity_fail() {
+	local label="$1" out
+	shift
+	out="$(client_q "$@" || true)"
+	if [[ "$(tail -1 <<<"$out")" == "1" ]]; then
+		echo "FAIL: VERIFY_IDENTITY via ${label} unexpectedly passed" >&2
+		exit 1
+	fi
+	grep -qiE 'certificate|identity|SSL|verify' <<<"$out" || {
+		echo "FAIL: ${label} failed without TLS verify error: ${out}" >&2
+		exit 1
+	}
+	echo "  ok rejected ${label}"
+}
+
 echo "create mysql ${DB_ID}"
 aws rds create-db-instance \
 	--db-instance-identifier "$DB_ID" \
@@ -145,6 +162,11 @@ expect_ok "container ${ADDR}:${PORT}" \
 echo "host network ns: API Address via loopback mapping (Docker Desktop HDI caveat)"
 expect_ok "host-net ${ADDR}:${PORT}" \
 	--network host --add-host host.docker.internal:127.0.0.1 -- "$ADDR" "$PORT"
+
+BAD_HOST="awsbox-epres-not-on-cert-${TS}.invalid"
+echo "sad: VERIFY_IDENTITY fails for hostname not on the leaf (${BAD_HOST})"
+expect_identity_fail "${BAD_HOST}:${PORT}" \
+	--add-host "${BAD_HOST}:host-gateway" -- "$BAD_HOST" "$PORT"
 
 echo "create aurora-mysql ${CLUSTER}"
 aws rds create-db-cluster \
