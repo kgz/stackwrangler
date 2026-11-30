@@ -389,5 +389,5 @@
 689	in-review	Lambda MemorySize → nano_cpus (1769 MB = 1 vCPU)
 807	in-review	CI curated local smokes on PRs (#807)
 827	in-review	rds: Aurora MySQL cluster endpoint stable across failover (#827)
-839	in-progress	rds: Aurora MySQL failover state across LocalEmu restart (#839)
+839	in-review	rds: Aurora MySQL failover state across LocalEmu restart (#839)
 845	backlog	Debt: Aurora MySQL reader endpoint reaches readers (from #827)
