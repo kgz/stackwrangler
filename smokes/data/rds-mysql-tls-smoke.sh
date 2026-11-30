@@ -101,6 +101,16 @@ echo "$text" | grep -q 'DNS:localhost' || {
 	echo "$text" | grep -A3 'Subject Alternative Name' >&2 || echo "$text" | head -40 >&2
 	exit 1
 }
+# #846: Describe Address is host.docker.internal — leaf must cover it.
+echo "$text" | grep -q 'DNS:host.docker.internal' || {
+	echo "FAIL: presented cert missing DNS:host.docker.internal SAN (#846)" >&2
+	echo "$text" | grep -A3 'Subject Alternative Name' >&2 || echo "$text" | head -40 >&2
+	exit 1
+}
+[[ "$host" == "host.docker.internal" ]] || {
+	echo "FAIL: Endpoint.Address=${host} want host.docker.internal (#846)" >&2
+	exit 1
+}
 echo "$text" | grep -q 'IP Address:127.0.0.1' || {
 	echo "FAIL: presented cert missing IP:127.0.0.1 SAN" >&2
 	exit 1

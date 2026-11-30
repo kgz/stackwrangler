@@ -57,7 +57,7 @@ for _ in $(seq 1 90); do
 	PORT="$(aws rds describe-db-instances --db-instance-identifier "$ID" \
 		--query 'DBInstances[0].Endpoint.Port' --output text 2>/dev/null || true)"
 	if [[ -n "$PORT" && "$PORT" != "None" ]]; then
-		if [[ "$HOST" == "localhost" || "$HOST" == "127.0.0.1" ]] \
+		if rds_endpoint_ready "$HOST" \
 			|| docker ps --format '{{.Names}}' | grep -q "localemu-rds-${ID}"; then
 			HOST=127.0.0.1
 			break

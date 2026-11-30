@@ -82,14 +82,14 @@ for _ in $(seq 1 30); do
 		--query 'DBClusters[0].Port' --output text)"
 	W_ARN="$(aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" \
 		--query 'DBClusters[0].MasterUserSecret.SecretArn' --output text)"
-	if [[ "$W_HOST" == "localhost" || "$W_HOST" == "127.0.0.1" ]] \
+	if rds_endpoint_ready "$W_HOST" \
 		&& [[ "$W_PORT" != "None" && -n "$W_PORT" ]] \
 		&& [[ "$W_ARN" == arn:aws:secretsmanager:* ]]; then
 		break
 	fi
 	sleep 2
 done
-[[ "$W_HOST" == "localhost" || "$W_HOST" == "127.0.0.1" ]] || {
+rds_endpoint_ready "$W_HOST" || {
 	echo "FAIL: writer endpoint ${W_HOST}:${W_PORT} arn=${W_ARN}" >&2
 	exit 1
 }
@@ -113,7 +113,7 @@ for _ in $(seq 1 30); do
 		--query 'DBInstances[0].Endpoint.Address' --output text)"
 	R_PORT="$(aws rds describe-db-instances --db-instance-identifier "$READER" \
 		--query 'DBInstances[0].Endpoint.Port' --output text)"
-	if [[ "$R_HOST" == "localhost" || "$R_HOST" == "127.0.0.1" ]] \
+	if rds_endpoint_ready "$R_HOST" \
 		&& [[ "$R_PORT" != "None" && -n "$R_PORT" && "$R_PORT" != "$W_PORT" ]]; then
 		break
 	fi

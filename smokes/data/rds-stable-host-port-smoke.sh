@@ -100,8 +100,7 @@ aws rds create-db-instance \
 	--port "$HOST_PORT" >/dev/null
 
 read -r HOST PORT < <(wait_endpoint "$ID" "$HOST_PORT")
-[[ "$HOST" == *rds.amazonaws.com ]] && HOST=127.0.0.1
-HOST="${HOST:-127.0.0.1}"
+HOST="$(rds_host_dial "${HOST:-127.0.0.1}")"
 [[ "$PORT" == "$HOST_PORT" ]] || {
 	echo "FAIL: describe Port=${PORT} want ${HOST_PORT}" >&2
 	exit 1
@@ -113,8 +112,7 @@ PGPASSWORD="$PASS" psql -h "$HOST" -p "$PORT" -U "$USER" -d "$DB" -v ON_ERROR_ST
 echo "reboot keeps host port"
 aws rds reboot-db-instance --db-instance-identifier "$ID" >/dev/null
 read -r HOST2 PORT2 < <(wait_endpoint "$ID" "$HOST_PORT")
-[[ "$HOST2" == *rds.amazonaws.com ]] && HOST2=127.0.0.1
-HOST2="${HOST2:-127.0.0.1}"
+HOST2="$(rds_host_dial "${HOST2:-127.0.0.1}")"
 [[ "$PORT2" == "$HOST_PORT" ]] || {
 	echo "FAIL: after reboot Port=${PORT2} want ${HOST_PORT}" >&2
 	exit 1
@@ -157,8 +155,7 @@ aws rds create-db-instance \
 	--tags "Key=stackwrangler:host-port,Value=${TAG_PORT}" >/dev/null
 
 read -r HOSTT PORTT < <(wait_endpoint "$IDT" "$TAG_PORT")
-[[ "$HOSTT" == *rds.amazonaws.com ]] && HOSTT=127.0.0.1
-HOSTT="${HOSTT:-127.0.0.1}"
+HOSTT="$(rds_host_dial "${HOSTT:-127.0.0.1}")"
 [[ "$PORTT" == "$TAG_PORT" ]] || {
 	echo "FAIL: tag Port=${PORTT} want ${TAG_PORT}" >&2
 	exit 1
