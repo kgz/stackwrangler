@@ -2,7 +2,7 @@
 
 Local CloudTrail-lite records every AWS API call a workload made (Lambda, ECS task, CLI profile), with allow/deny. Bodies are not stored. Console at `/cloudtrail`; JSON at `GET /_awsl/calls`.
 
-**Status:** partial · Gaps: ECS/CLI workload attribution smoke [#602](https://github.com/kgz/stackwrangler/issues/602)
+**Status:** shipped
 
 ## Sequence
 
@@ -41,7 +41,7 @@ Python: `smokes/lib/api_call_log_assert.py`.
 
 ```bash
 ./smokes/security/api-call-log-smoke.sh
-./smokes/security/api-call-log-ecs-cli-smoke.sh   # #602; needs #194 hooks on LocalEmu
+./smokes/security/api-call-log-ecs-cli-smoke.sh
 ```
 
 Matrix: [smoke-matrix](https://github.com/kgz/stackwrangler/blob/main/docs/smoke-matrix.md) · [test-paths](https://github.com/kgz/stackwrangler/blob/main/docs/test-paths.md) (API call log rows).
