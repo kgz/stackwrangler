@@ -14,6 +14,7 @@ PNG paths are under `docs/assets/console/` (docs-site serves them via `public/as
 | `ecs-clusters.png` | `/ecs` | **Seed:** `aws --profile local ecs create-cluster --cluster-name docs-demo-cluster` |
 | `ec2-instances.png` | `/ec2` | List page · instance detail at `/ec2/instances/:id` |
 | `sfn-state-machines.png` | `/stepfunctions` | Optional: seed via `sfn-smoke.sh` / e2e create; empty OK |
+| `sfn-start-execution.png` | `/stepfunctions/state-machines/docs-demo-sfn` | **Seed:** Pass SM `docs-demo-sfn` (commands below). Capture opens **Start execution** modal. [#635](https://github.com/kgz/stackwrangler/issues/635) · live capture when console + LocalEmu free |
 | `secrets-list.png` | `/secretsmanager` | Optional: seed via `secrets-smoke.sh` / e2e create; empty OK |
 | `kms-keys.png` | `/kms` | Optional: seed via `kms-smoke.sh` / e2e create; empty OK |
 | `eventbridge-rules.png` | `/events` | Optional: seed via `events-smoke.sh` / e2e create; empty OK |
@@ -26,5 +27,25 @@ PNG paths are under `docs/assets/console/` (docs-site serves them via `public/as
 | `logs-create-log-group.png` | `/logs/create` | Committed PNG; capture test skipped until [#352](https://github.com/kgz/stackwrangler/issues/352) / [#604](https://github.com/kgz/stackwrangler/pull/604) |
 | `logs-log-group-detail.png` | `/logs/log-groups/:name` | Committed PNG; capture skipped until #604 + seed `/stackwrangler/docs-608` |
 | `logs-log-stream-events.png` | `/logs/log-groups/:name/log-streams/:stream` | Committed PNG; capture skipped until #604 + seed `docs-stream` |
+
+### Seed — `docs-demo-sfn` (Start execution modal)
+
+Linux host; stack already up (`./bin/stackwrangler up`). Endpoint `http://127.0.0.1:4566` via `aws --profile local`.
+
+```bash
+TRUST='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"states.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+DEF='{"Comment":"docs","StartAt":"Hi","States":{"Hi":{"Type":"Pass","Result":{"ok":true},"End":true}}}'
+aws --profile local iam create-role \
+  --role-name docs-demo-sfn-role \
+  --assume-role-policy-document "$TRUST"
+ROLE_ARN=$(aws --profile local iam get-role --role-name docs-demo-sfn-role \
+  --query Role.Arn --output text)
+aws --profile local stepfunctions create-state-machine \
+  --name docs-demo-sfn \
+  --definition "$DEF" \
+  --role-arn "$ROLE_ARN"
+./bin/stackwrangler console   # http://127.0.0.1:3000
+./bin/docs-capture.sh -g 'start execution'
+```
 
 No seed for a new shot → file **Doc:**; do not invent images or use `design/**/refs/` AWS recon PNGs.

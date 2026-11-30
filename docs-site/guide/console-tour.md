@@ -34,6 +34,10 @@ Instances list — **Partial** console depth.
 
 ![EC2 instances](/assets/console/ec2-instances.png)
 
+## Step Functions
+
+State machines list is captured as [sfn-state-machines](/assets/console/sfn-state-machines.png). Detail **Start execution** modal shot (`sfn-start-execution.png`) seeds `docs-demo-sfn` then `./bin/docs-capture.sh` — see [console-shots](https://github.com/kgz/stackwrangler/blob/main/docs/console-shots.md) and [sfn-start-execution](./interactions/sfn-start-execution) ([#635](https://github.com/kgz/stackwrangler/issues/635)).
+
 ## Honest empty chrome
 
 Specialty bucket types are **console chrome** only — empty states, not a fake data plane.
