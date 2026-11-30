@@ -13,3 +13,4 @@ Honest map of **what talks to what** in the local account. Coverage truth for sc
 
 One edge per page. Rows not listed yet are **not catalogued** (still may have a smoke). How to add pages: [docs-catalog.md](https://github.com/kgz/stackwrangler/blob/main/docs/docs-catalog.md).
 
+Follow-ups: ticket [#389](https://github.com/kgz/stackwrangler/issues/389).
