@@ -235,6 +235,8 @@ test.describe('docs-capture', () => {
         'create-rest-api',
         '--name',
         'docs-demo-rest-deploy',
+        '--endpoint-configuration',
+        'types=REGIONAL',
         '--query',
         'id',
         '--output',
