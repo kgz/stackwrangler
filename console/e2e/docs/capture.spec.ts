@@ -120,6 +120,26 @@ test.describe('docs-capture', () => {
     })
   })
 
+  test('step functions start execution modal', async ({ page }) => {
+    // Seed: docs-demo-sfn (see docs/console-shots.md). Opens Start execution modal.
+    await page.goto('/stepfunctions/state-machines/docs-demo-sfn')
+    await expect(page.getByTestId('sfn-start-execution')).toBeVisible({
+      timeout: 30_000,
+    })
+    await expect(page.getByText('Loading…')).toHaveCount(0, {
+      timeout: 30_000,
+    })
+    await page.getByTestId('sfn-start-execution').click()
+    await expect(page.getByTestId('sfn-start-modal')).toBeVisible({
+      timeout: 15_000,
+    })
+    await expect(page.getByTestId('sfn-exec-input')).toBeVisible()
+    await page.screenshot({
+      path: path.join(outDir, 'sfn-start-execution.png'),
+      fullPage: false,
+    })
+  })
+
   test('secrets manager secrets list', async ({ page }) => {
     await shot(page, 'secrets-list.png', '/secretsmanager', async () => {
       await expect(

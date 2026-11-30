@@ -42,6 +42,12 @@ Create queue and queue detail against LocalEmu (`:4566`). List / create / send-r
 
 ![SQS queue detail](/assets/console/sqs-queue-detail.png)
 
+## Step Functions
+
+State machines list and detail **Start execution** modal (seed `docs-demo-sfn`).
+
+![Step Functions Start execution](/assets/console/sfn-start-execution.png)
+
 ## Honest empty chrome
 
 Specialty bucket types are **console chrome** only — empty states, not a fake data plane.
