@@ -6,6 +6,8 @@ Public URL: https://stackwrangler.dev/
 
 SEO / Search Console: `google-site-verification` + Open Graph / Twitter / JSON-LD live in `.vitepress/config.mts`. `public/robots.txt` and the VitePress `sitemap` ship into the build. In GSC use a **Domain** property for `stackwrangler.dev` and submit `https://stackwrangler.dev/sitemap.xml`.
 
+Short paths (`/completeness`, `/why`, `/compare…`) are Cloudflare Single Redirects → `/guide/…`. Trailing-slash forms (`/completeness/`, `/guide/completeness/`) are build stubs (`buildEnd` in `.vitepress/config.mts`) so they do not 404 under `cleanUrls`.
+
 ```bash
 pnpm install
 pnpm dev      # http://127.0.0.1:5173/  (base `/`)

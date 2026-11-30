@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import { defineConfig } from 'vitepress'
 import { withMermaid } from 'vitepress-plugin-mermaid'
@@ -16,11 +17,76 @@ const siteUrl = `${siteHostname}/`
 const siteDescription =
   'Local AWS-shaped account for real APIs, console, and IaC — then deploy to real AWS'
 
+/** Root short aliases (Cloudflare 301s bare paths → /guide/…; slash forms hit Pages). */
+const shortGuideAliases = [
+  'why',
+  'getting-started',
+  'vision',
+  'completeness',
+  'console-tour',
+  'concepts',
+  'changelog',
+  'architecture',
+  'fidelity',
+] as const
+
 function pagePathFromRelative(relativePath: string): string {
   if (relativePath === 'index.md') return siteBasePath
   const bare = relativePath.replace(/\.md$/, '').replace(/\/index$/, '/')
   const withSlash = bare.endsWith('/') ? bare : `${bare}`
   return `${siteBasePath}${withSlash}`.replace(/\/{2,}/g, '/')
+}
+
+function redirectHtml(toPath: string): string {
+  const abs = `${siteHostname}${toPath}`
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Redirecting…</title>
+<link rel="canonical" href="${abs}">
+<meta http-equiv="refresh" content="0;url=${toPath}">
+<script>location.replace(${JSON.stringify(toPath)})</script>
+</head>
+<body><p><a href="${toPath}">Redirecting…</a></p></body>
+</html>
+`
+}
+
+async function collectHtmlPages(dir: string, base = dir): Promise<string[]> {
+  const entries = await fs.readdir(dir, { withFileTypes: true })
+  const out: string[] = []
+  for (const ent of entries) {
+    const full = path.join(dir, ent.name)
+    if (ent.isDirectory()) {
+      out.push(...(await collectHtmlPages(full, base)))
+      continue
+    }
+    if (!ent.name.endsWith('.html') || ent.name === 'index.html') continue
+    if (ent.name === '404.html') continue
+    out.push(path.relative(base, full))
+  }
+  return out
+}
+
+/** cleanUrls pages 404 on a trailing slash; emit index stubs + short-alias /foo/ stubs. */
+async function writeTrailingSlashRedirects(outDir: string): Promise<void> {
+  const pages = await collectHtmlPages(outDir)
+  for (const rel of pages) {
+    const bare = rel.replace(/\.html$/, '').split(path.sep).join('/')
+    const toPath = `/${bare}`
+    const stubDir = path.join(outDir, bare)
+    await fs.mkdir(stubDir, { recursive: true })
+    await fs.writeFile(path.join(stubDir, 'index.html'), redirectHtml(toPath))
+  }
+  for (const alias of shortGuideAliases) {
+    const stubDir = path.join(outDir, alias)
+    await fs.mkdir(stubDir, { recursive: true })
+    await fs.writeFile(
+      path.join(stubDir, 'index.html'),
+      redirectHtml(`/guide/${alias}`),
+    )
+  }
 }
 
 export default withMermaid(
@@ -32,6 +98,9 @@ export default withMermaid(
     ignoreDeadLinks: true,
     lastUpdated: true,
     cleanUrls: true,
+    async buildEnd(siteConfig) {
+      await writeTrailingSlashRedirects(siteConfig.outDir)
+    },
     // Drop maintainer README from the public map; locs are already on siteHostname.
     sitemap: {
       hostname: siteHostname,
