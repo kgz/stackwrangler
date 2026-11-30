@@ -26,5 +26,6 @@ PNG paths are under `docs/assets/console/` (docs-site serves them via `public/as
 | `logs-create-log-group.png` | `/logs/create` | Committed PNG; capture test skipped until [#352](https://github.com/kgz/stackwrangler/issues/352) / [#604](https://github.com/kgz/stackwrangler/pull/604) |
 | `logs-log-group-detail.png` | `/logs/log-groups/:name` | Committed PNG; capture skipped until #604 + seed `/stackwrangler/docs-608` |
 | `logs-log-stream-events.png` | `/logs/log-groups/:name/log-streams/:stream` | Committed PNG; capture skipped until #604 + seed `docs-stream` |
+| `architecture-map.png` | `/architecture` | **Deferred** until [#389](https://github.com/kgz/stackwrangler/issues/389) on `main`. **Seed:** `./bin/architecture-map-seed.sh` (asserts `data-testid=architecture-map`). No PNG committed — do not use `design/**/refs/` |
 
 No seed for a new shot → file **Doc:**; do not invent images or use `design/**/refs/` AWS recon PNGs.

@@ -212,6 +212,17 @@ test.describe('docs-capture', () => {
       })
     })
   })
+
+  // Unskip when #389 lands on main; seed with ./bin/architecture-map-seed.sh
+  test.skip('architecture map (deferred until #389 on main)', async ({
+    page,
+  }) => {
+    await shot(page, 'architecture-map.png', '/architecture', async () => {
+      await expect(page.getByTestId('architecture-map')).toBeVisible({
+        timeout: 30_000,
+      })
+    })
+  })
 })
 
 

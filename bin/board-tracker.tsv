@@ -303,7 +303,7 @@
 470	done	CFN delete part-created stack skips never-created resources
 475	done	ESM poller ExpiredToken / credential refresh
 477	in-review	Debt: stream ESM cred-refresh smoke (from #475)
-483	backlog	Doc: architecture map console screenshot (from docs-catalog)
+483	in-progress	Doc: architecture map console screenshot (from docs-catalog)
 484	backlog	Doc: Kinesis/SFN/DynamoDB interaction pages (from docs-catalog)
 485	backlog	Doc: Serverless local deploy interaction page (from docs-catalog)
 486	backlog	Doc: SQS→Lambda ESM name exact smokes (from docs-catalog)
