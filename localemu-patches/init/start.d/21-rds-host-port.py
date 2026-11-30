@@ -269,6 +269,52 @@ def _delete_instance_meta(db_id: str) -> None:
         LOG.debug("failed deleting rds host-port meta for %s", db_id, exc_info=True)
 
 
+def _remove_instance_data_volume(db_id: str) -> None:
+    """Drop ``localemu-rds-<id>-data`` after API delete (#844).
+
+    Upstream ``delete_db_instance`` only stops/removes the engine container;
+    the named volume was kept for PERSISTENCE recreate after ``docker rm``.
+    Real AWS delete without a final snapshot removes storage, and
+    ``docs/dev-mode.md`` says delete removes the volume in both modes.
+    Never raise — delete API success must not depend on volume cleanup.
+    """
+    if not db_id:
+        return
+    volume_name = f"localemu-rds-{db_id}-data"
+    try:
+        import docker as docker_sdk
+
+        client = docker_sdk.from_env()
+        try:
+            vol = client.volumes.get(volume_name)
+        except Exception:
+            return
+        try:
+            vol.remove(force=True)
+        except Exception:
+            # Container remove can race; one retry after a short wait.
+            import time
+
+            time.sleep(0.5)
+            try:
+                client.volumes.get(volume_name).remove(force=True)
+            except Exception:
+                LOG.warning(
+                    "rds delete: failed removing volume %s",
+                    volume_name,
+                    exc_info=True,
+                )
+                return
+        LOG.info("rds delete: removed data volume %s", volume_name)
+    except Exception:
+        LOG.debug(
+            "rds delete: volume cleanup skipped for %s",
+            volume_name,
+            exc_info=True,
+        )
+
+
+
 def _tcp_mysql_ready(host_port: int, timeout: float = 1.5) -> bool:
     """True when something on the published port speaks the MySQL greeting."""
     import socket
@@ -496,6 +542,7 @@ def _install() -> None:
         try:
             orig_delete_method(self, db_instance_id)
         finally:
+            _remove_instance_data_volume(db_instance_id)
             _delete_instance_meta(db_instance_id)
 
     def _patched_get_free_tcp_port(blocklist=None):

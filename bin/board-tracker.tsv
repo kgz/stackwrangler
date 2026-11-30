@@ -394,3 +394,4 @@
 827	in-review	rds: Aurora MySQL cluster endpoint stable across failover (#827)
 839	in-review	rds: Aurora MySQL failover state across LocalEmu restart (#839)
 820	in-review	Debt: Aurora MySQL multi-reader failover / sibling repoint (from #225)
+844	in-review	RDS: delete-db-instance/cluster leaves localemu-rds-*-data volumes in --test mode
