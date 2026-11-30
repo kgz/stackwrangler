@@ -21,6 +21,8 @@ PNG paths are under `docs/assets/console/` (docs-site serves them via `public/as
 | `apigateway-rest-apis.png` | `/apigateway/rest-apis` | Optional: seed via `apigw-rest-smoke.sh`; empty OK |
 | `sns-topics.png` | `/sns` | Optional: seed via `sns-sqs-fanout-smoke.sh`; empty OK |
 | `sqs-queues.png` | `/sqs` | Optional: seed via `sns-sqs-fanout-smoke.sh`; empty OK |
+| `sqs-create-queue.png` | `/sqs/create` | Create form (#548); no seed |
+| `sqs-queue-detail.png` | `/sqs/queues/:name` | **Seed:** `aws --profile local sqs create-queue --queue-name docs-demo-sqs-625` |
 | `kinesis-streams.png` | `/kinesis` | Optional: seed via `kinesis-smoke.sh` / e2e create; empty OK · create/detail [#539](https://github.com/kgz/awsl/issues/539) |
 | `logs-log-groups.png` | `/logs` | Optional: seed a log group; empty OK · list capture runs on main |
 | `logs-create-log-group.png` | `/logs/create` | Committed PNG; capture test skipped until [#352](https://github.com/kgz/stackwrangler/issues/352) / [#604](https://github.com/kgz/stackwrangler/pull/604) |

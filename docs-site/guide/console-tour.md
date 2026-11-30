@@ -34,6 +34,14 @@ Instances list — **Partial** console depth.
 
 ![EC2 instances](/assets/console/ec2-instances.png)
 
+## SQS
+
+Create queue and queue detail against LocalEmu (`:4566`). List / create / send-receive / purge / delete are wired (#548 / #627).
+
+![SQS create queue](/assets/console/sqs-create-queue.png)
+
+![SQS queue detail](/assets/console/sqs-queue-detail.png)
+
 ## Honest empty chrome
 
 Specialty bucket types are **console chrome** only — empty states, not a fake data plane.
