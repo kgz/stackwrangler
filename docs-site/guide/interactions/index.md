@@ -13,7 +13,7 @@ Honest map of **what talks to what** in the local account. Coverage truth for sc
 
 One edge per page. Rows not listed yet are **not catalogued** (still may have a smoke). How to add pages: [docs-catalog.md](https://github.com/kgz/stackwrangler/blob/main/docs/docs-catalog.md).
 
-Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/issues/483) · Kinesis/SFN/DynamoDB pages [#484](https://github.com/kgz/stackwrangler/issues/484) · Serverless deploy page [#485](https://github.com/kgz/stackwrangler/issues/485) · SQS→Lambda ESM detail [#486](https://github.com/kgz/stackwrangler/issues/486).
+Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/issues/483) · Kinesis/SFN/DynamoDB pages [#484](https://github.com/kgz/stackwrangler/issues/484) · Serverless deploy page [#485](https://github.com/kgz/stackwrangler/issues/485).
 
 | Edge | Status | Smoke | UI shot | Page |
 |------|--------|-------|---------|------|
@@ -29,7 +29,7 @@ Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/is
 | S3 SSE-KMS ViaService / SourceArn | shipped | `service-origin-condition-keys-smoke.sh` | — | [s3-kms-via-service](./s3-kms-via-service) |
 | Secrets Manager CMK ViaService / ResourceAliases | shipped | `kms-via-secrets-aliases-smoke.sh` | — | [secrets-kms-via-aliases](./secrets-kms-via-aliases) |
 | Lambda VPC → host service | working | `lambda-vpc-smoke.sh` | non-VPC mapped name | [lambda-vpc-host](./lambda-vpc-host) |
-| SQS → Lambda (event source) | partial | see page | — | [sqs-to-lambda](./sqs-to-lambda) |
+| SQS → Lambda (event source) | shipped | `sqs-lambda-dlq-smoke.sh` (+ ESM set on page) | — | [sqs-to-lambda](./sqs-to-lambda) |
 | ECS task → ECR image pull | partial | `ecr-smoke.sh` | — | [ecs-ecr-pull](./ecs-ecr-pull) |
 | Lambda ImageUri → ECR pull | shipped | `lambda-ecr-smoke.sh` | — | [lambda-ecr-pull](./lambda-ecr-pull) |
 | SNS large topic → SQS / Lambda | partial | `sns-max-message-size-smoke.sh` | — | [sns-large-topic](./sns-large-topic) |
