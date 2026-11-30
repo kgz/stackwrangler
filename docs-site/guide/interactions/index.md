@@ -13,10 +13,11 @@ Honest map of **what talks to what** in the local account. Coverage truth for sc
 
 One edge per page. Rows not listed yet are **not catalogued** (still may have a smoke). How to add pages: [docs-catalog.md](https://github.com/kgz/stackwrangler/blob/main/docs/docs-catalog.md).
 
-Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/issues/483) · Kinesis/SFN/DynamoDB pages [#484](https://github.com/kgz/stackwrangler/issues/484) · Serverless deploy page [#485](https://github.com/kgz/stackwrangler/issues/485) · SQS→Lambda ESM detail [#486](https://github.com/kgz/stackwrangler/issues/486).
+Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/issues/483) · Kinesis/SFN/DynamoDB pages [#484](https://github.com/kgz/stackwrangler/issues/484) · SQS→Lambda ESM detail [#486](https://github.com/kgz/stackwrangler/issues/486).
 
 | Edge | Status | Smoke | UI shot | Page |
 |------|--------|-------|---------|------|
+| Serverless Framework → LocalEmu deploy | partial | `serverless-v3-smoke.sh`, `serverless-v4-smoke.sh` | — | [serverless-local-deploy](./serverless-local-deploy) |
 | SNS → SQS fan-out | shipped | `sns-sqs-fanout-smoke.sh` | — | [sns-to-sqs](./sns-to-sqs) |
 | EventBridge schedule → Lambda | shipped | `events-schedule-smoke.sh` | — | [events-to-lambda](./events-to-lambda) |
 | EventBridge Scheduler → SQS | shipped | `scheduler-smoke.sh` | — | [scheduler-to-sqs](./scheduler-to-sqs) |
