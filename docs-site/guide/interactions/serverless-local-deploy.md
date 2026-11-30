@@ -11,7 +11,8 @@ Full runbook: [serverless-stackwrangler.md](https://github.com/kgz/stackwrangler
 ```mermaid
 flowchart LR
   Dev[Developer] --> SLS[Serverless_CLI]
-  SLS --> Redirect[aws_redirect_DNS_TLS]
+  SLS -->|v3 localstack_plugin AWS_ENDPOINT_URL| LocalEmu
+  SLS -->|v4 stackwrangler_sls| Redirect[aws_redirect_DNS_TLS]
   Redirect --> LocalEmu
   LocalEmu --> CFN[CloudFormation]
   LocalEmu --> Lambda
