@@ -2,7 +2,7 @@
 
 State-machine detail opens a **Start execution** modal (optional name + JSON input) against LocalEmu `states:StartExecution`.
 
-**Status:** shipped · Console shot capture: [#635](https://github.com/kgz/stackwrangler/issues/635) (seed + `docs-capture`; PNG lands when LocalEmu/console free)
+**Status:** shipped
 
 ## Sequence
 
@@ -26,10 +26,6 @@ Matrix: [smoke-matrix](https://github.com/kgz/stackwrangler/blob/main/docs/smoke
 
 List chrome: [sfn-state-machines](/assets/console/sfn-state-machines.png).
 
-Start execution modal shot `sfn-start-execution.png` — register + capture test in [console-shots](https://github.com/kgz/stackwrangler/blob/main/docs/console-shots.md) / `console/e2e/docs/capture.spec.ts`. Seed `docs-demo-sfn`, then:
+![Start execution modal](/assets/console/sfn-start-execution.png)
 
-```bash
-./bin/docs-capture.sh -g 'start execution'
-```
-
-Do not invent the PNG or use `design/**/refs/` AWS recon shots.
+Seed + re-capture: [console-shots](https://github.com/kgz/stackwrangler/blob/main/docs/console-shots.md) · `./bin/docs-capture.sh -g 'start execution'`.

@@ -14,7 +14,7 @@ PNG paths are under `docs/assets/console/` (docs-site serves them via `public/as
 | `ecs-clusters.png` | `/ecs` | **Seed:** `aws --profile local ecs create-cluster --cluster-name docs-demo-cluster` |
 | `ec2-instances.png` | `/ec2` | List page · instance detail at `/ec2/instances/:id` |
 | `sfn-state-machines.png` | `/stepfunctions` | Optional: seed via `sfn-smoke.sh` / e2e create; empty OK |
-| `sfn-start-execution.png` | `/stepfunctions/state-machines/docs-demo-sfn` | **Seed:** Pass SM `docs-demo-sfn` (commands below). Capture opens **Start execution** modal. [#635](https://github.com/kgz/stackwrangler/issues/635) · live capture when console + LocalEmu free |
+| `sfn-start-execution.png` | `/stepfunctions/state-machines/docs-demo-sfn` | **Seed:** Pass SM `docs-demo-sfn` (commands below). Capture opens **Start execution** modal. [#635](https://github.com/kgz/stackwrangler/issues/635) |
 | `secrets-list.png` | `/secretsmanager` | Optional: seed via `secrets-smoke.sh` / e2e create; empty OK |
 | `kms-keys.png` | `/kms` | Optional: seed via `kms-smoke.sh` / e2e create; empty OK |
 | `eventbridge-rules.png` | `/events` | Optional: seed via `events-smoke.sh` / e2e create; empty OK |

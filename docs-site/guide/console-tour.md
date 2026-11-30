@@ -36,7 +36,9 @@ Instances list — **Partial** console depth.
 
 ## Step Functions
 
-State machines list is captured as [sfn-state-machines](/assets/console/sfn-state-machines.png). Detail **Start execution** modal shot (`sfn-start-execution.png`) seeds `docs-demo-sfn` then `./bin/docs-capture.sh` — see [console-shots](https://github.com/kgz/stackwrangler/blob/main/docs/console-shots.md) and [sfn-start-execution](./interactions/sfn-start-execution) ([#635](https://github.com/kgz/stackwrangler/issues/635)).
+State machines list and detail **Start execution** modal (seed `docs-demo-sfn`).
+
+![Step Functions Start execution](/assets/console/sfn-start-execution.png)
 
 ## Honest empty chrome
 

@@ -13,7 +13,7 @@ Honest map of **what talks to what** in the local account. Coverage truth for sc
 
 One edge per page. Rows not listed yet are **not catalogued** (still may have a smoke). How to add pages: [docs-catalog.md](https://github.com/kgz/stackwrangler/blob/main/docs/docs-catalog.md).
 
-Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/issues/483) · Kinesis/SFN/DynamoDB pages [#484](https://github.com/kgz/stackwrangler/issues/484) · Serverless deploy page [#485](https://github.com/kgz/stackwrangler/issues/485) · SQS→Lambda ESM detail [#486](https://github.com/kgz/stackwrangler/issues/486) · SFN Start execution shot [#635](https://github.com/kgz/stackwrangler/issues/635) (capture parked until LocalEmu free).
+Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/issues/483) · Kinesis/SFN/DynamoDB pages [#484](https://github.com/kgz/stackwrangler/issues/484) · Serverless deploy page [#485](https://github.com/kgz/stackwrangler/issues/485) · SQS→Lambda ESM detail [#486](https://github.com/kgz/stackwrangler/issues/486).
 
 | Edge | Status | Smoke | UI shot | Page |
 |------|--------|-------|---------|------|
@@ -37,4 +37,4 @@ Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/is
 | RDS Create database → SQL | shipped | `rds-smoke.sh`, `rds-mysql-smoke.sh` | [rds-databases](/assets/console/rds-databases.png) | [rds-create-sql](./rds-create-sql) |
 | CloudWatch Logs create / detail | partial | `logs-smoke.sh`, `logs-authz-smoke.sh` | [logs-create-log-group](/assets/console/logs-create-log-group.png) | [cloudwatch-logs-console](./cloudwatch-logs-console) |
 | ECS Run task / Create service / awslogs | partial | `ecs-run-service-logs.spec.ts` | — | [ecs-run-service-logs](./ecs-run-service-logs) |
-| Step Functions console Start execution | shipped | `sfn-smoke.sh`, `sfn-authz-smoke.sh` | parked [#635](https://github.com/kgz/stackwrangler/issues/635) | [sfn-start-execution](./sfn-start-execution) |
+| Step Functions console Start execution | shipped | `sfn-smoke.sh`, `sfn-authz-smoke.sh` | [sfn-start-execution](/assets/console/sfn-start-execution.png) | [sfn-start-execution](./sfn-start-execution) |
