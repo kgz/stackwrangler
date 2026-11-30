@@ -6,6 +6,6 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "serverless": "^4.46.0"
+    "serverless": "^4.47.0"
   }
 }
