@@ -202,6 +202,37 @@ test.describe('docs-capture', () => {
     })
   })
 
+  test('sqs create queue', async ({ page }) => {
+    await shot(page, 'sqs-create-queue.png', '/sqs/create', async () => {
+      await expect(
+        page.getByRole('heading', { name: 'Create queue', exact: true }),
+      ).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByTestId('sqs-create-name')).toBeVisible({
+        timeout: 30_000,
+      })
+    })
+  })
+
+  test('sqs queue detail', async ({ page }) => {
+    const name = 'docs-demo-sqs-625'
+    await shot(
+      page,
+      'sqs-queue-detail.png',
+      `/sqs/queues/${encodeURIComponent(name)}`,
+      async () => {
+        await expect(
+          page.getByRole('heading', { level: 1, name }),
+        ).toBeVisible({ timeout: 30_000 })
+        await expect(page.getByTestId('sqs-tab-details')).toBeVisible({
+          timeout: 30_000,
+        })
+        await expect(page.getByText('Loading…')).toHaveCount(0, {
+          timeout: 30_000,
+        })
+      },
+    )
+  })
+
   test('kinesis data streams list', async ({ page }) => {
     await shot(page, 'kinesis-streams.png', '/kinesis', async () => {
       await expect(
