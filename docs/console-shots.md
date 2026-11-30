@@ -19,6 +19,8 @@ PNG paths are under `docs/assets/console/` (docs-site serves them via `public/as
 | `eventbridge-rules.png` | `/events` | Optional: seed via `events-smoke.sh` / e2e create; empty OK |
 | `rds-databases.png` | `/rds` | Optional: seed via `rds-smoke.sh` / Create database e2e; empty OK |
 | `apigateway-rest-apis.png` | `/apigateway/rest-apis` | Optional: seed via `apigw-rest-smoke.sh`; empty OK |
+| `apigateway-rest-api-create.png` | `/apigateway/rest-apis/create` | Create form; capture fills `docs-demo-rest-api` (no submit) · [#613](https://github.com/kgz/stackwrangler/issues/613) |
+| `apigateway-rest-api-deploy.png` | `/apigateway/rest-apis/:apiId` Deploy modal | **Seed:** capture creates `docs-demo-rest-deploy` then opens Deploy · [#613](https://github.com/kgz/stackwrangler/issues/613) |
 | `sns-topics.png` | `/sns` | Optional: seed via `sns-sqs-fanout-smoke.sh`; empty OK |
 | `sqs-queues.png` | `/sqs` | Optional: seed via `sns-sqs-fanout-smoke.sh`; empty OK |
 | `kinesis-streams.png` | `/kinesis` | Optional: seed via `kinesis-smoke.sh` / e2e create; empty OK · create/detail [#539](https://github.com/kgz/awsl/issues/539) |

@@ -214,6 +214,10 @@ export default withMermaid(
                 link: '/guide/interactions/apigw-nlb-ecs',
               },
               {
+                text: 'API GW REST create / deploy',
+                link: '/guide/interactions/apigw-rest-create-deploy',
+              },
+              {
                 text: 'Lambda → Secrets → HTTP',
                 link: '/guide/interactions/lambda-secrets-http',
               },

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -184,6 +185,98 @@ test.describe('docs-capture', () => {
         })
       },
     )
+  })
+
+  test('apigateway rest api create', async ({ page }) => {
+    await shot(
+      page,
+      'apigateway-rest-api-create.png',
+      '/apigateway/rest-apis/create',
+      async () => {
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Create REST API' }),
+        ).toBeVisible({ timeout: 30_000 })
+        await page.getByTestId('rest-api-create-name').fill('docs-demo-rest-api')
+      },
+    )
+  })
+
+  test('apigateway rest api deploy modal', async ({ page }) => {
+    const ep =
+      process.env.STACKWRANGLER_IAM_ENDPOINT ||
+      process.env.AWSBOX_IAM_ENDPOINT ||
+      'http://127.0.0.1:4566'
+    const region =
+      process.env.STACKWRANGLER_REGION ||
+      process.env.AWSBOX_REGION ||
+      'us-east-1'
+    const key =
+      process.env.STACKWRANGLER_ACCESS_KEY ||
+      process.env.AWSBOX_ACCESS_KEY ||
+      'stackwrangler'
+    const secret =
+      process.env.STACKWRANGLER_SECRET_KEY ||
+      process.env.AWSBOX_SECRET_KEY ||
+      'stackwranglerstackwrangler'
+    const awsEnv = {
+      ...process.env,
+      AWS_ACCESS_KEY_ID: key,
+      AWS_SECRET_ACCESS_KEY: secret,
+      AWS_DEFAULT_REGION: region,
+    }
+    const apiId = execFileSync(
+      'aws',
+      [
+        '--endpoint-url',
+        ep,
+        '--region',
+        region,
+        'apigateway',
+        'create-rest-api',
+        '--name',
+        'docs-demo-rest-deploy',
+        '--query',
+        'id',
+        '--output',
+        'text',
+      ],
+      { encoding: 'utf8', env: awsEnv },
+    ).trim()
+
+    try {
+      await page.goto(`/apigateway/rest-apis/${encodeURIComponent(apiId)}`)
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'docs-demo-rest-deploy' }),
+      ).toBeVisible({ timeout: 30_000 })
+      await page.getByTestId('rest-api-deploy-open').click()
+      await expect(page.getByTestId('rest-api-deploy-modal')).toBeVisible({
+        timeout: 15_000,
+      })
+      await page.getByTestId('rest-api-deploy-stage').fill('prod')
+      await page.screenshot({
+        path: path.join(outDir, 'apigateway-rest-api-deploy.png'),
+        fullPage: false,
+      })
+    } finally {
+      try {
+        execFileSync(
+          'aws',
+          [
+            '--endpoint-url',
+            ep,
+            '--region',
+            region,
+            'apigateway',
+            'delete-rest-api',
+            '--rest-api-id',
+            apiId,
+          ],
+          { encoding: 'utf8', env: awsEnv },
+        )
+      } catch {
+        /* best-effort cleanup */
+      }
+    }
   })
 
   test('sns topics list', async ({ page }) => {
