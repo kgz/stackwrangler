@@ -7,6 +7,7 @@ LocalEmu `rds` with **`RDS_DOCKER_BACKEND=1`** starts a real Postgres or MySQL c
 ./smokes/data/rds-smoke.sh          # Postgres
 ./smokes/data/rds-mysql-smoke.sh    # MySQL instance + Aurora MySQL cluster
 ./smokes/data/rds-aurora-mysql-failover-smoke.sh # FailoverDBCluster promote (#225)
+./smokes/data/rds-aurora-mysql-reader-endpoint-smoke.sh # ReaderEndpoint → readers (#845)
 ./smokes/data/rds-mysql-persist-recreate-smoke.sh       # MySQL SQL after PERSISTENCE recreate (#743)
 ./smokes/data/rds-aurora-mysql-persist-recreate-smoke.sh # Aurora writer+reader after recreate (#743)
 ./smokes/data/rds-parameter-group-smoke.sh  # param group Source + TF converge
@@ -25,7 +26,7 @@ Needs host `psql` (Postgres smoke) or `mysql` (MySQL / Aurora smokes).
 - **Stable host ports** ([#705](https://github.com/kgz/stackwrangler/issues/705)): `Endpoint.Port` is the published host port. Pass `--port 3306` (or tag `stackwrangler:host-port=3306`) to pin it when free; otherwise the first assigned port is kept for the life of the instance (reboot, LocalEmu restart, persistence recreate). A taken port returns `InvalidParameterValue` with a clear message. Console detail shows the same port from `describe-db-instances`. With `PERSISTENCE=1`, host port + master creds are also saved under the LocalEmu state dir so a volume recreate after `docker rm` keeps the same publish port. Prove Postgres restart + recreate with `./smokes/data/rds-host-port-restart-persist-smoke.sh`. MySQL / Aurora MySQL SQL + endpoints after recreate: `./smokes/data/rds-mysql-persist-recreate-smoke.sh` and `./smokes/data/rds-aurora-mysql-persist-recreate-smoke.sh` ([#743](https://github.com/kgz/stackwrangler/issues/743)).
 - **Dev restart policy** ([#763](https://github.com/kgz/stackwrangler/issues/763)): under `PERSISTENCE=1` (`up --dev`), `localemu-rds-*` containers get Docker `restart: unless-stopped` so they return after a host/Docker reboot with the core stack. Ephemeral / `--test` keeps `no`.
 - `create-db-cluster` for `aurora-mysql`: writer container, cluster endpoint on `localhost:<host-port>` (cluster `--port` / tag pins the **writer** publish port)
-- Further `create-db-instance --db-cluster-identifier` adds a **reader**. Readers get their **own** stable host port (pin with `--port` / tag on that instance). The cluster `ReaderEndpoint` hostname matches the writer style (`localhost`); clients that need the reader must use the **reader instance** `Endpoint.Address` + `Endpoint.Port` from `describe-db-instances` — there is no second port field on the cluster.
+- Further `create-db-instance --db-cluster-identifier` adds a **reader**. Readers get their **own** stable host port (pin with `--port` / tag on that instance). The cluster `ReaderEndpoint` hostname matches the writer style (`localhost` / `host.docker.internal`); locally a second stable forwarder port round-robins over readers (falls back to the writer when none remain). Discover it via tag `stackwrangler:reader-endpoint-port` on the cluster or `docker port localemu-rds-<cluster>-ro-endpoint` ([#845](https://github.com/kgz/stackwrangler/issues/845)). Cluster `Port` remains the writer/cluster endpoint.
 - `ManageMasterUserPassword` stores `{"username","password"}` in Secrets Manager (`rds!…`). The container uses that password
 - SQL via `psql` or `mysql`
 - **MySQL TLS with name verify** ([#765](https://github.com/kgz/stackwrangler/issues/765)): instances present a leaf with SANs for the endpoint hostname plus `localhost` / `127.0.0.1`, signed by `.awsbox/tls/rds-ca.pem` (alongside the gateway CA under `.awsbox/tls/`). Point the app RDS-bundle path at that file (PHP `ATTR_SSL_CA`, mysql `--ssl-ca`, etc.)
@@ -59,7 +60,7 @@ Keep the map current: `./bin/check-rds-engine-map.sh` compares it to `testdata/r
 |------|-----------|
 | Without `RDS_DOCKER_BACKEND` | Moto-only fake hostname — no SQL |
 | Cluster writer | `CreateDBCluster` starts the writer. The first extra instance is a reader |
-| Reader port | Host port is on the reader DB instance (`describe-db-instances`), not a second cluster port field |
+| Reader port | Each reader instance keeps its own host port (`describe-db-instances`). Cluster `ReaderEndpoint` also has a **second** stable forwarder port (tag `stackwrangler:reader-endpoint-port` / container `localemu-rds-<cluster>-ro-endpoint`) that round-robins readers and falls back to the writer ([#845](https://github.com/kgz/stackwrangler/issues/845)). AWS exposes one `Port` for both DNS names; locally the host cannot split `localhost` by name alone |
 | Host port pin | `--port` / `stackwrangler:host-port` = published host port; engine listen port stays the image default |
 | Aurora MySQL failover | `FailoverDBCluster` promotes via `STOP REPLICA` + clears `super_read_only`; cluster `Port` follows the new writer (`./smokes/data/rds-aurora-mysql-failover-smoke.sh` · [#225](https://github.com/kgz/awsl/issues/225)) |
 | Managed secret rotation | Create/get only |

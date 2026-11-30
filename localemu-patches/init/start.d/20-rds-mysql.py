@@ -9,6 +9,8 @@ uses. This startup patch:
 * boots readers that clone the app database and stay ``super_read_only``
 * ``FailoverDBCluster`` promotes via ``STOP REPLICA`` (not ``pg_ctl``)
   and moves the cluster writer endpoint to the new source
+* cluster ``ReaderEndpoint`` uses a second stable forwarder port that
+  round-robins over reader members (falls back to the writer) (#845)
 * writes the real username and password into the ``rds!`` secret
 * overwrites cluster endpoint host/port (moto pre-fills the AWS hostname)
 """
@@ -412,6 +414,252 @@ def _stamp_cluster(context, cluster: dict) -> None:
     cluster["Port"] = int(host_port)
     cluster["ReaderEndpoint"] = _rds_endpoint_address(f"{cid}-ro", region)
     cluster["Status"] = "available"
+    # Keep the reader forwarder in sync whenever Describe/create stamps.
+    try:
+        ro_port = _ensure_reader_endpoint(cid)
+    except Exception:
+        LOG.debug("reader endpoint ensure skipped for %s", cid, exc_info=True)
+        ro_port = None
+    if not ro_port:
+        ro_port = _published_ro_port(cid) or _load_ro_port(cid)
+    if ro_port:
+        # AWS has no ReaderPort field; local clients discover the second
+        # forwarder port via this tag (or docker port on the ro-endpoint).
+        tags = cluster.get("TagList")
+        if not isinstance(tags, list):
+            tags = []
+        tags = [
+            t for t in tags
+            if not (isinstance(t, dict) and t.get("Key") == _READER_PORT_TAG)
+        ]
+        tags.append({"Key": _READER_PORT_TAG, "Value": str(int(ro_port))})
+        cluster["TagList"] = tags
+
+
+# Tiny TCP forwarder with round-robin across Docker-network aliases.
+# Targets are re-read from argv at start; recreate the container when the
+# reader set changes. Empty reader set → forward to ``<cluster>-writer``.
+_READER_PROXY_PY = """
+import asyncio, sys
+Ts = sys.argv[1:]
+i = 0
+async def pipe(r, w):
+    try:
+        while True:
+            d = await r.read(65536)
+            if not d:
+                break
+            w.write(d)
+            await w.drain()
+    except Exception:
+        pass
+    finally:
+        w.close()
+async def handle(cr, cw):
+    global i
+    n = len(Ts)
+    start = i % n
+    i = start + 1
+    for k in range(n):
+        t = Ts[(start + k) % n]
+        try:
+            ur, uw = await asyncio.open_connection(t, 3306)
+        except OSError:
+            continue
+        await asyncio.gather(pipe(cr, uw), pipe(ur, cw))
+        return
+    cw.close()
+async def main():
+    srv = await asyncio.start_server(handle, "0.0.0.0", 3306)
+    await srv.serve_forever()
+asyncio.run(main())
+"""
+_ENDPOINT_IMAGE = "localemu/ec2-base:v4"
+_READER_PORT_TAG = "stackwrangler:reader-endpoint-port"
+
+
+def _reader_endpoint_container(cluster_id: str) -> str:
+    return f"localemu-rds-{cluster_id}-ro-endpoint"
+
+
+def _reader_targets(cluster_id: str) -> list[str]:
+    """Docker-network aliases for the reader forwarder (writer fallback)."""
+    try:
+        from localemu.services.rds.cluster_orchestrator import get_orchestrator
+        from localemu.services.rds.docker.cluster_init import make_docker_cluster_ops
+
+        orch = get_orchestrator(make_docker_cluster_ops())
+        topo = orch.topology(cluster_id)
+        if topo is not None:
+            readers = [m.instance_id for m in topo.readers if m.instance_id]
+            if readers:
+                return readers
+    except Exception:
+        LOG.debug("reader targets lookup failed for %s", cluster_id, exc_info=True)
+    return [f"{cluster_id}-writer"]
+
+
+def _ro_meta_path(cluster_id: str):
+    try:
+        from localemu import config
+
+        data = getattr(getattr(config, "dirs", None), "data", None)
+        if not data:
+            return None
+        from pathlib import Path
+
+        root = Path(str(data)) / "rds-host-port"
+        root.mkdir(parents=True, exist_ok=True)
+        return root / f"{cluster_id}-ro-endpoint.json"
+    except Exception:
+        return None
+
+
+def _load_ro_port(cluster_id: str) -> int | None:
+    path = _ro_meta_path(cluster_id)
+    if path is None or not path.is_file():
+        return None
+    try:
+        meta = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    port = meta.get("host_port") if isinstance(meta, dict) else None
+    if isinstance(port, int) and port > 0:
+        return port
+    if isinstance(port, str) and port.isdigit():
+        return int(port)
+    return None
+
+
+def _save_ro_port(cluster_id: str, port: int) -> None:
+    path = _ro_meta_path(cluster_id)
+    if path is None:
+        return
+    try:
+        path.write_text(json.dumps({"host_port": int(port)}), encoding="utf-8")
+    except Exception:
+        LOG.debug("reader endpoint meta write failed for %s", cluster_id, exc_info=True)
+
+
+def _delete_ro_meta(cluster_id: str) -> None:
+    path = _ro_meta_path(cluster_id)
+    if path is None:
+        return
+    try:
+        path.unlink(missing_ok=True)
+    except Exception:
+        LOG.debug("reader endpoint meta delete failed for %s", cluster_id, exc_info=True)
+
+
+def _published_ro_port(cluster_id: str) -> int | None:
+    """Host port currently published by the reader forwarder container."""
+    try:
+        from localemu.utils.docker_utils import DOCKER_CLIENT
+
+        inspect = DOCKER_CLIENT.inspect_container(_reader_endpoint_container(cluster_id))
+    except Exception:
+        return None
+    ports = (inspect.get("NetworkSettings") or {}).get("Ports") or {}
+    for key, bindings in ports.items():
+        if not key.startswith("3306/") or not bindings:
+            continue
+        host = bindings[0].get("HostPort") if isinstance(bindings[0], dict) else None
+        if isinstance(host, str) and host.isdigit():
+            return int(host)
+    return None
+
+
+def _running_reader_targets(cluster_id: str) -> list[str] | None:
+    try:
+        from localemu.utils.docker_utils import DOCKER_CLIENT
+
+        inspect = DOCKER_CLIENT.inspect_container(_reader_endpoint_container(cluster_id))
+    except Exception:
+        return None
+    labels = (inspect.get("Config") or {}).get("Labels") or {}
+    raw = labels.get("localemu.rds-reader-targets")
+    if not isinstance(raw, str):
+        return None
+    return [p for p in raw.split(",") if p]
+
+
+def _allocate_ro_port(cluster_id: str) -> int:
+    existing = _load_ro_port(cluster_id) or _published_ro_port(cluster_id)
+    if existing:
+        return int(existing)
+    from localemu.utils.net import get_free_tcp_port
+
+    port = int(get_free_tcp_port())
+    _save_ro_port(cluster_id, port)
+    return port
+
+
+def _ensure_reader_endpoint(cluster_id: str) -> int | None:
+    """Hold a stable reader-endpoint host port; RR across readers (#845)."""
+    from localemu.services.rds.docker.db_manager import cluster_network_name
+    from localemu.utils.container_utils.container_client import PortMappings
+    from localemu.utils.docker_utils import DOCKER_CLIENT
+
+    targets = _reader_targets(cluster_id)
+    host_port = _allocate_ro_port(cluster_id)
+    name = _reader_endpoint_container(cluster_id)
+    want = ",".join(targets)
+    try:
+        if DOCKER_CLIENT.is_container_running(name):
+            have = _running_reader_targets(cluster_id)
+            pub = _published_ro_port(cluster_id)
+            if have == targets and pub == host_port:
+                return host_port
+    except Exception:
+        pass
+
+    ports = PortMappings()
+    ports.add(int(host_port), 3306)
+    last = ""
+    for _ in range(10):
+        try:
+            DOCKER_CLIENT.remove_container(name, force=True, check_existence=True)
+            DOCKER_CLIENT.run_container(
+                _ENDPOINT_IMAGE,
+                name=name,
+                entrypoint="python3",
+                command=["-c", _READER_PROXY_PY, *targets],
+                ports=ports,
+                network=cluster_network_name(cluster_id),
+                detach=True,
+                labels={
+                    "localemu.rds-reader-endpoint": cluster_id,
+                    "localemu.rds-reader-targets": want,
+                },
+            )
+            _save_ro_port(cluster_id, host_port)
+            LOG.info(
+                "cluster %s reader endpoint port %s → %s",
+                cluster_id, host_port, want,
+            )
+            return host_port
+        except Exception as exc:
+            last = str(exc)
+            time.sleep(1)
+    LOG.warning(
+        "cluster %s reader endpoint forwarder on %s failed: %s",
+        cluster_id, host_port, last,
+    )
+    return None
+
+
+def _cleanup_reader_endpoint(cluster_id: str) -> None:
+    from localemu.utils.docker_utils import DOCKER_CLIENT
+
+    try:
+        DOCKER_CLIENT.remove_container(
+            _reader_endpoint_container(cluster_id), force=True, check_existence=True,
+        )
+    except Exception:
+        LOG.warning(
+            "cluster %s reader endpoint cleanup failed", cluster_id, exc_info=True,
+        )
+    _delete_ro_meta(cluster_id)
 
 
 def _publish_managed_secret(context, resource: dict, username: str, password: str) -> None:
@@ -499,6 +747,7 @@ def _install() -> None:
     orig_create_cluster = provider._handle_create_db_cluster
     orig_create_instance = provider._handle_create_db_instance
     orig_failover = provider._handle_failover_db_cluster
+    orig_delete_cluster = provider._handle_delete_db_cluster
     orig_promote = DockerClusterOps.promote_to_writer
     orig_dispatcher = provider.RdsDispatcher
 
@@ -623,6 +872,16 @@ def _install() -> None:
                 username if isinstance(username, str) else "admin",
                 request["MasterUserPassword"],
             )
+        # Refresh reader forwarder targets when a cluster member is added.
+        cluster_id = _request_flag(request, "DBClusterIdentifier")
+        if isinstance(cluster_id, str) and cluster_id:
+            try:
+                _ensure_reader_endpoint(cluster_id)
+            except Exception:
+                LOG.debug(
+                    "reader endpoint refresh after create instance skipped",
+                    exc_info=True,
+                )
         return result
 
     def _handle_describe_db_clusters(context, request):
@@ -672,6 +931,13 @@ def _install() -> None:
             ) from exc
 
         _sync_moto_mysql_writer(context, cluster_id, new_writer.instance_id)
+        try:
+            _ensure_reader_endpoint(cluster_id)
+        except Exception:
+            LOG.debug(
+                "reader endpoint refresh after failover skipped",
+                exc_info=True,
+            )
         cluster = _describe_cluster_dict(context, cluster_id)
         LOG.info(
             "FailoverDBCluster mysql %s: new writer is %s (port=%s)",
@@ -679,12 +945,20 @@ def _install() -> None:
         )
         return {"DBCluster": cluster}
 
+    def _handle_delete_db_cluster(context, request):
+        cluster_id = request.get("DBClusterIdentifier")
+        result = orig_delete_cluster(context, request)
+        if isinstance(cluster_id, str) and cluster_id:
+            _cleanup_reader_endpoint(cluster_id)
+        return result
+
     def RdsDispatcher(service_model):
         table = orig_dispatcher(service_model)
         table["CreateDBCluster"] = _handle_create_db_cluster
         table["CreateDBInstance"] = _handle_create_db_instance
         table["DescribeDBClusters"] = _handle_describe_db_clusters
         table["FailoverDBCluster"] = _handle_failover_db_cluster
+        table["DeleteDBCluster"] = _handle_delete_db_cluster
         return table
 
     def _rebind_live_dispatch() -> None:
@@ -703,10 +977,11 @@ def _install() -> None:
                 ("CreateDBInstance", _handle_create_db_instance),
                 ("DescribeDBClusters", _handle_describe_db_clusters),
                 ("FailoverDBCluster", _handle_failover_db_cluster),
+                ("DeleteDBCluster", _handle_delete_db_cluster),
             ):
                 if op in table:
                     table[op] = handler
-            LOG.info("rds mysql rebound live Create*/Describe/Failover dispatch")
+            LOG.info("rds mysql rebound live Create*/Describe/Failover/DeleteCluster dispatch")
         except Exception:
             LOG.debug("rds mysql dispatch rebind skipped", exc_info=True)
 
@@ -725,10 +1000,12 @@ def _install() -> None:
     provider._handle_create_db_cluster = _handle_create_db_cluster
     provider._handle_create_db_instance = _handle_create_db_instance
     provider._handle_failover_db_cluster = _handle_failover_db_cluster
+    provider._handle_delete_db_cluster = _handle_delete_db_cluster
     provider._INTERCEPTED_OPS["CreateDBCluster"] = _handle_create_db_cluster
     provider._INTERCEPTED_OPS["CreateDBInstance"] = _handle_create_db_instance
     provider._INTERCEPTED_OPS["DescribeDBClusters"] = _handle_describe_db_clusters
     provider._INTERCEPTED_OPS["FailoverDBCluster"] = _handle_failover_db_cluster
+    provider._INTERCEPTED_OPS["DeleteDBCluster"] = _handle_delete_db_cluster
     provider.RdsDispatcher = RdsDispatcher
     _rebind_live_dispatch()
     LOG.info("awsbox rds mysql patch applied")
