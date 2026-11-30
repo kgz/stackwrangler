@@ -2,7 +2,7 @@
 
 Live account topology in the local grey-rose console — VPC / compute / data nodes and edges for the stack you just created. Not the AWS Management Console.
 
-**Status:** gap · Console page: [#389](https://github.com/kgz/stackwrangler/issues/389) (experimental; not on `main` yet). Product screenshot deferred until that route ships.
+**Status:** gap · Console page: [#389](https://github.com/kgz/stackwrangler/issues/389) (experimental; not on `main` yet). Doc ticket [#483](https://github.com/kgz/stackwrangler/issues/483) stays **open** until `docs/assets/console/architecture-map.png` is captured from the local console.
 
 ## Sequence
 

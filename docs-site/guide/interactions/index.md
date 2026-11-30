@@ -13,7 +13,7 @@ Honest map of **what talks to what** in the local account. Coverage truth for sc
 
 One edge per page. Rows not listed yet are **not catalogued** (still may have a smoke). How to add pages: [docs-catalog.md](https://github.com/kgz/stackwrangler/blob/main/docs/docs-catalog.md).
 
-Follow-ups: Kinesis/SFN/DynamoDB pages [#484](https://github.com/kgz/stackwrangler/issues/484) · Serverless deploy page [#485](https://github.com/kgz/stackwrangler/issues/485) · SQS→Lambda ESM detail [#486](https://github.com/kgz/stackwrangler/issues/486). Architecture map shot deferred until [#389](https://github.com/kgz/stackwrangler/issues/389) on `main` ([architecture-map](./architecture-map)).
+Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/issues/483) (open until `architecture-map.png` exists; blocked on [#389](https://github.com/kgz/stackwrangler/issues/389)) · Kinesis/SFN/DynamoDB pages [#484](https://github.com/kgz/stackwrangler/issues/484) · Serverless deploy page [#485](https://github.com/kgz/stackwrangler/issues/485) · SQS→Lambda ESM detail [#486](https://github.com/kgz/stackwrangler/issues/486).
 
 | Edge | Status | Smoke | UI shot | Page |
 |------|--------|-------|---------|------|
