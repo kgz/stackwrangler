@@ -204,6 +204,10 @@ export default withMermaid(
             text: 'Interactions',
             items: [
               { text: 'Catalog', link: '/guide/interactions/' },
+              {
+                text: 'Serverless → LocalEmu',
+                link: '/guide/interactions/serverless-local-deploy',
+              },
               { text: 'SNS → SQS', link: '/guide/interactions/sns-to-sqs' },
               {
                 text: 'EventBridge → Lambda',
