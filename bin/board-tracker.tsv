@@ -393,3 +393,4 @@
 846	in-review	Debt: RDS Endpoint.Address resolvable (#846)
 827	in-review	rds: Aurora MySQL cluster endpoint stable across failover (#827)
 839	in-review	rds: Aurora MySQL failover state across LocalEmu restart (#839)
+820	in-review	Debt: Aurora MySQL multi-reader failover / sibling repoint (from #225)

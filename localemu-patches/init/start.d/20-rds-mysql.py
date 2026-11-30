@@ -10,6 +10,8 @@ uses. This startup patch:
 * ``FailoverDBCluster`` promotes via ``STOP REPLICA`` (not ``pg_ctl``);
   the cluster endpoint host port stays put and a small forwarder container
   takes it over, sending connections to the new writer (#827)
+* sibling readers ``CHANGE REPLICATION SOURCE`` onto the new writer
+  (upstream ``repoint_reader_to_writer`` is Postgres restart-only) (#820)
 * persists post-failover writer + endpoint port under ``PERSISTENCE=1`` so
   LocalEmu restart does not resume the demoted writer (#839)
 * cluster ``ReaderEndpoint`` uses a second stable forwarder port that
@@ -293,6 +295,177 @@ def _mysql_promote_to_writer(instance_id: str) -> None:
         )
         _mysql_writer_init(container, REPLICATION_USER, repl_pw)
     LOG.info("mysql promoted %s to writable source", instance_id)
+
+
+def _mysql_writer_dial_host(cluster_id: str, host_port: int) -> str | None:
+    """Cluster-network address of the member published on ``host_port``.
+
+    During failover the orchestrator calls ``set_writer_network_alias``
+    before sibling repoint, but the *old* writer still holds the
+    ``<cluster>-writer`` alias until it is stopped afterward. Dialing
+    the alias can therefore dump/repoint against the demoted source.
+    The host publish port uniquely identifies the newly promoted writer.
+    """
+    from localemu.services.rds.docker.db_manager import cluster_network_name
+    from localemu.utils.docker_utils import DOCKER_CLIENT
+
+    net = cluster_network_name(cluster_id)
+    try:
+        containers = DOCKER_CLIENT.list_containers() or []
+    except Exception:
+        containers = []
+    for entry in containers:
+        name = ""
+        if isinstance(entry, dict):
+            names = entry.get("Names") or entry.get("names") or []
+            if isinstance(names, list) and names:
+                name = str(names[0]).lstrip("/")
+            else:
+                raw = entry.get("name") or entry.get("Name") or ""
+                name = str(raw).lstrip("/")
+        elif isinstance(entry, str):
+            name = entry.lstrip("/")
+        if not name.startswith("localemu-rds-"):
+            continue
+        try:
+            inspect = DOCKER_CLIENT.inspect_container(name)
+        except Exception:
+            continue
+        ports = (inspect.get("NetworkSettings") or {}).get("Ports") or {}
+        matched = False
+        for key, bindings in ports.items():
+            if not str(key).startswith("3306/") or not bindings:
+                continue
+            for binding in bindings:
+                if not isinstance(binding, dict):
+                    continue
+                hp = binding.get("HostPort")
+                if str(hp) == str(host_port):
+                    matched = True
+                    break
+            if matched:
+                break
+        if not matched:
+            continue
+        networks = (inspect.get("NetworkSettings") or {}).get("Networks") or {}
+        net_info = networks.get(net) if isinstance(networks, dict) else None
+        if not isinstance(net_info, dict):
+            continue
+        ip = net_info.get("IPAddress")
+        if isinstance(ip, str) and ip:
+            return ip
+        # Fall back to the instance id DNS name on the cluster network.
+        return name.removeprefix("localemu-rds-")
+    return None
+
+
+def _mysql_repoint_reader_to_writer(
+    reader_instance_id: str, writer_alias: str, port: int,
+) -> None:
+    """Re-base a MySQL sibling onto the new writer after FailoverDBCluster.
+
+    Upstream ``DockerClusterOps.repoint_reader_to_writer`` only
+    ``docker stop/start``s the standby so a Postgres CMD re-runs
+    ``pg_basebackup``. MySQL readers keep ``/var/lib/mysql`` on a
+    named volume, so a bare restart leaves ``SOURCE_HOST`` on the old
+    (stopped) writer. Re-dump the app schema from the new writer and
+    ``CHANGE REPLICATION SOURCE`` instead.
+
+    Dial the new writer by cluster-network IP resolved from ``port``
+    (host publish), not ``writer_alias`` — the demoted writer still
+    holds that alias until the orchestrator stops it after repoint.
+    """
+    from localemu.services.rds.docker.cluster_init import (
+        REPLICATION_USER,
+        replication_password_for_cluster,
+    )
+    from localemu.utils.docker_utils import DOCKER_CLIENT
+
+    container = f"localemu-rds-{reader_instance_id}"
+    topo = _find_topology_for_instance(reader_instance_id)
+    if topo is None:
+        LOG.warning(
+            "mysql repoint %s: no topology; skipping", reader_instance_id,
+        )
+        return
+
+    source_host = _mysql_writer_dial_host(topo.cluster_id, int(port))
+    if not source_host:
+        LOG.warning(
+            "mysql repoint %s: no member on host port %s; falling back to %s",
+            reader_instance_id, port, writer_alias,
+        )
+        source_host = writer_alias
+
+    repl_pw = replication_password_for_cluster(
+        topo.cluster_id, topo.master_password,
+    )
+    sql_pw = repl_pw.replace("'", "''")
+    sql_user = REPLICATION_USER.replace("'", "''")
+    w = shlex.quote(source_host)
+    host_sql = source_host.replace("'", "''")
+    # Shell text, not a Python format string: keep backslash-n as two chars.
+    nl = "\\n"
+    script = f"""set -eu
+root() {{ MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$@"; }}
+echo '[awsbox] mysql repoint {reader_instance_id} -> {source_host} (alias={writer_alias} host_port={int(port)})'
+root mysql --protocol=tcp -h 127.0.0.1 -uroot -e "STOP REPLICA; RESET REPLICA ALL;" || true
+root mysql --protocol=tcp -h 127.0.0.1 -uroot -e "SET GLOBAL super_read_only=OFF; SET GLOBAL read_only=OFF;"
+db=$(root mysql --protocol=tcp -h 127.0.0.1 -uroot -N -e "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME NOT IN ('mysql','information_schema','performance_schema','sys') LIMIT 1" || true)
+[ -n "$db" ] || db=main
+deadline=$(( $(date +%s) + 90 ))
+until root mysqladmin --protocol=tcp -h {w} -P 3306 -uroot ping --silent; do
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    echo '[awsbox] new writer never accepted connections' >&2
+    exit 1
+  fi
+  sleep 2
+done
+echo "[awsbox] cloning $db from new writer"
+root mysqldump --protocol=tcp -h {w} -P 3306 -uroot \
+  --single-transaction --source-data=2 --set-gtid-purged=OFF \
+  --databases "$db" > /tmp/awsbox-mysql-repoint.dump
+line=$(grep -E 'CHANGE (REPLICATION SOURCE|MASTER) TO' /tmp/awsbox-mysql-repoint.dump | head -1 || true)
+file=$(printf '%s{nl}' "$line" | sed -n "s/.*\\(SOURCE_LOG_FILE\\|MASTER_LOG_FILE\\)='\\([^']*\\)'.*/\\2/p")
+pos=$(printf '%s{nl}' "$line" | sed -n "s/.*\\(SOURCE_LOG_POS\\|MASTER_LOG_POS\\)=\\([0-9][0-9]*\\).*/\\2/p")
+if [ -z "$file" ] || [ -z "$pos" ]; then
+  echo '[awsbox] repoint dump has no binlog position' >&2
+  printf '%s{nl}' "$line" >&2
+  exit 1
+fi
+echo "[awsbox] replica source $file:$pos"
+root mysql --protocol=tcp -h 127.0.0.1 -uroot < /tmp/awsbox-mysql-repoint.dump
+root mysql --protocol=tcp -h 127.0.0.1 -uroot -e "CHANGE REPLICATION SOURCE TO SOURCE_HOST='{host_sql}', SOURCE_PORT=3306, SOURCE_USER='{sql_user}', SOURCE_PASSWORD='{sql_pw}', SOURCE_LOG_FILE='$file', SOURCE_LOG_POS=$pos, GET_SOURCE_PUBLIC_KEY=1; START REPLICA;"
+ready=0
+st=''
+for _ in $(seq 1 60); do
+  st=$(root mysql --protocol=tcp -h 127.0.0.1 -uroot -e 'SHOW REPLICA STATUS\\G' || true)
+  if printf '%s{nl}' "$st" | grep -Eq 'Replica_IO_Running: Yes|Slave_IO_Running: Yes' \
+    && printf '%s{nl}' "$st" | grep -Eq 'Replica_SQL_Running: Yes|Slave_SQL_Running: Yes'; then
+    ready=1
+    break
+  fi
+  sleep 2
+done
+if [ "$ready" != 1 ]; then
+  echo '[awsbox] repointed replica did not start' >&2
+  printf '%s{nl}' "$st" >&2
+  exit 1
+fi
+root mysql --protocol=tcp -h 127.0.0.1 -uroot -e 'SET GLOBAL read_only=ON; SET GLOBAL super_read_only=ON;'
+echo '[awsbox] mysql reader repointed'
+"""
+    try:
+        DOCKER_CLIENT.exec_in_container(container, ["bash", "-c", script])
+        LOG.info(
+            "mysql repointed %s → %s:3306", reader_instance_id, source_host,
+        )
+    except Exception:
+        LOG.warning(
+            "mysql repoint failed for %s → %s",
+            reader_instance_id, source_host, exc_info=True,
+        )
+        raise
 
 
 def _sync_moto_mysql_writer(context, cluster_id: str, new_writer_id: str) -> None:
@@ -1130,6 +1303,7 @@ def _install() -> None:
     orig_failover = provider._handle_failover_db_cluster
     orig_delete_cluster = provider._handle_delete_db_cluster
     orig_promote = DockerClusterOps.promote_to_writer
+    orig_repoint = DockerClusterOps.repoint_reader_to_writer
     orig_dispatcher = provider.RdsDispatcher
 
     def is_postgres_engine(engine: str) -> bool:
@@ -1280,6 +1454,16 @@ def _install() -> None:
             return
         return orig_promote(self, instance_id)
 
+    def repoint_reader_to_writer(
+        self, reader_instance_id: str, writer_alias: str, port: int,
+    ) -> None:
+        if _container_is_mysql(reader_instance_id):
+            _mysql_repoint_reader_to_writer(
+                reader_instance_id, writer_alias, port,
+            )
+            return
+        return orig_repoint(self, reader_instance_id, writer_alias, port)
+
     def _handle_failover_db_cluster(context, request):
         """MySQL path: promote via STOP REPLICA (not pg_ctl); skip moto's
         two-instance check when the LocalEmu writer is only a Docker member.
@@ -1417,6 +1601,7 @@ def _install() -> None:
     cluster_init.apply_writer_init = apply_writer_init
     cluster_init._wait_for_postgres_in_container = _wait_for_postgres_in_container
     DockerClusterOps.promote_to_writer = promote_to_writer
+    DockerClusterOps.repoint_reader_to_writer = repoint_reader_to_writer
     DockerDbManager._do_create_db_instance = _do_create
     DockerDbManager._wait_for_port = _wait_for_port
     provider._handle_create_db_cluster = _handle_create_db_cluster
