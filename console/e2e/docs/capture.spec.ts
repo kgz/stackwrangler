@@ -149,6 +149,56 @@ test.describe('docs-capture', () => {
     })
   })
 
+  test('eventbridge create rule', async ({ page }) => {
+    await shot(page, 'eventbridge-create-rule.png', '/events/create', async () => {
+      await expect(
+        page.getByRole('heading', { name: 'Create rule', exact: true }),
+      ).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByTestId('events-create-rule-name')).toBeVisible({
+        timeout: 30_000,
+      })
+    })
+  })
+
+  test('eventbridge create event bus', async ({ page }) => {
+    await shot(
+      page,
+      'eventbridge-create-bus.png',
+      '/events/buses/create',
+      async () => {
+        await expect(
+          page.getByRole('heading', { name: 'Create event bus', exact: true }),
+        ).toBeVisible({ timeout: 30_000 })
+        await expect(page.getByTestId('events-create-bus-name')).toBeVisible({
+          timeout: 30_000,
+        })
+      },
+    )
+  })
+
+  test('eventbridge rule detail', async ({ page }) => {
+    await shot(
+      page,
+      'eventbridge-rule-detail.png',
+      '/events/rules/docs-632-rule?bus=default',
+      async () => {
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'docs-632-rule' }),
+        ).toBeVisible({ timeout: 30_000 })
+        await expect(page.getByTestId('events-tab-details')).toBeVisible({
+          timeout: 30_000,
+        })
+        await expect(page.getByText('Loading…')).toHaveCount(0, {
+          timeout: 30_000,
+        })
+        await expect(page.getByTestId('events-rule-pattern')).toContainText(
+          'stackwrangler.docs',
+          { timeout: 30_000 },
+        )
+      },
+    )
+  })
+
   test('specialty buckets empty chrome', async ({ page }) => {
     await shot(
       page,

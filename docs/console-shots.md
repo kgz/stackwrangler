@@ -17,6 +17,9 @@ PNG paths are under `docs/assets/console/` (docs-site serves them via `public/as
 | `secrets-list.png` | `/secretsmanager` | Optional: seed via `secrets-smoke.sh` / e2e create; empty OK |
 | `kms-keys.png` | `/kms` | Optional: seed via `kms-smoke.sh` / e2e create; empty OK |
 | `eventbridge-rules.png` | `/events` | Optional: seed via `events-smoke.sh` / e2e create; empty OK |
+| `eventbridge-create-rule.png` | `/events/create` | Create form (#552 / [#632](https://github.com/kgz/awsl/issues/632)); form chrome OK without LocalEmu |
+| `eventbridge-create-bus.png` | `/events/buses/create` | Create bus form (#552 / #632); form chrome OK without LocalEmu |
+| `eventbridge-rule-detail.png` | `/events/rules/:name?bus=` | **Seed:** `docs-632-rule` (`PutRule` pattern `stackwrangler.docs`) · [#632](https://github.com/kgz/awsl/issues/632) |
 | `rds-databases.png` | `/rds` | Optional: seed via `rds-smoke.sh` / Create database e2e; empty OK |
 | `apigateway-rest-apis.png` | `/apigateway/rest-apis` | Optional: seed via `apigw-rest-smoke.sh`; empty OK |
 | `sns-topics.png` | `/sns` | Optional: seed via `sns-sqs-fanout-smoke.sh`; empty OK |
