@@ -13,7 +13,7 @@ Honest map of **what talks to what** in the local account. Coverage truth for sc
 
 One edge per page. Rows not listed yet are **not catalogued** (still may have a smoke). How to add pages: [docs-catalog.md](https://github.com/kgz/stackwrangler/blob/main/docs/docs-catalog.md).
 
-Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/issues/483) · Kinesis/SFN/DynamoDB pages [#484](https://github.com/kgz/stackwrangler/issues/484) · Serverless deploy page [#485](https://github.com/kgz/stackwrangler/issues/485) · SQS→Lambda ESM detail [#486](https://github.com/kgz/stackwrangler/issues/486).
+Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/issues/483) · Serverless deploy page [#485](https://github.com/kgz/stackwrangler/issues/485) · SQS→Lambda ESM detail [#486](https://github.com/kgz/stackwrangler/issues/486).
 
 | Edge | Status | Smoke | UI shot | Page |
 |------|--------|-------|---------|------|
@@ -37,3 +37,6 @@ Follow-ups: architecture map shot [#483](https://github.com/kgz/stackwrangler/is
 | RDS Create database → SQL | shipped | `rds-smoke.sh`, `rds-mysql-smoke.sh` | [rds-databases](/assets/console/rds-databases.png) | [rds-create-sql](./rds-create-sql) |
 | CloudWatch Logs create / detail | partial | `logs-smoke.sh`, `logs-authz-smoke.sh` | [logs-create-log-group](/assets/console/logs-create-log-group.png) | [cloudwatch-logs-console](./cloudwatch-logs-console) |
 | ECS Run task / Create service / awslogs | partial | `ecs-run-service-logs.spec.ts` | — | [ecs-run-service-logs](./ecs-run-service-logs) |
+| Kinesis put / get records | shipped | `kinesis-smoke.sh`, `kinesis-authz-smoke.sh` | — | [kinesis-put-get](./kinesis-put-get) |
+| Step Functions Pass execution | shipped | `sfn-smoke.sh`, `sfn-authz-smoke.sh` | — | [sfn-pass-execution](./sfn-pass-execution) |
+| DynamoDB put / get item | shipped | `dynamodb-smoke.sh`, `dynamodb-authz-smoke.sh` | — | [dynamodb-put-get](./dynamodb-put-get) |

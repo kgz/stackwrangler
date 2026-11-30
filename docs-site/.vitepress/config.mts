@@ -243,6 +243,18 @@ export default withMermaid(
                 text: 'Transfer connector',
                 link: '/guide/interactions/transfer-connector',
               },
+              {
+                text: 'Kinesis put / get',
+                link: '/guide/interactions/kinesis-put-get',
+              },
+              {
+                text: 'Step Functions Pass',
+                link: '/guide/interactions/sfn-pass-execution',
+              },
+              {
+                text: 'DynamoDB put / get',
+                link: '/guide/interactions/dynamodb-put-get',
+              },
             ],
           },
         ],
