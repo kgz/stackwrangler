@@ -7,6 +7,7 @@ LocalEmu `rds` with **`RDS_DOCKER_BACKEND=1`** starts a real Postgres or MySQL c
 ./smokes/data/rds-smoke.sh          # Postgres
 ./smokes/data/rds-mysql-smoke.sh    # MySQL instance + Aurora MySQL cluster
 ./smokes/data/rds-aurora-mysql-failover-smoke.sh # FailoverDBCluster promote + stable cluster endpoint (#225, #827)
+./smokes/data/rds-aurora-mysql-failover-persist-smoke.sh # failover + PERSISTENCE recreate (#839)
 ./smokes/data/rds-mysql-persist-recreate-smoke.sh       # MySQL SQL after PERSISTENCE recreate (#743)
 ./smokes/data/rds-aurora-mysql-persist-recreate-smoke.sh # Aurora writer+reader after recreate (#743)
 ./smokes/data/rds-parameter-group-smoke.sh  # param group Source + TF converge
@@ -61,7 +62,7 @@ Keep the map current: `./bin/check-rds-engine-map.sh` compares it to `testdata/r
 | Cluster writer | `CreateDBCluster` starts the writer. The first extra instance is a reader |
 | Reader port | Host port is on the reader DB instance (`describe-db-instances`), not a second cluster port field |
 | Host port pin | `--port` / `stackwrangler:host-port` = published host port; engine listen port stays the image default |
-| Aurora MySQL failover | `FailoverDBCluster` promotes via `STOP REPLICA` + clears `super_read_only` and stops the old writer. Like AWS, the cluster `Endpoint` / `Port` do **not** change: a forwarder container `localemu-rds-<cluster>-endpoint` takes over the old writer's host port and sends each new connection to the current writer, so apps that keep the endpoint in config reconnect and keep writing. `ReaderEndpoint` + `Port` reach the writer (as in AWS when no readers are left); with readers remaining it should reach them instead ([#845](https://github.com/kgz/stackwrangler/issues/845)). The old writer does not rejoin as a reader yet ([#820](https://github.com/kgz/stackwrangler/issues/820)); failover state across a LocalEmu restart is [#839](https://github.com/kgz/stackwrangler/issues/839). Smoke: `./smokes/data/rds-aurora-mysql-failover-smoke.sh` · [#225](https://github.com/kgz/awsl/issues/225) · [#827](https://github.com/kgz/stackwrangler/issues/827) |
+| Aurora MySQL failover | `FailoverDBCluster` promotes via `STOP REPLICA` + clears `super_read_only` and stops the old writer. Like AWS, the cluster `Endpoint` / `Port` do **not** change: a forwarder container `localemu-rds-<cluster>-endpoint` takes over the old writer's host port and sends each new connection to the current writer, so apps that keep the endpoint in config reconnect and keep writing. `ReaderEndpoint` + `Port` reach the writer (as in AWS when no readers are left); with readers remaining it should reach them instead ([#845](https://github.com/kgz/stackwrangler/issues/845)). The old writer does not rejoin as a reader yet ([#820](https://github.com/kgz/stackwrangler/issues/820)). Under `PERSISTENCE=1`, failover writer + endpoint port survive LocalEmu recreate without resuming the demoted writer ([#839](https://github.com/kgz/stackwrangler/issues/839)). Smoke: `./smokes/data/rds-aurora-mysql-failover-smoke.sh` · `./smokes/data/rds-aurora-mysql-failover-persist-smoke.sh` · [#225](https://github.com/kgz/awsl/issues/225) · [#827](https://github.com/kgz/stackwrangler/issues/827) · [#839](https://github.com/kgz/stackwrangler/issues/839) |
 | Managed secret rotation | Create/get only |
 | Security groups / VPC | Enforced on the VPC address when a DB subnet group is set ([docs/sg-enforcement.md](sg-enforcement.md)); published host port is separate |
 | Private DNS from workloads | [#206](https://github.com/kgz/awsl/issues/206) |
@@ -71,6 +72,6 @@ Keep the map current: `./bin/check-rds-engine-map.sh` compares it to `testdata/r
 
 ## Aurora scope
 
-Aurora **MySQL** is exercised by `./smokes/data/rds-mysql-smoke.sh` (`create-db-cluster` + reader instance + managed secret) and `./smokes/data/rds-aurora-mysql-failover-smoke.sh` (`FailoverDBCluster` promote). Console **Create database** does not create Aurora clusters — the Aurora engine tile is disabled with `title="To implement"`. Aurora PostgreSQL remains a follow-up.
+Aurora **MySQL** is exercised by `./smokes/data/rds-mysql-smoke.sh` (`create-db-cluster` + reader instance + managed secret), `./smokes/data/rds-aurora-mysql-failover-smoke.sh` (`FailoverDBCluster` + stable endpoint), and `./smokes/data/rds-aurora-mysql-failover-persist-smoke.sh` (failover across LocalEmu recreate). Console **Create database** does not create Aurora clusters — the Aurora engine tile is disabled with `title="To implement"`. Aurora PostgreSQL remains a follow-up.
 
 Interactions: [rds-create-sql](../docs-site/guide/interactions/rds-create-sql.md) · shot `docs/assets/console/rds-databases.png`.

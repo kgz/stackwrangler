@@ -269,6 +269,203 @@ def _delete_instance_meta(db_id: str) -> None:
         LOG.debug("failed deleting rds host-port meta for %s", db_id, exc_info=True)
 
 
+def _tcp_mysql_ready(host_port: int, timeout: float = 1.5) -> bool:
+    """True when something on the published port speaks the MySQL greeting."""
+    import socket
+
+    try:
+        with socket.create_connection(("127.0.0.1", int(host_port)), timeout=timeout) as sock:
+            sock.settimeout(timeout)
+            # MySQL protocol starts with a server greeting; empty/reset → dead.
+            greeting = sock.recv(5)
+            return bool(greeting)
+    except OSError:
+        return False
+
+
+def _heal_failover_promoted_writer(
+    mgr, cluster_id: str, cluster, region: str, failover_meta: dict,
+) -> None:
+    """Upstream persist may ``docker start`` the promoted reader container.
+
+    That re-runs the reader entrypoint (waits for a stopped writer) and kills
+    the post-failover mysqld. Rebuild as a writer against the same volume (#839).
+    """
+    from localemu.services.rds.docker.db_manager import (
+        cluster_network_name,
+        ensure_cluster_network,
+    )
+    from localemu.services.rds.cluster_orchestrator import get_orchestrator
+    from localemu.services.rds.docker.cluster_init import make_docker_cluster_ops
+    from localemu.utils.docker_utils import DOCKER_CLIENT
+
+    current_writer = failover_meta.get("current_writer_id")
+    if not isinstance(current_writer, str) or not current_writer:
+        return
+    if current_writer == cluster_id:
+        return
+
+    meta = _read_instance_meta(current_writer) or {}
+    preferred = _parse_port(meta.get("host_port"))
+    if preferred is None:
+        preferred = _parse_port(failover_meta.get("endpoint_port"))
+    # Prefer the instance's own published port over the cluster endpoint port.
+    try:
+        inspect = DOCKER_CLIENT.inspect_container(f"localemu-rds-{current_writer}")
+        ports = (inspect.get("NetworkSettings") or {}).get("Ports") or {}
+        for key, bindings in ports.items():
+            if not key.startswith("3306/") or not bindings:
+                continue
+            host = bindings[0].get("HostPort") if isinstance(bindings[0], dict) else None
+            if isinstance(host, str) and host.isdigit():
+                preferred = int(host)
+                break
+    except Exception:
+        pass
+    if preferred is None:
+        held = mgr.get_instance_info(current_writer)
+        preferred = _parse_port(getattr(held, "host_port", None) if held else None)
+    if preferred is None:
+        LOG.warning(
+            "failover heal %s: no host port for promoted writer %s",
+            cluster_id, current_writer,
+        )
+        return
+
+    if _tcp_mysql_ready(preferred):
+        LOG.info(
+            "failover heal %s: promoted writer %s already accepting on %s",
+            cluster_id, current_writer, preferred,
+        )
+        return
+
+    volume_name = f"localemu-rds-{current_writer}-data"
+    try:
+        import docker as docker_sdk
+
+        docker_sdk.from_env().volumes.get(volume_name)
+    except Exception:
+        LOG.warning(
+            "failover heal %s: volume %s missing — cannot rebuild writer",
+            cluster_id, volume_name,
+        )
+        return
+
+    master_pass = meta.get("master_password") if isinstance(meta.get("master_password"), str) else ""
+    master_user = meta.get("master_username") if isinstance(meta.get("master_username"), str) else ""
+    if not master_pass:
+        cluster_meta = _read_instance_meta(cluster_id) or {}
+        pw = cluster_meta.get("master_password")
+        master_pass = pw if isinstance(pw, str) else ""
+        user = cluster_meta.get("master_username")
+        if isinstance(user, str) and user:
+            master_user = user
+    if not master_user:
+        master_user = getattr(cluster, "master_username", None) or "admin"
+    if not master_pass:
+        LOG.warning(
+            "failover heal %s: no password to recreate promoted writer %s",
+            cluster_id, current_writer,
+        )
+        return
+
+    engine = meta.get("engine") if isinstance(meta.get("engine"), str) else None
+    if not engine:
+        engine = getattr(cluster, "engine", None) or "aurora-mysql"
+    db_name = meta.get("db_name") if isinstance(meta.get("db_name"), str) else None
+    if not db_name:
+        db_name = getattr(cluster, "database_name", None) or getattr(cluster, "db_name", None)
+    db_instance_class = meta.get("db_instance_class")
+    if not isinstance(db_instance_class, str) or not db_instance_class:
+        db_instance_class = "db.t3.micro"
+
+    name = f"localemu-rds-{current_writer}"
+    LOG.info(
+        "failover heal %s: rebuilding promoted writer %s as writer on port %s "
+        "(reader entrypoint resume left mysqld dead)",
+        cluster_id, current_writer, preferred,
+    )
+    try:
+        DOCKER_CLIENT.remove_container(name, force=True, check_existence=True)
+    except Exception:
+        LOG.debug("failover heal: remove %s failed", name, exc_info=True)
+
+    with mgr._lock:
+        mgr._instances.pop(current_writer, None)
+
+    try:
+        ensure_cluster_network(cluster_id)
+        orch = get_orchestrator(make_docker_cluster_ops())
+        orch.register_cluster(
+            cluster_id=cluster_id,
+            engine=engine,
+            network_name=cluster_network_name(cluster_id),
+            master_username=master_user,
+            master_password=master_pass,
+        )
+        _set_pending_host_port(current_writer, preferred)
+        pref_token = _PREFERRED_HOST_PORT.set(preferred)
+        try:
+            _ensure_host_port_free(preferred, exclude_db_id=current_writer)
+            info = mgr.create_db_instance(
+                db_instance_id=current_writer,
+                engine=engine,
+                engine_version=getattr(cluster, "engine_version", None),
+                master_username=master_user,
+                master_password=master_pass,
+                db_name=db_name if isinstance(db_name, str) else None,
+                allocated_storage=20,
+                db_instance_class=db_instance_class,
+                port=None,
+                cluster_id=cluster_id,
+                is_writer=True,
+            )
+        finally:
+            _PREFERRED_HOST_PORT.reset(pref_token)
+        orch.register_member(
+            cluster_id,
+            current_writer,
+            is_writer=True,
+            promotion_tier=1,
+            host_port=info.host_port,
+        )
+        try:
+            ops = make_docker_cluster_ops()
+            ops.set_writer_network_alias(cluster_id, current_writer)
+        except Exception:
+            LOG.debug(
+                "failover heal %s: writer alias rebind failed",
+                cluster_id, exc_info=True,
+            )
+        _write_instance_meta(info)
+        # Keep failover meta pointing at the same writer + endpoint port.
+        endpoint_port = _parse_port(failover_meta.get("endpoint_port")) or preferred
+        write_fo = None
+        try:
+            from localemu.services.rds import provider as _prov
+
+            # Re-save via mysql patch helper if present.
+            write_fo = getattr(_prov, "_awsbox_write_failover_meta", None)
+        except Exception:
+            write_fo = None
+        if callable(write_fo):
+            write_fo(
+                cluster_id,
+                current_writer_id=current_writer,
+                endpoint_port=int(endpoint_port),
+                old_writer_id=cluster_id,
+            )
+        LOG.info(
+            "failover heal %s: promoted writer %s rebuilt on %s (%s)",
+            cluster_id, current_writer, info.host_port, region,
+        )
+    except Exception:
+        LOG.warning(
+            "failover heal %s: recreate promoted writer %s failed",
+            cluster_id, current_writer, exc_info=True,
+        )
+
+
 def _install() -> None:
     from localemu.services.rds.docker import db_manager as db_manager_mod
     from localemu.services.rds.docker.db_manager import DockerDbManager
@@ -632,6 +829,51 @@ def _install() -> None:
                     name = mgr._container_name(cid)
                     volume_name = f"localemu-rds-{cid}-data"
                     meta = _read_instance_meta(cid)
+                    # Post-failover: demoted original writer must not resume
+                    # onto the forwarder port (#839).
+                    failover_meta = None
+                    read_fo = getattr(provider, "_awsbox_read_failover_meta", None)
+                    if callable(read_fo):
+                        try:
+                            failover_meta = read_fo(cid)
+                        except Exception:
+                            LOG.debug(
+                                "failover meta read failed for %s", cid, exc_info=True,
+                            )
+                    if isinstance(failover_meta, dict):
+                        cur = failover_meta.get("current_writer_id")
+                        if isinstance(cur, str) and cur and cur != cid:
+                            try:
+                                _heal_failover_promoted_writer(
+                                    mgr, cid, cluster, region, failover_meta,
+                                )
+                            except Exception:
+                                LOG.warning(
+                                    "aurora failover promoted-writer heal failed for %s",
+                                    cid,
+                                    exc_info=True,
+                                )
+                            restore_fo = getattr(
+                                provider, "_awsbox_restore_failover_cluster", None,
+                            )
+                            if callable(restore_fo):
+                                try:
+                                    if restore_fo(mgr, cid, cluster, region, failover_meta):
+                                        restored += 1
+                                        continue
+                                except Exception:
+                                    LOG.warning(
+                                        "aurora failover restore hook failed for %s",
+                                        cid,
+                                        exc_info=True,
+                                    )
+                            LOG.warning(
+                                "aurora writer %s demoted by failover — skipping "
+                                "resume/recreate as writer",
+                                cid,
+                            )
+                            continue
+
                     exists = False
                     running = False
                     try:
