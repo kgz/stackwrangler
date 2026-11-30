@@ -7,8 +7,11 @@ uses. This startup patch:
 
 * boots a cluster writer with binary logging and a replication user
 * boots readers that clone the app database and stay ``super_read_only``
-* ``FailoverDBCluster`` promotes via ``STOP REPLICA`` (not ``pg_ctl``)
-  and moves the cluster writer endpoint to the new source
+* ``FailoverDBCluster`` promotes via ``STOP REPLICA`` (not ``pg_ctl``);
+  the cluster endpoint host port stays put and a small forwarder container
+  takes it over, sending connections to the new writer (#827)
+* persists post-failover writer + endpoint port under ``PERSISTENCE=1`` so
+  LocalEmu restart does not resume the demoted writer (#839)
 * cluster ``ReaderEndpoint`` uses a second stable forwarder port that
   round-robins over reader members (falls back to the writer) (#845)
 * writes the real username and password into the ``rds!`` secret
@@ -20,6 +23,7 @@ from __future__ import annotations
 import contextvars
 import json
 import logging
+import os
 import shlex
 import time
 import uuid
@@ -662,6 +666,383 @@ def _cleanup_reader_endpoint(cluster_id: str) -> None:
     _delete_ro_meta(cluster_id)
 
 
+# Tiny TCP forwarder: resolves the target per connection, so it follows the
+# ``<cluster>-writer`` network alias across later failovers too.
+_ENDPOINT_PROXY_PY = """
+import asyncio, sys
+T = sys.argv[1]
+async def pipe(r, w):
+    try:
+        while True:
+            d = await r.read(65536)
+            if not d:
+                break
+            w.write(d)
+            await w.drain()
+    except Exception:
+        pass
+    finally:
+        w.close()
+async def handle(cr, cw):
+    try:
+        ur, uw = await asyncio.open_connection(T, 3306)
+    except OSError:
+        cw.close()
+        return
+    await asyncio.gather(pipe(cr, uw), pipe(ur, cw))
+async def main():
+    srv = await asyncio.start_server(handle, "0.0.0.0", 3306)
+    await srv.serve_forever()
+asyncio.run(main())
+"""
+# ponytail: reuse the warm EC2 base image (has python3, built by ``up``) instead
+# of pulling a proxy image; swap for a slim image if it ever matters.
+_ENDPOINT_IMAGE = "localemu/ec2-base:v4"
+
+
+def _endpoint_container(cluster_id: str) -> str:
+    return f"localemu-rds-{cluster_id}-endpoint"
+
+
+def _failover_meta_path(cluster_id: str):
+    """PERSISTENCE path for post-failover writer + endpoint port (#839)."""
+    try:
+        from localemu import config
+
+        if not getattr(config, "PERSISTENCE", False):
+            return None
+        data = getattr(getattr(config, "dirs", None), "data", None)
+        if not data:
+            return None
+        from pathlib import Path
+
+        root = Path(str(data)) / "rds-host-port"
+        root.mkdir(parents=True, exist_ok=True)
+        safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in cluster_id)
+        return root / f"{safe}-failover.json"
+    except Exception:
+        return None
+
+
+def _write_failover_meta(
+    cluster_id: str,
+    *,
+    current_writer_id: str,
+    endpoint_port: int,
+    old_writer_id: str | None = None,
+) -> None:
+    path = _failover_meta_path(cluster_id)
+    if path is None:
+        return
+    payload = {
+        "cluster_id": cluster_id,
+        "current_writer_id": current_writer_id,
+        "endpoint_port": int(endpoint_port),
+        "old_writer_id": old_writer_id or cluster_id,
+        "endpoint_forwarder": True,
+    }
+    try:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload), encoding="utf-8")
+        os.replace(tmp, path)
+        LOG.info(
+            "aurora failover meta saved %s writer=%s endpoint_port=%s",
+            cluster_id, current_writer_id, endpoint_port,
+        )
+    except Exception:
+        LOG.debug("failover meta write failed for %s", cluster_id, exc_info=True)
+
+
+def _read_failover_meta(cluster_id: str) -> dict | None:
+    path = _failover_meta_path(cluster_id)
+    if path is None or not path.is_file():
+        # PERSISTENCE may be off during early import; still try data dir
+        # when called from 21-rds-host-port restore (config already live).
+        try:
+            from localemu import config
+            from pathlib import Path
+
+            data = getattr(getattr(config, "dirs", None), "data", None)
+            if not data:
+                return None
+            safe = "".join(
+                ch if ch.isalnum() or ch in "-_" else "_" for ch in cluster_id
+            )
+            path = Path(str(data)) / "rds-host-port" / f"{safe}-failover.json"
+            if not path.is_file():
+                return None
+        except Exception:
+            return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        LOG.debug("failover meta read failed for %s", cluster_id, exc_info=True)
+        return None
+    return raw if isinstance(raw, dict) else None
+
+
+def _delete_failover_meta(cluster_id: str) -> None:
+    path = _failover_meta_path(cluster_id)
+    if path is None:
+        try:
+            from localemu import config
+            from pathlib import Path
+
+            data = getattr(getattr(config, "dirs", None), "data", None)
+            if not data:
+                return
+            safe = "".join(
+                ch if ch.isalnum() or ch in "-_" else "_" for ch in cluster_id
+            )
+            path = Path(str(data)) / "rds-host-port" / f"{safe}-failover.json"
+        except Exception:
+            return
+    try:
+        path.unlink(missing_ok=True)
+    except Exception:
+        LOG.debug("failover meta delete failed for %s", cluster_id, exc_info=True)
+
+
+def _published_endpoint_port(cluster_id: str) -> int | None:
+    try:
+        from localemu.utils.docker_utils import DOCKER_CLIENT
+
+        inspect = DOCKER_CLIENT.inspect_container(_endpoint_container(cluster_id))
+    except Exception:
+        return None
+    ports = (inspect.get("NetworkSettings") or {}).get("Ports") or {}
+    for key, bindings in ports.items():
+        if not key.startswith("3306/") or not bindings:
+            continue
+        host = bindings[0].get("HostPort") if isinstance(bindings[0], dict) else None
+        if isinstance(host, str) and host.isdigit():
+            return int(host)
+    return None
+
+
+def _start_cluster_endpoint(cluster_id: str, host_port: int) -> bool:
+    """Hold the cluster endpoint port and forward it to the current writer."""
+    from localemu.services.rds.docker.db_manager import cluster_network_name
+    from localemu.utils.container_utils.container_client import PortMappings
+    from localemu.utils.docker_utils import DOCKER_CLIENT
+
+    name = _endpoint_container(cluster_id)
+    want = int(host_port)
+    try:
+        if DOCKER_CLIENT.is_container_running(name):
+            pub = _published_endpoint_port(cluster_id)
+            if pub == want:
+                return True
+    except Exception:
+        pass
+    ports = PortMappings()
+    ports.add(want, 3306)
+    last = ""
+    # The old writer was just stopped; give Docker a moment to free the port.
+    for _ in range(10):
+        try:
+            DOCKER_CLIENT.remove_container(name, force=True, check_existence=True)
+            DOCKER_CLIENT.run_container(
+                _ENDPOINT_IMAGE,
+                name=name,
+                entrypoint="python3",
+                command=["-c", _ENDPOINT_PROXY_PY, f"{cluster_id}-writer"],
+                ports=ports,
+                network=cluster_network_name(cluster_id),
+                detach=True,
+                labels={"localemu.rds-cluster-endpoint": cluster_id},
+            )
+            LOG.info("cluster %s endpoint port %s now forwards to the writer", cluster_id, want)
+            return True
+        except Exception as exc:
+            last = str(exc)
+            time.sleep(1)
+    LOG.warning("cluster %s endpoint forwarder on %s failed: %s", cluster_id, want, last)
+    return False
+
+
+def _moto_writer_id(cluster) -> str | None:
+    members = getattr(cluster, "_members", None) or []
+    for member in list(members):
+        if bool(getattr(member, "is_cluster_writer", False)):
+            mid = getattr(member, "db_instance_identifier", None)
+            if isinstance(mid, str) and mid:
+                return mid
+    return None
+
+
+def _restore_failover_cluster(mgr, cluster_id: str, cluster, region: str, meta: dict) -> bool:
+    """After PERSISTENCE load: keep demoted writer stopped, rebuild orch + forwarder.
+
+    Called from 21-rds-host-port ``_restore_cluster_writers`` when failover
+    meta says the original ``localemu-rds-<cid>`` is no longer the writer.
+    """
+    from localemu.services.rds.cluster_orchestrator import get_orchestrator
+    from localemu.services.rds.docker.cluster_init import make_docker_cluster_ops
+    from localemu.services.rds.docker.db_manager import (
+        cluster_network_name,
+        ensure_cluster_network,
+    )
+    from localemu.utils.docker_utils import DOCKER_CLIENT
+
+    current_writer = meta.get("current_writer_id")
+    if not isinstance(current_writer, str) or not current_writer:
+        current_writer = _moto_writer_id(cluster)
+    if not isinstance(current_writer, str) or not current_writer:
+        LOG.warning("aurora failover restore %s: no current writer id", cluster_id)
+        return False
+
+    endpoint_port = meta.get("endpoint_port")
+    if isinstance(endpoint_port, str) and endpoint_port.isdigit():
+        endpoint_port = int(endpoint_port)
+    if not isinstance(endpoint_port, int) or endpoint_port <= 0:
+        LOG.warning("aurora failover restore %s: bad endpoint_port", cluster_id)
+        return False
+
+    # Never resume the demoted original writer — it would steal the
+    # forwarder port and become a second writable source (#839).
+    old_name = f"localemu-rds-{cluster_id}"
+    try:
+        inspect = DOCKER_CLIENT.inspect_container(old_name)
+        if bool((inspect.get("State") or {}).get("Running")):
+            LOG.info(
+                "aurora failover restore %s: stopping demoted writer container",
+                cluster_id,
+            )
+            DOCKER_CLIENT.stop_container(old_name, timeout=10)
+    except Exception:
+        pass
+
+    # Drop stale mgr entry keyed by cluster id (was the old writer).
+    with mgr._lock:
+        mgr._instances.pop(cluster_id, None)
+
+    writer_host_port = 0
+    try:
+        w_inspect = DOCKER_CLIENT.inspect_container(f"localemu-rds-{current_writer}")
+        ports = (w_inspect.get("NetworkSettings") or {}).get("Ports") or {}
+        for key, bindings in ports.items():
+            if not key.startswith("3306/") or not bindings:
+                continue
+            host = bindings[0].get("HostPort") if isinstance(bindings[0], dict) else None
+            if isinstance(host, str) and host.isdigit():
+                writer_host_port = int(host)
+                break
+    except Exception:
+        writer_host_port = 0
+    if not writer_host_port:
+        held = mgr.get_instance_info(current_writer)
+        writer_host_port = int(getattr(held, "host_port", 0) or 0) if held else 0
+
+    master_user = getattr(cluster, "master_username", None) or "admin"
+    master_pass = ""
+    # Creds live on the original writer meta or the live writer instance.
+    for cid_key in (cluster_id, current_writer):
+        try:
+            from pathlib import Path
+            from localemu import config
+
+            data = getattr(getattr(config, "dirs", None), "data", None)
+            if not data:
+                continue
+            safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in cid_key)
+            path = Path(str(data)) / "rds-host-port" / f"{safe}.json"
+            if not path.is_file():
+                continue
+            host_meta = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(host_meta, dict):
+                pw = host_meta.get("master_password")
+                if isinstance(pw, str) and pw:
+                    master_pass = pw
+                user = host_meta.get("master_username")
+                if isinstance(user, str) and user:
+                    master_user = user
+                if master_pass:
+                    break
+        except Exception:
+            continue
+    if not master_pass:
+        held = mgr.get_instance_info(current_writer) or mgr.get_instance_info(cluster_id)
+        if held is not None:
+            master_pass = getattr(held, "master_password", "") or ""
+            user = getattr(held, "master_username", None)
+            if isinstance(user, str) and user:
+                master_user = user
+    if not master_pass:
+        LOG.warning(
+            "aurora failover restore %s: no master password for orch register",
+            cluster_id,
+        )
+        return False
+
+    engine = getattr(cluster, "engine", None) or "aurora-mysql"
+    try:
+        ensure_cluster_network(cluster_id)
+        orch = get_orchestrator(make_docker_cluster_ops())
+        orch.register_cluster(
+            cluster_id=cluster_id,
+            engine=engine,
+            network_name=cluster_network_name(cluster_id),
+            master_username=master_user,
+            master_password=master_pass,
+        )
+        # Rebuild membership from moto; promoted instance is the writer.
+        # Skip the demoted original writer container (still a moto member,
+        # stopped) so orch does not treat it as a live reader.
+        members = getattr(cluster, "_members", None) or []
+        for member in list(members):
+            mid = getattr(member, "db_instance_identifier", None)
+            if not isinstance(mid, str) or not mid:
+                continue
+            if mid == cluster_id and mid != current_writer:
+                continue
+            is_writer = mid == current_writer
+            host_port = writer_host_port if is_writer else 0
+            if not host_port:
+                info = mgr.get_instance_info(mid)
+                host_port = int(getattr(info, "host_port", 0) or 0) if info else 0
+            orch.register_member(
+                cluster_id,
+                mid,
+                is_writer=is_writer,
+                promotion_tier=int(getattr(member, "promotion_tier", 1) or 1),
+                host_port=host_port,
+            )
+        if current_writer != cluster_id:
+            try:
+                ops = make_docker_cluster_ops()
+                ops.set_writer_network_alias(cluster_id, current_writer)
+            except Exception:
+                LOG.debug(
+                    "failover restore %s: writer alias rebind failed",
+                    cluster_id, exc_info=True,
+                )
+        if _start_cluster_endpoint(cluster_id, endpoint_port):
+            orch._endpoints.set_writer_port(cluster_id, endpoint_port)
+        else:
+            LOG.warning(
+                "aurora failover restore %s: forwarder on %s failed",
+                cluster_id, endpoint_port,
+            )
+            return False
+        # Stamp moto cluster Port so Describe matches the forwarder.
+        try:
+            if hasattr(cluster, "port"):
+                cluster.port = endpoint_port
+        except Exception:
+            pass
+        LOG.info(
+            "aurora failover restore %s: writer=%s endpoint_port=%s (%s)",
+            cluster_id, current_writer, endpoint_port, region,
+        )
+        return True
+    except Exception:
+        LOG.warning(
+            "aurora failover restore %s failed", cluster_id, exc_info=True,
+        )
+        return False
+
+
 def _publish_managed_secret(context, resource: dict, username: str, password: str) -> None:
     from moto.secretsmanager import secretsmanager_backends
 
@@ -916,6 +1297,7 @@ def _install() -> None:
         topo = orch.topology(cluster_id) if cluster_id else None
         if topo is None or not _is_mysql(topo.engine):
             return orig_failover(context, request)
+        endpoint_port = orch.writer_port(cluster_id)
 
         try:
             new_writer = orch.failover(cluster_id, target_instance_id=target)
@@ -930,6 +1312,16 @@ def _install() -> None:
                 status_code=404,
             ) from exc
 
+        if endpoint_port and endpoint_port != new_writer.host_port:
+            # AWS keeps the cluster endpoint across failover: keep its port.
+            if _start_cluster_endpoint(cluster_id, endpoint_port):
+                orch._endpoints.set_writer_port(cluster_id, endpoint_port)
+                _write_failover_meta(
+                    cluster_id,
+                    current_writer_id=new_writer.instance_id,
+                    endpoint_port=int(endpoint_port),
+                    old_writer_id=cluster_id,
+                )
         _sync_moto_mysql_writer(context, cluster_id, new_writer.instance_id)
         try:
             _ensure_reader_endpoint(cluster_id)
@@ -946,10 +1338,36 @@ def _install() -> None:
         return {"DBCluster": cluster}
 
     def _handle_delete_db_cluster(context, request):
+        from localemu.utils.docker_utils import DOCKER_CLIENT
+
         cluster_id = request.get("DBClusterIdentifier")
         result = orig_delete_cluster(context, request)
-        if isinstance(cluster_id, str) and cluster_id:
+        if not cluster_id:
+            return result
+        if isinstance(cluster_id, str):
             _cleanup_reader_endpoint(cluster_id)
+        _delete_failover_meta(cluster_id)
+        # Moto already dropped the cluster: log cleanup errors, never fail the call.
+        try:
+            DOCKER_CLIENT.remove_container(
+                _endpoint_container(cluster_id), force=True, check_existence=True,
+            )
+        except Exception:
+            LOG.warning("cluster %s endpoint forwarder cleanup failed", cluster_id, exc_info=True)
+        # After failover the stopped original writer is no longer a member,
+        # so upstream delete skips its container.
+        writer = f"localemu-rds-{cluster_id}"
+        try:
+            DOCKER_CLIENT.inspect_container(writer)
+        except Exception:
+            return result
+        try:
+            mgr = provider._init_db_manager()
+            if mgr is not None:
+                mgr.delete_db_instance(cluster_id)
+            DOCKER_CLIENT.remove_container(writer, force=True, check_existence=True)
+        except Exception:
+            LOG.warning("old writer %s cleanup failed", cluster_id, exc_info=True)
         return result
 
     def RdsDispatcher(service_model):
@@ -987,6 +1405,10 @@ def _install() -> None:
 
     # Writer stop/resume + hard volume-recreate lives in 21-rds-host-port
     # (_restore_cluster_writers) so host-port meta + ContextVar pins apply.
+    # Expose failover restore for that path (#839).
+    provider._awsbox_read_failover_meta = _read_failover_meta
+    provider._awsbox_write_failover_meta = _write_failover_meta
+    provider._awsbox_restore_failover_cluster = _restore_failover_cluster
 
     setattr(is_postgres_engine, "_awsbox_mysql", True)
     cluster_init.is_postgres_engine = is_postgres_engine
