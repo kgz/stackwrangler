@@ -6,6 +6,6 @@
     "@awsbox/ws-shared": "1.0.0"
   },
   "devDependencies": {
-    "serverless": "^4.46.0"
+    "serverless": "^4.47.0"
   }
 }
