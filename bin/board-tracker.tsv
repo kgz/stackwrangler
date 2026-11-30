@@ -304,7 +304,7 @@
 470	done	CFN delete part-created stack skips never-created resources
 475	done	ESM poller ExpiredToken / credential refresh
 477	in-review	Debt: stream ESM cred-refresh smoke (from #475)
-483	in-review	Doc: architecture map console screenshot (from docs-catalog)
+483	backlog	Doc: architecture map console screenshot (from docs-catalog)
 484	backlog	Doc: Kinesis/SFN/DynamoDB interaction pages (from docs-catalog)
 485	backlog	Doc: Serverless local deploy interaction page (from docs-catalog)
 486	backlog	Doc: SQS→Lambda ESM name exact smokes (from docs-catalog)
@@ -390,3 +390,4 @@
 689	in-review	Lambda MemorySize → nano_cpus (1769 MB = 1 vCPU)
 807	in-review	CI curated local smokes on PRs (#807)
 845	in-review	Debt: Aurora MySQL reader endpoint reaches readers (from #827)
+846	in-review	Debt: RDS Endpoint.Address resolvable (#846)

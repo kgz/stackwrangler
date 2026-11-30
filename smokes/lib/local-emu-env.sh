@@ -59,4 +59,20 @@ case "$AWS_ACCESS_KEY_ID" in
 		;;
 esac
 
+# RDS Describe Address (#846): host.docker.internal from API; host CLI dials loopback.
+rds_endpoint_ready() {
+	case "${1:-}" in
+	localhost | 127.0.0.1 | host.docker.internal) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
+rds_host_dial() {
+	case "${1:-}" in
+	localhost | 127.0.0.1 | host.docker.internal) echo "127.0.0.1" ;;
+	*rds.amazonaws.com) echo "127.0.0.1" ;;
+	*) echo "${1:-127.0.0.1}" ;;
+	esac
+}
+
 unset _sw_root _ep_host

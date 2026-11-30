@@ -96,7 +96,7 @@ endpoint_port() {
 			--query 'DBInstances[0].Endpoint.Address' --output text 2>/dev/null || true)"
 		port="$(aws rds describe-db-instances --db-instance-identifier "$id" \
 			--query 'DBInstances[0].Endpoint.Port' --output text 2>/dev/null || true)"
-		if [[ "$host" == "localhost" || "$host" == "127.0.0.1" ]] \
+		if rds_endpoint_ready "$host" \
 			&& [[ -n "$port" && "$port" != "None" ]]; then
 			echo "127.0.0.1 $port"
 			return 0
@@ -185,7 +185,7 @@ for _ in $(seq 1 45); do
 		--query 'DBClusters[0].Endpoint' --output text)"
 	W_PORT="$(aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" \
 		--query 'DBClusters[0].Port' --output text)"
-	if [[ "$W_HOST" == "localhost" || "$W_HOST" == "127.0.0.1" ]] \
+	if rds_endpoint_ready "$W_HOST" \
 		&& [[ -n "$W_PORT" && "$W_PORT" != "None" ]]; then
 		W_HOST=127.0.0.1
 		break

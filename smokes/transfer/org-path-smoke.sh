@@ -144,19 +144,17 @@ for _ in $(seq 1 90); do
 	RDS_PORT="$(aws rds describe-db-instances --db-instance-identifier "$RDS_ID" \
 		--query 'DBInstances[0].Endpoint.Port' --output text 2>/dev/null || true)"
 	if [[ -n "$RDS_HOST" && "$RDS_HOST" != "None" && -n "$RDS_PORT" && "$RDS_PORT" != "None" ]]; then
-		if [[ "$RDS_HOST" == "localhost" || "$RDS_HOST" == "127.0.0.1" ]]; then
+		if rds_endpoint_ready "$RDS_HOST"; then
 			break
 		fi
 		if docker ps --format '{{.Names}}' | grep -q "localemu-rds-${RDS_ID}"; then
-			RDS_HOST=127.0.0.1
 			break
 		fi
 	fi
 	sleep 2
 done
 [[ -n "$RDS_PORT" && "$RDS_PORT" != "None" ]] || fail "no RDS endpoint port (RDS_DOCKER_BACKEND=1?)"
-RDS_HOST="${RDS_HOST:-127.0.0.1}"
-[[ "$RDS_HOST" == *rds.amazonaws.com ]] && RDS_HOST=127.0.0.1
+RDS_HOST="$(rds_host_dial "${RDS_HOST:-127.0.0.1}")"
 
 echo "waiting for postgres on ${RDS_HOST}:${RDS_PORT}…"
 for _ in $(seq 1 60); do
