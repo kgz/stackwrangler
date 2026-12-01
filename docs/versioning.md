@@ -24,10 +24,14 @@ Current open cut: see [CURRENT_RELEASE](CURRENT_RELEASE).
 | **v0.1.0** | **Org path** — Transfer→…→RDS learning/staging path. Path-critical. Ship bar: stranger runs example + SFTP ingest; same resources in CLI/console/IaC (see [version-plan.md](version-plan.md)). *(shipped)* |
 | **v0.1.1** | **Prove + path UI** — free-ci / smoke sad-authz + org-path console honesty (see [version-plan.md](version-plan.md)). *(shipped)* |
 | **v0.1.2** | **Escaped prove/path fidelity** — v0.1.1 patch: Impact ≥ 4 proof/path/runtime hard blocks (see [version-plan.md](version-plan.md)). *(shipped)* |
-| **v0.1.3** | **Escaped core fidelity** — v0.1.2 patch: Impact ≥ 4 path/runtime/proof-critical (see [version-plan.md](version-plan.md)). |
-| **v0.1.4** | **Escaped core fidelity** — v0.1.3 patch: Impact ≥ 4 path/runtime/proof-critical (see [version-plan.md](version-plan.md)). |
+| **v0.1.3** | **Escaped core fidelity** — v0.1.2 patch: Impact ≥ 4 path/runtime/proof-critical (see [version-plan.md](version-plan.md)). *(shipped)* |
+| **v0.1.4** | **Core Mode** — single-container first-run (see [version-plan.md](version-plan.md)). |
+| **v0.1.5** | **Console create/detail** — shipped-surface console Debt (planned). |
+| **v0.1.6** | **Lambda / ESM / APIGW fidelity** (planned). |
+| **v0.1.7** | **Networking polish** — ELB / SG / R53 / ACM (planned). |
+| **v0.1.8** | **WAF / Firewall edge** (planned). |
 
-Far-future width (`v1.0.0`) is **not** an active planning label — leave work **unlabelled** until that cut is deliberately opened.
+Far-future width (`v1.0.0`) is **not** an active planning label — leave work **unlabelled** until that cut is deliberately opened (after `v0.1.4`–`v0.1.8`).
 
 Out-of-footprint / catalogue-width work stays **unlabelled** — milestone only.
 
@@ -74,7 +78,11 @@ Agents must not create unlabelled-for-pillar or unscored tickets. Unlabelled-for
 | `v0.1.1` | (shipped) Prove + path UI. |
 | `v0.1.2` | (shipped) Escaped prove/path fidelity; Impact ≥ 4. |
 | `v0.1.3` | (shipped) Escaped core fidelity; Impact ≥ 4. |
-| `v0.1.4` | Escaped core fidelity; Impact ≥ 4 (see [version-plan.md](version-plan.md)). |
+| `v0.1.4` | Core Mode path-critical + related persist/prove (see [version-plan.md](version-plan.md)). |
+| `v0.1.5` | (planned) Console create/detail on shipped surfaces; Impact ≥ 2. |
+| `v0.1.6` | (planned) Lambda / ESM / APIGW fidelity. |
+| `v0.1.7` | (planned) Networking polish (ELB / SG / R53 / ACM). |
+| `v0.1.8` | (planned) WAF / Firewall edge Debt (score before implement). |
 
 **Do not** default new / Debt tickets to `$(cat docs/CURRENT_RELEASE)`. Exception: an escaped defect gets the patch label of the release it escaped from ([Defects](#defects)).
 

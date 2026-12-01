@@ -131,9 +131,25 @@ Patch lane for high-impact defects that escape v0.1.2 on core runtime, prove/CI,
 
 **Ship bar (met):** ACM persist; SQS ESM keep on failed Lambda restore; Aurora stable cluster endpoint + failover persist + multi-reader repoint + ReaderEndpoint; RDS `host.docker.internal` Describe address + container TLS SANs; delete removes RDS data volumes. Not catalogue width / not `v1.0.0`.
 
-### v0.1.4 — Escaped core fidelity *(active — `CURRENT_RELEASE`)*
+### v0.1.4 — Core Mode *(active — `CURRENT_RELEASE`)*
 
-Patch lane for high-impact defects that escape v0.1.3 on core runtime, prove/CI, or shipped-console honesty. Gate: Impact ≥ 4 path/runtime/proof-critical. Do not dump catalogue width here.
+Single-container first-run (`docker run -p 4566:4566 -p 3000:3000`, no host sock / `--network host` / `~/.aws` mutation) while Full Mode (`up` / sock) stays. Gate: Core Mode path-critical + related persist/prove. Do not dump catalogue width here.
+
+### v0.1.5 — Console create/detail *(planned)*
+
+Shipped-surface console create/detail Debt (ECR, DynamoDB, KMS, Secrets, EventBridge, SFN, CW Logs, APIGW, RDS params, CFN drift, Transfer connectors, …). Gate: console depth on already-shipped services (Impact ≥ 2 OK for this cut). Soft WIP exceeded on purpose for a joint console-tour batch.
+
+### v0.1.6 — Lambda / ESM / APIGW fidelity *(planned)*
+
+Lambda REPORT/Init Duration, custom-runtime CA, ESM NotFound honesty, HTTP API detail, editor polish. Gate: compute + API Gateway fidelity on shipped surfaces.
+
+### v0.1.7 — Networking polish *(planned)*
+
+ALB rule transforms, SG multi-ARN parity, Route 53 console/alias, awsvpc iptables, ACM console/DNS validation. Gate: ELB / VPC / R53 / ACM polish on shipped networking.
+
+### v0.1.8 — WAF / Firewall edge *(planned)*
+
+WAFv2 console + CFN + rule evaluation; Network Firewall / Firewall Manager console + dataplane Debt. Gate: edge/security-cluster Debt scored for this cut. Score before implementing.
 
 ### Unlabelled backlog
 
@@ -141,7 +157,7 @@ Catalogue width (ElastiCache, Cognito, SES, Code*, FinOps, TGW, AI stubs, niche 
 
 ### Later declaration (when opened)
 
-`v1.0.0` remains a **declaration** cut (hosting-company ready), opened deliberately — not a parking label.
+`v1.0.0` remains a **declaration** cut (hosting-company ready), opened deliberately — not a parking label — after `v0.1.4`–`v0.1.8` ship.
 
 ---
 
@@ -169,12 +185,19 @@ Catalogue width (ElastiCache, Cognito, SES, Code*, FinOps, TGW, AI stubs, niche 
 | **v0.1.2** | `label:v0.1.2` | Impact ↓, Effort ↑ |
 | **v0.1.3** | `label:v0.1.3` | Impact ↓, Effort ↑ |
 | **v0.1.4** | `label:v0.1.4` | Impact ↓, Effort ↑ |
+| **v0.1.5** | `label:v0.1.5` | Impact ↓, Effort ↑ |
+| **v0.1.6** | `label:v0.1.6` | Impact ↓, Effort ↑ |
+| **v0.1.7** | `label:v0.1.7` | Impact ↓, Effort ↑ |
+| **v0.1.8** | `label:v0.1.8` | Impact ↓, Effort ↑ |
+| **v0.1.4–0.1.8** | `label:v0.1.4 OR … OR label:v0.1.8` | Impact ↓, Effort ↑ |
 | **High Impact** | Impact ≥ 4 (or `label:high-focus` until scored) | Impact ↓, Effort ↑ |
 | **Unscored** | Impact empty | Updated ↓ |
 | **No version** | open + no `v0.*` / `v1.*` release label | Impact ↓ |
 | **Default** | full board | Status |
 
-Hide premature views (`v1.0.0`, junk tabs) until those cuts reopen. Create the label + view together when opening a cut.
+Hide premature views (`v1.0.0`, junk tabs) until those cuts reopen. Create the label + view together when opening a cut. Combined view `v0.1.4–0.1.8` is for orchestrating the five-cut sequence.
+
+**Orchestration:** implement/review may run across `v0.1.4`–`v0.1.8` in parallel. **Parity test and `release-tag.sh` for cut N require:** previous cut `N-1` already tagged/released, and those merges are on `main` (rebase/merge `main` into the cut’s batch tip before parity). Exception: a critical blocker on `N-1` waived explicitly in-session.
 
 ---
 

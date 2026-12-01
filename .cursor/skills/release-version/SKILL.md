@@ -97,8 +97,13 @@ Debt: absorb small gaps in-parent (`docs/gap-check.md`); else evaluate-and-place
 | `v0.0.7` | Dev persistence / local fidelity | Impact ≥ 4 restore/dev-mode/fidelity |
 | `v0.0.8` | Escaped local fidelity | Impact ≥ 4 restore/ELB/ECS/TLS |
 | `v0.1.0` | Org path | path-critical |
+| `v0.1.4` | Core Mode | path-critical + related persist/prove |
+| `v0.1.5` | Console create/detail | shipped console depth (Impact ≥ 2) |
+| `v0.1.6` | Lambda / ESM / APIGW | compute + API fidelity |
+| `v0.1.7` | Networking polish | ELB / SG / R53 / ACM |
+| `v0.1.8` | WAF / Firewall edge | edge cluster (score first) |
 
-Far-future labels (`v0.1.1`, `v0.1.2`, `v1.0.0`) stay parked until deliberately opened in step 3.
+Far-future / declaration (`v1.0.0`) stays parked until deliberately opened after `v0.1.4`–`v0.1.8`.
 
 ## Branch & PR cleanup
 
