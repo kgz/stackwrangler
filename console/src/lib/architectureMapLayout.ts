@@ -27,6 +27,9 @@ const VPC_INSET = { top: 56, left: 28, bottom: 28, right: 28 }
 
 const elk = new ELK()
 
+/** Vertical pitch for same-kind stacks after ELK / pin passes (#950). */
+const SIBLING_GAP = 40
+
 /** Kinds that ELK parks inside the VPC compound (hull membership). */
 export function inVpc(n: ArchNode): boolean {
   return (
@@ -124,7 +127,7 @@ function pinRdsBesideIamAllows(
     if (!positions.has(rdsId)) continue
     placeClearOf(positions, rdsId, rdsX, rdsY, moved)
     moved.add(rdsId)
-    rdsY += NODE_H + NODE_GAP
+    rdsY += NODE_H + SIBLING_GAP
   }
 
   let maxRdsRight = hull.x + VPC_INSET.left
@@ -152,10 +155,113 @@ function pinRdsBesideIamAllows(
       moved,
     )
     moved.add(roleId)
-    roleY += NODE_H + NODE_GAP
+    roleY += NODE_H + SIBLING_GAP
   }
 
   return nextHull
+}
+
+/**
+ * Keep SQS / staff users off the Internet → VPC ingress strip so ortho
+ * edges do not draw through them (#950).
+ */
+function clearUsersToVpcCorridor(
+  positions: Map<string, NodePos>,
+  hull: VpcHull,
+  nodes: ArchNode[],
+): void {
+  const users = positions.get('users')
+  if (!users) return
+
+  const stripLeft = Math.min(users.x, hull.x) - 8
+  const stripRight = Math.max(users.x + NODE_W, hull.x) + 8
+  const stripTop = Math.min(users.y, hull.y) - 8
+  const stripBot = Math.max(users.y + NODE_H, hull.y + hull.h) + 8
+
+  // Park past the IAM column that pinRdsBesideIamAllows may have filled.
+  const parkX = hull.x + hull.w + NODE_GAP + NODE_W + NODE_GAP
+  let parkY = hull.y + VPC_INSET.top
+  const moved = new Set<string>()
+
+  for (const n of nodes) {
+    if (n.kind !== 'sqs') continue
+    const p = positions.get(n.id)
+    if (!p) continue
+    const overlapsX = !(p.x + NODE_W < stripLeft || p.x > stripRight)
+    const overlapsY = !(p.y + NODE_H < stripTop || p.y > stripBot)
+    if (!overlapsX || !overlapsY) continue
+    placeClearOf(positions, n.id, parkX, parkY, moved)
+    moved.add(n.id)
+    parkY += NODE_H + SIBLING_GAP
+  }
+}
+
+/**
+ * Re-pack same-kind nodes that share a column (±24px) to even vertical pitch.
+ * Shifts the whole column right if it lands on another kind (#950).
+ */
+function packSiblingColumns(
+  positions: Map<string, NodePos>,
+  nodes: ArchNode[],
+  kinds: ReadonlySet<ArchNode['kind']>,
+): void {
+  const byKind = new Map<ArchNode['kind'], string[]>()
+  for (const n of nodes) {
+    if (!kinds.has(n.kind)) continue
+    if (!positions.has(n.id)) continue
+    const list = byKind.get(n.kind) ?? []
+    list.push(n.id)
+    byKind.set(n.kind, list)
+  }
+
+  for (const ids of byKind.values()) {
+    if (ids.length < 2) continue
+    const cols = new Map<number, string[]>()
+    for (const id of ids) {
+      const p = positions.get(id)
+      if (!p) continue
+      const key = Math.round(p.x / 24) * 24
+      const list = cols.get(key) ?? []
+      list.push(id)
+      cols.set(key, list)
+    }
+    for (const col of cols.values()) {
+      if (col.length < 2) continue
+      col.sort((a, b) => (positions.get(a)?.y ?? 0) - (positions.get(b)?.y ?? 0))
+      const first = positions.get(col[0])
+      if (!first) continue
+      let y = first.y
+      const x0 = first.x
+      for (const id of col) {
+        const cur = positions.get(id)
+        if (!cur) continue
+        positions.set(id, { ...cur, x: x0, y })
+        y += NODE_H + SIBLING_GAP
+      }
+      const colSet = new Set(col)
+      for (let nudge = 0; nudge < 8; nudge++) {
+        let hit = false
+        for (const id of col) {
+          const a = positions.get(id)
+          if (!a) continue
+          for (const [oid, b] of positions) {
+            if (colSet.has(oid)) continue
+            if (boxesOverlap(a, b, 8)) {
+              hit = true
+              break
+            }
+          }
+          if (hit) break
+        }
+        if (!hit) break
+        for (const id of col) {
+          const cur = positions.get(id)
+          if (!cur) continue
+          positions.set(id, { ...cur, x: cur.x + NODE_W + NODE_GAP })
+        }
+      }
+    }
+  }
 }
 
 /** Layer hint so ELK keeps left→right flow like a mind map / data-flow. */
@@ -186,9 +292,10 @@ function layerHint(kind: ArchNode['kind']): string {
     case 'rds':
       return '8'
     case 'sqs':
-      return '9'
+      // Beside VPC / data — not on the Internet→IGW ingress strip (#950).
+      return '8'
     case 'iam-user':
-      return '10'
+      return '9'
     default:
       return '7'
   }
@@ -321,7 +428,14 @@ export async function layoutArchitectureMap(
       label: vpcLabel,
     }
     hull = pinRdsBesideIamAllows(positions, hull, drawable, edges)
+    clearUsersToVpcCorridor(positions, hull, drawable)
   }
+
+  packSiblingColumns(
+    positions,
+    drawable,
+    new Set(['rds', 'sqs', 's3', 'lambda', 'ec2']),
+  )
 
   let maxX = PAD
   let maxY = PAD

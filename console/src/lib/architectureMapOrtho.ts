@@ -1,0 +1,172 @@
+/**
+ * Orthogonal edge routing that skirts node boxes (#950).
+ * Connectors feed endpoint centers + obstacle rects; we pick a clear L/Z path.
+ */
+
+export type Pt = { x: number; y: number }
+export type Rect = { x: number; y: number; w: number; h: number }
+
+const PAD = 10
+
+export function inflate(r: Rect, pad = PAD): Rect {
+  return {
+    x: r.x - pad,
+    y: r.y - pad,
+    w: r.w + pad * 2,
+    h: r.h + pad * 2,
+  }
+}
+
+/** Axis-aligned segment vs axis-aligned rect (inclusive edges). */
+export function segmentHitsRect(a: Pt, b: Pt, r: Rect): boolean {
+  const minX = Math.min(a.x, b.x)
+  const maxX = Math.max(a.x, b.x)
+  const minY = Math.min(a.y, b.y)
+  const maxY = Math.max(a.y, b.y)
+  const rx2 = r.x + r.w
+  const ry2 = r.y + r.h
+  // Degenerate point segment
+  if (Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5) {
+    return a.x >= r.x && a.x <= rx2 && a.y >= r.y && a.y <= ry2
+  }
+  // Horizontal
+  if (Math.abs(a.y - b.y) < 0.5) {
+    const y = a.y
+    if (y < r.y || y > ry2) return false
+    return maxX >= r.x && minX <= rx2
+  }
+  // Vertical
+  if (Math.abs(a.x - b.x) < 0.5) {
+    const x = a.x
+    if (x < r.x || x > rx2) return false
+    return maxY >= r.y && minY <= ry2
+  }
+  // Non-ortho — treat as bbox overlap of the segment AABB
+  return !(maxX < r.x || minX > rx2 || maxY < r.y || minY > ry2)
+}
+
+export function polyHitsObstacles(
+  pts: readonly Pt[],
+  obstacles: readonly Rect[],
+): boolean {
+  if (pts.length < 2 || obstacles.length === 0) return false
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]
+    const b = pts[i + 1]
+    for (const o of obstacles) {
+      if (segmentHitsRect(a, b, o)) return true
+    }
+  }
+  return false
+}
+
+function polyLen(pts: readonly Pt[]): number {
+  let n = 0
+  for (let i = 1; i < pts.length; i++) {
+    n += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+  }
+  return n
+}
+
+/** Classic mid-X Z path between stubs. */
+function pathMidX(fromS: Pt, toS: Pt, midX: number): Pt[] {
+  if (Math.abs(fromS.x - toS.x) < 0.5 || Math.abs(fromS.y - toS.y) < 0.5) {
+    return [fromS, toS]
+  }
+  return [
+    fromS,
+    { x: midX, y: fromS.y },
+    { x: midX, y: toS.y },
+    toS,
+  ]
+}
+
+/** Classic mid-Y Z path between stubs. */
+function pathMidY(fromS: Pt, toS: Pt, midY: number): Pt[] {
+  if (Math.abs(fromS.x - toS.x) < 0.5 || Math.abs(fromS.y - toS.y) < 0.5) {
+    return [fromS, toS]
+  }
+  return [
+    fromS,
+    { x: fromS.x, y: midY },
+    { x: toS.x, y: midY },
+    toS,
+  ]
+}
+
+/**
+ * Build an ortho polyline from stub→stub that avoids inflated obstacles.
+ * Prefers short clear paths; falls back to the default mid-X route.
+ */
+export function routeOrthoClear(
+  fromS: Pt,
+  toS: Pt,
+  obstacles: readonly Rect[],
+): Pt[] {
+  const inflated = obstacles.map((o) => inflate(o))
+  const defaultMidX = (fromS.x + toS.x) / 2
+  const defaultMidY = (fromS.y + toS.y) / 2
+
+  const candidates: Pt[][] = [
+    pathMidX(fromS, toS, defaultMidX),
+    pathMidY(fromS, toS, defaultMidY),
+  ]
+
+  if (inflated.length > 0) {
+    let left = Infinity
+    let right = -Infinity
+    let top = Infinity
+    let bottom = -Infinity
+    for (const o of inflated) {
+      left = Math.min(left, o.x)
+      right = Math.max(right, o.x + o.w)
+      top = Math.min(top, o.y)
+      bottom = Math.max(bottom, o.y + o.h)
+    }
+    candidates.push(
+      pathMidX(fromS, toS, left - 12),
+      pathMidX(fromS, toS, right + 12),
+      pathMidY(fromS, toS, top - 12),
+      pathMidY(fromS, toS, bottom + 12),
+    )
+    // Skirt: horizontal then vertical around the obstacle cluster.
+    candidates.push(
+      [
+        fromS,
+        { x: left - 12, y: fromS.y },
+        { x: left - 12, y: toS.y },
+        toS,
+      ],
+      [
+        fromS,
+        { x: right + 12, y: fromS.y },
+        { x: right + 12, y: toS.y },
+        toS,
+      ],
+      [
+        fromS,
+        { x: fromS.x, y: top - 12 },
+        { x: toS.x, y: top - 12 },
+        toS,
+      ],
+      [
+        fromS,
+        { x: fromS.x, y: bottom + 12 },
+        { x: toS.x, y: bottom + 12 },
+        toS,
+      ],
+    )
+  }
+
+  let best: Pt[] | null = null
+  let bestLen = Infinity
+  for (const c of candidates) {
+    if (polyHitsObstacles(c, inflated)) continue
+    const len = polyLen(c)
+    if (len < bestLen) {
+      bestLen = len
+      best = c
+    }
+  }
+  return best ?? pathMidX(fromS, toS, defaultMidX)
+}

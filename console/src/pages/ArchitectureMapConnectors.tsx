@@ -3,10 +3,14 @@ import {
   isAllowEdge,
   isAllowEdgeEmphasized,
 } from '../lib/architectureMapAllowEdges'
-import { type NodePos } from '../lib/architectureMapLayout'
+import { NODE_H, NODE_W, type NodePos } from '../lib/architectureMapLayout'
+import {
+  routeOrthoClear,
+  type Pt,
+  type Rect,
+} from '../lib/architectureMapOrtho'
 
-/** Must match .arch-node width + icon geometry in ArchitectureMapPage.css */
-const NODE_W = 120
+/** Must match .arch-node icon geometry in ArchitectureMapPage.css */
 const NODE_PAD = 4
 const ICON = 48
 const ICON_CX = NODE_W / 2
@@ -21,7 +25,6 @@ const PORT_GAP = 14
  */
 const SHORT_ALLOW_PX = NODE_W * 2.5
 
-type Pt = { x: number; y: number }
 type Side = 'l' | 'r' | 't' | 'b'
 type AllowRoute = 'local' | 'outside'
 
@@ -111,37 +114,27 @@ function orthoPorts(
   toSlot: number,
   toSlots: number,
   verticalFirst: boolean,
+  obstacles: readonly Rect[],
 ): string {
   const fromB = portOnSide(fromC, fromSide, ICON_HALF, fromSlot, fromSlots)
   const toB = portOnSide(toC, toSide, ICON_HALF + ARROW_PAD, toSlot, toSlots)
   const fromS = stubFrom(fromB, fromSide, STUB)
   const toS = stubFrom(toB, toSide, STUB)
 
-  const pts: Pt[] = [fromB, fromS]
-  const hFrom = fromSide === 'l' || fromSide === 'r'
-  const hTo = toSide === 'l' || toSide === 'r'
-
-  if (Math.abs(fromS.x - toS.x) < 0.5 || Math.abs(fromS.y - toS.y) < 0.5) {
-    pts.push(toS)
-  } else if (verticalFirst) {
-    pts.push({ x: fromS.x, y: toS.y }, toS)
-  } else if (hFrom && hTo) {
-    const midX = (fromS.x + toS.x) / 2
-    pts.push({ x: midX, y: fromS.y }, { x: midX, y: toS.y }, toS)
-  } else if (!hFrom && !hTo) {
-    const midY = (fromS.y + toS.y) / 2
-    pts.push({ x: fromS.x, y: midY }, { x: toS.x, y: midY }, toS)
-  } else if (hFrom) {
-    pts.push({ x: toS.x, y: fromS.y }, toS)
+  let mid: Pt[]
+  if (verticalFirst && obstacles.length === 0) {
+    mid =
+      Math.abs(fromS.x - toS.x) < 0.5 || Math.abs(fromS.y - toS.y) < 0.5
+        ? [fromS, toS]
+        : [fromS, { x: fromS.x, y: toS.y }, toS]
   } else {
-    pts.push({ x: fromS.x, y: toS.y }, toS)
+    mid = routeOrthoClear(fromS, toS, obstacles)
   }
 
-  pts.push(toB)
-  return poly(pts)
+  return poly([fromB, ...mid, toB])
 }
 
-/** Local ortho (same as traffic) — short hops. */
+/** Local ortho (same as traffic) — short hops; skirts other node boxes. */
 function orthoLocal(
   fromC: Pt,
   toC: Pt,
@@ -149,6 +142,7 @@ function orthoLocal(
   fromSlots: number,
   toSlot: number,
   toSlots: number,
+  obstacles: readonly Rect[],
 ): string {
   return orthoPorts(
     fromC,
@@ -160,7 +154,12 @@ function orthoLocal(
     toSlot,
     toSlots,
     false,
+    obstacles,
   )
+}
+
+function nodeRect(pos: NodePos): Rect {
+  return { x: pos.x, y: pos.y, w: NODE_W, h: NODE_H }
 }
 
 export function ArchitectureMapConnectors({
@@ -189,6 +188,10 @@ export function ArchitectureMapConnectors({
   if (width === 0 || height === 0) return null
 
   const allowFocus = allowFocusIds ?? new Set<string>()
+  const allRects = new Map<string, Rect>()
+  for (const [id, pos] of positions) {
+    allRects.set(id, nodeRect(pos))
+  }
 
   type Prep = {
     edge: ArchEdge
@@ -198,12 +201,19 @@ export function ArchitectureMapConnectors({
     toSide: Side
     route: AllowRoute | 'default'
     active: boolean
+    obstacles: Rect[]
   }
   const prepped: Prep[] = []
   for (const edge of edges) {
     const fromC = centerOf(positions.get(edge.from))
     const toC = centerOf(positions.get(edge.to))
     if (!fromC || !toC) continue
+
+    const obstacles: Rect[] = []
+    for (const [id, rect] of allRects) {
+      if (id === edge.from || id === edge.to) continue
+      obstacles.push(rect)
+    }
 
     const traceStatus = traceEdgeStatus?.get(edge.id)
     let active: boolean
@@ -232,6 +242,7 @@ export function ArchitectureMapConnectors({
         toSide: sides.toSide,
         route: 'outside',
         active,
+        obstacles,
       })
       continue
     }
@@ -244,6 +255,7 @@ export function ArchitectureMapConnectors({
       toSide: facingSide(toC, fromC),
       route: isAllowEdge(edge) ? 'local' : 'default',
       active,
+      obstacles,
     })
   }
 
@@ -292,6 +304,7 @@ export function ArchitectureMapConnectors({
             toSlot,
             inCount.get(ik) ?? 1,
             true,
+            p.obstacles,
           )
         : orthoLocal(
             p.fromC,
@@ -300,6 +313,7 @@ export function ArchitectureMapConnectors({
             outCount.get(ok) ?? 1,
             toSlot,
             inCount.get(ik) ?? 1,
+            p.obstacles,
           )
 
     paths.push({
