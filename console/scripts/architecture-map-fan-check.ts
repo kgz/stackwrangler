@@ -140,6 +140,22 @@ function member(
   ok('attach fan-in kept even when sources also fan-out')
 }
 
+// 3c) One source → one stub onto a shared rail (never two exits to the 1 line)
+{
+  const exits = new Set<string>()
+  const claim = (nodeId: string, trunkX: number): boolean => {
+    const k = `${nodeId}|${Math.round(trunkX)}`
+    if (exits.has(k)) return false
+    exits.add(k)
+    return true
+  }
+  const trunkX = 200
+  if (!claim('svc', trunkX)) fail('3c: first exit must claim')
+  if (claim('svc', trunkX)) fail('3c: second exit from same node onto same rail')
+  if (!claim('svc', trunkX + 80)) fail('3c: different rail still allowed')
+  ok('one rail exit per source node')
+}
+
 // 4) Traffic outs from one ALB fan-out
 {
   const alb = { x: 200, y: 100 }
