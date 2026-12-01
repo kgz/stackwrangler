@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Chrome — sticky + favorite folders (#389)</title>
+    <link rel="stylesheet" href="../assets/console.css" />
+    <style>
+      /* Spec for #389 chrome polish — grey-rose tokens from shared console.css */
+      body {
+        margin: 0;
+        height: 100vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        background: #141414;
+        color: #c4c4c4;
+        font: 14px/1.4 "Source Sans 3", "Segoe UI", sans-serif;
+      }
+      .chrome {
+        flex: 0 0 auto;
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: #1c1c1c;
+      }
+      .chrome.fav-compact .favorites {
+        max-height: 0;
+        opacity: 0;
+        pointer-events: none;
+        border-bottom-width: 0;
+      }
+      .topnav,
+      .favorites,
+      .service-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border-bottom: 1px solid #333;
+      }
+      .topnav {
+        height: 40px;
+      }
+      .favorites {
+        height: 40px;
+        overflow: visible;
+        transition: max-height 160ms ease, opacity 160ms ease;
+        max-height: 40px;
+      }
+      .service-bar {
+        height: 40px;
+        background: #1c1c1c;
+      }
+      .folder {
+        position: relative;
+      }
+      .folder > button {
+        height: 28px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: #e6d0da;
+        font: inherit;
+        cursor: pointer;
+      }
+      .folder > button[aria-expanded="true"],
+      .folder > button:hover {
+        background: rgba(255, 255, 255, 0.06);
+        color: #f5f5f5;
+      }
+      .folder > button.active {
+        box-shadow: inset 0 -2px 0 #b48aa0;
+      }
+      .folder-menu {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        min-width: 200px;
+        padding: 6px;
+        background: #2e2e2e;
+        border: 1px solid #444;
+        border-radius: 8px;
+        display: none;
+        z-index: 30;
+      }
+      .folder.open .folder-menu {
+        display: grid;
+        gap: 2px;
+      }
+      .folder-menu a {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px;
+        border-radius: 4px;
+        color: #e6d0da;
+        text-decoration: none;
+      }
+      .folder-menu a:hover {
+        background: #2a2428;
+      }
+      .shell {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 280px 1fr;
+      }
+      .sidebar,
+      .main {
+        overflow: auto;
+        min-height: 0;
+      }
+      .sidebar {
+        border-right: 1px solid #333;
+        padding: 12px;
+      }
+      .main {
+        padding: 20px 24px;
+        background: #141414;
+      }
+      .tall {
+        height: 1800px;
+        border: 1px dashed #444;
+        padding: 16px;
+      }
+      .mark {
+        color: #b48aa0;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="chrome" id="chrome">
+      <div class="topnav"><span class="mark">stackwrangler</span> · sticky topnav</div>
+      <nav class="favorites" aria-label="Favorite folders">
+        <div class="folder open">
+          <button type="button" aria-expanded="true" class="active">Storage ▾</button>
+          <div class="folder-menu">
+            <a href="#"><span>S3</span></a>
+            <a href="#"><span>Transfer Family</span></a>
+          </div>
+        </div>
+        <div class="folder">
+          <button type="button" aria-expanded="false">Compute ▾</button>
+        </div>
+        <div class="folder">
+          <button type="button" aria-expanded="false">Security ▾</button>
+        </div>
+        <div class="folder">
+          <button type="button" aria-expanded="false">Containers ▾</button>
+        </div>
+        <div class="folder">
+          <button type="button" aria-expanded="false">Database ▾</button>
+        </div>
+        <div class="folder">
+          <button type="button" aria-expanded="false">App Integration ▾</button>
+        </div>
+        <div class="folder">
+          <button type="button" aria-expanded="false">Management ▾</button>
+        </div>
+      </nav>
+      <div class="service-bar">
+        <span>‹ service crumbs · favorites collapse on main scroll ›</span>
+        <button type="button" disabled title="To implement" aria-disabled="true">Pin folder</button>
+      </div>
+    </div>
+    <div class="shell">
+      <aside class="sidebar">
+        <p>Sidebar scrolls alone</p>
+        <div class="tall">long nav</div>
+      </aside>
+      <main class="main" id="main">
+        <p>Main body scrolls alone. Scroll down → favorites fold under sticky topnav.</p>
+        <div class="tall">tall page</div>
+      </main>
+    </div>
+    <script>
+      const chrome = document.getElementById('chrome')
+      document.getElementById('main').addEventListener('scroll', (e) => {
+        chrome.classList.toggle('fav-compact', e.target.scrollTop > 24)
+      })
+    </script>
+  </body>
+</html>

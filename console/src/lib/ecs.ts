@@ -19,8 +19,10 @@ import {
 } from '@aws-sdk/client-ecs'
 import { emuCreds } from './emu'
 
+let cached: ECSClient | undefined
 function client() {
-  return new ECSClient(emuCreds())
+  if (!cached) cached = new ECSClient(emuCreds())
+  return cached
 }
 
 export type LaunchTypeChoice = 'FARGATE' | 'EC2'
