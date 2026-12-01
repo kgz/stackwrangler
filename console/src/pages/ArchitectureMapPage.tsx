@@ -362,6 +362,13 @@ export function ArchitectureMapPage() {
     })
   }, [nodes, layers, tenantFilter, showStaff, findingsOnly])
 
+  // Layer / filter hide must drop selection — otherwise flow/links stick to a ghost node.
+  useEffect(() => {
+    if (selectedId && !visible.some((n) => n.id === selectedId)) {
+      setSelectedId(null)
+    }
+  }, [visible, selectedId])
+
   const mindEdges = useMemo(
     () => edgesForMindMap(edges, nodes),
     [edges, nodes],
