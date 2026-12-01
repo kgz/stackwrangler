@@ -77,6 +77,10 @@ Smokes: Lambda via console/CLI · `./smokes/lambda/lambda-vpc-smoke.sh` · `./sm
 | ALB / NLB / Classic ELB | **Partial** · [elbv2.md](elbv2.md) · console [#241](https://github.com/kgz/awsl/issues/241) · TLS ACM [#242](https://github.com/kgz/awsl/issues/242) · ModifyListener ACM reload [#594](https://github.com/kgz/awsl/issues/594) · RemoveListenerCertificates / clear-default reload [#628](https://github.com/kgz/awsl/issues/628) · HTTP health [#243](https://github.com/kgz/awsl/issues/243) · ECS bridge smoke loopback forwarder [#247](https://github.com/kgz/awsl/issues/247) |
 | Route 53 private zones | **Partial** — associated VPC only · `./smokes/networking/r53-private-smoke.sh` · [r53-private.md](r53-private.md) · API Gateway alias connect · console/Lambda [#245](https://github.com/kgz/awsl/issues/245) |
 | ALB / NLB / Classic ELB | **Partial** · [elbv2.md](elbv2.md) · console [#241](https://github.com/kgz/awsl/issues/241) · TLS ACM [#242](https://github.com/kgz/awsl/issues/242) · ModifyListener ACM reload [#594](https://github.com/kgz/awsl/issues/594) · HTTPS ALB ACM reload [#629](https://github.com/kgz/awsl/issues/629) · HTTP health [#243](https://github.com/kgz/awsl/issues/243) · ECS bridge dial [#247](https://github.com/kgz/awsl/issues/247) · `host_override` across RegisterTargets [#603](https://github.com/kgz/awsl/issues/603) || Route 53 private zones | **Partial** — associated VPC only · `./smokes/networking/r53-private-smoke.sh` · [r53-private.md](r53-private.md) · API Gateway alias connect · console/Lambda [#245](https://github.com/kgz/awsl/issues/245) |
+
+| ALB / NLB / Classic ELB | **Partial** · [elbv2.md](elbv2.md) · console [#241](https://github.com/kgz/awsl/issues/241) · TLS ACM [#242](https://github.com/kgz/awsl/issues/242) · ModifyListener ACM reload [#594](https://github.com/kgz/awsl/issues/594) · RemoveListenerCertificates / clear-default reload [#628](https://github.com/kgz/awsl/issues/628) · HTTPS ALB ACM reload [#629](https://github.com/kgz/awsl/issues/629) · HTTP health [#243](https://github.com/kgz/awsl/issues/243) · ECS bridge dial [#247](https://github.com/kgz/awsl/issues/247) · `host_override` across RegisterTargets [#603](https://github.com/kgz/awsl/issues/603) |
+| Route 53 private zones | **Partial** — associated VPC only · `./smokes/networking/r53-private-smoke.sh` · Lambda DNS `./smokes/networking/r53-lambda-private-dns-smoke.sh` · console `/route53/hosted-zones` · [r53-private.md](r53-private.md) · shared LB dataplane address called out · API Gateway alias / public zones [#300](https://github.com/kgz/awsl/issues/300) |
+| Route 53 hosted zones + records | **Partial** — public A/alias/CNAME + dig in-emulator · `./smokes/networking/route53-smoke.sh` · console `/route53/hosted-zones` · [r53.md](r53.md) · host dig / API GW alias [#300](https://github.com/kgz/awsl/issues/300) |
 | WAFv2 | **Partial** — create/associate API GW stage · rule eval **not** real edge WAF · [waf.md](waf.md) · console [#324](https://github.com/kgz/awsl/issues/324) · CFN [#325](https://github.com/kgz/awsl/issues/325) · edge eval [#326](https://github.com/kgz/awsl/issues/326) |
 | CloudFront | **Backlog** (likely control-plane first) |
 | TGW / VPN / PrivateLink / Lattice | **Backlog** |
@@ -87,6 +91,8 @@ Smoke: `./smokes/account/mirror-smoke.sh` · `./smokes/account/mirror-tags-smoke
 | TGW / VPN / PrivateLink / Lattice | **Backlog** |
 
 Smoke: `./smokes/account/mirror-smoke.sh` · `./smokes/account/mirror-tags-smoke.sh` · `./smokes/networking/route53-smoke.sh` · `./smokes/networking/r53-private-smoke.sh`
+
+Smoke: `./smokes/account/mirror-smoke.sh` · `./smokes/account/mirror-tags-smoke.sh` · `./smokes/networking/route53-smoke.sh` · `./smokes/networking/r53-private-smoke.sh` · `./smokes/networking/r53-lambda-private-dns-smoke.sh` · `./smokes/networking/waf-smoke.sh` · `./smokes/networking/waf-authz-smoke.sh`
 
 
 ## Data stores

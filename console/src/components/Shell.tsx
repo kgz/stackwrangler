@@ -469,6 +469,22 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       },
     ],
   },
+  route53: {
+    title: 'Route 53',
+    sections: [
+      {
+        id: 'route53-hz',
+        label: 'Hosted zones',
+        items: [
+          {
+            label: 'Hosted zones',
+            to: '/route53/hosted-zones',
+            active: under('/route53/hosted-zones'),
+          },
+        ],
+      },
+    ],
+  },
 }
 
 const MARKETPLACE_NAV = [

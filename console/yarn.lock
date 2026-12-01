@@ -243,6 +243,21 @@
     "@smithy/types" "^4.19.0"
     tslib "^2.6.2"
 
+"@aws-sdk/client-route-53@^3.758.0":
+  version "3.1182.0"
+  resolved "https://registry.yarnpkg.com/@aws-sdk/client-route-53/-/client-route-53-3.1182.0.tgz#dd8571952b5f9875ca325dfcf2b65b35a9f44cb3"
+  integrity sha512-ZB75l91tpPSghLwE6nwabEyr1+W3SxsAwKg88IjTkH1H6J35eRuaECgb2FA67ukZxg545gkc97GUkr74KGNKow==
+  dependencies:
+    "@aws-sdk/core" "^3.981.2"
+    "@aws-sdk/credential-provider-node" "^3.972.100"
+    "@aws-sdk/middleware-sdk-route53" "^3.972.29"
+    "@aws-sdk/types" "^3.975.1"
+    "@smithy/core" "^3.41.1"
+    "@smithy/fetch-http-handler" "^5.8.1"
+    "@smithy/node-http-handler" "^4.14.2"
+    "@smithy/types" "^4.20.0"
+    tslib "^2.6.2"
+
 "@aws-sdk/client-s3@^3.758.0":
   version "3.1152.0"
   resolved "https://registry.yarnpkg.com/@aws-sdk/client-s3/-/client-s3-3.1152.0.tgz#5c3167d2b029c7622212576bbf1e0f831481ee43"
@@ -929,6 +944,15 @@
     "@smithy/core" "^3.35.2"
     "@smithy/signature-v4" "^5.7.4"
     "@smithy/types" "^4.19.0"
+    tslib "^2.6.2"
+
+"@aws-sdk/middleware-sdk-route53@^3.972.29":
+  version "3.972.29"
+  resolved "https://registry.yarnpkg.com/@aws-sdk/middleware-sdk-route53/-/middleware-sdk-route53-3.972.29.tgz#2f66a8eba4837baad694f8354d4de38a992e1156"
+  integrity sha512-diGRRZq4KZJA8pQ/SJRYnY1lhD0HEh+ONcdvrXcYKoHnl9Zyn9fDPVxcvF00eOjUwxFL5+VsINqpJc5GmiGWjA==
+  dependencies:
+    "@aws-sdk/types" "^3.975.1"
+    "@smithy/types" "^4.20.0"
     tslib "^2.6.2"
 
 "@aws-sdk/middleware-sdk-s3@^3.972.79":

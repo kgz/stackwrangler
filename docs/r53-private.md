@@ -29,6 +29,7 @@ EC2, ECS `awsvpc`, and Lambda `VpcConfig` get that `--dns` address from the VPCE
 
 ```bash
 ./smokes/networking/r53-private-smoke.sh
+./smokes/networking/r53-lambda-private-dns-smoke.sh
 ```
 
 Uses host port `24566` (`AWSBOX_R53_HOST_PORT`) so it does not take over a stack already bound to `:4566`. `AWSBOX_R53_RECREATE=0` skips the force-recreate when the stack is already warm; `AWSBOX_R53_KEEP=1` leaves resources.
@@ -67,8 +68,9 @@ Public-zone dig from the **host** (published DNS port, no `docker exec`): [r53.m
 
 ## Limits
 
-- Every load balancer in a VPC answers as this container's address on that VPC network, not a distinct ENI per LB ([#245](https://github.com/kgz/awsl/issues/245)).
+- Every load balancer in a VPC answers as this container's address on that VPC network, not a distinct ENI per LB (shared dataplane; called out here).
 - Connect goes through the ELBv2 data plane ([elbv2.md](elbv2.md)).
 - API Gateway alias connect uses the edge on port `4566` with a `Host` header (not listener port 80).
 - The EC2 step needs the #299 workaround above until that issue is fixed.
-- No Route 53 console, and the Lambda `VpcConfig` hook is not in the smoke ([#245](https://github.com/kgz/awsl/issues/245)).
+- Console hosted zones list: `/route53/hosted-zones` · design `screens/route53-hosted-zones.html` ([#245](https://github.com/kgz/stackwrangler/issues/245)).
+- Lambda `VpcConfig` private DNS smoke: `./smokes/networking/r53-lambda-private-dns-smoke.sh` ([#245](https://github.com/kgz/stackwrangler/issues/245)).

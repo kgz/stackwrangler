@@ -427,6 +427,13 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Grey-rose web-clone of AWS Certificate Manager Certificates list + detail
 - Structure follows `kms-keys.html` / `secrets-detail.html`
 
+## Issue #245 — Route 53 hosted zones list
+
+### Mode
+- Grey-rose hosted zones list (web-clone shape) so a private zone created via CLI shows in console
+- `od-design-run --issue 245` started; cursor-agent failed (GLIBC_2.36 in OD container) — mocks hand-landed to match existing list chrome (`ec2-vpcs.html`)
+- Designs + React list; create/detail remain stubs (`disabled` + `title="To implement"`)
+
 ### Deliverables
 | File | Covers |
 |---|---|
@@ -438,3 +445,11 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - `title="To implement"`: Request, Import, Refresh, table settings, Tags, Actions, detail Delete
 - `title="Select a row"`: list Delete
 - Working: domain → detail, empty → sample rows, Services/search → ACM
+
+| `route53-hosted-zones.html` | Name / Type / Record count / Description / Hosted zone ID · private `lab.internal` + public sample |
+| `route53-hosted-zones-empty.html` | Empty twin · Refresh + Create hosted zone |
+
+### Dead controls
+- `title="To implement"`: Create hosted zone, Refresh, table settings, column filters
+- `title="Select a row"`: Actions ▾
+- Working: find field, pager chrome, Services/search → hosted zones

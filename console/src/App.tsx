@@ -65,6 +65,7 @@ import {
 import { Ec2InstancesPage } from './pages/Ec2InstancesPage'
 import { LoadBalancersPage } from './pages/LoadBalancersPage'
 import { VpcsPage } from './pages/VpcsPage'
+import { Route53HostedZonesPage } from './pages/Route53HostedZonesPage'
 import { ApiCallLogPage } from './pages/ApiCallLogPage'
 
 export default function App() {
@@ -222,6 +223,7 @@ export default function App() {
           <Route path="ec2/vpcs" element={<VpcsPage />} />
           <Route path="ec2/vpcs/:vpcId" element={<VpcsPage />} />
           <Route path="ec2/load-balancers" element={<LoadBalancersPage />} />
+          <Route path="route53/hosted-zones" element={<Route53HostedZonesPage />} />
           <Route path="directory-buckets" element={<SpecialtyBucketsPage />} />
           <Route path="table-buckets" element={<SpecialtyBucketsPage />} />
           <Route path="vector-buckets" element={<SpecialtyBucketsPage />} />

@@ -196,6 +196,18 @@ const lists: Array<{
     columns: ['Name', 'DNS name', 'Availability Zones', 'Date created'],
     disabled: ['Actions ▾', 'Create load balancer'],
   },
+  {
+    path: '/route53/hosted-zones',
+    heading: 'Hosted zones',
+    columns: [
+      'Hosted zone name',
+      'Type',
+      'Record count',
+      'Description',
+      'Hosted zone ID',
+    ],
+    disabled: ['Actions ▾', 'Create hosted zone'],
+  },
 ]
 
 async function expectDisabledControlsExplained(page: Page) {

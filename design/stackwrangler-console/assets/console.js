@@ -118,6 +118,8 @@
     { type: "Feature", label: "Instances", href: "ec2-instances.html" },
     { type: "Feature", label: "VPCs", href: "ec2-vpcs.html" },
     { type: "Feature", label: "Load balancers", href: "ec2-load-balancers.html" },
+    { type: "Service", label: "Route 53", href: "route53-hosted-zones.html" },
+    { type: "Feature", label: "Hosted zones", href: "route53-hosted-zones.html" },
     { type: "Feature", label: "Private repositories", href: "ecr-repositories.html" },
     { type: "Feature", label: "awsbox-api", href: "ecr-repository-detail.html" },
     { type: "Bucket", label: "test--apse2-az1--x-s3", href: "bucket-objects.html" },
@@ -481,6 +483,19 @@
           label: "Load balancing",
           open: true,
           items: [{ id: "ec2-load-balancers", label: "Load balancers", href: "ec2-load-balancers.html" }],
+        },
+      ],
+      foot: [],
+    },
+    route53: {
+      label: "Route 53",
+      home: "route53-hosted-zones.html",
+      tree: [
+        {
+          id: "route53-hz",
+          label: "Hosted zones",
+          open: true,
+          items: [{ id: "route53-hosted-zones", label: "Hosted zones", href: "route53-hosted-zones.html" }],
         },
       ],
       foot: [],
