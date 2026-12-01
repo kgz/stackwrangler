@@ -548,8 +548,10 @@ export function ArchitectureMapConnectors({
     const kind = ribbonKind(p)
     const foKey = fanOutKey(kind, p.edge.from)
     const fiKey = fanInKey(kind, p.edge.to)
-    const fanOut = fanOutGeom.get(foKey)
-    const fanIn = !fanOut ? fanInGeom.get(fiKey) : undefined
+    // Prefer fan-in when many sources hit one node — otherwise each source’s
+    // fan-out draws its own tip into the same card (1 spine → 2 paths in).
+    const fanIn = fanInGeom.get(fiKey)
+    const fanOut = fanIn ? undefined : fanOutGeom.get(foKey)
 
     const fromSide = fanOut?.fromSide ?? p.fromSide
     const toSide = fanIn?.toSide ?? p.toSide
@@ -716,7 +718,7 @@ export function ArchitectureMapConnectors({
         allowFocus,
       )
       if (fanIn.style === 'rail') {
-        // Join early at stub Y → one vertical rail → target. No squared U.
+        // Join early at stub Y → one vertical rail → one port. No squared U.
         if (!drawnTrunk.has(fiKey)) {
           drawnTrunk.add(fiKey)
           paths.push({
@@ -730,22 +732,19 @@ export function ArchitectureMapConnectors({
               toB,
             ],
             active: hi.hubActive,
+            // Only the shared trunk enters the card (one arrow).
             marker: true,
           })
         }
         if (hi.leaf === 'run') {
+          // Private highlight: spur → rail only — do not re-stroke into the card.
           paths.push({
             key: `${p.edge.id}:run`,
             edge: p.edge,
-            pts: [
-              ...tipIntoVerticalRail(fromB, fromS, fanIn.trunkX),
-              { x: fanIn.trunkX, y: toS.y },
-              toS,
-              toB,
-            ],
+            pts: tipIntoVerticalRail(fromB, fromS, fanIn.trunkX),
             active: hi.leafActive,
             trace,
-            marker: true,
+            marker: false,
           })
         } else {
           paths.push({

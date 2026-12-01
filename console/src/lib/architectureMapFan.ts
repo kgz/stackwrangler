@@ -120,7 +120,8 @@ export function planRibbonFans(members: readonly FanMember[]): FanPlans {
 
   for (const [tk, group] of byTo) {
     if (group.length < 2) continue
-    if (group.every((g) => out.has(outKey(g.kind, g.fromId)))) continue
+    // Always plan fan-in for many→one. Connectors prefers fan-in over each
+    // source’s fan-out so we get one entry into the target, not N tips.
     const head = group[0]
     const preferred = facingSide(
       head.toC,

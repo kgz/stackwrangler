@@ -118,6 +118,28 @@ function member(
   ok(`attach services share one cluster entry side=${fi.toSide}`)
 }
 
+// 3b) Sources that also fan-out still get fan-in at the shared target
+{
+  const cluster = { x: 500, y: 400 }
+  const subnet = { x: 700, y: 200 }
+  const members = [
+    member('a1', 'attach', 'svc-api', 'cluster', { x: 100, y: 200 }, cluster),
+    member('a2', 'attach', 'svc-api', 'subnet', { x: 100, y: 200 }, subnet),
+    member('b1', 'attach', 'svc-worker', 'cluster', { x: 100, y: 320 }, cluster),
+    member('b2', 'attach', 'svc-worker', 'subnet', { x: 100, y: 320 }, subnet),
+  ]
+  const plans = planRibbonFans(members)
+  // Each service fans out (2 attach outs) — must still fan-in at cluster
+  if (!plans.out.has(outKey('attach', 'svc-api'))) {
+    fail('3b: expected fan-out on svc-api')
+  }
+  const fi = plans.in.get(inKey('attach', 'cluster'))
+  if (!fi || fi.memberIds.length !== 2) {
+    fail('3b: cluster fan-in missing when sources also fan-out (→ N tips into card)')
+  }
+  ok('attach fan-in kept even when sources also fan-out')
+}
+
 // 4) Traffic outs from one ALB fan-out
 {
   const alb = { x: 200, y: 100 }
