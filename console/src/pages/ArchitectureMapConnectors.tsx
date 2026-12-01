@@ -18,6 +18,7 @@ import {
 import { planFanEdgeHighlight } from '../lib/architectureMapFanHighlight'
 import {
   fanOutRailTipYs,
+  leafRailRunYs,
   railFanHighlight,
   railYSpan,
   verticalRailPts,
@@ -663,6 +664,7 @@ export function ArchitectureMapConnectors({
               marker: false,
             })
           }
+          // Full spine only when hub focused — leaf uses tip↔exit run below.
           paths.push({
             key: `trunk-out:${foKey}`,
             edge: p.edge,
@@ -671,7 +673,18 @@ export function ArchitectureMapConnectors({
               fanOut.railY0,
               fanOut.railY1,
             ),
-            active: railHi.railActive,
+            active: railHi.hubFocused,
+            marker: false,
+          })
+        }
+        const tipOn = railHi.activeTipEdgeIds.includes(p.edge.id)
+        if (tipOn && !railHi.hubFocused) {
+          const run = leafRailRunYs(fromS.y, toS.y)
+          paths.push({
+            key: `${p.edge.id}:rail-run`,
+            edge: p.edge,
+            pts: verticalRailPts(fanOut.trunkX, run.y0, run.y1),
+            active: true,
             marker: false,
           })
         }
@@ -679,7 +692,7 @@ export function ArchitectureMapConnectors({
           key: p.edge.id,
           edge: p.edge,
           pts: tipFromVerticalRail(fanOut.trunkX, toS, toB),
-          active: railHi.activeTipEdgeIds.includes(p.edge.id),
+          active: tipOn,
           trace,
           marker: true,
         })
@@ -773,15 +786,14 @@ export function ArchitectureMapConnectors({
         })),
       })
       if (fanIn.style === 'rail') {
-        // Rail spans source stubs only; port stub is separate (no dead overhang
-        // past the last T when toS.y sits mid-rail).
+        // Full spine + port when hub focused; leaf lights tip↔port only.
         if (!drawnTrunk.has(fiKey)) {
           drawnTrunk.add(fiKey)
           paths.push({
             key: `trunk-in:${fiKey}`,
             edge: p.edge,
             pts: verticalRailPts(fanIn.trunkX, fanIn.railY0, fanIn.railY1),
-            active: railHi.railActive,
+            active: railHi.hubFocused,
             marker: false,
           })
           paths.push({
@@ -798,11 +810,22 @@ export function ArchitectureMapConnectors({
         }
         // One stub per source node onto this rail — never two exits to the 1 line.
         if (claimRailExit(p.edge.from, fanIn.trunkX)) {
+          const tipOn = railHi.activeTipEdgeIds.includes(p.edge.id)
+          if (tipOn && !railHi.hubFocused) {
+            const run = leafRailRunYs(toS.y, fromS.y)
+            paths.push({
+              key: `${p.edge.id}:rail-run`,
+              edge: p.edge,
+              pts: verticalRailPts(fanIn.trunkX, run.y0, run.y1),
+              active: true,
+              marker: false,
+            })
+          }
           paths.push({
             key: p.edge.id,
             edge: p.edge,
             pts: tipIntoVerticalRail(fromB, fromS, fanIn.trunkX),
-            active: railHi.activeTipEdgeIds.includes(p.edge.id),
+            active: tipOn,
             trace,
             marker: false,
           })

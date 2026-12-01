@@ -45,6 +45,12 @@ export function railFanHighlight(opts: {
   /** tip end node id per edge */
   tips: ReadonlyArray<{ edgeId: string; leafId: string }>
 }): {
+  /** Hub selected/hovered — light the full shared rail. */
+  hubFocused: boolean
+  /**
+   * Any focus on this fan. Prefer `hubFocused` for the full trunk;
+   * leaf focus should light only tip→hub (see leafRailRunYs), not every T.
+   */
   railActive: boolean
   activeTipEdgeIds: string[]
 } {
@@ -57,11 +63,23 @@ export function railFanHighlight(opts: {
   }
   const leafFocused = opts.tips.some((t) => opts.focusIds.has(t.leafId))
   return {
+    hubFocused,
     railActive: hubFocused || leafFocused,
     activeTipEdgeIds: hubFocused
       ? opts.tips.map((t) => t.edgeId)
       : activeTipEdgeIds,
   }
+}
+
+/**
+ * Vertical run to light for a single leaf on a shared rail — hub port Y to
+ * that leaf’s tip Y only (not the whole multi-drop spine).
+ */
+export function leafRailRunYs(
+  hubPortY: number,
+  leafTipY: number,
+): { y0: number; y1: number } {
+  return railYSpan([hubPortY, leafTipY])
 }
 
 /** Vertical rail segment — monotonic, no backtracking spur. */

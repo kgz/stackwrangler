@@ -19,6 +19,7 @@ import {
 import { summarizeFanHighlights } from '../src/lib/architectureMapFanHighlight.ts'
 import {
   fanOutRailTipYs,
+  leafRailRunYs,
   railFanHighlight,
   railHasDeadOverhang,
   railYSpan,
@@ -405,14 +406,22 @@ function member(
       { edgeId: 'e-other', leafId: 'other' },
     ],
   })
-  if (!h.railActive) fail('11: leaf hover must light the rail (whole path)')
+  if (!h.railActive) fail('11: leaf hover must light the path')
+  if (h.hubFocused) fail('11: leaf hover is not hub focus')
   if (!h.activeTipEdgeIds.includes('e-subnet')) {
     fail('11: leaf tip must light')
   }
   if (h.activeTipEdgeIds.includes('e-other')) {
     fail('11: unrelated tip must stay dim')
   }
-  ok('11 hover: rail + focused tip only')
+  const run = leafRailRunYs(300, 200)
+  if (run.y0 !== 200 || run.y1 !== 300) {
+    fail('11: leaf rail run must be hub port Y ↔ leaf tip Y only')
+  }
+  if (railHasDeadOverhang([run.y0, run.y1], [300, 200])) {
+    fail('11: leaf run must not overhang tip/port')
+  }
+  ok('11 hover: leaf tip + tip↔hub run (not full multi-drop rail)')
 
   // Replicate Connectors bug: naive tipYs = all stubs → dead overhang when a
   // sibling target is claimed by fan-in (drawn elsewhere).
