@@ -419,3 +419,23 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create rule (pattern + schedule) → LocalEmu `PutRule`
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
+
+## Issue #670 — EventBridge Scheduler schedules + schedule groups
+
+### Mode
+- Web-clone of AWS EventBridge **Schedules** / **Schedule groups** into grey-rose console chrome
+- `./bin/od-design-run.sh --issue 670` attempted; cursor-agent failed (`GLIBC_2.36`); OD project `baseDir` still points at empty `design/awsbox-console`. Mocks landed to match `eventbridge-buses.html` / KMS list patterns.
+- Designs under `screens/`; React lists via LocalEmu `ListSchedules` / `ListScheduleGroups`
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `eventbridge-scheduler-schedules.html` | Name / Group / State / Target / Creation · 3 sample rows |
+| `eventbridge-scheduler-schedules-empty.html` | Empty twin · Create schedule disabled |
+| `eventbridge-scheduler-schedule-groups.html` | Name / State / Arn / Creation · `default` + custom groups |
+| `eventbridge-scheduler-schedule-groups-empty.html` | Empty twin · Create schedule group disabled |
+
+### Dead controls
+- `title="To implement"`: Create schedule / Create schedule group, Refresh (mock), table settings, column filters
+- `title="Select a row"`: Delete
+- Working: find field, pager chrome, EventBridge nav → Schedules / Schedule groups

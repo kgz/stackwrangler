@@ -28,6 +28,8 @@ import { EventBridgeCreateRulePage } from './pages/EventBridgeCreateRulePage'
 import { EventBridgeCreateBusPage } from './pages/EventBridgeCreateBusPage'
 import { EventBridgeRuleDetailPage } from './pages/EventBridgeRuleDetailPage'
 import { EventBridgeEditRulePage } from './pages/EventBridgeEditRulePage'
+import { EventBridgeSchedulerSchedulesPage } from './pages/EventBridgeSchedulerSchedulesPage'
+import { EventBridgeSchedulerScheduleGroupsPage } from './pages/EventBridgeSchedulerScheduleGroupsPage'
 import { KmsKeysPage } from './pages/KmsKeysPage'
 import { SnsCreateTopicPage } from './pages/SnsCreateTopicPage'
 import { SnsTopicDetailPage } from './pages/SnsTopicDetailPage'
@@ -120,6 +122,14 @@ export default function App() {
           <Route
             path="events/buses/create"
             element={<EventBridgeCreateBusPage />}
+          />
+          <Route
+            path="events/schedules"
+            element={<EventBridgeSchedulerSchedulesPage />}
+          />
+          <Route
+            path="events/schedule-groups"
+            element={<EventBridgeSchedulerScheduleGroupsPage />}
           />
           <Route path="kms" element={<KmsKeysPage />} />
           <Route path="sns" element={<SnsTopicsPage />} />

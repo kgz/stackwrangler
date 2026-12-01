@@ -277,6 +277,16 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
             to: '/events/buses',
             active: under('/events/buses'),
           },
+          {
+            label: 'Schedules',
+            to: '/events/schedules',
+            active: under('/events/schedules'),
+          },
+          {
+            label: 'Schedule groups',
+            to: '/events/schedule-groups',
+            active: under('/events/schedule-groups'),
+          },
         ],
       },
     ],
