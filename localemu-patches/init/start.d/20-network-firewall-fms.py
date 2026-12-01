@@ -340,7 +340,8 @@ def _ec2_backend(account_id: str, region: str):
     return ec2_backends[account_id][region]
 
 
-def _find_managed_sg(backend, policy_id: str, name: str):
+def _find_managed_sg(backend, policy_id: str):
+    """Return SG tagged for this FMS policy only — never match on name alone."""
     for sg in backend.describe_security_groups():
         tags = {}
         for entry in getattr(sg, "get_tags", lambda: [])() or []:
@@ -350,7 +351,7 @@ def _find_managed_sg(backend, policy_id: str, name: str):
             )
             if key:
                 tags[str(key)] = str(value)
-        if tags.get("fms-policy-id") == policy_id or getattr(sg, "group_name", None) == name:
+        if tags.get("fms-policy-id") == policy_id:
             return sg
     return None
 
@@ -365,7 +366,7 @@ def _ensure_member_security_group(
     policy_id = policy["PolicyId"]
     name, description = _sg_spec(policy)
     backend = _ec2_backend(member_account, region)
-    existing = _find_managed_sg(backend, policy_id, name)
+    existing = _find_managed_sg(backend, policy_id)
     if existing is not None:
         sg_id = existing.id
     else:
