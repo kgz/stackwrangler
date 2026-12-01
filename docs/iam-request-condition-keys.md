@@ -17,6 +17,8 @@ Service-origin keys (`kms:ViaService`, calling-service `aws:SourceArn` / `aws:So
 | `iam:PolicyARN` | `Attach`/`Detach` Role/User/Group Policy from request `PolicyArn` | `./smokes/security/iam-policy-arn-condition-smoke.sh` · [#648](https://github.com/kgz/stackwrangler/issues/648) |
 | `lambda:FunctionArn` | Create from `FunctionName`; Get/Update/Delete from mapping | `./smokes/security/lambda-esm-function-arn-smoke.sh` · [#650](https://github.com/kgz/stackwrangler/issues/650) |
 
+`ec2:CreateSecurityGroup` evaluates **two** resource ARNs (VPC + `security-group/*`); both must Allow — same as AWS ([#813](https://github.com/kgz/stackwrangler/issues/813)).
+
 ## Gaps (documented request keys the enforcer does not set yet)
 
 Focus: services on the local serverless / authz path. Not an exhaustive SAR dump.
