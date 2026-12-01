@@ -6,7 +6,11 @@ import {
   type CSSProperties,
 } from 'react'
 import { Link } from 'react-router-dom'
-import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
+import {
+  TransformComponent,
+  TransformWrapper,
+  type ReactZoomPanPinchContentRef,
+} from 'react-zoom-pan-pinch'
 import { Notices, Mono, StatusBadge } from '../components/ServiceUi'
 import { RefreshButton } from '../components/S3Ui'
 import {
@@ -749,6 +753,33 @@ export function ArchitectureMapPage() {
     return m
   }, [traceResult])
 
+  const transformRef = useRef<ReactZoomPanPinchContentRef | null>(null)
+  /** Sidebar picks — center after select / sheet layout settles. */
+  const pendingCenterId = useRef<string | null>(null)
+
+  function centerCanvasOnNode(id: string) {
+    const root = transformRef.current
+    const el = document.querySelector(
+      `.arch-canvas [data-node="${CSS.escape(id)}"]`,
+    )
+    const wrap = document.querySelector('.arch-pan-wrapper')
+    if (!root) return
+    if (!(el instanceof HTMLElement) || !(wrap instanceof HTMLElement)) return
+    const node = el.getBoundingClientRect()
+    const view = wrap.getBoundingClientRect()
+    const dx = view.left + view.width / 2 - (node.left + node.width / 2)
+    const dy = view.top + view.height / 2 - (node.top + node.height / 2)
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return
+    const { scale, positionX, positionY } = root.state
+    void root.setTransform(
+      positionX + dx,
+      positionY + dy,
+      scale,
+      280,
+      'easeOut',
+    )
+  }
+
   function clearTraceEnds() {
     setTraceSourceId(null)
     setTraceDestId(null)
@@ -760,7 +791,7 @@ export function ArchitectureMapPage() {
     setSelectedId(null)
   }
 
-  function onSelect(id: string) {
+  function onSelect(id: string, opts?: { center?: boolean }) {
     const stack = collapsed.stacksByCardId.get(id)
     if (stack) {
       setExpandedStackKeys((cur) => {
@@ -780,6 +811,13 @@ export function ArchitectureMapPage() {
         setTraceDestId(id)
       }
       setSelectedId(null)
+      if (opts?.center) pendingCenterId.current = id
+      return
+    }
+    if (opts?.center) {
+      // Sidebar: always select + center (no toggle-off).
+      setSelectedId(id)
+      pendingCenterId.current = id
       return
     }
     setSelectedId((cur) => (cur === id ? null : id))
@@ -789,6 +827,17 @@ export function ArchitectureMapPage() {
   const sheetOpen =
     (!tracePathMode && Boolean(selected)) ||
     Boolean(tracePathMode && traceResult)
+
+  useEffect(() => {
+    const id = pendingCenterId.current
+    if (!id) return
+    const t = window.setTimeout(() => {
+      if (pendingCenterId.current !== id) return
+      pendingCenterId.current = null
+      centerCanvasOnNode(id)
+    }, 50)
+    return () => window.clearTimeout(t)
+  }, [selectedId, traceSourceId, traceDestId, sheetOpen])
 
   function nodeLabel(id: string): string {
     return nodes.find((n) => n.id === id)?.label ?? id
@@ -813,7 +862,9 @@ export function ArchitectureMapPage() {
           data-state={live ? 'live' : 'paused'}
           onClick={() => setLive((v) => !v)}
           title={
-            live ? 'Polling every 8s — click to pause' : 'Paused — click to resume'
+            live
+              ? 'Polling every 8s — click to pause'
+              : 'Paused — click to resume'
           }
         >
           <span className="arch-live-dot" aria-hidden="true" />
@@ -901,29 +952,6 @@ export function ArchitectureMapPage() {
           </label>
           <label
             className="arch-toggle"
-            aria-pressed={tracePathMode}
-            title="Pick Source then Destination to evaluate local reachability on this map"
-            data-testid="arch-trace-path"
-          >
-            <input
-              type="checkbox"
-              checked={tracePathMode}
-              onChange={() => {
-                setTracePathMode((v) => {
-                  if (v) {
-                    clearTraceEnds()
-                    setSelectedId(null)
-                    return false
-                  }
-                  setSelectedId(null)
-                  return true
-                })
-              }}
-            />
-            Trace Path
-          </label>
-          <label
-            className="arch-toggle"
             aria-pressed={showAllAllowEdges}
             title="Draw every IAM Allow at full opacity. Off = yellow guides stay at 80% until you hover/click a role or target."
             data-testid="arch-show-all-allows"
@@ -965,6 +993,28 @@ export function ArchitectureMapPage() {
               ? `Updated ${new Date(topo.fetchedAt).toLocaleTimeString()} · ${topo.fetchMs}ms`
               : null}
         </span>
+        <button
+          type="button"
+          className="arch-toggle arch-trace-tool"
+          aria-pressed={tracePathMode}
+          title="Pick Source then Destination to evaluate local reachability on this map"
+          data-testid="arch-trace-path"
+          onClick={() => {
+            setTracePathMode((v) => {
+              if (v) {
+                clearTraceEnds()
+                setSelectedId(null)
+                return false
+              }
+              setSelectedId(null)
+              return true
+            })
+          }}
+        >
+          {tracePathMode
+            ? 'Disable Trace Path tool'
+            : 'Enable Trace Path tool'}
+        </button>
         <RefreshButton
           onClick={() => {
             void topologyQuery.refetch()
@@ -991,10 +1041,10 @@ export function ArchitectureMapPage() {
           {!tracePathMode ? (
             <button
               type="button"
-              className="arch-hairpin-banner-btn"
+              className="arch-hairpin-banner-link"
               onClick={() => setTracePathMode(true)}
             >
-              Trace Path
+              Enable Trace Path tool
             </button>
           ) : null}
         </div>
@@ -1021,10 +1071,10 @@ export function ArchitectureMapPage() {
           {!tracePathMode ? (
             <button
               type="button"
-              className="arch-hairpin-banner-btn"
+              className="arch-hairpin-banner-link"
               onClick={() => setTracePathMode(true)}
             >
-              Trace Path
+              Enable Trace Path tool
             </button>
           ) : null}
         </div>
@@ -1147,10 +1197,11 @@ export function ArchitectureMapPage() {
           visible={visible}
           topo={topo}
           selectedId={selectedId}
-          onSelect={onSelect}
+          onSelect={(id) => onSelect(id, { center: true })}
         />
         <div className="arch-canvas-wrap">
           <TransformWrapper
+            ref={transformRef}
             key={tenantFilter}
             minScale={0.2}
             maxScale={2.5}
@@ -1167,7 +1218,9 @@ export function ArchitectureMapPage() {
             }}
             keyboard={{ disabled: false, panStep: 48, zoomStep: 0.01 }}
           >
-            {(controls) => (
+            {(controls) => {
+              transformRef.current = controls
+              return (
               <>
                 <div className="arch-zoom-controls" role="toolbar" aria-label="Map zoom">
                   <button
@@ -1322,7 +1375,8 @@ export function ArchitectureMapPage() {
                     : 'Waiting for topology…'}
                 </p>
               </>
-            )}
+              )
+            }}
           </TransformWrapper>
         </div>
 

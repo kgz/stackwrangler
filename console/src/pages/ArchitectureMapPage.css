@@ -51,6 +51,11 @@
   box-shadow: none;
 }
 
+/* Same chip chrome as layer toggles; lives with Refresh so it isn’t a filter */
+.arch-toolbar-row > .arch-trace-tool {
+  white-space: nowrap;
+}
+
 .arch-toggles {
   display: flex;
   flex-wrap: wrap;
@@ -459,21 +464,21 @@
   letter-spacing: 0.01em;
 }
 
-.arch-hairpin-banner-btn {
+.arch-hairpin-banner-link {
   margin-left: auto;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid color-mix(in srgb, var(--awsbox-danger, #c45c5c) 40%, var(--awsbox-border));
-  border-radius: 2px;
-  background: var(--awsbox-panel);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--awsbox-link);
   font: inherit;
-  font-weight: 550;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
 }
 
-.arch-hairpin-banner-btn:hover {
-  background: var(--awsbox-raised);
+.arch-hairpin-banner-link:hover {
+  color: var(--awsbox-fg);
 }
 
 .arch-legend {

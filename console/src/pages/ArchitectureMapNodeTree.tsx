@@ -18,6 +18,7 @@ type Props = {
   visible: ArchNode[]
   topo: AccountTopology | null
   selectedId: string | null
+  /** Sidebar pick — parent should select and center the canvas on the node. */
   onSelect: (id: string) => void
 }
 

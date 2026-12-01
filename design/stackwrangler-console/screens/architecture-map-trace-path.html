@@ -645,7 +645,6 @@
             <label class="arch-toggle" aria-pressed="false" data-od-id="toggle-target-groups" title="Draw target groups between load balancers and targets"><input type="checkbox" data-detail-toggle="target-groups" /> Target groups</label>
             <label class="arch-toggle" aria-pressed="false" data-od-id="toggle-subnets" title="Draw subnets inside the VPC hull"><input type="checkbox" data-detail-toggle="subnets" /> Subnets</label>
             <label class="arch-toggle" aria-pressed="false" data-od-id="toggle-findings-only" title="Show only nodes with findings"><input type="checkbox" data-findings-only /> Findings only</label>
-            <label class="arch-toggle" aria-pressed="true" data-od-id="toggle-trace-path" title="Pick Source then Destination to evaluate local reachability on this map"><input type="checkbox" data-trace-path checked /> Trace Path</label>
           </fieldset>
 
           <div class="spacer" style="flex:1"></div>
@@ -656,6 +655,7 @@
           </div>
 
           <button type="button" class="btn btn-normal" id="btn-simulate-appear" data-od-id="btn-simulate-appear">Simulate appear</button>
+          <button type="button" class="arch-toggle arch-trace-tool" data-od-id="toggle-trace-path" data-trace-path aria-pressed="true" title="Pick Source then Destination to evaluate local reachability on this map">Disable Trace Path tool</button>
           <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
         </div>
 
