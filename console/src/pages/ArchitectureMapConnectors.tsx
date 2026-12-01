@@ -530,19 +530,17 @@ export function ArchitectureMapConnectors({
       )
       // Actual junction Y (obstacle nudge may shift splitY).
       const junction = branch[0] ?? { x: fanOut.trunkX, y: fanOut.splitY }
+      const hubFocused = allowFocus.has(p.edge.from)
       if (!drawnTrunk.has(foKey)) {
         drawnTrunk.add(foKey)
-        // Shared trunk/bus only lights when the SOURCE is focused — a
-        // lone target hover should highlight just that tip off the bus.
-        const hubActive = allowFocus.has(p.edge.from)
+        // Idle shared geometry; lights when SOURCE (hub) is focused.
         paths.push({
           key: `trunk-out:${foKey}`,
           edge: p.edge,
           d: poly(trunk),
-          active: hubActive,
+          active: hubFocused,
           marker: false,
         })
-        // One horizontal bus — tips must not re-stroke this corridor.
         if (fanOut.busMaxX - fanOut.busMinX > 1) {
           paths.push({
             key: `bus-out:${foKey}`,
@@ -551,20 +549,32 @@ export function ArchitectureMapConnectors({
               { x: fanOut.busMinX, y: junction.y },
               { x: fanOut.busMaxX, y: junction.y },
             ]),
-            active: hubActive,
+            active: hubFocused,
             marker: false,
           })
         }
       }
-      // Tip only at this target’s X — shared bus already stroked once.
-      paths.push({
-        key: p.edge.id,
-        edge: p.edge,
-        d: poly([{ x: toS.x, y: junction.y }, toS, toB]),
-        active: p.active,
-        trace,
-        marker: true,
-      })
+      if (p.active && !hubFocused) {
+        // Target-only focus: full private run origin→tip (not the whole bus).
+        paths.push({
+          key: `${p.edge.id}:run`,
+          edge: p.edge,
+          d: poly([fromB, ...mid, toB]),
+          active: true,
+          trace,
+          marker: true,
+        })
+      } else {
+        // Hub focus / idle: tip stub only (bus already drawn).
+        paths.push({
+          key: p.edge.id,
+          edge: p.edge,
+          d: poly([{ x: toS.x, y: junction.y }, toS, toB]),
+          active: p.active,
+          trace,
+          marker: true,
+        })
+      }
       continue
     }
 
@@ -596,19 +606,9 @@ export function ArchitectureMapConnectors({
       const junctionY = spur.find(
         (pt) => Math.abs(pt.x - fromS.x) < 0.5 && pt !== fromS,
       )?.y ?? fanIn.joinY
-      // Private drop onto the bus — no shared horizontal.
-      paths.push({
-        key: p.edge.id,
-        edge: p.edge,
-        d: poly([fromB, fromS, { x: fromS.x, y: junctionY }]),
-        active: p.active,
-        trace,
-        marker: false,
-      })
+      const hubFocused = allowFocus.has(p.edge.to)
       if (!drawnTrunk.has(fiKey)) {
         drawnTrunk.add(fiKey)
-        // Shared trunk/bus only lights when the TARGET hub is focused.
-        const hubActive = allowFocus.has(p.edge.to)
         if (fanIn.busMaxX - fanIn.busMinX > 1) {
           paths.push({
             key: `bus-in:${fiKey}`,
@@ -617,7 +617,7 @@ export function ArchitectureMapConnectors({
               { x: fanIn.busMinX, y: junctionY },
               { x: fanIn.busMaxX, y: junctionY },
             ]),
-            active: hubActive,
+            active: hubFocused,
             marker: false,
           })
         }
@@ -625,8 +625,28 @@ export function ArchitectureMapConnectors({
           key: `trunk-in:${fiKey}`,
           edge: p.edge,
           d: poly(trunk),
-          active: hubActive,
+          active: hubFocused,
           marker: true,
+        })
+      }
+      if (p.active && !hubFocused) {
+        // Source-only focus: full private run spur→trunk→target.
+        paths.push({
+          key: `${p.edge.id}:run`,
+          edge: p.edge,
+          d: poly([fromB, ...mid, toB]),
+          active: true,
+          trace,
+          marker: true,
+        })
+      } else {
+        paths.push({
+          key: p.edge.id,
+          edge: p.edge,
+          d: poly([fromB, fromS, { x: fromS.x, y: junctionY }]),
+          active: p.active,
+          trace,
+          marker: false,
         })
       }
       continue
