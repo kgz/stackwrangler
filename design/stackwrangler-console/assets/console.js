@@ -73,6 +73,9 @@
     { type: "Service", label: "EC2", href: "ec2-instances.html" },
     { type: "Service", label: "ECR", href: "ecr-repositories.html" },
     { type: "Service", label: "Elastic Container Registry", href: "ecr-repositories.html" },
+    { type: "Service", label: "WAF", href: "wafv2-web-acls.html" },
+    { type: "Service", label: "WAFv2", href: "wafv2-web-acls.html" },
+    { type: "Service", label: "AWS WAF", href: "wafv2-web-acls.html" },
     { type: "Feature", label: "General purpose buckets", href: "general-purpose-buckets.html" },
     { type: "Feature", label: "Customer managed keys", href: "kms-keys.html" },
     { type: "Feature", label: "Directory buckets", href: "directory-buckets.html" },
@@ -117,6 +120,8 @@
     { type: "Feature", label: "Load balancers", href: "ec2-load-balancers.html" },
     { type: "Feature", label: "Private repositories", href: "ecr-repositories.html" },
     { type: "Feature", label: "awsbox-api", href: "ecr-repository-detail.html" },
+    { type: "Feature", label: "Web ACLs", href: "wafv2-web-acls.html" },
+    { type: "Feature", label: "awsbox-waf-demo", href: "wafv2-web-acl-detail.html" },
     { type: "Bucket", label: "test--apse2-az1--x-s3", href: "bucket-objects.html" },
   ];
 
@@ -441,6 +446,22 @@
       ],
       foot: [],
     },
+    wafv2: {
+      label: "AWS WAF",
+      home: "wafv2-web-acls.html",
+      tree: [
+        {
+          id: "wafv2-acls",
+          label: "Web ACLs",
+          open: true,
+          items: [
+            { id: "wafv2-web-acls", label: "Web ACLs", href: "wafv2-web-acls.html" },
+            { id: "wafv2-web-acl-detail", label: "Web ACL detail", href: "wafv2-web-acl-detail.html" },
+          ],
+        },
+      ],
+      foot: [],
+    },
     ec2: {
       label: "EC2",
       home: "ec2-instances.html",
@@ -713,6 +734,7 @@
       ["DDB", "DynamoDB", "NoSQL key-value and document store", "dynamodb-tables.html"],
       ["EC2", "EC2", "Virtual servers in the cloud", "ec2-instances.html"],
       ["ECR", "ECR", "Container image registry", "ecr-repositories.html"],
+      ["WAF", "AWS WAF", "Web ACLs and associations", "wafv2-web-acls.html"],
       ["RDS", "RDS", "Managed relational databases", "rds-databases.html"],
     ]
       .map(([abbr, name, desc, href], i) =>

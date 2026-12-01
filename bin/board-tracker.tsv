@@ -224,7 +224,7 @@
 319	done	Design: built console services via Open Design web-clone
 321	backlog	Debt: Transfer console user+key (from #141)
 322	backlog	Debt: Transfer LOGICAL/IdP/SFTP-byte authz (from #141)
-324	backlog	Debt: WAFv2 console (from #55)
+324	in-progress	Debt: WAFv2 console (from #55)
 325	backlog	Debt: CFN AWS::WAFv2 (from #55)
 326	backlog	Debt: WAFv2 rule evaluation (from #55)
 328	backlog	Debt: Serverless http authorizer CFN PutMethod (from #185)
@@ -398,3 +398,4 @@
 844	in-review	RDS: delete-db-instance/cluster leaves localemu-rds-*-data volumes in --test mode
 845	backlog	Debt: Aurora MySQL reader endpoint reaches readers (from #827)
 846	in-review	Debt: RDS Endpoint.Address resolvable (#846)
+899	backlog	Doc: WAFv2 console Web ACLs screenshot (from #324)

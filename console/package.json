@@ -32,6 +32,7 @@
     "@aws-sdk/client-sns": "^3.758.0",
     "@aws-sdk/client-sqs": "^3.758.0",
     "@aws-sdk/client-transfer": "^3.1152.0",
+    "@aws-sdk/client-wafv2": "^3.758.0",
     "@monaco-editor/react": "^4.7.0",
     "jszip": "^3.10.2",
     "monaco-editor": "^0.57.0",

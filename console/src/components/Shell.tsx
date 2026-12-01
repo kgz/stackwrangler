@@ -345,6 +345,22 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       },
     ],
   },
+  wafv2: {
+    title: 'AWS WAF',
+    sections: [
+      {
+        id: 'wafv2-main',
+        label: 'Web ACLs',
+        items: [
+          {
+            label: 'Web ACLs',
+            to: '/wafv2',
+            active: under('/wafv2'),
+          },
+        ],
+      },
+    ],
+  },
   apigw: {
     title: 'API Gateway',
     sections: [
