@@ -558,3 +558,16 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Execution name → detail via LocalEmu `DescribeExecution` (input / output / status)
 - Events tab via `GetExecutionHistory` when LocalEmu returns events (empty-ok)
 - Route: `/stepfunctions/state-machines/:name/executions/:executionName`
+
+## Issue #564 — CFN drift detection + stack notifications
+
+- OD web-clone (`./bin/od-design-run.sh --issue 564`, worktree project `stackwrangler-console-564-wt`) extended existing CFN mocks
+- Detect drift / View drift results / Add ARNs / create SNS ARN stay `disabled` + `title="To implement"` (LocalEmu lacks DetectStackDrift; NotificationARNs empty)
+
+| Screen | Notes |
+|--------|--------|
+| `cloudformation-stack-detail.html` | Stack actions ▾ · Drift status / Last drift check · Notification options table + Add ARNs |
+| `cloudformation-create-stack.html` | Configure stack options → Notification options (SNS ARN stub) |
+
+Honesty: [docs/cfn-drift-notifications.md](../../docs/cfn-drift-notifications.md)
+

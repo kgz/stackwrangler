@@ -467,7 +467,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | CFN Create stack (paste/upload → poll) | ui | covered | `console/e2e/cfn-create-stack.spec.ts` · [#93](https://github.com/kgz/awsl/issues/93) |
 | CFN Update / change sets in console | ui | covered | `console/e2e/cfn-update-changesets.spec.ts` · [#94](https://github.com/kgz/awsl/issues/94) |
 | CFN StackSets list (often empty) + nested Parent/Root chrome | ui | covered | `console/e2e/cfn-stacksets.spec.ts` · [cfn-stacksets-nested.md](cfn-stacksets-nested.md) · [#95](https://github.com/kgz/awsl/issues/95) |
-| CFN drift detection + stack notification SNS chrome | ui | Debt | [#564](https://github.com/kgz/stackwrangler/issues/564) (from [#147](https://github.com/kgz/awsl/issues/147)) |
+| CFN drift status + notification SNS chrome (Detect/View + configure stubbed; no DetectStackDrift API) | ui | covered (stub) | console drift/notification surfaces · [cfn-drift-notifications.md](cfn-drift-notifications.md) · [#564](https://github.com/kgz/stackwrangler/issues/564) (e2e parked — gate / no API) |
 | Built-service list chrome matches OD mocks, disabled controls explained | ui | covered | `console/e2e/services-chrome.spec.ts` |
 | Transfer / RDS / ECS / VPC / load balancer detail pages (tabs, sections, disabled controls) | ui | covered | `console/e2e/services-detail.spec.ts` |
 | ECS Run task / Create service / Stop / awslogs → CloudWatch Logs | ui | covered | `console/e2e/ecs-run-service-logs.spec.ts` · [#545](https://github.com/kgz/stackwrangler/issues/545) |
