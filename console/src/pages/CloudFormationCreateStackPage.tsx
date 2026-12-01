@@ -275,6 +275,33 @@ export function CloudFormationCreateStackPage() {
             <p className="aws-desc">No parameters detected in the template.</p>
           </div>
 
+          <div
+            className="aws-form-section"
+            data-testid="cfn-create-notifications"
+          >
+            <h2 className="aws-section-title">Configure stack options</h2>
+            <div className="aws-field">
+              <label className="aws-label" htmlFor="stack-notification-arn">
+                Notification options — SNS topic ARN
+              </label>
+              <input
+                className="aws-input aws-mono"
+                id="stack-notification-arn"
+                name="notificationARNs"
+                type="text"
+                disabled
+                aria-disabled="true"
+                title={TO_IMPLEMENT}
+                placeholder="arn:aws:sns:region:account:topic"
+                data-testid="cfn-create-notification-arn"
+              />
+              <p className="aws-hint">
+                Amazon SNS topic ARNs for stack event notifications. LocalEmu
+                CreateStack ignores NotificationARNs.
+              </p>
+            </div>
+          </div>
+
           <div className="aws-form-actions">
             <Link className="btn btn-normal" to="/cloudformation">
               Cancel

@@ -32,6 +32,15 @@
               <h1 class="aws-h1" data-od-id="page-title" style="margin:0">app-root-NestedBucketStack-ABCD</h1>
               <div class="aws-subtitle-row"><span class="aws-status aws-status-success">CREATE_COMPLETE</span><span>Created 2026-10-12 08:42:01</span><span class="aws-quiet">Nested stack</span></div>
             </div>
+            <div style="position:relative;display:inline-flex;gap:0" data-od-id="stack-actions-menu">
+              <details>
+                <summary class="btn btn-normal" style="list-style:none;cursor:pointer" data-od-id="btn-stack-actions">Stack actions ▾</summary>
+                <div class="aws-menu" style="position:absolute;right:0;top:100%;margin-top:4px;min-width:200px">
+                  <button type="button" disabled aria-disabled="true" title="To implement" data-od-id="menu-detect-drift">Detect drift</button>
+                  <button type="button" disabled aria-disabled="true" title="To implement" data-od-id="menu-view-drift-results">View drift results</button>
+                </div>
+              </details>
+            </div>
             <button type="button" class="btn btn-normal" data-od-id="btn-delete-stack" title="To implement" disabled aria-disabled="true">Delete</button>
             <div style="position:relative;display:inline-flex;gap:0" data-od-id="update-menu">
               <details>
@@ -64,11 +73,23 @@
                   <div><dt>Root stack</dt><dd><a href="cloudformation-stack-parent-detail.html" data-od-id="root-stack-link">app-root</a></dd></div>
                   <div><dt>Created time</dt><dd>2026-10-12 08:42:01</dd></div>
                   <div><dt>Last updated time</dt><dd>—</dd></div>
+                  <div><dt>Drift status</dt><dd>NOT_CHECKED</dd></div>
+                  <div><dt>Last drift check time</dt><dd>—</dd></div>
                   <div><dt>Status</dt><dd><span class="aws-status aws-status-success">CREATE_COMPLETE</span></dd></div>
                   <div><dt>Disable rollback</dt><dd>false</dd></div>
                 </dl>
                 <h2 class="aws-section-title">Tags</h2>
                 <p class="aws-desc">No tags</p>
+                <h2 class="aws-section-title">Notification options</h2>
+                <div class="aws-table-wrap" data-od-id="notification-options-list">
+                  <table class="aws-table" data-od-id="notifications-table">
+                    <thead><tr><th scope="col"><span class="th-inner">SNS topic ARN</span></th></tr></thead>
+                    <tbody><tr><td class="aws-quiet">No notifications configured</td></tr></tbody>
+                  </table>
+                </div>
+                <div class="aws-toolbar" style="margin-top:8px" data-od-id="notification-options-toolbar">
+                  <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-add-notification-arns">Add ARNs</button>
+                </div>
               </div>
               <div data-tab-panel="events" hidden data-od-id="panel-events">
                 <div class="aws-table-wrap">
@@ -164,5 +185,20 @@ Resources:
     </main>
   </div>
   <script src="../assets/console.js"></script>
+  <script>
+    (function () {
+      var actions = document.querySelector('[data-od-id="stack-actions-menu"] details');
+      if (!actions) return;
+      var menu = actions.querySelector(".aws-menu");
+      var summary = actions.querySelector("summary");
+      actions.addEventListener("toggle", function () {
+        menu.classList.toggle("open", actions.open);
+      });
+      summary.addEventListener("click", function () {
+        var updateMenu = document.querySelector('[data-od-id="update-menu"] .aws-menu');
+        if (updateMenu) updateMenu.classList.remove("open");
+      });
+    })();
+  </script>
 </body>
 </html>

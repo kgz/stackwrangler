@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ResourceLabel } from '../components/ResourceLabel'
-import { DeadButton, RefreshButton } from '../components/S3Ui'
+import { RefreshButton, TO_IMPLEMENT } from '../components/S3Ui'
 import {
   EmptyRow,
   FilterHeader,
@@ -100,6 +100,70 @@ function UpdateMenu({
   )
 }
 
+
+function StackActionsMenu({
+  stackName,
+  disabled,
+}: {
+  stackName: string | null
+  disabled?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onDoc(e: MouseEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [open])
+
+  const gated = !stackName || disabled
+
+  return (
+    <div className="aws-pop" ref={rootRef}>
+      <button
+        type="button"
+        className="btn btn-normal"
+        disabled={gated}
+        title={stackName ? undefined : 'Select a row'}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-testid="cfn-stack-actions"
+        onClick={() => setOpen((v) => !v)}
+      >
+        Stack actions ▾
+      </button>
+      {open && stackName ? (
+        <div className="aws-menu open left" role="menu" data-testid="cfn-stack-actions-menu">
+          <button
+            type="button"
+            role="menuitem"
+            disabled
+            aria-disabled="true"
+            title={TO_IMPLEMENT}
+            data-testid="cfn-detect-drift"
+          >
+            Detect drift
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled
+            aria-disabled="true"
+            title={TO_IMPLEMENT}
+            data-testid="cfn-view-drift"
+          >
+            View drift results
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 function StacksList() {
   const [stacks, setStacks] = useState<StackSummary[]>([])
   const [filter, setFilter] = useState('')
@@ -179,7 +243,7 @@ function StacksList() {
             Delete
           </button>
           <UpdateMenu stackName={selected} disabled={busy} />
-          <DeadButton>Stack actions ▾</DeadButton>
+          <StackActionsMenu stackName={selected} disabled={busy} />
           <label className="field-inline">
             Filter status
             <select
@@ -562,6 +626,7 @@ function StackDetail({ name }: { name: string }) {
             Delete
           </button>
           <UpdateMenu stackName={name} disabled={busy} />
+          <StackActionsMenu stackName={name} disabled={busy} />
           <Link className="btn btn-primary" to="/cloudformation/create">
             Create stack ▾
           </Link>
@@ -613,6 +678,21 @@ function StackDetail({ name }: { name: string }) {
                       formatServiceDate(stack?.LastUpdatedTime),
                     ],
                     [
+                      'Drift status',
+                      <span key="drift" data-testid="cfn-drift-status">
+                        {stack?.DriftInformation?.StackDriftStatus ??
+                          'NOT_CHECKED'}
+                      </span>,
+                    ],
+                    [
+                      'Last drift check time',
+                      <span key="drift-check" data-testid="cfn-drift-last-check">
+                        {formatServiceDate(
+                          stack?.DriftInformation?.LastCheckTimestamp,
+                        )}
+                      </span>,
+                    ],
+                    [
                       'Status',
                       <StatusBadge key="st" status={stack?.StackStatus} />,
                     ],
@@ -647,6 +727,50 @@ function StackDetail({ name }: { name: string }) {
                     </table>
                   </div>
                 )}
+                <h2 className="aws-section-title" style={{ marginTop: 20 }}>
+                  Notification options
+                </h2>
+                <div
+                  className="aws-table-wrap"
+                  data-testid="cfn-notification-arns"
+                >
+                  <table className="aws-table">
+                    <thead>
+                      <tr>
+                        <PlainHeader>SNS topic ARN</PlainHeader>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(stack?.NotificationARNs ?? []).length === 0 ? (
+                        <tr>
+                          <td className="aws-quiet">
+                            No notifications configured
+                          </td>
+                        </tr>
+                      ) : (
+                        (stack?.NotificationARNs ?? []).map((arn) => (
+                          <tr key={arn}>
+                            <td>
+                              <Mono>{arn}</Mono>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="aws-toolbar" style={{ marginTop: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-normal"
+                    disabled
+                    aria-disabled="true"
+                    title={TO_IMPLEMENT}
+                    data-testid="cfn-add-notification"
+                  >
+                    Add ARNs
+                  </button>
+                </div>
               </>
             ) : tab === 'events' ? (
               <div className="aws-table-wrap">
