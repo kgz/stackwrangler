@@ -5,6 +5,12 @@ import {
 } from '../lib/architectureMapAllowEdges'
 import { NODE_H, NODE_W, type NodePos } from '../lib/architectureMapLayout'
 import {
+  facingSide as fanFacingSide,
+  inKey as fanInKey,
+  outKey as fanOutKey,
+  planRibbonFans,
+} from '../lib/architectureMapFan'
+import {
   routeAllowFanIn,
   routeAllowFanOut,
   routeOrthoClear,
@@ -346,140 +352,97 @@ export function ArchitectureMapConnectors({
     return a.toC.y - b.toC.y || a.toC.x - b.toC.x
   })
 
-  /**
-   * Same-kind outs share ONE exit, then split down-path. Same-kind ins share
-   * ONE entry. Never mix kinds; don’t dock an inbound on a side already used
-   * for a different-kind outbound on that node.
-   */
   const ribbonKind = (p: Prep): string =>
     isAllowEdge(p.edge) ? 'allow' : p.edge.kind
 
-  const canFan = (p: Prep): boolean =>
-    isAllowEdge(p.edge) || p.edge.kind === 'identity'
+  const fanPlans = planRibbonFans(
+    prepped.map((p) => ({
+      id: p.edge.id,
+      kind: ribbonKind(p),
+      fromId: p.edge.from,
+      toId: p.edge.to,
+      fromC: p.fromC,
+      toC: p.toC,
+    })),
+  )
 
-  const SIDE_ORDER: Side[] = ['t', 'b', 'l', 'r']
-  function pickSide(preferred: Side, blocked: ReadonlySet<Side>): Side {
-    if (!blocked.has(preferred)) return preferred
-    for (const s of SIDE_ORDER) {
-      if (!blocked.has(s)) return s
-    }
-    return preferred
+  type GeomFanOut = {
+    fromSide: Side
+    splitY: number
+    trunkX: number
   }
-
-  function centroid(pts: readonly Pt[]): Pt {
-    let x = 0
-    let y = 0
-    for (const p of pts) {
-      x += p.x
-      y += p.y
-    }
-    const n = Math.max(1, pts.length)
-    return { x: x / n, y: y / n }
+  type GeomFanIn = {
+    toSide: Side
+    joinY: number
+    trunkX: number
   }
+  const fanOutGeom = new Map<string, GeomFanOut>()
+  const fanInGeom = new Map<string, GeomFanIn>()
 
-  type FanOutPlan = { splitY: number; trunkX: number; fromSide: Side }
-  type FanInPlan = { joinY: number; trunkX: number; toSide: Side }
-  const fanOutBySource = new Map<string, FanOutPlan>()
-  const fanInByTarget = new Map<string, FanInPlan>()
-  /** nodeId → sides claimed by outbound fans (any kind). */
-  const outSidesByNode = new Map<string, Set<Side>>()
-
-  {
-    const byFrom = new Map<string, Prep[]>()
-    const byTo = new Map<string, Prep[]>()
-    for (const p of prepped) {
-      if (!canFan(p)) continue
-      const kind = ribbonKind(p)
-      const fk = `${kind}|${p.edge.from}`
-      const tk = `${kind}|${p.edge.to}`
-      const fl = byFrom.get(fk) ?? []
-      fl.push(p)
-      byFrom.set(fk, fl)
-      const tl = byTo.get(tk) ?? []
-      tl.push(p)
-      byTo.set(tk, tl)
-    }
-
-    for (const [fk, members] of byFrom) {
-      if (members.length < 2) continue
-      const p0 = members[0]
-      const fromSide = facingSide(
-        p0.fromC,
-        centroid(members.map((m) => m.toC)),
-      )
-      const fromB = portOnSide(
-        p0.fromC,
-        fromSide,
-        portRadius(fromSide, p0.fromH),
-        0,
-        1,
-      )
-      const fromS = stubFrom(fromB, fromSide, STUB)
-      const toStubs: Pt[] = []
-      for (const p of members) {
-        const toSide = facingSide(p.toC, p0.fromC)
-        const toB = portOnSide(
-          p.toC,
-          toSide,
-          portRadius(toSide, p.toH, true),
-          0,
-          1,
-        )
-        toStubs.push(stubFrom(toB, toSide, STUB))
-      }
-      fanOutBySource.set(fk, {
-        splitY: sharedSplitY(fromS, toStubs),
-        trunkX: fromS.x,
-        fromSide,
-      })
-      const claimed = outSidesByNode.get(p0.edge.from) ?? new Set<Side>()
-      claimed.add(fromSide)
-      outSidesByNode.set(p0.edge.from, claimed)
-    }
-
-    for (const [tk, members] of byTo) {
-      if (members.length < 2) continue
-      // Prefer fan-out when every member already leaves a shared source trunk.
-      if (
-        members.every((p) =>
-          fanOutBySource.has(`${ribbonKind(p)}|${p.edge.from}`),
-        )
-      ) {
-        continue
-      }
-      const p0 = members[0]
-      const preferred = facingSide(
-        p0.toC,
-        centroid(members.map((m) => m.fromC)),
-      )
-      const blocked = outSidesByNode.get(p0.edge.to) ?? new Set<Side>()
-      const toSide = pickSide(preferred, blocked)
+  for (const [fk, plan] of fanPlans.out) {
+    const members = prepped.filter(
+      (p) => fanOutKey(ribbonKind(p), p.edge.from) === fk,
+    )
+    if (members.length === 0) continue
+    const p0 = members[0]
+    const fromB = portOnSide(
+      p0.fromC,
+      plan.fromSide,
+      portRadius(plan.fromSide, p0.fromH),
+      0,
+      1,
+    )
+    const fromS = stubFrom(fromB, plan.fromSide, STUB)
+    const toStubs: Pt[] = []
+    for (const p of members) {
+      const toSide = fanFacingSide(p.toC, p0.fromC)
       const toB = portOnSide(
-        p0.toC,
+        p.toC,
         toSide,
-        portRadius(toSide, p0.toH, true),
+        portRadius(toSide, p.toH, true),
         0,
         1,
       )
-      const toS = stubFrom(toB, toSide, STUB)
-      const stubs: Pt[] = []
-      for (const p of members) {
-        const fromSide = facingSide(p.fromC, p0.toC)
-        const fromB = portOnSide(
-          p.fromC,
-          fromSide,
-          portRadius(fromSide, p.fromH),
-          0,
-          1,
-        )
-        stubs.push(stubFrom(fromB, fromSide, STUB))
-      }
-      fanInByTarget.set(tk, {
-        joinY: sharedJoinY(stubs, toS),
-        trunkX: toS.x,
-        toSide,
-      })
+      toStubs.push(stubFrom(toB, toSide, STUB))
     }
+    fanOutGeom.set(fk, {
+      fromSide: plan.fromSide,
+      splitY: sharedSplitY(fromS, toStubs),
+      trunkX: fromS.x,
+    })
+  }
+
+  for (const [tk, plan] of fanPlans.in) {
+    const members = prepped.filter(
+      (p) => fanInKey(ribbonKind(p), p.edge.to) === tk,
+    )
+    if (members.length === 0) continue
+    const p0 = members[0]
+    const toB = portOnSide(
+      p0.toC,
+      plan.toSide,
+      portRadius(plan.toSide, p0.toH, true),
+      0,
+      1,
+    )
+    const toS = stubFrom(toB, plan.toSide, STUB)
+    const fromStubs: Pt[] = []
+    for (const p of members) {
+      const fromSide = fanFacingSide(p.fromC, p0.toC)
+      const fromB = portOnSide(
+        p.fromC,
+        fromSide,
+        portRadius(fromSide, p.fromH),
+        0,
+        1,
+      )
+      fromStubs.push(stubFrom(fromB, fromSide, STUB))
+    }
+    fanInGeom.set(tk, {
+      toSide: plan.toSide,
+      joinY: sharedJoinY(fromStubs, toS),
+      trunkX: toS.x,
+    })
   }
 
   const paths: Array<{
@@ -490,13 +453,10 @@ export function ArchitectureMapConnectors({
   }> = []
   for (const p of prepped) {
     const kind = ribbonKind(p)
-    const fanOut = canFan(p)
-      ? fanOutBySource.get(`${kind}|${p.edge.from}`)
+    const fanOut = fanOutGeom.get(fanOutKey(kind, p.edge.from))
+    const fanIn = !fanOut
+      ? fanInGeom.get(fanInKey(kind, p.edge.to))
       : undefined
-    const fanIn =
-      !fanOut && canFan(p)
-        ? fanInByTarget.get(`${kind}|${p.edge.to}`)
-        : undefined
 
     const fromSide = fanOut?.fromSide ?? p.fromSide
     const toSide = fanIn?.toSide ?? p.toSide
@@ -510,9 +470,8 @@ export function ArchitectureMapConnectors({
     const toSlot = useFanOut || useFanIn ? 0 : (inIndex.get(ik) ?? 0)
     if (!useFanOut && !useFanIn) inIndex.set(ik, toSlot + 1)
 
-    // Target port faces the shared trunk / source for fan-out branches.
     const branchToSide = useFanOut
-      ? facingSide(p.toC, p.fromC)
+      ? fanFacingSide(p.toC, p.fromC)
       : toSide
 
     let d: string
