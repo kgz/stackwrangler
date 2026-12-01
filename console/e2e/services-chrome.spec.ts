@@ -86,7 +86,8 @@ const lists: Array<{
       'Key usage',
       'Creation date',
     ],
-    disabled: ['Create key'],
+    disabled: [],
+    enabledLinks: ['Create key'],
   },
   {
     path: '/sns',

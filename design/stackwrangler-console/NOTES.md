@@ -306,10 +306,10 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 | `kms-keys.html` | Alias / Key ID / Status / Key spec / Key usage / Creation date · 3 rows (`alias/app-data`, `alias/local-dev`, `alias/secrets-envelope`) |
 | `kms-keys-empty.html` | Empty twin · Refresh + Create key + empty panel · link to sample rows |
 
-### Dead controls
-- `title="To implement"`: Create key, Refresh, table settings, column filters, alias dead links
-- `title="Select a row"`: Delete, Schedule key deletion
-- Working: find field (`data-find-table`), pager chrome, Services/search → `kms-keys.html`
+### Dead controls (updated by #540)
+- `title="To implement"`: Refresh, table settings (column filters removed in #540 list mock)
+- `title="Select a row"`: Schedule key deletion when none selected
+- Working: Create key → `kms-create-key.html`, alias → `kms-key-detail.html`, find field, pager
 
 ## Issue #145 — RDS Create database
 
@@ -419,3 +419,23 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create rule (pattern + schedule) → LocalEmu `PutRule`
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
+
+## Issue #540 — KMS create + key detail
+
+### Mode
+- Web-clone of AWS KMS **Create key** wizard + **key detail** into grey-rose console chrome
+- `./bin/od-design-run.sh --issue 540` started (conversation `#540 KMS create/detail`); mocks landed in worktree to match `kms-keys.html` / SQS create / secrets detail (OD agents historically slow/fail on GLIBC)
+- Designs under `screens/`; React wires CreateKey / CreateAlias / PutKeyPolicy / EnableKeyRotation / DescribeKey / GetKeyPolicy / GetKeyRotationStatus / ListAliases / ScheduleKeyDeletion
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `kms-create-key.html` | Wizard steps Configure → Labels → Policy → Review · rotation checkbox · Finish |
+| `kms-key-detail.html` | Overview / Key policy / Key rotation / Aliases · Schedule key deletion |
+| `kms-keys.html` / `kms-keys-empty.html` | Create key link · alias → detail · column filter stubs removed · Schedule selection-gated |
+
+### Dead controls
+- `title="To implement"`: Asymmetric / HMAC key types, Disable, Edit policy/rotation, Create alias, table settings
+- `title="Select a row"`: Schedule key deletion on list when none selected
+- Working (mock hrefs / wizard): Create key, alias links, Finish → detail, Cancel → list
+

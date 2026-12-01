@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>alias/app-data — Key Management Service</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="kms-key-detail" data-nav="kms-keys" data-service="kms" data-title="alias/app-data" data-crumb="alias/app-data">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <div style="flex:1;min-width:0">
+          <h1 class="aws-h1" data-od-id="page-title" style="margin:0">alias/app-data</h1>
+          <div class="aws-subtitle-row">
+            <span class="aws-status aws-status-success">Enabled</span>
+            <span class="aws-mono">a1b2c3d4-e5f6-7890-ab12-cd34ef567890</span>
+            <span>Created 2026-10-12 09:18:44</span>
+          </div>
+        </div>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+        <button type="button" class="btn btn-normal" data-od-id="btn-schedule-key-deletion">Schedule key deletion</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-disable-key">Disable</button>
+      </div>
+
+      <section class="aws-card" data-od-id="content-card" data-tabs>
+        <div class="aws-tabs" role="tablist" data-od-id="key-detail-tabs">
+          <button type="button" class="aws-tab active" data-tab="overview" aria-current="page" data-od-id="tab-overview">Overview</button>
+          <button type="button" class="aws-tab" data-tab="policy" data-od-id="tab-policy">Key policy</button>
+          <button type="button" class="aws-tab" data-tab="rotation" data-od-id="tab-rotation">Key rotation</button>
+          <button type="button" class="aws-tab" data-tab="aliases" data-od-id="tab-aliases">Aliases</button>
+        </div>
+        <div class="aws-card-body aws-tab-panels">
+          <div data-tab-panel="overview" data-od-id="panel-overview">
+            <h2 class="aws-section-title">General configuration</h2>
+            <dl class="aws-kv" data-od-id="key-overview">
+              <div>
+                <dt>Alias</dt>
+                <dd>alias/app-data</dd>
+              </div>
+              <div>
+                <dt>Key ID</dt>
+                <dd><code class="aws-mono">a1b2c3d4-e5f6-7890-ab12-cd34ef567890</code></dd>
+              </div>
+              <div>
+                <dt>ARN</dt>
+                <dd><code class="aws-mono">arn:aws:kms:us-east-1:000000000000:key/a1b2c3d4-e5f6-7890-ab12-cd34ef567890</code></dd>
+              </div>
+              <div>
+                <dt>Description</dt>
+                <dd>Application data encryption key</dd>
+              </div>
+              <div>
+                <dt>Key type</dt>
+                <dd>Symmetric</dd>
+              </div>
+              <div>
+                <dt>Key spec</dt>
+                <dd>SYMMETRIC_DEFAULT</dd>
+              </div>
+              <div>
+                <dt>Key usage</dt>
+                <dd>ENCRYPT_DECRYPT</dd>
+              </div>
+              <div>
+                <dt>Origin</dt>
+                <dd>AWS_KMS</dd>
+              </div>
+              <div>
+                <dt>Creation date</dt>
+                <dd>2026-10-12 09:18:44</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div data-tab-panel="policy" hidden data-od-id="panel-policy">
+            <h2 class="aws-section-title">Key policy</h2>
+            <p class="aws-desc">LocalEmu <code>GetKeyPolicy</code> (default). Edit stays console-next; read-only here.</p>
+            <pre class="aws-mono" data-od-id="policy-json" style="margin:0;padding:12px;border:1px solid var(--aws-border);border-radius:8px;background:var(--aws-panel);overflow:auto;font-size:12px;line-height:1.45">{
+  "Version": "2012-10-17",
+  "Id": "key-default-1",
+  "Statement": [
+    {
+      "Sid": "Enable IAM User Permissions",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::000000000000:root" },
+      "Action": "kms:*",
+      "Resource": "*"
+    }
+  ]
+}</pre>
+            <div class="aws-toolbar" style="margin-top:12px">
+              <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-edit-policy">Edit</button>
+            </div>
+          </div>
+
+          <div data-tab-panel="rotation" hidden data-od-id="panel-rotation">
+            <h2 class="aws-section-title">Key rotation</h2>
+            <dl class="aws-kv" data-od-id="rotation-overview">
+              <div>
+                <dt>Automatic key rotation</dt>
+                <dd>Enabled</dd>
+              </div>
+              <div>
+                <dt>Rotation period</dt>
+                <dd>365 days</dd>
+              </div>
+              <div>
+                <dt>Next rotation</dt>
+                <dd>2027-10-12</dd>
+              </div>
+            </dl>
+            <div class="aws-toolbar" style="margin-top:12px">
+              <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-edit-rotation">Edit</button>
+            </div>
+          </div>
+
+          <div data-tab-panel="aliases" hidden data-od-id="panel-aliases">
+            <h2 class="aws-section-title">Aliases</h2>
+            <div class="aws-table-wrap">
+              <table class="aws-table" data-od-id="aliases-table">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="th-inner">Alias name</span></th>
+                    <th scope="col"><span class="th-inner">Alias ARN</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>alias/app-data</td>
+                    <td><code class="aws-mono">arn:aws:kms:us-east-1:000000000000:alias/app-data</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="aws-toolbar" style="margin-top:12px">
+              <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-create-alias">Create alias</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p class="aws-desc" style="margin-top:16px">
+        <a href="kms-keys.html" data-od-id="back-to-list">Customer managed keys</a>
+      </p>
+
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll("[data-tab]");
+      var panels = document.querySelectorAll("[data-tab-panel]");
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          var id = tab.getAttribute("data-tab");
+          tabs.forEach(function (t) {
+            var on = t.getAttribute("data-tab") === id;
+            t.classList.toggle("active", on);
+            if (on) t.setAttribute("aria-current", "page");
+            else t.removeAttribute("aria-current");
+          });
+          panels.forEach(function (p) {
+            p.hidden = p.getAttribute("data-tab-panel") !== id;
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -319,7 +319,7 @@
 428	in-review	Public OSS: polish docs-site (Runa-grade + GitHub Pages prep)
 487	done	Public OSS: single Docker image install path
 539	in-review	Debt: Kinesis create/detail (from #178)
-540	backlog	Debt: KMS create/detail (from #177)
+540	in-progress	Debt: KMS create/detail (from #177)
 543	in-review	Debt: API Gateway REST create/deploy controls (from #189)
 544	backlog	Debt: EC2 Launch instance wizard (from #146)
 545	in-review	Debt: ECS Run task / Create service / logs console (from #146)
