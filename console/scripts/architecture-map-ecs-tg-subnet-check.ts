@@ -161,11 +161,26 @@ for (const need of [
   'ECS services',
   'Target groups',
   'Subnets',
+  'data-detail="ecs-services"',
+  'data-detail="target-groups"',
+  'data-detail="subnets"',
+  'data-od-id="node-ecs-svc-web"',
+  'data-od-id="node-tg-web"',
+  'data-od-id="node-subnet-public"',
+  'data-detail-" + detail',
+  'body:not([data-detail-ecs-services="on"])',
 ]) {
   if (!mock.includes(need)) {
     console.error('architecture-map.html mock missing', need)
     process.exit(1)
   }
+}
+if (
+  mock.includes('title="To implement"') &&
+  /data-detail-toggle="ecs-services"[^>]*disabled/.test(mock)
+) {
+  console.error('detail toggles must be wired, not disabled stubs')
+  process.exit(1)
 }
 
 console.log('ok architecture-map ecs/tg/subnet optional layers (#914)')

@@ -396,7 +396,10 @@
     body:not([data-layer-networking="on"]) [data-layer="networking"],
     body:not([data-layer-compute="on"]) [data-layer="compute"],
     body:not([data-layer-data="on"]) [data-layer="data"],
-    body:not([data-layer-messaging="on"]) [data-layer="messaging"] {
+    body:not([data-layer-messaging="on"]) [data-layer="messaging"],
+    body:not([data-detail-ecs-services="on"]) [data-detail="ecs-services"],
+    body:not([data-detail-target-groups="on"]) [data-detail="target-groups"],
+    body:not([data-detail-subnets="on"]) [data-detail="subnets"] {
       display: none !important;
     }
     body[data-density="sparse"] .arch-empty-tier {
@@ -538,6 +541,9 @@
                 <path id="conn-cf-s3" class="primary" d="" />
                 <path id="conn-igw-alb" class="primary" d="" />
                 <path id="conn-alb-ecs" class="primary" d="" />
+                <path id="conn-alb-tg" class="primary" d="" />
+                <path id="conn-tg-svc" class="primary" d="" />
+                <path id="conn-svc-cluster" class="primary" d="" />
                 <path id="conn-ecs-aurora" class="primary" d="" />
                 <path id="conn-ecs-role" class="secondary" d="" />
                 <path id="conn-ecs-sqs" class="secondary" d="" />
@@ -608,6 +614,18 @@
                         </span>
                         <span class="arch-node-label">Application Load Balancer</span>
                       </button>
+                      <button type="button" class="arch-node" data-node="tg-web" data-layer="networking" data-detail="target-groups" data-od-id="node-tg-web" title="Target group (optional layer)">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 5v2M12 17v2M5 12h2M17 12h2"/><path d="M7.5 7.5l1.5 1.5M15 15l1.5 1.5M7.5 16.5L9 15M15 9l1.5-1.5"/></svg>
+                        </span>
+                        <span class="arch-node-label">Target group · web</span>
+                      </button>
+                      <button type="button" class="arch-node" data-node="subnet-public" data-layer="networking" data-detail="subnets" data-od-id="node-subnet-public" title="Subnet (optional layer)">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9M15 10v9"/></svg>
+                        </span>
+                        <span class="arch-node-label">subnet-public-a</span>
+                      </button>
                     </div>
                   </div>
 
@@ -617,8 +635,20 @@
                       <strong>No compute in private tiers</strong>
                       <span>This sparse sample has a VPC and public edge only. App services have not been created.</span>
                     </div>
+                    <button type="button" class="arch-node" data-node="subnet-app" data-layer="networking" data-detail="subnets" data-od-id="node-subnet-app" title="Subnet (optional layer)">
+                      <span class="arch-node-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9M15 10v9"/></svg>
+                      </span>
+                      <span class="arch-node-label">subnet-app-a</span>
+                    </button>
                     <div class="arch-cluster" data-layer="compute" data-sparse="hide" data-od-id="ecs-cluster-box">
                       <span class="arch-cluster-title">ECS Cluster</span>
+                      <button type="button" class="arch-node" data-node="ecs-svc-web" data-layer="compute" data-detail="ecs-services" data-od-id="node-ecs-svc-web" title="ECS service (optional layer)">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h8M8 14h5"/></svg>
+                        </span>
+                        <span class="arch-node-label">Service · web</span>
+                      </button>
                       <div class="arch-band-row">
                         <button type="button" class="arch-node" data-node="ecs-c1" data-layer="compute" data-od-id="node-ecs-c1">
                           <span class="arch-node-icon" aria-hidden="true">
@@ -649,6 +679,12 @@
                       <span>Aurora and other data stores are absent in this sparse account.</span>
                     </div>
                     <div class="arch-band-stack" data-sparse="hide">
+                      <button type="button" class="arch-node" data-node="subnet-data" data-layer="networking" data-detail="subnets" data-od-id="node-subnet-data" title="Subnet (optional layer)">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9M15 10v9"/></svg>
+                        </span>
+                        <span class="arch-node-label">subnet-data-a</span>
+                      </button>
                       <button type="button" class="arch-node" data-node="aurora" data-layer="data" data-od-id="node-aurora">
                         <span class="arch-node-icon" aria-hidden="true">
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg>
@@ -773,6 +809,51 @@
           href: "ec2-load-balancers.html",
           statusClass: "aws-status-success",
         },
+        "tg-web": {
+          name: "lab-tg-web",
+          type: "Target group",
+          arn: "arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:targetgroup/lab-tg-web/73e2d6cd",
+          status: "Healthy",
+          az: "ap-southeast-2a, ap-southeast-2b",
+          href: null,
+          statusClass: "aws-status-success",
+        },
+        "ecs-svc-web": {
+          name: "web",
+          type: "ECS service",
+          arn: "arn:aws:ecs:ap-southeast-2:445772506418:service/awsbox-lab/web",
+          status: "ACTIVE",
+          az: "ap-southeast-2a, ap-southeast-2b",
+          href: null,
+          statusClass: "aws-status-success",
+        },
+        "subnet-public": {
+          name: "subnet-public-a",
+          type: "Subnet",
+          arn: "subnet-0publica01a2b3c4",
+          status: "Available",
+          az: "ap-southeast-2a",
+          href: "ec2-vpc-detail.html",
+          statusClass: "aws-status-success",
+        },
+        "subnet-app": {
+          name: "subnet-app-a",
+          type: "Subnet",
+          arn: "subnet-0appa01a2b3c4",
+          status: "Available",
+          az: "ap-southeast-2a",
+          href: "ec2-vpc-detail.html",
+          statusClass: "aws-status-success",
+        },
+        "subnet-data": {
+          name: "subnet-data-a",
+          type: "Subnet",
+          arn: "subnet-0dataa01a2b3c4",
+          status: "Available",
+          az: "ap-southeast-2a",
+          href: "ec2-vpc-detail.html",
+          statusClass: "aws-status-success",
+        },
         "ecs-c1": {
           name: "web-1",
           type: "ECS task / container",
@@ -870,7 +951,14 @@
       document.querySelectorAll("[data-detail-toggle]").forEach(function (input) {
         const label = input.closest(".arch-toggle");
         input.addEventListener("change", function () {
+          const detail = input.getAttribute("data-detail-toggle");
+          body.setAttribute("data-detail-" + detail, input.checked ? "on" : "off");
           label.setAttribute("aria-pressed", input.checked ? "true" : "false");
+          if (selectedId) {
+            const node = document.querySelector('.arch-node[data-node="' + selectedId + '"]');
+            if (!node || node.offsetParent === null) clearSelection();
+          }
+          requestAnimationFrame(drawConnectors);
         });
       });
 
@@ -987,8 +1075,33 @@
         setPath("conn-cf-vpc", icon("cloudfront"), icon("igw") || icon("alb"));
         setPath("conn-cf-s3", icon("cloudfront"), icon("s3-static"), "vert");
         setPath("conn-igw-alb", icon("igw"), icon("alb"), "vert");
-        setPath("conn-alb-ecs", icon("alb"), icon("ecs-c1") || icon("fargate"));
-        setPath("conn-ecs-aurora", icon("ecs-c1") || icon("fargate"), icon("aurora"));
+        const tgOn = body.getAttribute("data-detail-target-groups") === "on";
+        const svcOn = body.getAttribute("data-detail-ecs-services") === "on";
+        const tg = icon("tg-web");
+        const svc = icon("ecs-svc-web");
+        const cluster = icon("ecs-c1") || icon("fargate");
+        if (tgOn && svcOn && tg && svc) {
+          setPath("conn-alb-ecs", null, null);
+          setPath("conn-alb-tg", icon("alb"), tg);
+          setPath("conn-tg-svc", tg, svc);
+          setPath("conn-svc-cluster", svc, cluster);
+        } else if (tgOn && tg) {
+          setPath("conn-alb-ecs", null, null);
+          setPath("conn-alb-tg", icon("alb"), tg);
+          setPath("conn-tg-svc", tg, cluster);
+          setPath("conn-svc-cluster", null, null);
+        } else if (svcOn && svc) {
+          setPath("conn-alb-ecs", icon("alb"), svc);
+          setPath("conn-alb-tg", null, null);
+          setPath("conn-tg-svc", null, null);
+          setPath("conn-svc-cluster", svc, cluster);
+        } else {
+          setPath("conn-alb-ecs", icon("alb"), cluster);
+          setPath("conn-alb-tg", null, null);
+          setPath("conn-tg-svc", null, null);
+          setPath("conn-svc-cluster", null, null);
+        }
+        setPath("conn-ecs-aurora", cluster, icon("aurora"));
         setPath("conn-ecs-role", icon("ecs-c2") || icon("fargate"), icon("task-role"));
         setPath("conn-ecs-sqs", icon("fargate") || icon("ecs-c1"), icon("sqs"));
       }
