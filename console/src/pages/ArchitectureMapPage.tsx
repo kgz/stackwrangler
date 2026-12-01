@@ -749,6 +749,17 @@ export function ArchitectureMapPage() {
     return m
   }, [traceResult])
 
+  function clearTraceEnds() {
+    setTraceSourceId(null)
+    setTraceDestId(null)
+  }
+
+  function stopTracePath() {
+    setTracePathMode(false)
+    clearTraceEnds()
+    setSelectedId(null)
+  }
+
   function onSelect(id: string) {
     const stack = collapsed.stacksByCardId.get(id)
     if (stack) {
@@ -760,21 +771,24 @@ export function ArchitectureMapPage() {
       setSelectedId(null)
       return
     }
+    // Trace Path: canvas/tree clicks only set A→B — never open the inspect sheet.
     if (tracePathMode) {
       if (!traceSourceId || (traceSourceId && traceDestId)) {
         setTraceSourceId(id)
         setTraceDestId(null)
-        setSelectedId(id)
-        return
+      } else {
+        setTraceDestId(id)
       }
-      setTraceDestId(id)
-      setSelectedId(id)
+      setSelectedId(null)
       return
     }
     setSelectedId((cur) => (cur === id ? null : id))
   }
 
-  const sheetOpen = Boolean(selected) || Boolean(tracePathMode && traceResult)
+  // Inspect sheet (resource detail) vs Trace Path hop sheet — mutually gated.
+  const sheetOpen =
+    (!tracePathMode && Boolean(selected)) ||
+    Boolean(tracePathMode && traceResult)
 
   function nodeLabel(id: string): string {
     return nodes.find((n) => n.id === id)?.label ?? id
@@ -896,12 +910,13 @@ export function ArchitectureMapPage() {
               checked={tracePathMode}
               onChange={() => {
                 setTracePathMode((v) => {
-                  const next = !v
-                  if (!next) {
-                    setTraceSourceId(null)
-                    setTraceDestId(null)
+                  if (v) {
+                    clearTraceEnds()
+                    setSelectedId(null)
+                    return false
                   }
-                  return next
+                  setSelectedId(null)
+                  return true
                 })
               }}
             />
@@ -1087,8 +1102,27 @@ export function ArchitectureMapPage() {
                 ? `Hairpin risk ×${hairpinRisks.length} — pick A then B`
                 : lbPathRisks.length > 0
                   ? `LB path risk ×${lbPathRisks.length} (SG / cross-zone) — pick A then B`
-                  : 'Local graph only — not Network Insights'}
+                  : 'Pick A then B on the map · sheet opens for hops only'}
           </span>
+          <button
+            type="button"
+            className="arch-trace-strip-btn"
+            data-testid="arch-trace-clear"
+            disabled={!traceSourceId && !traceDestId}
+            onClick={() => clearTraceEnds()}
+            title="Clear A and B; stay in Trace Path"
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            className="arch-trace-strip-btn"
+            data-testid="arch-trace-stop"
+            onClick={() => stopTracePath()}
+            title="Exit Trace Path and return to inspect clicks"
+          >
+            Stop
+          </button>
         </div>
       ) : null}
 
@@ -1113,7 +1147,7 @@ export function ArchitectureMapPage() {
           visible={visible}
           topo={topo}
           selectedId={selectedId}
-          onSelect={(id) => setSelectedId(id)}
+          onSelect={onSelect}
         />
         <div className="arch-canvas-wrap">
           <TransformWrapper
@@ -1315,10 +1349,7 @@ export function ArchitectureMapPage() {
               aria-label="Close"
               onClick={() => {
                 setSelectedId(null)
-                if (tracePathMode) {
-                  setTraceSourceId(null)
-                  setTraceDestId(null)
-                }
+                if (tracePathMode) clearTraceEnds()
               }}
             >
               ×
@@ -1332,13 +1363,16 @@ export function ArchitectureMapPage() {
                   <button
                     type="button"
                     className="btn btn-normal"
-                    onClick={() => {
-                      setTraceSourceId(null)
-                      setTraceDestId(null)
-                      setSelectedId(null)
-                    }}
+                    onClick={() => clearTraceEnds()}
                   >
                     Clear path
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-normal"
+                    onClick={() => stopTracePath()}
+                  >
+                    Stop Trace Path
                   </button>
                 </div>
               </>

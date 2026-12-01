@@ -995,6 +995,35 @@
   width: 72px;
 }
 
+.arch-trace-strip-btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--awsbox-border);
+  border-radius: 2px;
+  background: var(--awsbox-chrome);
+  color: var(--awsbox-fg);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.arch-trace-strip-btn:hover:not(:disabled) {
+  background: var(--awsbox-raised);
+  color: var(--awsbox-link);
+}
+
+.arch-trace-strip-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.arch-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .arch-node.is-trace-path {
   border-color: color-mix(in srgb, var(--awsbox-success, #3d8f6a) 55%, var(--awsbox-border));
 }
