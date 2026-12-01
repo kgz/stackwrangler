@@ -125,7 +125,23 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 5. **Layout matrix** — headless ELK over synthetic platform / classic / org graphs (no LocalEmu). Asserts no node-box overlap beyond 1px, VPC hull contains in-VPC kids, position fingerprint stable across two polls (guards zoom flicker from re-layout). Wide AZ counts on platform (3) + classic (2). Applies sibling ×N collapse before ELK (org CRM twins). Run: `./bin/architecture-map-layout-matrix.sh` · [#912](https://github.com/kgz/stackwrangler/issues/912).
 6. **Sidebar node tree** — VPC → layer grouping over the filtered visible set; expand-to-selection; `idInVisibleNodes` clears select/hover when a layer/tenant/findings filter hides the node. Run: `./bin/architecture-map-node-tree-smoke.sh` · [#920](https://github.com/kgz/stackwrangler/issues/920).
 7. **Sibling ×N collapse** — pure heuristic (`architectureMapCollapse.ts`): same kind + VPC/tenant parent + edge pattern (stable name prefix in the key). IAM roles never stack; divergent Allow topology refuses collapse; findings roll up onto the card. Prove: `./bin/architecture-map-collapse-smoke.sh` · [#917](https://github.com/kgz/stackwrangler/issues/917). Visual soak: `./bin/architecture-map-stress-seed.sh` (`…-bkt-N`, `…-q-N`, `…-proxy-N`).
-8. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
+8. **Trace Path** — in-map reachability (not Network Insights). Toggle **Trace Path** near Findings only; click A then B (+ TCP/UDP port); deterministic BFS over attach/route/traffic; dim unrelated; green/red path; hop cards in the sheet. Hairpin lab stub: `hairpinLabFixture()` / `./bin/architecture-map-trace-path-seed.sh` (tags `Lab=trace-path-hairpin`). Prove: `./bin/architecture-map-trace-path-smoke.sh` · mock: `design/stackwrangler-console/screens/architecture-map-trace-path.html` · [#921](https://github.com/kgz/stackwrangler/issues/921). Deep DNAT hairpin: [#922](https://github.com/kgz/stackwrangler/issues/922).
+9. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
+
+## Trace Path / local reachability (#921)
+
+Path evaluation stays on the architecture canvas — same drawer pattern as Findings.
+
+| Control | Behaviour |
+|---------|-----------|
+| **Trace Path** pill | Near **Findings only**. On: clicks pick Source (A) then Destination (B). |
+| Protocol / port | Optional TCP or UDP + port on the picker strip. |
+| Hop walk | Deterministic BFS over proven `attach` / `route` / `traffic` edges (attach bidirectional). Reasons cite SG / route-NACL / LB-TG / ingress from graph metadata. |
+| Canvas | Dim nodes off-path; light path edges green; blocked hop red badge + dashed edge. |
+| Sheet | Hop cards (`ok` / `blocked`) with short reasons. |
+| Hairpin stub | Seed hook tags client+ALB `Lab=trace-path-hairpin`; walker stamps `BLOCKED: ALB hairpin` on same-host return. #922 owns deep fidelity. |
+
+Non-goals: separate reachability app; paid real-AWS Network Insights as the default path.
 
 ## Gap board (where we are)
 
@@ -148,7 +164,7 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 | Extra scanners (Checkov / Access Analyzer) | Note on [#915](https://github.com/kgz/stackwrangler/issues/915) |
 | “Ship real prod topology” as default seed | **Pushback** — BYO / private only ([#919](https://github.com/kgz/stackwrangler/issues/919)) |
 | Sidebar node tree (click → canvas select) | **Shipped** [#920](https://github.com/kgz/stackwrangler/issues/920) — VPC → layer tree; click ↔ canvas selection; clears when filters hide node |
-| Trace Path / local reachability mode (in-map) | [#921](https://github.com/kgz/stackwrangler/issues/921) epic — not a separate tool |
+| Trace Path / local reachability mode (in-map) | **Shipped** [#921](https://github.com/kgz/stackwrangler/issues/921) — toggle near Findings only; A/B pick + TCP/UDP port; hop walk on topology; hairpin seed stub (`./bin/architecture-map-trace-path-seed.sh` + fixture) |
 | ALB/NLB same-host hairpin + NLB client-IP loopback | [#922](https://github.com/kgz/stackwrangler/issues/922) |
 | ALB/target SG mismatch + cross-zone empty AZ | [#923](https://github.com/kgz/stackwrangler/issues/923) |
 | Fake-public subnet + private NAT blackhole | [#924](https://github.com/kgz/stackwrangler/issues/924) |
@@ -169,7 +185,7 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 Pillar milestone **Topology & reachability** (#35). Product cut label **`v0.1.9`** (`docs/CURRENT_RELEASE`). Founding inspiration: ALB/ECS same-host hairpinning when Reachability Analyzer perms are gated. **Do not implement while another agent holds the stack** — tickets only until claimed.
 
 - **Nav:** ~~sidebar tree~~ shipped [#920](https://github.com/kgz/stackwrangler/issues/920)
-- **Active:** Trace Path mode [#921](https://github.com/kgz/stackwrangler/issues/921) + check children [#922](https://github.com/kgz/stackwrangler/issues/922)–[#929](https://github.com/kgz/stackwrangler/issues/929)
+- **Active:** ~~Trace Path mode~~ shipped [#921](https://github.com/kgz/stackwrangler/issues/921); check children [#922](https://github.com/kgz/stackwrangler/issues/922)–[#929](https://github.com/kgz/stackwrangler/issues/929)
 - **Passive:** auto-badges pack [#930](https://github.com/kgz/stackwrangler/issues/930)
 - **Draft → agent TF (not UI HCL rewrite):** canvas Draft Mode [#931](https://github.com/kgz/stackwrangler/issues/931) → intent JSON/API [#932](https://github.com/kgz/stackwrangler/issues/932) → MCP/agent tools [#933](https://github.com/kgz/stackwrangler/issues/933) → draft↔live reconcile [#934](https://github.com/kgz/stackwrangler/issues/934); optional snippet drawer [#935](https://github.com/kgz/stackwrangler/issues/935)
 

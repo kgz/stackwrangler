@@ -34,6 +34,12 @@ import {
   stackSizeForNode,
 } from '../lib/architectureMapCollapse'
 import { idInVisibleNodes } from '../lib/architectureMapNodeTree'
+import {
+  detectHairpinLabHook,
+  traceArchitecturePath,
+  type TraceHop,
+  type TraceProtocol,
+} from '../lib/architectureMapTracePath'
 import { ArchitectureMapConnectors } from './ArchitectureMapConnectors'
 import { ArchitectureMapNodeTree } from './ArchitectureMapNodeTree'
 import './ArchitectureMapPage.css'
@@ -260,6 +266,10 @@ function ArchNodeButton({
   allowCount,
   stackSize,
   style,
+  traceRole,
+  traceHopIndex,
+  traceBlocked,
+  traceDim,
 }: {
   node: ArchNode
   selected: boolean
@@ -269,28 +279,62 @@ function ArchNodeButton({
   allowCount?: number
   stackSize?: number
   style?: CSSProperties
+  traceRole?: 'source' | 'dest' | 'path' | null
+  traceHopIndex?: number
+  traceBlocked?: boolean
+  traceDim?: boolean
 }) {
   const iamMid = node.kind === 'iam-role'
   const alerts = node.alerts ?? []
   const worst = worstSeverity(alerts)
   const stacked = stackSize !== undefined && stackSize > 1
+  const traceClass = [
+    traceRole === 'source' ? ' is-trace-source' : '',
+    traceRole === 'dest' ? ' is-trace-dest' : '',
+    traceRole === 'path' || traceRole === 'source' || traceRole === 'dest'
+      ? ' is-trace-path'
+      : '',
+    traceBlocked ? ' is-trace-blocked' : '',
+    traceDim ? ' is-trace-dim' : '',
+  ].join('')
   return (
     <button
       type="button"
-      className={`arch-node${selected ? ' is-selected' : ''}${related && !selected ? ' is-related' : ''}${iamMid ? ' is-iam-mid' : ''}${stacked ? ' is-stack' : ''}${worst ? ' has-alert' : ''}${alertTone(worst)}`}
+      className={`arch-node${selected ? ' is-selected' : ''}${related && !selected ? ' is-related' : ''}${iamMid ? ' is-iam-mid' : ''}${stacked ? ' is-stack' : ''}${worst ? ' has-alert' : ''}${alertTone(worst)}${traceClass}`}
       data-node={node.id}
       data-kind={node.kind}
       data-layer={node.layer}
       data-alert-count={alerts.length || undefined}
       data-stack-size={stacked ? stackSize : undefined}
+      data-trace-role={traceRole ?? undefined}
       style={style}
       onClick={() => onSelect(node.id)}
       onMouseEnter={() => onHover(node.id)}
       onMouseLeave={() => onHover(null)}
       onFocus={() => onHover(node.id)}
       onBlur={() => onHover(null)}
-      title={stacked ? `×${stackSize} siblings — click to expand` : undefined}
+      title={
+        traceBlocked
+          ? 'BLOCKED hop'
+          : stacked
+            ? `×${stackSize} siblings — click to expand`
+            : undefined
+      }
     >
+      {traceRole === 'source' || traceRole === 'dest' ? (
+        <span className="arch-trace-ab" aria-hidden="true">
+          {traceRole === 'source' ? 'A' : 'B'}
+        </span>
+      ) : null}
+      {traceBlocked ? (
+        <span className="arch-trace-badge is-blocked" aria-label="Blocked hop">
+          !
+        </span>
+      ) : traceHopIndex !== undefined ? (
+        <span className="arch-trace-badge" aria-hidden="true">
+          {traceHopIndex}
+        </span>
+      ) : null}
       <span className="arch-node-icon" aria-hidden="true">
         <NodeIcon kind={node.kind} />
         {allowCount !== undefined && allowCount > 0 ? (
@@ -349,6 +393,32 @@ function FindingsList({ alerts }: { alerts: ArchNodeAlert[] }) {
   )
 }
 
+function TraceHopsList({ hops }: { hops: TraceHop[] }) {
+  if (hops.length === 0) return null
+  return (
+    <div className="arch-hops" data-testid="arch-trace-hops">
+      <h3>Hops ({hops.length})</h3>
+      <ul>
+        {hops.map((h) => (
+          <li key={`${h.index}:${h.nodeId}`} data-status={h.status}>
+            <div className="arch-hop-head">
+              <span className="arch-hop-idx">#{h.index}</span>
+              <span
+                className={`arch-hop-status${h.status === 'blocked' ? ' is-blocked' : ''}`}
+              >
+                {h.status}
+              </span>
+              <span>{h.kind}</span>
+            </div>
+            <strong>{h.label}</strong>
+            <p>{h.reason}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function edgesForNode(edges: ArchEdge[], id: string): ArchEdge[] {
   return edges.filter((e) => e.from === id || e.to === id)
 }
@@ -359,6 +429,12 @@ export function ArchitectureMapPage() {
   const [showLinks, setShowLinks] = useState(true)
   const [showStaff, setShowStaff] = useState(false)
   const [findingsOnly, setFindingsOnly] = useState(false)
+  /** Local reachability mode on this canvas (#921) — not a separate app. */
+  const [tracePathMode, setTracePathMode] = useState(false)
+  const [traceSourceId, setTraceSourceId] = useState<string | null>(null)
+  const [traceDestId, setTraceDestId] = useState<string | null>(null)
+  const [traceProtocol, setTraceProtocol] = useState<TraceProtocol>('TCP')
+  const [tracePort, setTracePort] = useState<string>('443')
   /** Off by default — mega-org Allow fan-out is ~80% of visual noise (#916). */
   const [showAllAllowEdges, setShowAllAllowEdges] = useState(false)
   /** Expanded sibling stacks (×N cards) — #917. */
@@ -439,17 +515,6 @@ export function ArchitectureMapPage() {
     showSubnets,
   ])
 
-  // Layer / findings / staff / tenant filters can hide the current node —
-  // clear so highlight + Allow focus links do not stick to a ghost selection.
-  useEffect(() => {
-    if (!idInVisibleNodes(selectedId, visible)) {
-      setSelectedId(null)
-    }
-    if (!idInVisibleNodes(hoverId, visible)) {
-      setHoverId(null)
-    }
-  }, [visible, selectedId, hoverId])
-
   const mindEdges = useMemo(
     () => edgesForMindMap(edges, nodes),
     [edges, nodes],
@@ -469,6 +534,23 @@ export function ArchitectureMapPage() {
 
   const visible = collapsed.nodes
   const layoutEdges = collapsed.edges
+
+  // Layer / findings / staff / tenant filters can hide the current node —
+  // clear so highlight + Allow focus links do not stick to a ghost selection.
+  useEffect(() => {
+    if (!idInVisibleNodes(selectedId, visible)) {
+      setSelectedId(null)
+    }
+    if (!idInVisibleNodes(hoverId, visible)) {
+      setHoverId(null)
+    }
+    if (!idInVisibleNodes(traceSourceId, visible)) {
+      setTraceSourceId(null)
+    }
+    if (!idInVisibleNodes(traceDestId, visible)) {
+      setTraceDestId(null)
+    }
+  }, [visible, selectedId, hoverId, traceSourceId, traceDestId])
 
   const selected =
     visible.find((n) => n.id === selectedId) ??
@@ -601,6 +683,58 @@ export function ArchitectureMapPage() {
     setLayers((cur) => ({ ...cur, [id]: !cur[id] }))
   }
 
+  const hairpinHook = useMemo(
+    () => detectHairpinLabHook(nodes, edges),
+    [nodes, edges],
+  )
+
+  const tracePortNum = useMemo(() => {
+    const n = Number.parseInt(tracePort, 10)
+    if (!Number.isFinite(n) || n < 1 || n > 65535) return null
+    return n
+  }, [tracePort])
+
+  const traceResult = useMemo(() => {
+    if (!tracePathMode || !traceSourceId || !traceDestId) return null
+    return traceArchitecturePath(nodes, layoutEdges, {
+      sourceId: traceSourceId,
+      destId: traceDestId,
+      protocol: traceProtocol,
+      port: tracePortNum,
+      hairpin: hairpinHook ?? undefined,
+    })
+  }, [
+    tracePathMode,
+    traceSourceId,
+    traceDestId,
+    traceProtocol,
+    tracePortNum,
+    nodes,
+    layoutEdges,
+    hairpinHook,
+  ])
+
+  const traceEdgeStatus = useMemo(() => {
+    const m = new Map<string, 'ok' | 'blocked'>()
+    if (!traceResult) return m
+    for (const h of traceResult.hops) {
+      if (!h.edgeId) continue
+      m.set(h.edgeId, h.status === 'blocked' ? 'blocked' : 'ok')
+    }
+    return m
+  }, [traceResult])
+
+  const traceHopByNode = useMemo(() => {
+    const m = new Map<string, TraceHop>()
+    if (!traceResult) return m
+    for (const h of traceResult.hops) {
+      // Prefer blocked hop annotation when node appears twice (hairpin A=B)
+      const prev = m.get(h.nodeId)
+      if (!prev || h.status === 'blocked') m.set(h.nodeId, h)
+    }
+    return m
+  }, [traceResult])
+
   function onSelect(id: string) {
     const stack = collapsed.stacksByCardId.get(id)
     if (stack) {
@@ -612,10 +746,21 @@ export function ArchitectureMapPage() {
       setSelectedId(null)
       return
     }
+    if (tracePathMode) {
+      if (!traceSourceId || (traceSourceId && traceDestId)) {
+        setTraceSourceId(id)
+        setTraceDestId(null)
+        setSelectedId(id)
+        return
+      }
+      setTraceDestId(id)
+      setSelectedId(id)
+      return
+    }
     setSelectedId((cur) => (cur === id ? null : id))
   }
 
-  const sheetOpen = Boolean(selected)
+  const sheetOpen = Boolean(selected) || Boolean(tracePathMode && traceResult)
 
   function nodeLabel(id: string): string {
     return nodes.find((n) => n.id === id)?.label ?? id
@@ -728,6 +873,28 @@ export function ArchitectureMapPage() {
           </label>
           <label
             className="arch-toggle"
+            aria-pressed={tracePathMode}
+            title="Pick Source then Destination to evaluate local reachability on this map"
+            data-testid="arch-trace-path"
+          >
+            <input
+              type="checkbox"
+              checked={tracePathMode}
+              onChange={() => {
+                setTracePathMode((v) => {
+                  const next = !v
+                  if (!next) {
+                    setTraceSourceId(null)
+                    setTraceDestId(null)
+                  }
+                  return next
+                })
+              }}
+            />
+            Trace Path
+          </label>
+          <label
+            className="arch-toggle"
             aria-pressed={showAllAllowEdges}
             title="Draw every IAM Allow join (noisy on mega-org). Off by default — hover/click a role or target to reveal its Allows."
             data-testid="arch-show-all-allows"
@@ -791,6 +958,65 @@ export function ArchitectureMapPage() {
           Show all IAM edges)
         </span>
       </div>
+
+      {tracePathMode ? (
+        <div
+          className="arch-trace-strip"
+          data-testid="arch-trace-strip"
+          aria-label="Trace Path picker"
+        >
+          <span
+            className={`arch-trace-slot${traceSourceId ? ' is-set' : ''}`}
+          >
+            <span className="arch-trace-ab">A</span>
+            {traceSourceId
+              ? nodeLabel(traceSourceId)
+              : 'Click source'}
+          </span>
+          <span aria-hidden="true">→</span>
+          <span className={`arch-trace-slot${traceDestId ? ' is-set' : ''}`}>
+            <span className="arch-trace-ab">B</span>
+            {traceDestId
+              ? nodeLabel(traceDestId)
+              : traceSourceId
+                ? 'Click destination'
+                : 'Destination'}
+          </span>
+          <label>
+            Protocol
+            <select
+              aria-label="Trace protocol"
+              value={traceProtocol}
+              onChange={(e) =>
+                setTraceProtocol(e.target.value === 'UDP' ? 'UDP' : 'TCP')
+              }
+            >
+              <option value="TCP">TCP</option>
+              <option value="UDP">UDP</option>
+            </select>
+          </label>
+          <label>
+            Port
+            <input
+              type="number"
+              min={1}
+              max={65535}
+              aria-label="Trace port"
+              value={tracePort}
+              onChange={(e) => setTracePort(e.target.value)}
+            />
+          </label>
+          <span className="arch-meta">
+            {traceResult
+              ? traceResult.reachable
+                ? `Reachable · ${traceResult.hops.length} hops`
+                : `Blocked · ${traceResult.blockedHop?.reason ?? 'path failed'}`
+              : hairpinHook
+                ? 'Hairpin lab tagged — pick A then B'
+                : 'Local graph only — not Network Insights'}
+          </span>
+        </div>
+      ) : null}
 
       {gaps.length > 0 ? (
         <details className="arch-gaps">
@@ -911,8 +1137,21 @@ export function ArchitectureMapPage() {
                         height={mapLayout.height}
                         edges={visibleEdges}
                         positions={mapLayout.positions}
-                        selectedId={selectedId}
-                        activeEdgeIds={flowEdgeIds}
+                        selectedId={
+                          tracePathMode && traceResult
+                            ? null
+                            : selectedId
+                        }
+                        activeEdgeIds={
+                          tracePathMode && traceResult
+                            ? traceResult.pathEdgeIds
+                            : flowEdgeIds
+                        }
+                        traceEdgeStatus={
+                          tracePathMode && traceResult
+                            ? traceEdgeStatus
+                            : undefined
+                        }
                       />
                     ) : null}
                     {visible.map((n) => {
@@ -923,6 +1162,16 @@ export function ArchitectureMapPage() {
                         n.id,
                         collapsed.stacksByCardId,
                       )
+                      const hop = traceHopByNode.get(n.id)
+                      const tracing = Boolean(tracePathMode && traceResult)
+                      let traceRole: 'source' | 'dest' | 'path' | null = null
+                      if (tracePathMode && n.id === traceSourceId) {
+                        traceRole = 'source'
+                      } else if (tracePathMode && n.id === traceDestId) {
+                        traceRole = 'dest'
+                      } else if (tracing && hop) {
+                        traceRole = 'path'
+                      }
                       return (
                         <ArchNodeButton
                           key={n.id}
@@ -933,6 +1182,19 @@ export function ArchitectureMapPage() {
                           onHover={setHoverId}
                           allowCount={hub?.allowBreakdown?.length}
                           stackSize={stackSize}
+                          traceRole={traceRole}
+                          traceHopIndex={
+                            hop && hop.status !== 'blocked'
+                              ? hop.index
+                              : undefined
+                          }
+                          traceBlocked={hop?.status === 'blocked'}
+                          traceDim={
+                            tracing &&
+                            !traceResult?.pathNodeIds.has(n.id) &&
+                            n.id !== traceSourceId &&
+                            n.id !== traceDestId
+                          }
                           style={{
                             position: 'absolute',
                             left: pos.x,
@@ -956,25 +1218,57 @@ export function ArchitectureMapPage() {
         <aside className="arch-sheet" aria-label="Resource detail">
           <div className="arch-sheet-head">
             <div>
-              <h2>{selected?.label ?? 'Select a resource'}</h2>
+              <h2>
+                {tracePathMode && traceResult
+                  ? 'Trace Path'
+                  : (selected?.label ?? 'Select a resource')}
+              </h2>
               <p className="arch-sheet-type">
-                {selected
-                  ? (selected.meta.find((m) => m.label === 'Type')?.value ??
-                    selected.kind)
-                  : 'Click a node — linked edges highlight'}
+                {tracePathMode && traceResult
+                  ? `${traceResult.protocol}${traceResult.port ? `/${traceResult.port}` : ''} · ${traceResult.reachable ? 'reachable' : 'blocked'}`
+                  : selected
+                    ? (selected.meta.find((m) => m.label === 'Type')?.value ??
+                      selected.kind)
+                    : tracePathMode
+                      ? 'Click A (source) then B (destination)'
+                      : 'Click a node — linked edges highlight'}
               </p>
             </div>
             <button
               type="button"
               className="btn-icon"
               aria-label="Close"
-              onClick={() => setSelectedId(null)}
+              onClick={() => {
+                setSelectedId(null)
+                if (tracePathMode) {
+                  setTraceSourceId(null)
+                  setTraceDestId(null)
+                }
+              }}
             >
               ×
             </button>
           </div>
           <div className="arch-sheet-body">
-            {selected ? (
+            {tracePathMode && traceResult ? (
+              <>
+                <TraceHopsList hops={traceResult.hops} />
+                <div className="arch-sheet-actions">
+                  <button
+                    type="button"
+                    className="btn btn-normal"
+                    onClick={() => {
+                      setTraceSourceId(null)
+                      setTraceDestId(null)
+                      setSelectedId(null)
+                    }}
+                  >
+                    Clear path
+                  </button>
+                </div>
+              </>
+            ) : null}
+            {selected && !(tracePathMode && traceResult) ? (
               <>
                 <FindingsList alerts={selected.alerts ?? []} />
                 <div className="aws-kv">
@@ -1078,9 +1372,13 @@ export function ArchitectureMapPage() {
                   )}
                 </div>
               </>
-            ) : (
-              <p className="arch-placeholder">No resource selected.</p>
-            )}
+            ) : !traceResult ? (
+              <p className="arch-placeholder">
+                {tracePathMode
+                  ? 'Click a node for Source (A), then Destination (B).'
+                  : 'No resource selected.'}
+              </p>
+            ) : null}
           </div>
         </aside>
       </div>

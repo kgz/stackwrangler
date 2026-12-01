@@ -497,6 +497,9 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Architecture map server topology snapshot IR dump | happy | covered | `bin/architecture-map-topology-snapshot.sh` · `GET /_awsl/topology` · [#913](https://github.com/kgz/stackwrangler/issues/913) |
 | Architecture map topology snapshot ≤250ms p50 / ≤500ms p95 | happy | covered | `bin/architecture-map-topology-budget-smoke.sh` (parks if LocalEmu down) · [#913](https://github.com/kgz/stackwrangler/issues/913) |
 | Architecture map sidebar node tree (VPC→layer, select sync, filter clear) | happy | covered | `bin/architecture-map-node-tree-smoke.sh` · [#920](https://github.com/kgz/stackwrangler/issues/920) |
+| Architecture map Trace Path hop walk (happy + no-route) | happy | covered | `bin/architecture-map-trace-path-smoke.sh` · [architecture-map-org.md](architecture-map-org.md#trace-path--local-reachability-921) · [#921](https://github.com/kgz/stackwrangler/issues/921) |
+| Architecture map Trace Path ALB hairpin stub badge | sad/other | covered | `bin/architecture-map-trace-path-smoke.sh` (fixture) + `bin/architecture-map-trace-path-seed.sh` · deep DNAT [#922](https://github.com/kgz/stackwrangler/issues/922) · [#921](https://github.com/kgz/stackwrangler/issues/921) |
+| Architecture map Trace Path OD mock | ui | covered | `design/stackwrangler-console/screens/architecture-map-trace-path.html` · [#921](https://github.com/kgz/stackwrangler/issues/921) |
 | Transfer / RDS / ECS / VPC / load balancer detail pages (tabs, sections, disabled controls) | ui | covered | `console/e2e/services-detail.spec.ts` |
 | ECS Run task / Create service / Stop / awslogs → CloudWatch Logs | ui | covered | `console/e2e/ecs-run-service-logs.spec.ts` · [#545](https://github.com/kgz/stackwrangler/issues/545) |
 | Transfer create-server / create-user API | happy | covered | `./smokes/transfer/transfer-smoke.sh` |

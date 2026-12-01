@@ -1,0 +1,22 @@
+{
+  "lab": "trace-path-hairpin",
+  "issue": 921,
+  "related": [922],
+  "description": "Minimal ALB same-host hairpin shape for Trace Path mode. Deep DNAT fidelity is #922.",
+  "source": "ec2:i-hairpin-client",
+  "destination": "ec2:i-hairpin-client",
+  "protocol": "TCP",
+  "port": 80,
+  "expectedBlockReason": "BLOCKED: ALB hairpin",
+  "nodes": [
+    { "id": "ec2:i-hairpin-client", "kind": "ec2", "label": "hairpin-client" },
+    { "id": "alb:hairpin-alb", "kind": "alb", "label": "hairpin-alb" },
+    { "id": "tg:hairpin-tg", "kind": "target-group", "label": "hairpin-tg" }
+  ],
+  "path": [
+    "ec2:i-hairpin-client",
+    "alb:hairpin-alb",
+    "tg:hairpin-tg",
+    "ec2:i-hairpin-client"
+  ]
+}

@@ -167,6 +167,7 @@ export function ArchitectureMapConnectors({
   positions,
   selectedId,
   activeEdgeIds,
+  traceEdgeStatus,
 }: {
   width: number
   height: number
@@ -174,6 +175,8 @@ export function ArchitectureMapConnectors({
   positions: Map<string, NodePos>
   selectedId: string | null
   activeEdgeIds: Set<string>
+  /** When set, light path edges green/red and dim the rest (#921). */
+  traceEdgeStatus?: Map<string, 'ok' | 'blocked'>
 }) {
   if (width === 0 || height === 0) return null
 
@@ -192,10 +195,13 @@ export function ArchitectureMapConnectors({
     const toC = centerOf(positions.get(edge.to))
     if (!fromC || !toC) continue
 
-    const active = !selectedId || activeEdgeIds.has(edge.id)
+    const traceStatus = traceEdgeStatus?.get(edge.id)
+    const active = traceEdgeStatus
+      ? Boolean(traceStatus)
+      : !selectedId || activeEdgeIds.has(edge.id)
     // Page already focus-/show-all-filters Allows into `edges`. Keep those
     // (dim via !active) when selection flow would otherwise drop hover focus.
-    if (selectedId && !active && !isAllowEdge(edge)) {
+    if (!traceEdgeStatus && selectedId && !active && !isAllowEdge(edge)) {
       continue
     }
 
@@ -243,7 +249,12 @@ export function ArchitectureMapConnectors({
     return a.toC.y - b.toC.y || a.toC.x - b.toC.x
   })
 
-  const paths: Array<{ edge: ArchEdge; d: string; active: boolean }> = []
+  const paths: Array<{
+    edge: ArchEdge
+    d: string
+    active: boolean
+    trace?: 'ok' | 'blocked'
+  }> = []
   for (const p of prepped) {
     const ok = outKey(p.edge.from, p.fromSide)
     const ik = inKey(p.edge.to, p.toSide)
@@ -278,6 +289,7 @@ export function ArchitectureMapConnectors({
       edge: p.edge,
       d,
       active: p.active,
+      trace: traceEdgeStatus?.get(p.edge.id),
     })
   }
 
@@ -313,21 +325,61 @@ export function ArchitectureMapConnectors({
         >
           <path d="M0 0 L10 5 L0 10 z" fill="var(--awsbox-link)" />
         </marker>
-      </defs>
-      {paths.map(({ edge, d, active }) => (
-        <path
-          key={edge.id}
-          d={d}
-          className={`arch-conn arch-conn-${edge.kind}${active ? ' is-active' : ''}`}
-          markerEnd={
-            active ? 'url(#arch-arrow-active)' : 'url(#arch-arrow)'
-          }
+        <marker
+          id="arch-arrow-trace-ok"
+          viewBox="0 0 10 10"
+          refX="8"
+          refY="5"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto-start-reverse"
         >
-          <title>
-            {edge.kind}: {edge.proof}
-          </title>
-        </path>
-      ))}
+          <path d="M0 0 L10 5 L0 10 z" fill="var(--awsbox-success, #3d8f6a)" />
+        </marker>
+        <marker
+          id="arch-arrow-trace-blocked"
+          viewBox="0 0 10 10"
+          refX="8"
+          refY="5"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto-start-reverse"
+        >
+          <path d="M0 0 L10 5 L0 10 z" fill="var(--awsbox-danger, #c45c5c)" />
+        </marker>
+      </defs>
+      {paths.map(({ edge, d, active, trace }) => {
+        const traceClass =
+          trace === 'ok'
+            ? ' is-trace-ok'
+            : trace === 'blocked'
+              ? ' is-trace-blocked'
+              : traceEdgeStatus
+                ? ' is-dim'
+                : active
+                  ? ' is-active'
+                  : ''
+        const marker =
+          trace === 'ok'
+            ? 'url(#arch-arrow-trace-ok)'
+            : trace === 'blocked'
+              ? 'url(#arch-arrow-trace-blocked)'
+              : active
+                ? 'url(#arch-arrow-active)'
+                : 'url(#arch-arrow)'
+        return (
+          <path
+            key={edge.id}
+            d={d}
+            className={`arch-conn arch-conn-${edge.kind}${traceClass}`}
+            markerEnd={marker}
+          >
+            <title>
+              {edge.kind}: {edge.proof}
+            </title>
+          </path>
+        )
+      })}
     </svg>
   )
 }

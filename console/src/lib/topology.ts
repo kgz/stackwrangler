@@ -95,6 +95,14 @@ export function listTenantsFromNodes(nodes: ArchNode[]): string[] {
   return [...set].sort()
 }
 
+/** Optional Lab=… tag for Trace Path seed hooks (#921). */
+function labMeta(
+  tags: Array<{ Key?: string; Value?: string }> | undefined,
+): Array<{ label: string; value: string }> {
+  const lab = tags?.find((t) => t.Key === 'Lab')?.Value
+  return lab ? [{ label: 'Lab', value: lab }] : []
+}
+
 export type ArchLayer =
   | 'edge'
   | 'networking'
@@ -611,6 +619,11 @@ function buildNodes(
         { label: 'Scheme', value: lb.Scheme ?? '—' },
         { label: 'State', value: lb.State?.Code ?? '—' },
         { label: 'VPC', value: lb.VpcId ?? '—' },
+        // Name prefix from seed hook when Tags aren't on DescribeLoadBalancers
+        ...(lb.LoadBalancerName?.includes('hairpin') ||
+        lb.LoadBalancerName?.includes('sw-trace-hairpin')
+          ? [{ label: 'Lab', value: 'trace-path-hairpin' }]
+          : []),
       ],
     })
   }
@@ -705,6 +718,7 @@ function buildNodes(
         { label: 'Private IP', value: inst.PrivateIpAddress ?? '—' },
         { label: 'Subnet', value: inst.SubnetId ?? '—' },
         { label: 'VPC', value: inst.VpcId ?? '—' },
+        ...labMeta(inst.Tags),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
       ],
     })
