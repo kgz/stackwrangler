@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Push commands — Amazon ECR</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+  <style>
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      overflow: auto;
+      background: rgba(0, 0, 0, 0.62);
+    }
+    .push-modal {
+      width: min(780px, 96vw);
+      max-height: calc(100vh - 32px);
+      overflow: auto;
+      padding: 20px;
+      border: 1px solid var(--aws-border);
+      border-radius: 12px;
+      background: var(--aws-panel);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+      overscroll-behavior: contain;
+    }
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .modal-head h3 {
+      margin: 0;
+      color: var(--aws-fg);
+      font-size: 18px;
+      line-height: 1.25;
+    }
+    .modal-sub {
+      margin: 5px 0 0;
+      color: var(--aws-muted);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .modal-copy {
+      margin: 12px 0 0;
+      color: var(--aws-body);
+    }
+    .push-steps {
+      margin: 16px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .push-step {
+      padding-top: 14px;
+    }
+    .push-step + .push-step {
+      margin-top: 14px;
+      border-top: 1px solid var(--awsbox-hairline);
+    }
+    .push-step-head {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .step-num {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border: 1px solid var(--aws-link);
+      border-radius: 50%;
+      color: var(--aws-link);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .push-step h4 {
+      margin: 0;
+      color: var(--aws-fg);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .push-step p {
+      margin: 4px 0 0 32px;
+      color: var(--aws-muted);
+      font-size: 13px;
+    }
+    .cmd-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 8px 0 0 32px;
+    }
+    .cmd-row pre {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      padding: 10px 12px;
+      border: 1px solid var(--aws-border);
+      border-radius: 8px;
+      background: var(--awsbox-chrome);
+      color: var(--aws-fg);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .cmd-copy {
+      flex: 0 0 auto;
+    }
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--aws-border);
+    }
+    .aws-subtitle-row code {
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 640px) {
+      .cmd-row {
+        flex-direction: column;
+        margin-left: 0;
+      }
+      .push-step p {
+        margin-left: 0;
+      }
+      .cmd-copy {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body data-page="ecr-push-commands" data-nav="ecr-repositories" data-service="ecr" data-title="awsbox-api" data-crumb="awsbox-api">
+  <div id="aws-chrome" inert aria-hidden="true"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell" inert aria-hidden="true">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <div style="flex:1;min-width:0">
+          <h1 class="aws-h1" data-od-id="page-title" style="margin:0">awsbox-api</h1>
+          <div class="aws-subtitle-row">
+            <span>Private</span>
+            <span><code class="aws-mono">000000000000.dkr.ecr.ap-southeast-2.amazonaws.com/awsbox-api</code></span>
+          </div>
+        </div>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+        <a class="btn btn-normal" href="ecr-delete-repository.html" data-od-id="btn-delete-repository">Delete</a>
+      </div>
+
+      <p class="aws-desc"><a href="ecr-repositories.html" data-od-id="back-list">← Private repositories</a></p>
+
+      <section class="aws-card" data-od-id="content-card">
+        <div class="aws-card-body">
+          <h2 class="aws-section-title">Repository details</h2>
+          <dl class="aws-kv" data-od-id="repository-overview">
+            <div>
+              <dt>Repository name</dt>
+              <dd>awsbox-api</dd>
+            </div>
+            <div>
+              <dt>Repository URI</dt>
+              <dd><code class="aws-mono">000000000000.dkr.ecr.ap-southeast-2.amazonaws.com/awsbox-api</code></dd>
+            </div>
+            <div>
+              <dt>Images</dt>
+              <dd>2</dd>
+            </div>
+            <div>
+              <dt>Last pushed</dt>
+              <dd>2026-11-20 09:41:18</dd>
+            </div>
+          </dl>
+          <p class="aws-hint" style="margin-top:16px">The push-commands dialog is shown over the repository detail view, matching the AWS console.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" data-od-id="push-commands-modal" role="presentation">
+    <div class="push-modal" role="dialog" aria-modal="true" aria-labelledby="push-commands-title">
+      <div class="modal-head">
+        <div>
+          <h3 id="push-commands-title">Push commands for awsbox-api</h3>
+          <p class="modal-sub"><code class="aws-mono">000000000000.dkr.ecr.ap-southeast-2.amazonaws.com/awsbox-api</code></p>
+        </div>
+        <a class="btn-icon" href="ecr-repository-detail.html" aria-label="Close" data-od-id="btn-push-close">✕</a>
+      </div>
+
+      <p class="modal-copy">
+        Run these commands from the directory that contains your Dockerfile.
+        Replace <code class="aws-mono">latest</code> with another tag if needed.
+      </p>
+
+      <ol class="push-steps" data-od-id="push-command-steps">
+        <li class="push-step" data-od-id="push-step-login">
+          <div class="push-step-head">
+            <span class="step-num" aria-hidden="true">1</span>
+            <h4>Authenticate Docker to the registry</h4>
+          </div>
+          <p>Retrieve an authentication token and authenticate your Docker client.</p>
+          <div class="cmd-row">
+            <pre id="cmd-login" data-od-id="cmd-login">aws ecr get-login-password --region ap-southeast-2 | docker login --username AWS --password-stdin 000000000000.dkr.ecr.ap-southeast-2.amazonaws.com</pre>
+            <button type="button" class="btn btn-normal cmd-copy" data-copy-target="cmd-login" aria-label="Copy login command" data-od-id="btn-copy-login">Copy</button>
+          </div>
+        </li>
+
+        <li class="push-step" data-od-id="push-step-build">
+          <div class="push-step-head">
+            <span class="step-num" aria-hidden="true">2</span>
+            <h4>Build your Docker image</h4>
+          </div>
+          <p>Build the image from the Dockerfile in the current directory.</p>
+          <div class="cmd-row">
+            <pre id="cmd-build" data-od-id="cmd-build">docker build -t awsbox-api .</pre>
+            <button type="button" class="btn btn-normal cmd-copy" data-copy-target="cmd-build" aria-label="Copy build command" data-od-id="btn-copy-build">Copy</button>
+          </div>
+        </li>
+
+        <li class="push-step" data-od-id="push-step-tag">
+          <div class="push-step-head">
+            <span class="step-num" aria-hidden="true">3</span>
+            <h4>Tag the image for this repository</h4>
+          </div>
+          <p>After the build completes, tag the local image with the repository URI.</p>
+          <div class="cmd-row">
+            <pre id="cmd-tag" data-od-id="cmd-tag">docker tag awsbox-api:latest 000000000000.dkr.ecr.ap-southeast-2.amazonaws.com/awsbox-api:latest</pre>
+            <button type="button" class="btn btn-normal cmd-copy" data-copy-target="cmd-tag" aria-label="Copy tag command" data-od-id="btn-copy-tag">Copy</button>
+          </div>
+        </li>
+
+        <li class="push-step" data-od-id="push-step-push">
+          <div class="push-step-head">
+            <span class="step-num" aria-hidden="true">4</span>
+            <h4>Push the image</h4>
+          </div>
+          <p>Push the tagged image to this private repository. The first push creates the tag.</p>
+          <div class="cmd-row">
+            <pre id="cmd-push" data-od-id="cmd-push">docker push 000000000000.dkr.ecr.ap-southeast-2.amazonaws.com/awsbox-api:latest</pre>
+            <button type="button" class="btn btn-normal cmd-copy" data-copy-target="cmd-push" aria-label="Copy push command" data-od-id="btn-copy-push">Copy</button>
+          </div>
+        </li>
+      </ol>
+
+      <div class="modal-actions">
+        <a class="btn btn-normal" href="ecr-repository-detail.html" data-od-id="btn-push-done">Close</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const copyText = async (text) => {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (error) {
+          const area = document.createElement("textarea");
+          area.value = text;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand("copy");
+          area.remove();
+        }
+      };
+
+      document.querySelectorAll("[data-copy-target]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const target = document.getElementById(button.getAttribute("data-copy-target"));
+          if (!target) return;
+          await copyText(target.textContent.trim());
+          const label = button.textContent;
+          button.textContent = "Copied";
+          button.disabled = true;
+          window.setTimeout(() => {
+            button.textContent = label;
+            button.disabled = false;
+          }, 1200);
+        });
+      });
+    });
+  </script>
+  <script src="../assets/console.js"></script>
+</body>
+</html>
