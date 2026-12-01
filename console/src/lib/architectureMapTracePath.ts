@@ -1037,24 +1037,43 @@ export function hairpinAlertsFromRisks(
   return out
 }
 
-/** Merge hairpin static badges onto topology nodes. */
-export function applyHairpinAlerts(
+/** Merge alerts onto nodes; one finding per (nodeId, checkId). */
+function mergeNodeAlerts(
   nodes: readonly ArchNode[],
-  edges: readonly ArchEdge[],
+  alerts: readonly ArchNodeAlert[],
 ): ArchNode[] {
-  const alerts = hairpinAlertsFromRisks(detectHairpinRisks(nodes, edges))
   if (alerts.length === 0) return [...nodes]
   const byNode = new Map<string, ArchNodeAlert[]>()
   for (const a of alerts) {
     const list = byNode.get(a.nodeId) ?? []
+    const key = a.checkId ?? a.id
+    if (list.some((x) => (x.checkId ?? x.id) === key)) continue
     list.push(a)
     byNode.set(a.nodeId, list)
   }
   return nodes.map((n) => {
     const extra = byNode.get(n.id)
     if (!extra || extra.length === 0) return n
-    return { ...n, alerts: [...(n.alerts ?? []), ...extra] }
+    const existing = n.alerts ?? []
+    const merged = [...existing]
+    for (const a of extra) {
+      const key = a.checkId ?? a.id
+      if (merged.some((x) => (x.checkId ?? x.id) === key)) continue
+      merged.push(a)
+    }
+    return { ...n, alerts: merged }
   })
+}
+
+/** Merge hairpin static badges onto topology nodes. */
+export function applyHairpinAlerts(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): ArchNode[] {
+  return mergeNodeAlerts(
+    nodes,
+    hairpinAlertsFromRisks(detectHairpinRisks(nodes, edges)),
+  )
 }
 
 /** Optional static badges for SG mismatch + cross-zone empty AZ (#923). */
@@ -1093,24 +1112,6 @@ export function lbPathAlertsFromRisks(
     }
   }
   return out
-}
-
-function mergeNodeAlerts(
-  nodes: readonly ArchNode[],
-  alerts: readonly ArchNodeAlert[],
-): ArchNode[] {
-  if (alerts.length === 0) return [...nodes]
-  const byNode = new Map<string, ArchNodeAlert[]>()
-  for (const a of alerts) {
-    const list = byNode.get(a.nodeId) ?? []
-    list.push(a)
-    byNode.set(a.nodeId, list)
-  }
-  return nodes.map((n) => {
-    const extra = byNode.get(n.id)
-    if (!extra || extra.length === 0) return n
-    return { ...n, alerts: [...(n.alerts ?? []), ...extra] }
-  })
 }
 
 /** Merge SG / cross-zone static badges onto topology nodes. */
