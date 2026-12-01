@@ -11,8 +11,10 @@ import {
 } from '@aws-sdk/client-elastic-load-balancing-v2'
 import { emuCreds } from './emu'
 
+let cached: ElasticLoadBalancingV2Client | undefined
 function client() {
-  return new ElasticLoadBalancingV2Client(emuCreds())
+  if (!cached) cached = new ElasticLoadBalancingV2Client(emuCreds())
+  return cached
 }
 
 export async function listLoadBalancers(): Promise<LoadBalancer[]> {
@@ -37,10 +39,12 @@ export async function listListeners(loadBalancerArn: string): Promise<Listener[]
 }
 
 export async function listTargetGroups(
-  loadBalancerArn: string,
+  loadBalancerArn?: string,
 ): Promise<TargetGroup[]> {
   const out = await client().send(
-    new DescribeTargetGroupsCommand({ LoadBalancerArn: loadBalancerArn }),
+    new DescribeTargetGroupsCommand(
+      loadBalancerArn ? { LoadBalancerArn: loadBalancerArn } : {},
+    ),
   )
   return out.TargetGroups ?? []
 }
