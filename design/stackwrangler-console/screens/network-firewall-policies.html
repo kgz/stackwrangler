@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Firewall policies — Network Firewall</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="network-firewall-policies" data-nav="network-firewall-policies" data-service="network-firewall" data-title="Firewall policies" data-crumb="Firewall policies">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Firewall policies</h1>
+      <p class="aws-desc">A firewall policy defines the stateless and stateful rule groups and default actions for traffic evaluation.</p>
+      <section class="aws-card" data-od-id="content-card">
+        <div class="aws-card-body">
+          <div class="aws-toolbar" data-od-id="action-toolbar">
+            <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+            <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-actions" title="To implement">Actions ▾</button>
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-primary" data-od-id="btn-create-policy" title="To implement" disabled aria-disabled="true">Create firewall policy</button>
+          </div>
+          <div class="aws-table-tools">
+            <label class="aws-find"><span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Search firewall policies" data-find-table="#nfw-policies-table" aria-label="Search firewall policies" data-od-id="find-policies" />
+            </label>
+            <div class="aws-pager" data-od-id="pagination">
+              <button type="button" disabled aria-label="Previous" title="To implement">‹</button>
+              <span class="page">1</span>
+              <button type="button" disabled aria-label="Next" title="To implement">›</button>
+              <button type="button" class="btn-icon" aria-label="Table settings" title="To implement" disabled aria-disabled="true">⚙</button>
+            </div>
+          </div>
+          <div class="aws-table-wrap">
+            <table class="aws-table" id="nfw-policies-table" data-od-id="nfw-policies-table">
+              <thead>
+                <tr>
+                  <th class="check"><input type="checkbox" aria-label="Select all" disabled title="To implement" /></th>
+                  <th>Name</th>
+                  <th>Status</th>
+                  <th>Description</th>
+                  <th>ARN</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-name="lab-edge-policy" data-od-id="policy-row-lab-edge">
+                  <td class="check"><input type="checkbox" aria-label="Select lab-edge-policy" /></td>
+                  <td><a href="network-firewall-policy-detail.html" data-od-id="policy-link-lab-edge">lab-edge-policy</a></td>
+                  <td><span class="aws-status aws-status-success">ACTIVE</span></td>
+                  <td>Edge pass + forward defaults</td>
+                  <td><code class="aws-mono">arn:aws:network-firewall:ap-southeast-2:445772506418:firewall-policy/lab-edge-policy</code></td>
+                </tr>
+                <tr data-name="app-ingress-policy" data-od-id="policy-row-app-ingress">
+                  <td class="check"><input type="checkbox" aria-label="Select app-ingress-policy" /></td>
+                  <td><button type="button" class="aws-dead-link" disabled aria-disabled="true" title="To implement" data-od-id="policy-link-app-ingress">app-ingress-policy</button></td>
+                  <td><span class="aws-status aws-status-success">ACTIVE</span></td>
+                  <td>Ingress allowlist for the public ALB</td>
+                  <td><code class="aws-mono">arn:aws:network-firewall:ap-southeast-2:445772506418:firewall-policy/app-ingress-policy</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

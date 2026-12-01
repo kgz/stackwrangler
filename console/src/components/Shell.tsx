@@ -418,6 +418,40 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       },
     ],
   },
+  wafv2: {
+    title: 'AWS WAF',
+    sections: [
+      {
+        id: 'wafv2-main',
+        label: 'Web ACLs',
+        items: [
+          {
+            label: 'Web ACLs',
+            to: '/wafv2',
+            active: under('/wafv2'),
+          },
+        ],
+      },
+    ],
+  },
+
+  fms: {
+    title: 'AWS Firewall Manager',
+    sections: [
+      {
+        id: 'fms-main',
+        label: 'Firewall Manager',
+        items: [
+          {
+            label: 'Security policies',
+            to: '/fms',
+            active: under('/fms'),
+          },
+        ],
+      },
+    ],
+  },
+
   transfer: {
     title: 'AWS Transfer Family',
     sections: [
@@ -441,6 +475,45 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
             label: 'Connectors',
             to: '/transfer/connectors',
             active: under('/transfer/connectors'),
+          },
+        ],
+      },
+    ],
+  },
+
+  networkfirewall: {
+    title: 'Network Firewall',
+    sections: [
+      {
+        id: 'nfw-firewalls',
+        label: 'Firewalls',
+        items: [
+          {
+            label: 'Firewalls',
+            to: '/network-firewall/firewalls',
+            active: under('/network-firewall/firewalls'),
+          },
+        ],
+      },
+      {
+        id: 'nfw-policies',
+        label: 'Firewall policies',
+        items: [
+          {
+            label: 'Firewall policies',
+            to: '/network-firewall/policies',
+            active: under('/network-firewall/policies'),
+          },
+        ],
+      },
+      {
+        id: 'nfw-rule-groups',
+        label: 'Rule groups',
+        items: [
+          {
+            label: 'Network firewall rule groups',
+            to: '/network-firewall/rule-groups',
+            active: under('/network-firewall/rule-groups'),
           },
         ],
       },

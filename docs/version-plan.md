@@ -147,7 +147,7 @@ Lambda REPORT/Init Duration, custom-runtime CA, ESM NotFound honesty, HTTP API d
 
 ALB rule transforms, SG multi-ARN parity, Route 53 console/alias, awsvpc iptables, ACM console/DNS validation. Gate: ELB / VPC / R53 / ACM polish on shipped networking.
 
-### v0.1.8 — WAF / Firewall edge *(active — `CURRENT_RELEASE`)*
+### v0.1.8 — WAF / Firewall edge *(shipped)*
 
 WAFv2 console + CFN + rule evaluation; Network Firewall / Firewall Manager console + dataplane Debt. Gate: edge/security-cluster Debt scored for this cut. Score before implementing.
 
@@ -155,9 +155,9 @@ WAFv2 console + CFN + rule evaluation; Network Firewall / Firewall Manager conso
 
 Catalogue width (ElastiCache, Cognito, SES, Code*, FinOps, TGW, AI stubs, niche IaC, …). Milestone only. Do not pre-label `v1.0.0`.
 
-### Later declaration (when opened)
+### v1.0.0 — Hosting-company ready *(active — `CURRENT_RELEASE`)*
 
-`v1.0.0` remains a **declaration** cut (hosting-company ready), opened deliberately — not a parking label — after `v0.1.4`–`v0.1.8` ship.
+Declaration cut after `v0.1.4`–`v0.1.8`. Open deliberately; do not park catalogue Debt here by default.
 
 ---
 

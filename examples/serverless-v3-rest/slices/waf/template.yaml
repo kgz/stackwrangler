@@ -1,6 +1,6 @@
-# WAFv2 WebACL + association shape for awsbox (#55).
-# Smoke: ./smokes/networking/waf-smoke.sh applies this via CLI (CFN WAFv2 providers not in LocalEmu yet).
-# Rule evaluation is not real edge WAF — control-plane / association only.
+# WAFv2 WebACL + association shape for stackwrangler (#55 / #325).
+# Smoke: ./smokes/networking/waf-smoke.sh deploys this template via CloudFormation.
+# Narrow ByteMatch eval on API GW REST only; rate/managed/ALB not evaluated (docs/waf.md).
 AWSTemplateFormatVersion: "2010-09-09"
 Description: awsbox WAFv2 slice — rate rule + managed-style block, associate to REST stage
 
@@ -59,7 +59,7 @@ Resources:
       Name: !Ref WebAclArnParamName
       Type: String
       Value: !GetAtt WebAcl.Arn
-      Description: WebACL ARN for association (ssm: style consumers)
+      Description: "WebACL ARN for association (ssm-style consumers)"
 
   WebAclAssociation:
     Type: AWS::WAFv2::WebACLAssociation

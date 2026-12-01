@@ -18,7 +18,12 @@ export type AppId =
   | 'sns'
   | 'dynamodb'
   | 'ecr'
+  | 'wafv2'
+  | 'fms'
   | 'cloudtrail'
+  | 'networkfirewall'
+  | 'acm'
+  | 'route53'
 
 export type ServiceDef = {
   id: AppId
@@ -30,7 +35,7 @@ export type ServiceDef = {
 
 export const SERVICES: ServiceDef[] = [
   { id: 's3', abbr: 'S3', name: 'S3', desc: 'Scalable Storage in the Cloud', to: '/' },
-  { id: 'iam', abbr: 'IAM', name: 'IAM', desc: 'Manage access to stackwrangler resources', to: '/iam' },
+  { id: 'iam', abbr: 'IAM', name: 'IAM', desc: 'Manage access to StackWrangler resources', to: '/iam' },
   { id: 'lambda', abbr: 'λ', name: 'Lambda', desc: 'Run code without thinking about servers', to: '/lambda' },
   { id: 'apigw', abbr: 'API', name: 'API Gateway', desc: 'Build, deploy and manage APIs', to: '/apigateway' },
   { id: 'logs', abbr: 'CW', name: 'CloudWatch', desc: 'Monitor logs and metrics', to: '/logs' },
@@ -103,12 +108,48 @@ export const SERVICES: ServiceDef[] = [
     to: '/ecr',
   },
   {
+    id: 'wafv2',
+    abbr: 'WAF',
+    name: 'AWS WAF',
+    desc: 'Web ACLs and associations',
+    to: '/wafv2',
+  },
+  {
+    id: 'fms',
+    abbr: 'FMS',
+    name: 'Firewall Manager',
+    desc: 'Security policies across accounts',
+    to: '/fms',
+  },
+  {
     id: 'cloudtrail',
     abbr: 'CT',
     name: 'CloudTrail',
     desc: 'API call log (local CloudTrail-lite)',
     to: '/cloudtrail',
   },
+  {
+    id: 'networkfirewall',
+    abbr: 'NFW',
+    name: 'Network Firewall',
+    desc: 'VPC network traffic filtering (control plane)',
+    to: '/network-firewall/firewalls',
+  },
+  {
+    id: 'acm',
+    abbr: 'ACM',
+    name: 'Certificate Manager',
+    desc: 'Provision and manage SSL/TLS certificates',
+    to: '/acm',
+  },
+  {
+    id: 'route53',
+    abbr: 'R53',
+    name: 'Route 53',
+    desc: 'Scalable DNS and domain name registration',
+    to: '/route53/hosted-zones',
+  },
+
 ]
 
 export function currentApp(pathname: string): AppId {
@@ -130,6 +171,11 @@ export function currentApp(pathname: string): AppId {
   if (pathname.startsWith('/sns')) return 'sns'
   if (pathname.startsWith('/dynamodb')) return 'dynamodb'
   if (pathname.startsWith('/ecr')) return 'ecr'
+  if (pathname.startsWith('/wafv2')) return 'wafv2'
+  if (pathname.startsWith('/fms')) return 'fms'
+  if (pathname.startsWith('/network-firewall')) return 'networkfirewall'
+  if (pathname.startsWith('/acm')) return 'acm'
+  if (pathname.startsWith('/route53')) return 'route53'
   if (pathname.startsWith('/cloudtrail')) return 'cloudtrail'
   return 's3'
 }
@@ -203,6 +249,19 @@ export const SEARCH_INDEX: SearchItem[] = [
   { type: 'Feature', label: 'Instances', to: '/ec2' },
   { type: 'Feature', label: 'VPCs', to: '/ec2/vpcs' },
   { type: 'Feature', label: 'Load balancers', to: '/ec2/load-balancers' },
+  { type: 'Service', label: 'AWS WAF', to: '/wafv2' },
+  { type: 'Feature', label: 'Web ACLs', to: '/wafv2' },
+  { type: 'Service', label: 'Firewall Manager', to: '/fms' },
+  { type: 'Service', label: 'AWS Firewall Manager', to: '/fms' },
+  { type: 'Feature', label: 'Security policies', to: '/fms' },
+  { type: 'Feature', label: 'Firewalls', to: '/network-firewall/firewalls' },
+  { type: 'Feature', label: 'Firewall policies', to: '/network-firewall/policies' },
+  { type: 'Feature', label: 'Network firewall rule groups', to: '/network-firewall/rule-groups' },
+  { type: 'Service', label: 'Certificate Manager', to: '/acm' },
+  { type: 'Feature', label: 'Certificates', to: '/acm' },
+  { type: 'Service', label: 'Route 53', to: '/route53/hosted-zones' },
+  { type: 'Feature', label: 'Hosted zones', to: '/route53/hosted-zones' },
+
 ]
 
 const CRUMBS: Record<string, string> = {
@@ -274,21 +333,7 @@ export function crumbFor(pathname: string): string {
   )
   if (pgDetail?.[1]) return decodeURIComponent(pgDetail[1])
   const parts = pathname.split('/').filter(Boolean)
-  const last = parts[parts.length - 1  {
-    id: 'acm',
-    abbr: 'ACM',
-    name: 'Certificate Manager',
-    desc: 'Provision and manage SSL/TLS certificates',
-    to: '/acm',
-  },,
-  {
-    id: 'route53',
-    abbr: 'R53',
-    name: 'Route 53',
-    desc: 'Scalable DNS and domain name registration',
-    to: '/route53/hosted-zones',
-  },,
-]
+  const last = parts[parts.length - 1]
   return last ? decodeURIComponent(last) : 'Buckets'
 }
 

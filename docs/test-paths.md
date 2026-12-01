@@ -305,17 +305,28 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | **ACM deny-user RequestCertificate → AccessDenied** | sad/authz | covered | `./smokes/security/acm-smoke.sh` |
 | ACM console list + detail | ui | covered | `console/e2e/acm-certificates.spec.ts` · [#333](https://github.com/kgz/stackwrangler/issues/333) |
 | ELBv2 HTTP health check treats 500 as unhealthy | sad/other | covered | `./smokes/networking/elbv2-smoke.sh` |
-| WAFv2 create WebACL + associate API GW stage; get/list association | happy | covered | `./smokes/networking/waf-smoke.sh` · [waf.md](waf.md) |
+| WAFv2 CFN WebACL + associate API GW stage; get/list association | happy | covered | `./smokes/networking/waf-smoke.sh` · [waf.md](waf.md) |
 | Network Firewall create rule group + firewall policy; describe/list | happy | covered | `./smokes/networking/network-firewall-fms-smoke.sh` · [network-firewall.md](network-firewall.md) |
 | Firewall Manager put/get/list policy stub | happy | covered | `./smokes/networking/network-firewall-fms-smoke.sh` · [network-firewall.md](network-firewall.md) |
+| Firewall Manager console security policies list + detail | ui | covered | `console/e2e/fms-policies.spec.ts` · [network-firewall.md](network-firewall.md) · [#439](https://github.com/kgz/stackwrangler/issues/439) |
 | Network Firewall packet filtering | happy | missing | [#441](https://github.com/kgz/stackwrangler/issues/441) · [network-firewall.md](network-firewall.md) |
+
+| Network Firewall packet filtering (`EvaluatePacket` pass/drop + Suricata) | happy | covered | `./smokes/networking/network-firewall-packet-smoke.sh` · [#441](https://github.com/kgz/stackwrangler/issues/441) · [network-firewall.md](network-firewall.md) |
 | Firewall Manager org policy enforcement | happy | missing | [#442](https://github.com/kgz/stackwrangler/issues/442) · [network-firewall.md](network-firewall.md) |
+
+| Firewall Manager org policy enforcement (SECURITY_GROUPS_COMMON → member SG) | happy | covered | `./smokes/networking/fms-org-enforcement-smoke.sh` · [network-firewall.md](network-firewall.md) · [#442](https://github.com/kgz/stackwrangler/issues/442) |
 | **WAFv2 deny-user CreateWebACL → AccessDenied** | sad/authz | covered | `./smokes/networking/waf-authz-smoke.sh` |
 | **Network Firewall deny-user CreateRuleGroup → AccessDenied** | sad/authz | covered | `./smokes/networking/network-firewall-fms-authz-smoke.sh` · [#440](https://github.com/kgz/stackwrangler/issues/440) |
 | **Firewall Manager deny-user PutPolicy → AccessDenied** | sad/authz | covered | `./smokes/networking/network-firewall-fms-authz-smoke.sh` · [#440](https://github.com/kgz/stackwrangler/issues/440) |
 | WAFv2 rule evaluation blocks/allows HTTP | happy | missing | [#326](https://github.com/kgz/awsl/issues/326) · [waf.md](waf.md) |
+| WAFv2 console Web ACLs list + detail | ui | covered | `console/e2e/wafv2-web-acls.spec.ts` · [#324](https://github.com/kgz/stackwrangler/issues/324) |
+
+| WAFv2 rule evaluation blocks/allows HTTP | happy | covered | `./smokes/networking/waf-rule-eval-smoke.sh` · [waf.md](waf.md) |
 | WAFv2 console | ui | missing | [#324](https://github.com/kgz/awsl/issues/324) |
 | CFN `AWS::WAFv2::WebACL` / Association deploy | happy | missing | [#325](https://github.com/kgz/awsl/issues/325) |
+
+| WAFv2 console | ui | missing | [#324](https://github.com/kgz/awsl/issues/324) |
+| CFN `AWS::WAFv2::WebACL` / Association deploy (create/update/delete) | happy | covered | `./smokes/networking/waf-smoke.sh` · [#325](https://github.com/kgz/stackwrangler/issues/325) · [waf.md](waf.md) |
 | CFN/CDK/SAM deploy S3+Lambda write | happy | covered | `./smokes/iac/cfn-smoke.sh`, `./smokes/iac/cdk-smoke.sh`, `./smokes/iac/sam-smoke.sh` |
 | CFN create as deploy role with only `cloudformation:*` → resource `AccessDenied` in stack events | sad/authz | covered | `./smokes/iac/cfn-caller-iam-smoke.sh` · [#524](https://github.com/kgz/awsl/issues/524) |
 | CFN create as deploy role with iam/sqs/logs create perms → `CREATE_COMPLETE` | happy | covered | `./smokes/iac/cfn-caller-iam-smoke.sh` · [#524](https://github.com/kgz/awsl/issues/524) |

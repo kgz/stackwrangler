@@ -172,6 +172,20 @@
     "@smithy/types" "^4.19.0"
     tslib "^2.6.2"
 
+"@aws-sdk/client-fms@^3.758.0":
+  version "3.1182.0"
+  resolved "https://registry.yarnpkg.com/@aws-sdk/client-fms/-/client-fms-3.1182.0.tgz#4662bebd20a92dc4c3359b0903b9582bca69252a"
+  integrity sha512-JqOyyNZVp1xD4mnvRFfSGTsX8BSGWvi4gc87ccJ/nYfmwJh8tD468HyGREQR3Fhj7+jjXU8X7wm3ZVQGEtKIfg==
+  dependencies:
+    "@aws-sdk/core" "^3.981.2"
+    "@aws-sdk/credential-provider-node" "^3.972.100"
+    "@aws-sdk/types" "^3.975.1"
+    "@smithy/core" "^3.41.1"
+    "@smithy/fetch-http-handler" "^5.8.1"
+    "@smithy/node-http-handler" "^4.14.2"
+    "@smithy/types" "^4.20.0"
+    tslib "^2.6.2"
+
 "@aws-sdk/client-iam@^3.758.0":
   version "3.1152.0"
   resolved "https://registry.yarnpkg.com/@aws-sdk/client-iam/-/client-iam-3.1152.0.tgz#12e6f9f164684a370d6c1c60d747f543a6056ae5"
@@ -226,6 +240,20 @@
     "@smithy/fetch-http-handler" "^5.8.0"
     "@smithy/node-http-handler" "^4.12.1"
     "@smithy/types" "^4.19.0"
+    tslib "^2.6.2"
+
+"@aws-sdk/client-network-firewall@^3.758.0":
+  version "3.1182.0"
+  resolved "https://registry.yarnpkg.com/@aws-sdk/client-network-firewall/-/client-network-firewall-3.1182.0.tgz#bea6ca97ebd6f18d68e7014c2399b5dddb86e9af"
+  integrity sha512-BVJHXzepBpzko2jircHm6IBZcZ/q2XMqFcACKmRI0Ji2YZQs2dC4eWznKUM3kZ/oFd5q9//B86uZQkeYO2sR1w==
+  dependencies:
+    "@aws-sdk/core" "^3.981.2"
+    "@aws-sdk/credential-provider-node" "^3.972.100"
+    "@aws-sdk/types" "^3.975.1"
+    "@smithy/core" "^3.41.1"
+    "@smithy/fetch-http-handler" "^5.8.1"
+    "@smithy/node-http-handler" "^4.14.2"
+    "@smithy/types" "^4.20.0"
     tslib "^2.6.2"
 
 "@aws-sdk/client-rds@^3.1152.0":
@@ -358,6 +386,20 @@
     "@smithy/fetch-http-handler" "^5.8.0"
     "@smithy/node-http-handler" "^4.12.1"
     "@smithy/types" "^4.19.0"
+    tslib "^2.6.2"
+
+"@aws-sdk/client-wafv2@^3.758.0":
+  version "3.1182.0"
+  resolved "https://registry.yarnpkg.com/@aws-sdk/client-wafv2/-/client-wafv2-3.1182.0.tgz#b0d10349b848249cbb62f3fb8427fe3881b06ed9"
+  integrity sha512-Ov4g6/AiIoXs66nq+0jIN9OBZ1vZMfobO5xp57J4Re3xXXGeF2/YC1VvMpmQmd01xhCVcyIjSXPcRvGle+8d9Q==
+  dependencies:
+    "@aws-sdk/core" "^3.981.2"
+    "@aws-sdk/credential-provider-node" "^3.972.100"
+    "@aws-sdk/types" "^3.975.1"
+    "@smithy/core" "^3.41.1"
+    "@smithy/fetch-http-handler" "^5.8.1"
+    "@smithy/node-http-handler" "^4.14.2"
+    "@smithy/types" "^4.20.0"
     tslib "^2.6.2"
 
 "@aws-sdk/core@^3.978.3":

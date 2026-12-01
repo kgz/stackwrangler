@@ -76,6 +76,18 @@ const lists: Array<{
     enabledLinks: ['Create event bus'],
   },
   {
+    path: '/fms',
+    heading: 'Security policies',
+    columns: [
+      'Policy name',
+      'Policy type',
+      'Resource type',
+      'Remediation',
+      'Status',
+    ],
+    disabled: ['Delete', 'Create policy'],
+  },
+  {
     path: '/kms',
     heading: 'Customer managed keys',
     columns: [

@@ -149,6 +149,8 @@ services:
       - ./localemu-patches/elbv2_provider.py:/opt/code/localemu/src/localemu/services/elbv2/provider.py:ro
       # Persist elbv2 moto backend across LocalEmu restart (#770)
       - ./localemu-patches/state_registry.py:/opt/code/localemu/src/localemu/state/registry.py:ro
+      # CFN AWS::WAFv2::WebACL + WebACLAssociation (#325)
+      - ./localemu-patches/wafv2_cfn_providers.py:/opt/awsbox/wafv2/awsbox_wafv2_cfn.py:ro
       - ./.awsbox:/var/lib/awsbox
       # Shared DNS codec/servers for VPCE + private zones (#206)
       - ./localemu-patches/dns_common.py:/opt/awsbox/dns/awsbox_dns_common.py:ro

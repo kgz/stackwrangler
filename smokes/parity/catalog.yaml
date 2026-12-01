@@ -59,16 +59,14 @@ checks:
   - local
   - real
 - id: ec2-vpc-condition-keys
-  title: EC2 SG multi-resource CreateSecurityGroup + Vpc/ResourceTag/CreateAction
+  title: EC2 SG ec2:Vpc / ResourceTag / RequestTag / CreateAction
   issues:
   - 664
   - 669
-  - 813
   covers:
-  - 'happy: CreateSecurityGroup with VPC ARN + security-group/* + CreateTags/DeleteTags + egress + delete'
+  - 'happy: CreateSecurityGroup + CreateTags/DeleteTags + egress + delete in allowed VPC'
   - 'happy: CreateAction-only CreateTags on tag-on-create'
-  - 'sad: other VPC; SG-only Resource (no VPC ARN); mismatched RequestTag; CreateTags on untagged SG; standalone CreateTags
-    without CreateAction; wrong CreateAction=CreateVpc'
+  - 'sad: other VPC; mismatched RequestTag; CreateTags on untagged SG; standalone CreateTags without CreateAction; wrong CreateAction=CreateVpc'
   cost_tier: free
   est_cost: ~$0 (empty VPCs + SGs; no NAT/EIP)
   residual: none
@@ -380,5 +378,52 @@ checks:
   - elbv2
   - networking
   script: smokes/parity/checks/elbv2-rule-transforms-local.sh
+  targets:
+  - local
+- id: wafv2-bytematch-apigw
+  title: WAFv2 ByteMatch on API GW → 403 (#326)
+  issues:
+  - 326
+  covers:
+  - ByteMatch header CONTAINS Block → 403
+  - allow default → 200
+  cost_tier: free
+  est_cost: ~$0 if WebACL+API deleted
+  residual: none
+  suites:
+  - v018
+  - waf
+  script: smokes/parity/checks/wafv2-bytematch-apigw.sh
+  targets:
+  - local
+  - real
+- id: nfw-evaluate-packet-local
+  title: NFW EvaluatePacket pass/drop (#441)
+  issues:
+  - 441
+  covers:
+  - local EvaluatePacket aws:pass/drop + Suricata
+  cost_tier: free
+  est_cost: $0
+  residual: none
+  suites:
+  - v018
+  - network-firewall
+  script: smokes/parity/checks/nfw-evaluate-packet-local.sh
+  targets:
+  - local
+- id: fms-sg-common-local
+  title: FMS SECURITY_GROUPS_COMMON member SG (#442)
+  issues:
+  - 442
+  covers:
+  - PutPolicy fans out managed SG; compliance APIs
+  cost_tier: free
+  est_cost: $0
+  residual: none
+  suites:
+  - v018
+  - fms
+  script: smokes/parity/checks/fms-sg-common-local.sh
   targets:
   - local

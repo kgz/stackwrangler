@@ -2,6 +2,37 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
+## v0.1.8 — WAF / Firewall edge (2026-12-01)
+
+WAFv2 console + CFN + ByteMatch rule evaluation; Network Firewall console + local EvaluatePacket; Firewall Manager console + SECURITY_GROUPS_COMMON fan-out. Edge/security cluster for StackWrangler.
+
+### WAF / Firewall
+
+- WAFv2 Web ACLs console list and detail ([#324](https://github.com/kgz/stackwrangler/issues/324))
+- CloudFormation providers for WAFv2 WebACL + Association ([#325](https://github.com/kgz/stackwrangler/issues/325))
+- WAFv2 ByteMatch on API Gateway stages returns 403 ([#326](https://github.com/kgz/stackwrangler/issues/326))
+- Network Firewall console list/detail ([#438](https://github.com/kgz/stackwrangler/issues/438))
+- Local NFW EvaluatePacket pass/drop path ([#441](https://github.com/kgz/stackwrangler/issues/441))
+- Firewall Manager console list and detail ([#439](https://github.com/kgz/stackwrangler/issues/439))
+- FMS SECURITY_GROUPS_COMMON fan-out to member accounts ([#442](https://github.com/kgz/stackwrangler/issues/442))
+
+### Prove
+
+- Parity suite `v018` (WAFv2 ByteMatch APIGW; NFW EvaluatePacket local; FMS SG-common local)
+
+### Install this cut
+
+```bash
+mkdir -p ~/.stackwrangler ~/.aws
+docker pull ghcr.io/kgz/stackwrangler:v0.1.8
+docker run --rm --network host \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/.stackwrangler:/data" \
+  -v "$HOME/.aws:/root/.aws" \
+  ghcr.io/kgz/stackwrangler:v0.1.8 up
+```
+
+
 ## v0.1.7 — Networking polish (2026-12-01)
 
 ELB / VPC / Route 53 / ACM polish on shipped StackWrangler networking: ALB rule transforms, SG multi-ARN parity, awsvpc iptables sidecar, ACM console + DNS validation, Route 53 console/alias.

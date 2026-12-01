@@ -166,7 +166,7 @@ export function KmsKeyDetailPage() {
       <Notices error={error} toast={notice} />
 
       <section className="aws-card">
-        <TabBar tabs={TABS} active={tab} onChange={setTab} />
+        <TabBar tabs={TABS} active={tab} onChange={(id) => setTab(id)} />
         <div className="aws-card-body">
           {loading ? <p className="aws-desc">Loading…</p> : null}
 

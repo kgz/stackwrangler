@@ -2,7 +2,6 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from './components/Shell'
 import { BucketObjectsPage } from './pages/BucketObjectsPage'
 import { BucketsPage } from './pages/BucketsPage'
-import { ApiGatewayHttpApiDetailPage } from './pages/ApiGatewayHttpApiDetailPage'
 import { ApiGatewayPage } from './pages/ApiGatewayPage'
 import { ApiGatewayRestApiCreatePage } from './pages/ApiGatewayRestApiCreatePage'
 import { ApiGatewayRestApiDetailPage } from './pages/ApiGatewayRestApiDetailPage'
@@ -11,17 +10,11 @@ import { IamUsersPage } from './pages/IamUsersPage'
 import { LambdaCreateFunctionPage } from './pages/LambdaCreateFunctionPage'
 import { LambdaFunctionDetailPage } from './pages/LambdaFunctionDetailPage'
 import { LambdaFunctionsPage } from './pages/LambdaFunctionsPage'
-import { LogsCreateLogGroupPage } from './pages/LogsCreateLogGroupPage'
-import { LogsLogGroupDetailPage } from './pages/LogsLogGroupDetailPage'
-import { LogsLogStreamEventsPage } from './pages/LogsLogStreamEventsPage'
 import { LogsPage } from './pages/LogsPage'
 import { StepFunctionsCreatePage } from './pages/StepFunctionsCreatePage'
 import { StepFunctionsDetailPage } from './pages/StepFunctionsDetailPage'
-import { StepFunctionsExecutionDetailPage } from './pages/StepFunctionsExecutionDetailPage'
 import { StepFunctionsPage } from './pages/StepFunctionsPage'
-import { SecretsDetailPage } from './pages/SecretsDetailPage'
 import { SecretsPage } from './pages/SecretsPage'
-import { SecretsStorePage } from './pages/SecretsStorePage'
 import { KinesisCreatePage } from './pages/KinesisCreatePage'
 import { KinesisStreamDetailPage } from './pages/KinesisStreamDetailPage'
 import { KinesisStreamsPage } from './pages/KinesisStreamsPage'
@@ -34,22 +27,19 @@ import { EventBridgeBusesPage } from './pages/EventBridgeBusesPage'
 import { EventBridgeCreateRulePage } from './pages/EventBridgeCreateRulePage'
 import { EventBridgeCreateBusPage } from './pages/EventBridgeCreateBusPage'
 import { EventBridgeRuleDetailPage } from './pages/EventBridgeRuleDetailPage'
-import { EventBridgeBusDetailPage } from './pages/EventBridgeBusDetailPage'
 import { EventBridgeEditRulePage } from './pages/EventBridgeEditRulePage'
-import { KmsCreateKeyPage } from './pages/KmsCreateKeyPage'
-import { KmsKeyDetailPage } from './pages/KmsKeyDetailPage'
-import { EventBridgeSchedulerSchedulesPage } from './pages/EventBridgeSchedulerSchedulesPage'
-import { EventBridgeSchedulerScheduleGroupsPage } from './pages/EventBridgeSchedulerScheduleGroupsPage'
 import { KmsKeysPage } from './pages/KmsKeysPage'
 import { SnsCreateTopicPage } from './pages/SnsCreateTopicPage'
 import { SnsTopicDetailPage } from './pages/SnsTopicDetailPage'
 import { SnsTopicsPage } from './pages/SnsTopicsPage'
-import { DynamoDBCreateTablePage } from './pages/DynamoDBCreateTablePage'
-import { DynamoDBTableDetailPage } from './pages/DynamoDBTableDetailPage'
 import { DynamoDBTablesPage } from './pages/DynamoDBTablesPage'
-import { EcrCreateRepositoryPage } from './pages/EcrCreateRepositoryPage'
 import { EcrRepositoriesPage } from './pages/EcrRepositoriesPage'
 import { EcrRepositoryDetailPage } from './pages/EcrRepositoryDetailPage'
+import { Wafv2WebAclDetailPage } from './pages/Wafv2WebAclDetailPage'
+import { Wafv2WebAclsPage } from './pages/Wafv2WebAclsPage'
+
+import { FmsPoliciesPage } from './pages/FmsPoliciesPage'
+import { FmsPolicyDetailPage } from './pages/FmsPolicyDetailPage'
 import { AccessAnalyzerPage } from './pages/AccessAnalyzerPage'
 import { AccountSettingsPage } from './pages/AccountSettingsPage'
 import { FileSystemsPage } from './pages/FileSystemsPage'
@@ -63,19 +53,12 @@ import { CloudFormationUpdateStackPage } from './pages/CloudFormationUpdateStack
 import { CloudFormationCreateChangeSetPage } from './pages/CloudFormationCreateChangeSetPage'
 import { CloudFormationChangeSetDetailPage } from './pages/CloudFormationChangeSetDetailPage'
 import { CloudFormationStackSetsPage } from './pages/CloudFormationStackSetsPage'
-import { TransferConnectorCreatePage } from './pages/TransferConnectorCreatePage'
-import { TransferConnectorDetailPage } from './pages/TransferConnectorDetailPage'
-import { TransferConnectorsPage } from './pages/TransferConnectorsPage'
 import { TransferCreateUserPage } from './pages/TransferCreateUserPage'
 import { TransferImportSshKeyPage } from './pages/TransferImportSshKeyPage'
 import { TransferServersPage } from './pages/TransferServersPage'
 import { TransferUserDetailPage } from './pages/TransferUserDetailPage'
 import { RdsCreateDatabasePage } from './pages/RdsCreateDatabasePage'
 import { RdsInstancesPage } from './pages/RdsInstancesPage'
-import { RdsParameterGroupCreatePage } from './pages/RdsParameterGroupCreatePage'
-import { RdsParameterGroupDetailPage } from './pages/RdsParameterGroupDetailPage'
-import { RdsParameterGroupEditPage } from './pages/RdsParameterGroupEditPage'
-import { RdsParameterGroupsPage } from './pages/RdsParameterGroupsPage'
 import {
   EcsClustersPage,
   EcsCreateClusterPage,
@@ -86,6 +69,31 @@ import { Ec2InstancesPage } from './pages/Ec2InstancesPage'
 import { LoadBalancersPage } from './pages/LoadBalancersPage'
 import { VpcsPage } from './pages/VpcsPage'
 import { ApiCallLogPage } from './pages/ApiCallLogPage'
+import { NetworkFirewallFirewallsPage } from './pages/NetworkFirewallFirewallsPage'
+import { NetworkFirewallPoliciesPage } from './pages/NetworkFirewallPoliciesPage'
+import { NetworkFirewallRuleGroupsPage } from './pages/NetworkFirewallRuleGroupsPage'
+import { ApiGatewayHttpApiDetailPage } from './pages/ApiGatewayHttpApiDetailPage'
+import { LogsCreateLogGroupPage } from './pages/LogsCreateLogGroupPage'
+import { LogsLogGroupDetailPage } from './pages/LogsLogGroupDetailPage'
+import { LogsLogStreamEventsPage } from './pages/LogsLogStreamEventsPage'
+import { StepFunctionsExecutionDetailPage } from './pages/StepFunctionsExecutionDetailPage'
+import { SecretsDetailPage } from './pages/SecretsDetailPage'
+import { SecretsStorePage } from './pages/SecretsStorePage'
+import { EventBridgeBusDetailPage } from './pages/EventBridgeBusDetailPage'
+import { KmsCreateKeyPage } from './pages/KmsCreateKeyPage'
+import { KmsKeyDetailPage } from './pages/KmsKeyDetailPage'
+import { EventBridgeSchedulerSchedulesPage } from './pages/EventBridgeSchedulerSchedulesPage'
+import { EventBridgeSchedulerScheduleGroupsPage } from './pages/EventBridgeSchedulerScheduleGroupsPage'
+import { DynamoDBCreateTablePage } from './pages/DynamoDBCreateTablePage'
+import { DynamoDBTableDetailPage } from './pages/DynamoDBTableDetailPage'
+import { EcrCreateRepositoryPage } from './pages/EcrCreateRepositoryPage'
+import { TransferConnectorCreatePage } from './pages/TransferConnectorCreatePage'
+import { TransferConnectorDetailPage } from './pages/TransferConnectorDetailPage'
+import { TransferConnectorsPage } from './pages/TransferConnectorsPage'
+import { RdsParameterGroupCreatePage } from './pages/RdsParameterGroupCreatePage'
+import { RdsParameterGroupDetailPage } from './pages/RdsParameterGroupDetailPage'
+import { RdsParameterGroupEditPage } from './pages/RdsParameterGroupEditPage'
+import { RdsParameterGroupsPage } from './pages/RdsParameterGroupsPage'
 import { AcmCertificateDetailPage } from './pages/AcmCertificateDetailPage'
 import { AcmCertificatesPage } from './pages/AcmCertificatesPage'
 import { Route53HostedZonesPage } from './pages/Route53HostedZonesPage'
@@ -105,37 +113,16 @@ export default function App() {
             element={<LambdaFunctionDetailPage />}
           />
           <Route path="logs" element={<LogsPage />} />
-          <Route path="logs/create" element={<LogsCreateLogGroupPage />} />
-          <Route
-            path="logs/log-groups/:name/log-streams/:stream"
-            element={<LogsLogStreamEventsPage />}
-          />
-          <Route
-            path="logs/log-groups/:name"
-            element={<LogsLogGroupDetailPage />}
-          />
           <Route path="stepfunctions" element={<StepFunctionsPage />} />
           <Route
             path="stepfunctions/create"
             element={<StepFunctionsCreatePage />}
           />
           <Route
-            path="stepfunctions/state-machines/:name/executions/:executionName"
-            element={<StepFunctionsExecutionDetailPage />}
-          />
-          <Route
             path="stepfunctions/state-machines/:name"
             element={<StepFunctionsDetailPage />}
           />
           <Route path="secretsmanager" element={<SecretsPage />} />
-          <Route
-            path="secretsmanager/store"
-            element={<SecretsStorePage />}
-          />
-          <Route
-            path="secretsmanager/secrets/*"
-            element={<SecretsDetailPage />}
-          />
           <Route path="kinesis" element={<KinesisStreamsPage />} />
           <Route path="kinesis/create" element={<KinesisCreatePage />} />
           <Route
@@ -167,29 +154,87 @@ export default function App() {
             path="events/buses/create"
             element={<EventBridgeCreateBusPage />}
           />
-          <Route
+          <Route path="kms" element={<KmsKeysPage />} />
+
+<Route path="acm" element={<AcmCertificatesPage />} />
+<Route
+            path="acm/certificates/:certificateId"
+            element={<AcmCertificateDetailPage />}
+          />
+<Route
+            path="apigateway/apis/:apiId"
+            element={<ApiGatewayHttpApiDetailPage />}
+          />
+<Route path="dynamodb/create" element={<DynamoDBCreateTablePage />} />
+<Route
+            path="dynamodb/tables/:name"
+            element={<DynamoDBTableDetailPage />}
+          />
+<Route path="ecr/create" element={<EcrCreateRepositoryPage />} />
+<Route
             path="events/buses/:name"
             element={<EventBridgeBusDetailPage />}
           />
-          <Route
-            path="events/schedules"
-            element={<EventBridgeSchedulerSchedulesPage />}
-          />
-          <Route
+<Route
             path="events/schedule-groups"
             element={<EventBridgeSchedulerScheduleGroupsPage />}
           />
-          <Route path="kms" element={<KmsKeysPage />} />
-          <Route path="kms/create" element={<KmsCreateKeyPage />} />
-          <Route path="kms/keys/:keyId" element={<KmsKeyDetailPage />} />
-
-          <Route path="acm" element={<AcmCertificatesPage />} />
-
-          <Route
-            path="acm/certificates/:certificateId"
-            element={<AcmCertificateDetailPage />}
-
-          <Route path="route53/hosted-zones" element={<Route53HostedZonesPage />} />
+<Route
+            path="events/schedules"
+            element={<EventBridgeSchedulerSchedulesPage />}
+          />
+<Route path="kms/create" element={<KmsCreateKeyPage />} />
+<Route path="kms/keys/:keyId" element={<KmsKeyDetailPage />} />
+<Route path="logs/create" element={<LogsCreateLogGroupPage />} />
+<Route
+            path="logs/log-groups/:name"
+            element={<LogsLogGroupDetailPage />}
+          />
+<Route
+            path="logs/log-groups/:name/log-streams/:stream"
+            element={<LogsLogStreamEventsPage />}
+          />
+<Route
+            path="rds/parameter-groups"
+            element={<RdsParameterGroupsPage />}
+          />
+<Route
+            path="rds/parameter-groups/:kind/:name"
+            element={<RdsParameterGroupDetailPage />}
+          />
+<Route
+            path="rds/parameter-groups/:kind/:name/edit"
+            element={<RdsParameterGroupEditPage />}
+          />
+<Route
+            path="rds/parameter-groups/create"
+            element={<RdsParameterGroupCreatePage />}
+          />
+<Route path="route53/hosted-zones" element={<Route53HostedZonesPage />} />
+<Route
+            path="secretsmanager/secrets/*"
+            element={<SecretsDetailPage />}
+          />
+<Route
+            path="secretsmanager/store"
+            element={<SecretsStorePage />}
+          />
+<Route
+            path="stepfunctions/state-machines/:name/executions/:executionName"
+            element={<StepFunctionsExecutionDetailPage />}
+          />
+<Route
+            path="transfer/connectors"
+            element={<TransferConnectorsPage />}
+          />
+<Route
+            path="transfer/connectors/:connectorId"
+            element={<TransferConnectorDetailPage />}
+          />
+<Route
+            path="transfer/connectors/create"
+            element={<TransferConnectorCreatePage />}
+          />
           <Route path="sns" element={<SnsTopicsPage />} />
           <Route path="sns/create" element={<SnsCreateTopicPage />} />
           <Route
@@ -197,22 +242,22 @@ export default function App() {
             element={<SnsTopicDetailPage />}
           />
           <Route path="dynamodb" element={<DynamoDBTablesPage />} />
-          <Route path="dynamodb/create" element={<DynamoDBCreateTablePage />} />
-          <Route
-            path="dynamodb/tables/:name"
-            element={<DynamoDBTableDetailPage />}
-          />
           <Route path="ecr" element={<EcrRepositoriesPage />} />
-          <Route path="ecr/create" element={<EcrCreateRepositoryPage />} />
           <Route
             path="ecr/repositories/:name"
             element={<EcrRepositoryDetailPage />}
           />
-          <Route path="apigateway" element={<ApiGatewayPage />} />
+          <Route path="wafv2" element={<Wafv2WebAclsPage />} />
           <Route
-            path="apigateway/apis/:apiId"
-            element={<ApiGatewayHttpApiDetailPage />}
+            path="wafv2/web-acls/:name/:id"
+            element={<Wafv2WebAclDetailPage />}
           />
+          <Route path="fms" element={<FmsPoliciesPage />} />
+          <Route
+            path="fms/policies/:policyId"
+            element={<FmsPolicyDetailPage />}
+          />
+          <Route path="apigateway" element={<ApiGatewayPage />} />
           <Route
             path="apigateway/rest-apis"
             element={<ApiGatewayRestApisPage />}
@@ -252,18 +297,6 @@ export default function App() {
           />
           <Route path="transfer" element={<TransferServersPage />} />
           <Route
-            path="transfer/connectors/create"
-            element={<TransferConnectorCreatePage />}
-          />
-          <Route
-            path="transfer/connectors/:connectorId"
-            element={<TransferConnectorDetailPage />}
-          />
-          <Route
-            path="transfer/connectors"
-            element={<TransferConnectorsPage />}
-          />
-          <Route
             path="transfer/servers/:serverId/users/create"
             element={<TransferCreateUserPage />}
           />
@@ -282,22 +315,6 @@ export default function App() {
           <Route path="rds" element={<RdsInstancesPage />} />
           <Route path="rds/create" element={<RdsCreateDatabasePage />} />
           <Route path="rds/databases/:id" element={<RdsInstancesPage />} />
-          <Route
-            path="rds/parameter-groups"
-            element={<RdsParameterGroupsPage />}
-          />
-          <Route
-            path="rds/parameter-groups/create"
-            element={<RdsParameterGroupCreatePage />}
-          />
-          <Route
-            path="rds/parameter-groups/:kind/:name/edit"
-            element={<RdsParameterGroupEditPage />}
-          />
-          <Route
-            path="rds/parameter-groups/:kind/:name"
-            element={<RdsParameterGroupDetailPage />}
-          />
           <Route path="ecs" element={<EcsClustersPage />} />
           <Route path="ecs/create" element={<EcsCreateClusterPage />} />
           <Route
@@ -334,6 +351,30 @@ export default function App() {
           <Route path="account-settings" element={<AccountSettingsPage />} />
           <Route path="marketplace" element={<MarketplacePage />} />
           <Route path="cloudtrail" element={<ApiCallLogPage />} />
+          <Route
+            path="network-firewall/firewalls"
+            element={<NetworkFirewallFirewallsPage />}
+          />
+          <Route
+            path="network-firewall/firewalls/:firewallName"
+            element={<NetworkFirewallFirewallsPage />}
+          />
+          <Route
+            path="network-firewall/policies"
+            element={<NetworkFirewallPoliciesPage />}
+          />
+          <Route
+            path="network-firewall/policies/:policyArn"
+            element={<NetworkFirewallPoliciesPage />}
+          />
+          <Route
+            path="network-firewall/rule-groups"
+            element={<NetworkFirewallRuleGroupsPage />}
+          />
+          <Route
+            path="network-firewall/rule-groups/:ruleGroupArn"
+            element={<NetworkFirewallRuleGroupsPage />}
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

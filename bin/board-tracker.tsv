@@ -357,7 +357,6 @@
 649	in-review	IAM ESM Get/Update/Delete authorised against event-source-mapping ARN
 650	in-review	IAM ESM Update/Delete set lambda:FunctionArn from mapping
 651	in-review	IAM alarm + SNS subscription actions authorised against concrete ARNs
-664	in-review	IAM ec2:Vpc/ResourceTag/RequestTag for SGs
 665	in-review	Scheduler AssumeRole SourceArn/SourceAccount
 666	in-review	IAM: kms:ViaService + ResourceAliases on SM/SSM-mediated KMS
 669	in-review	Debt: ec2:CreateAction on tag-on-create CreateTags (from #664)
@@ -405,3 +404,21 @@
 690	in-review	Lambda REPORT Init Duration on cold starts
 482	in-review	Lambda Monaco Format
 894	backlog	Doc: Lambda Monaco Format screenshot (from #482)
+245	backlog	Debt: Route 53 console + Lambda private DNS smoke (from #206)
+282	backlog	Debt: SG iptables install needs egress (from #271)
+300	backlog	Debt: Route 53 alias to API Gateway and public zones for the host (from #206)
+313	backlog	Debt: Transfer connectors console UI (from #295)
+324	in-review	Debt: WAFv2 console (from #55)
+325	in-review	Debt: CFN AWS::WAFv2 (from #55)
+326	in-review	Debt: WAFv2 rule evaluation (from #55)
+333	backlog	Debt: ACM console (from #74)
+339	backlog	Debt: ACM DNS validation automation (from #74)
+354	backlog	Debt: HTTP API detail routes/stages
+439	in-review	Debt: Firewall Manager console (from #109)
+441	in-review	Debt: Network Firewall packet filtering (from #109)
+442	in-review	Debt: Firewall Manager org enforcement (from #109)
+540	backlog	Debt: KMS create/detail (from #177)
+549	backlog	Debt: DynamoDB create/detail (from #174)
+612	backlog	Debt: API Gateway REST authorizer + Actions controls (from #543)
+899	backlog	Doc: WAFv2 console Web ACLs screenshot (from #324)
+905	backlog	Doc: Firewall Manager console screenshots (from #439)

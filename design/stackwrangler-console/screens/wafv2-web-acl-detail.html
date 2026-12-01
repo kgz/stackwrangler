@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>awsbox-waf-demo — AWS WAF</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="wafv2-web-acl-detail" data-nav="wafv2-web-acls" data-service="wafv2" data-title="awsbox-waf-demo" data-crumb="awsbox-waf-demo">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <div style="flex:1;min-width:0">
+          <h1 class="aws-h1" data-od-id="page-title" style="margin:0">awsbox-waf-demo</h1>
+          <div class="aws-subtitle-row">
+            <span>Regional</span>
+            <span><code class="aws-mono">arn:aws:wafv2:us-east-1:000000000000:regional/webacl/awsbox-waf-demo/a1b2c3d4</code></span>
+          </div>
+        </div>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-associate" title="To implement">Associate</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-delete-web-acl" title="To implement">Delete</button>
+      </div>
+
+      <p class="aws-desc"><a href="wafv2-web-acls.html" data-od-id="back-list">← Web ACLs</a></p>
+
+      <section class="aws-card" data-od-id="content-card" data-tabs>
+        <div class="aws-tabs" role="tablist" data-od-id="web-acl-detail-tabs">
+          <button type="button" class="aws-tab active" data-tab="overview" aria-current="page" data-od-id="tab-overview">Overview</button>
+          <button type="button" class="aws-tab" data-tab="rules" data-od-id="tab-rules">Rules</button>
+          <button type="button" class="aws-tab" data-tab="associated" data-od-id="tab-associated">Associated AWS resources</button>
+          <button type="button" class="aws-tab" data-tab="logging" disabled aria-disabled="true" title="To implement" data-od-id="tab-logging">Logging and metrics</button>
+          <button type="button" class="aws-tab" data-tab="tags" disabled aria-disabled="true" title="To implement" data-od-id="tab-tags">Tags</button>
+        </div>
+        <div class="aws-card-body aws-tab-panels">
+          <div data-tab-panel="overview" data-od-id="panel-overview">
+            <h2 class="aws-section-title">Web ACL details</h2>
+            <dl class="aws-kv" data-od-id="web-acl-overview">
+              <div>
+                <dt>Name</dt>
+                <dd>awsbox-waf-demo</dd>
+              </div>
+              <div>
+                <dt>Description</dt>
+                <dd>awsbox waf smoke</dd>
+              </div>
+              <div>
+                <dt>ARN</dt>
+                <dd><code class="aws-mono">arn:aws:wafv2:us-east-1:000000000000:regional/webacl/awsbox-waf-demo/a1b2c3d4</code></dd>
+              </div>
+              <div>
+                <dt>Id</dt>
+                <dd><code class="aws-mono">a1b2c3d4-e5f6-7890-abcd-ef1234567890</code></dd>
+              </div>
+              <div>
+                <dt>Scope</dt>
+                <dd>Regional</dd>
+              </div>
+              <div>
+                <dt>Default action</dt>
+                <dd>Allow</dd>
+              </div>
+              <div>
+                <dt>Capacity</dt>
+                <dd>7</dd>
+              </div>
+              <div>
+                <dt>CloudWatch metric</dt>
+                <dd>awsbox-waf-demo</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div data-tab-panel="rules" hidden data-od-id="panel-rules">
+            <h2 class="aws-section-title">Rules</h2>
+            <p class="aws-desc">Rule statements are stored on the control plane. LocalEmu does not evaluate them on the request path.</p>
+            <div class="aws-table-wrap">
+              <table class="aws-table" data-od-id="rules-table">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="th-inner">Priority</span></th>
+                    <th scope="col"><span class="th-inner">Name</span></th>
+                    <th scope="col"><span class="th-inner">Type</span></th>
+                    <th scope="col"><span class="th-inner">Action</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>0</td>
+                    <td>RateLimit</td>
+                    <td>Rate-based</td>
+                    <td>Block</td>
+                  </tr>
+                  <tr>
+                    <td>1</td>
+                    <td>ManagedStyleBlock</td>
+                    <td>Managed rule group</td>
+                    <td>None (override)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div data-tab-panel="associated" hidden data-od-id="panel-associated">
+            <h2 class="aws-section-title">Associated AWS resources</h2>
+            <p class="aws-desc">Resources this Web ACL is associated with (for example API Gateway stages).</p>
+            <div class="aws-toolbar" style="margin-bottom:12px">
+              <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-disassociate">Disassociate</button>
+              <div class="spacer"></div>
+              <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-associate-resource">Add association</button>
+            </div>
+            <div class="aws-table-wrap">
+              <table class="aws-table" data-od-id="associated-resources-table">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="th-inner">Resource ARN</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code class="aws-mono">arn:aws:apigateway:us-east-1::/restapis/abc123/stages/prod</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Security policies — AWS Firewall Manager</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="fms-policies" data-nav="fms-policies" data-service="fms" data-title="Security policies" data-crumb="Security policies">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Security policies</h1>
+      <p class="aws-desc">Firewall Manager security policies define protections to apply across accounts. Local stackwrangler stores Put/Get/List/Delete policy state only — org enforcement and account fan-out are not real.</p>
+      <section class="aws-card" data-od-id="content-card">
+        <div class="aws-card-body">
+          <div class="aws-toolbar" data-od-id="action-toolbar">
+            <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+            <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-delete-policy" title="Select a row">Delete</button>
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-primary" disabled aria-disabled="true" data-od-id="btn-create-policy" title="To implement">Create policy</button>
+          </div>
+          <div class="aws-table-tools">
+            <label class="aws-find" style="max-width: 520px"><span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Filter policies by name or type" data-find-table="#data-table" aria-label="Filter policies by name or type" data-od-id="find-policies" />
+            </label>
+            <div class="aws-pager" data-od-id="pagination">
+              <button type="button" disabled aria-label="Previous">‹</button>
+              <span class="page">1</span>
+              <button type="button" disabled aria-label="Next">›</button>
+              <button type="button" class="btn-icon" aria-label="Table settings" title="To implement" disabled aria-disabled="true">⚙</button>
+            </div>
+          </div>
+          <div class="aws-table-wrap">
+            <table class="aws-table" id="data-table" data-od-id="fms-policies-table">
+              <thead>
+                <tr>
+                  <th class="check" scope="col"><input type="checkbox" aria-label="Select all" /></th>
+                  <th scope="col"><span class="th-inner">Policy name <span aria-hidden="true">↑</span></span></th>
+                  <th scope="col"><span class="th-inner">Policy type <button type="button" class="filter" aria-label="Filter Policy type" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">Resource type</span></th>
+                  <th scope="col"><span class="th-inner">Remediation</span></th>
+                  <th scope="col"><span class="th-inner">Status</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-name="awsbox-fms-waf">
+                  <td class="check"><input type="checkbox" aria-label="Select awsbox-fms-waf" /></td>
+                  <td><a href="fms-policy-detail.html" data-od-id="policy-awsbox-fms-waf">awsbox-fms-waf</a></td>
+                  <td>WAFV2</td>
+                  <td>AWS::EC2::Instance</td>
+                  <td>Disabled</td>
+                  <td>ACTIVE</td>
+                </tr>
+                <tr data-name="edge-shield-policy">
+                  <td class="check"><input type="checkbox" aria-label="Select edge-shield-policy" /></td>
+                  <td><a href="fms-policy-detail.html" data-od-id="policy-edge-shield">edge-shield-policy</a></td>
+                  <td>SECURITY_GROUPS_COMMON</td>
+                  <td>AWS::EC2::Instance</td>
+                  <td>Enabled</td>
+                  <td>ACTIVE</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>
