@@ -34,5 +34,12 @@ test.describe('CloudWatch Logs create + detail', () => {
     await page.getByTestId('logs-filter-pattern').fill('REPORT')
     await page.getByTestId('logs-search-events').click()
     await expect(page.getByTestId('log-events-table')).toBeVisible()
+
+    await page.getByTestId('logs-tail-events').click()
+    await expect(page.getByTestId('logs-tail-events')).toHaveText('Stop')
+    await expect(page.getByTestId('logs-tail-status')).toHaveText('Tailing…')
+    await page.getByTestId('logs-tail-events').click()
+    await expect(page.getByTestId('logs-tail-events')).toHaveText('Tail')
+    await expect(page.getByTestId('logs-tail-status')).toHaveCount(0)
   })
 })

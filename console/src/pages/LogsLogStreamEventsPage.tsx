@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import type { FilteredLogEvent } from '@aws-sdk/client-cloudwatch-logs'
 import { RefreshButton } from '../components/S3Ui'
 import {
   EmptyRow,
@@ -9,44 +8,40 @@ import {
   Section,
   SortHeader,
 } from '../components/ServiceUi'
-import { filterLogEvents } from '../lib/logs'
+import { useLogsEventQuery } from '../hooks/useLogsEventQuery'
+
+function formatPollTime(ms: number | null): string {
+  if (ms === null) return ''
+  return new Date(ms).toLocaleTimeString()
+}
 
 export function LogsLogStreamEventsPage() {
   const { name: rawName, stream: rawStream } = useParams()
   const name = rawName ? decodeURIComponent(rawName) : ''
   const stream = rawStream ? decodeURIComponent(rawStream) : ''
-  const [events, setEvents] = useState<FilteredLogEvent[]>([])
-  const [pattern, setPattern] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const refresh = useCallback(
-    async (filterPattern?: string) => {
-      if (!name || !stream) return
-      setBusy(true)
-      setError(null)
-      try {
-        setEvents(
-          await filterLogEvents({
-            logGroupName: name,
-            logStreamNames: [stream],
-            filterPattern,
-            limit: 100,
-          }),
-        )
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
-        setEvents([])
-      } finally {
-        setBusy(false)
-      }
-    },
+  const target = useMemo(
+    () =>
+      name && stream
+        ? { logGroupName: name, logStreamNames: [stream] }
+        : null,
     [name, stream],
   )
+  const {
+    events,
+    pattern,
+    setPattern,
+    busy,
+    error,
+    tailing,
+    lastPolledAt,
+    search,
+    startTail,
+    stopTail,
+  } = useLogsEventQuery(target)
 
   useEffect(() => {
-    void refresh()
-  }, [refresh])
+    void search()
+  }, [search])
 
   if (!name || !stream) {
     return <p className="aws-desc">Missing log group or stream name.</p>
@@ -67,7 +62,12 @@ export function LogsLogStreamEventsPage() {
             </span>
           </div>
         </div>
-        <RefreshButton onClick={() => void refresh(pattern)} />
+        <RefreshButton
+          onClick={() => {
+            if (tailing) void startTail()
+            else void search(pattern)
+          }}
+        />
       </div>
 
       <p className="aws-desc">
@@ -81,7 +81,14 @@ export function LogsLogStreamEventsPage() {
       <Notices error={error} />
 
       <Section title="Log events">
-        <div className="aws-toolbar" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <p className="aws-desc">
+          Search runs a one-shot FilterLogEvents. Tail polls for newer events
+          until you Stop.
+        </p>
+        <div
+          className="aws-toolbar"
+          style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}
+        >
           <label
             className="aws-find"
             style={{ flex: 1, minWidth: 220, maxWidth: 480 }}
@@ -98,21 +105,37 @@ export function LogsLogStreamEventsPage() {
           <button
             type="button"
             className="btn btn-normal"
-            disabled={busy}
-            onClick={() => void refresh(pattern)}
+            disabled={busy && !tailing}
+            onClick={() => void search(pattern)}
             data-testid="logs-stream-search"
           >
-            {busy ? 'Loading…' : 'Search'}
+            {busy && !tailing ? 'Loading…' : 'Search'}
           </button>
           <button
             type="button"
             className="btn btn-normal"
-            disabled={busy}
-            onClick={() => void refresh(pattern)}
+            aria-pressed={tailing}
+            disabled={busy && !tailing}
+            onClick={() => {
+              if (tailing) stopTail()
+              else void startTail()
+            }}
             data-testid="logs-stream-tail"
           >
-            Tail
+            {tailing ? 'Stop' : 'Tail'}
           </button>
+          {tailing ? (
+            <>
+              <span className="aws-badge" data-testid="logs-stream-tail-status">
+                Tailing…
+              </span>
+              {lastPolledAt !== null ? (
+                <span className="aws-desc" style={{ margin: 0 }}>
+                  Last poll {formatPollTime(lastPolledAt)}
+                </span>
+              ) : null}
+            </>
+          ) : null}
         </div>
         <div className="aws-table-wrap" style={{ marginTop: 12 }}>
           <table className="aws-table" data-testid="log-stream-events-table">

@@ -74,6 +74,8 @@ export type FilterLogEventsOpts = {
   filterPattern?: string
   logStreamNames?: string[]
   limit?: number
+  /** Epoch ms — Tail polls pass this to only fetch newer events. */
+  startTime?: number
 }
 
 export async function filterLogEvents(
@@ -91,6 +93,7 @@ export async function filterLogEvents(
               ? opts.logStreamNames
               : undefined,
           limit: opts.limit ?? 50,
+          startTime: opts.startTime,
         }
   const out = await logsClient().send(
     new FilterLogEventsCommand({
