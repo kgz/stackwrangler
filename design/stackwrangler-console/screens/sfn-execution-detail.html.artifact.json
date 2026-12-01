@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "screens/sfn-execution-detail.html",
+  "entry": "screens/sfn-execution-detail.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-12-01T09:51:02.000Z",
+  "updatedAt": "2026-12-01T09:51:02.000Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true,
+    "handMock": true,
+    "issue": 634,
+    "note": "Execution detail from DescribeExecution; events via GetExecutionHistory; OD bin conversation 404"
+  }
+}

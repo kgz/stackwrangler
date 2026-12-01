@@ -546,3 +546,15 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - `title="To implement"`: Create schedule / Create schedule group, Refresh (mock), table settings, column filters
 - `title="Select a row"`: Delete
 - Working: find field, pager chrome, EventBridge nav → Schedules / Schedule groups
+
+## Issue #634 — Step Functions execution detail
+
+### Mode
+- Hand mocks (`./bin/od-design-run.sh --issue 634` → conversation messages 404 on default OD project; same as #552/#631)
+- Screens: `sfn-execution-detail.html`; execution names on `sfn-state-machine-detail.html` link to detail
+- Stop / Actions / Definition / Graph stay `disabled` + `title="To implement"`
+
+### Wired in React
+- Execution name → detail via LocalEmu `DescribeExecution` (input / output / status)
+- Events tab via `GetExecutionHistory` when LocalEmu returns events (empty-ok)
+- Route: `/stepfunctions/state-machines/:name/executions/:executionName`

@@ -434,6 +434,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Step Functions console state machines list | happy | covered | console e2e `sfn-state-machines.spec.ts` |
 | Step Functions console create + detail | happy | covered | console e2e `sfn-state-machines.spec.ts` (Pass/Standard create · definition/executions tabs) · [#533](https://github.com/kgz/awsl/issues/533) |
 | Step Functions console Start execution | happy | covered | console e2e `sfn-state-machines.spec.ts` (modal + invalid JSON) · [#610](https://github.com/kgz/awsl/issues/610) |
+| Step Functions console execution detail | happy | covered | console e2e `sfn-state-machines.spec.ts` (name → detail · input/output/events) · [#634](https://github.com/kgz/awsl/issues/634) |
 | Secrets create/get | happy | covered | `./smokes/security/secrets-smoke.sh` |
 | Secrets deny GetSecretValue | sad/authz | covered | `./smokes/security/secrets-authz-smoke.sh` |
 | Secrets console list + store + detail (gated retrieve) | ui | covered | console e2e `secrets-list.spec.ts` · [#535](https://github.com/kgz/awsl/issues/535) |
