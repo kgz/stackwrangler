@@ -8,7 +8,7 @@ LocalEmu `wafv2` (moto) + `waf` (classic list stub) on `:4566`.
 
 ```bash
 ./bin/stackwrangler up --force
-./smokes/networking/waf-smoke.sh          # create WebACL + associate + get/list
+./smokes/networking/waf-smoke.sh          # CFN WebACL + Association + SSM; create/update/delete
 ./smokes/networking/waf-authz-smoke.sh    # deny CreateWebACL
 ```
 
@@ -18,7 +18,7 @@ LocalEmu `wafv2` (moto) + `waf` (classic list stub) on `:4566`.
 
 ## Slice
 
-`examples/serverless-v3-rest/slices/waf/` — CFN shape (`AWS::WAFv2::WebACL`, `WebACLAssociation`, SSM ARN). Smoke applies the same shape via CLI (LocalEmu CFN has no WAFv2 resource providers yet — see Debt).
+`examples/serverless-v3-rest/slices/waf/` — CFN `AWS::WAFv2::WebACL`, `AWS::WAFv2::WebACLAssociation`, and SSM ARN. Smoke deploys the template through CloudFormation (LocalEmu providers in `localemu-patches/wafv2_cfn_providers.py`).
 
 ## Limits
 
@@ -26,7 +26,7 @@ LocalEmu `wafv2` (moto) + `waf` (classic list stub) on `:4566`.
 |------|-----------|
 | Create / get / list WebACL | Working (moto) |
 | Associate ↔ API GW stage | Working; `get-web-acl-for-resource` / `list-resources-for-web-acl` |
+| CFN `AWS::WAFv2::WebACL` / `WebACLAssociation` | Working (create / update / delete) |
 | Rule evaluation / edge block | **Not implemented** — [#326](https://github.com/kgz/awsl/issues/326) |
 | WAF Classic | List stubs only (`ListWebACLs`, …) |
 | Console | None → [#324](https://github.com/kgz/awsl/issues/324) |
-| CFN `AWS::WAFv2::*` | Not in LocalEmu CFN providers → [#325](https://github.com/kgz/awsl/issues/325) |
