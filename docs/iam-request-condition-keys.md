@@ -12,12 +12,12 @@ Service-origin keys (`kms:ViaService`, calling-service `aws:SourceArn` / `aws:So
 | `aws:RequestTag/*`, `aws:TagKeys` | tag-on-create params (`Tags` / `TagSet`; EC2 `TagSpecifications` via #664) | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:Vpc`, `ec2:ResourceTag/*` | CreateSecurityGroup `VpcId`; later SG calls from moto group | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:CreateAction` | Implicit `ec2:CreateTags` when TagSpecifications present on Create* (value = parent API name) | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` · [#669](https://github.com/kgz/stackwrangler/issues/669) |
-
-`ec2:CreateSecurityGroup` evaluates **two** resource ARNs (VPC + `security-group/*`); both must Allow — same as AWS ([#813](https://github.com/kgz/stackwrangler/issues/813)).
 | `iam:PassedToService` | PassRole field scan | `./smokes/security/oidc-smoke.sh` |
 | `iam:PermissionsBoundary` | `CreateRole` from request; role-policy ops from target role boundary | `./smokes/security/iam-permissions-boundary-key-smoke.sh` · [#525](https://github.com/kgz/stackwrangler/issues/525) |
 | `iam:PolicyARN` | `Attach`/`Detach` Role/User/Group Policy from request `PolicyArn` | `./smokes/security/iam-policy-arn-condition-smoke.sh` · [#648](https://github.com/kgz/stackwrangler/issues/648) |
 | `lambda:FunctionArn` | Create from `FunctionName`; Get/Update/Delete from mapping | `./smokes/security/lambda-esm-function-arn-smoke.sh` · [#650](https://github.com/kgz/stackwrangler/issues/650) |
+
+`ec2:CreateSecurityGroup` evaluates **two** resource ARNs (VPC + `security-group/*`); both must Allow — same as AWS ([#813](https://github.com/kgz/stackwrangler/issues/813)).
 
 ## Gaps (documented request keys the enforcer does not set yet)
 
