@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pure check: IAM Allow edges stay hidden until focus / show-all (#916).
+# Pure check: IAM Allow edges always draw; idle 80%; focus / Full IAM emphasize (#916).
 # Does not need LocalEmu — mega-org seed is still the visual soak once stack is up.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

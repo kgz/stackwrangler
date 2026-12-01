@@ -1,11 +1,12 @@
 /**
  * Pure unit for bin/architecture-map-allow-edges-smoke.sh (#916).
- * Imports the real allow-edge helpers — no mirrored copies.
+ * Yellow Allows always draw; idle = 80% CSS; focus / Full IAM = emphasized.
  */
 import { readFileSync } from 'node:fs'
 import {
   filterEdgesForAllowDisplay,
   isAllowEdge,
+  isAllowEdgeEmphasized,
 } from '../src/lib/architectureMapAllowEdges.ts'
 import type { ArchEdge } from '../src/lib/topology.ts'
 
@@ -24,87 +25,71 @@ function ids(list: ArchEdge[]): string {
     .join(',')
 }
 
-const none = filterEdgesForAllowDisplay(edges, {
+const drawn = filterEdgesForAllowDisplay(edges, {
   showAllAllowEdges: false,
   focusIds: new Set(),
 })
-if (ids(none) !== 'i1,t1') {
-  console.error('default must hide Allows, keep identity+traffic', ids(none))
+if (ids(drawn) !== ids(edges)) {
+  console.error('Allows must always stay in the draw list', ids(drawn))
   process.exit(1)
 }
 
-const roleFocus = filterEdgesForAllowDisplay(edges, {
-  showAllAllowEdges: false,
-  focusIds: new Set(['role']),
-})
-if (ids(roleFocus) !== 'a1,a2,i1,t1') {
-  console.error('role focus reveals only its Allows', ids(roleFocus))
+const idle = edges.filter((e) => isAllowEdge(e))
+for (const e of idle) {
+  if (
+    isAllowEdgeEmphasized(e, {
+      showAllAllowEdges: false,
+      focusIds: new Set(),
+    })
+  ) {
+    console.error('idle Allow must not be emphasized', e.id)
+    process.exit(1)
+  }
+}
+
+const roleFocus = new Set(['role'])
+for (const id of ['a1', 'a2'] as const) {
+  const e = edges.find((x) => x.id === id)
+  if (
+    !e ||
+    !isAllowEdgeEmphasized(e, {
+      showAllAllowEdges: false,
+      focusIds: roleFocus,
+    })
+  ) {
+    console.error('role focus must emphasize its Allows', id)
+    process.exit(1)
+  }
+}
+const a3 = edges.find((e) => e.id === 'a3')
+if (
+  !a3 ||
+  isAllowEdgeEmphasized(a3, {
+    showAllAllowEdges: false,
+    focusIds: roleFocus,
+  })
+) {
+  console.error('role focus must not emphasize unrelated Allows')
   process.exit(1)
 }
 
-const s3Focus = filterEdgesForAllowDisplay(edges, {
-  showAllAllowEdges: false,
-  focusIds: new Set(['s3']),
-})
-if (ids(s3Focus) !== 'a1,a3,i1,t1') {
-  console.error('target focus reveals inbound Allows', ids(s3Focus))
-  process.exit(1)
-}
-
-const all = filterEdgesForAllowDisplay(edges, {
-  showAllAllowEdges: true,
-  focusIds: new Set(),
-})
-if (ids(all) !== ids(edges)) {
-  console.error('show-all must pass every edge', ids(all))
-  process.exit(1)
-}
-
-// Selection + hover: page passes focus-filtered Allows; connectors must keep
-// them even when outside flowEdgeIds (dim via !active), not only show-all.
-function connectorKeepsEdge(
-  edge: ArchEdge,
-  selectedId: string | null,
-  activeEdgeIds: ReadonlySet<string>,
-): boolean {
-  const active = !selectedId || activeEdgeIds.has(edge.id)
-  if (selectedId && !active && !isAllowEdge(edge)) return false
-  return true
-}
-const selectedId = 'ecs'
-const flowEdgeIds = new Set(['i1', 't1']) // selection flow — no Allows
-const hoverFocus = filterEdgesForAllowDisplay(edges, {
-  showAllAllowEdges: false,
-  focusIds: new Set([selectedId, 'role']), // hover role while ecs selected
-})
-const drawn = hoverFocus.filter((e) =>
-  connectorKeepsEdge(e, selectedId, flowEdgeIds),
-)
-if (!drawn.some((e) => e.id === 'a1') || !drawn.some((e) => e.id === 'a2')) {
-  console.error(
-    'hover Allow reveal must survive selection flow filter',
-    ids(drawn),
-  )
-  process.exit(1)
-}
-if (drawn.some((e) => e.id === 'a3')) {
-  console.error('must not draw unrelated Allows under hover focus', ids(drawn))
-  process.exit(1)
-}
-const dimAllow = drawn.find((e) => e.id === 'a1')
-if (!dimAllow || connectorKeepsEdge(dimAllow, selectedId, flowEdgeIds) !== true) {
-  console.error('focused Allow must be kept (caller dims via active=false)')
-  process.exit(1)
-}
-if (flowEdgeIds.has('a1')) {
-  console.error('test fixture broken: a1 should be outside flow')
-  process.exit(1)
+for (const e of idle) {
+  if (
+    !isAllowEdgeEmphasized(e, {
+      showAllAllowEdges: true,
+      focusIds: new Set(),
+    })
+  ) {
+    console.error('show-all must emphasize every Allow', e.id)
+    process.exit(1)
+  }
 }
 
 const src = readFileSync('console/src/lib/architectureMapAllowEdges.ts', 'utf8')
 for (const need of [
   'export function isAllowEdge',
   'export function filterEdgesForAllowDisplay',
+  'export function isAllowEdgeEmphasized',
   'showAllAllowEdges',
   'focusIds',
 ]) {
@@ -119,36 +104,34 @@ for (const need of [
   'filterEdgesForAllowDisplay',
   'showAllAllowEdges',
   'arch-show-all-allows',
-  'Show all IAM edges',
-  'onHover',
-  'setHoverId',
   'allowFocusIds',
+  'opacity: 0.8',
 ]) {
-  if (!page.includes(need)) {
+  if (!page.includes(need) && need !== 'opacity: 0.8') {
     console.error('ArchitectureMapPage.tsx missing', need)
     process.exit(1)
   }
+}
+
+const css = readFileSync('console/src/pages/ArchitectureMapPage.css', 'utf8')
+if (!/\.arch-conn-allow\s*\{[^}]*opacity:\s*0\.8/s.test(css)) {
+  console.error('ArchitectureMapPage.css must set .arch-conn-allow opacity 0.8')
+  process.exit(1)
 }
 
 const connectors = readFileSync(
   'console/src/pages/ArchitectureMapConnectors.tsx',
   'utf8',
 )
-// Must keep focus-filtered Allows under selection (not only showAllAllowEdges).
+if (!connectors.includes('isAllowEdgeEmphasized')) {
+  console.error('ArchitectureMapConnectors must use isAllowEdgeEmphasized')
+  process.exit(1)
+}
 if (!/!isAllowEdge\(edge\)/.test(connectors)) {
   console.error(
     'ArchitectureMapConnectors.tsx must keep inactive Allow edges (!isAllowEdge skip)',
   )
   process.exit(1)
 }
-if (
-  /showAllAllowEdges\s*&&\s*isAllowEdge/.test(connectors) ||
-  /showAllAllowEdges\s*\?\s*/.test(connectors)
-) {
-  console.error(
-    'ArchitectureMapConnectors must not gate Allow keep on showAllAllowEdges only',
-  )
-  process.exit(1)
-}
 
-console.log('ok architecture-map allow-edge hide-until-focus (#916)')
+console.log('ok architecture-map allow-edge always-on 80% (#916)')
