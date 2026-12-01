@@ -35,6 +35,8 @@ import { SnsTopicsPage } from './pages/SnsTopicsPage'
 import { DynamoDBTablesPage } from './pages/DynamoDBTablesPage'
 import { EcrRepositoriesPage } from './pages/EcrRepositoriesPage'
 import { EcrRepositoryDetailPage } from './pages/EcrRepositoryDetailPage'
+import { Wafv2WebAclDetailPage } from './pages/Wafv2WebAclDetailPage'
+import { Wafv2WebAclsPage } from './pages/Wafv2WebAclsPage'
 import { AccessAnalyzerPage } from './pages/AccessAnalyzerPage'
 import { AccountSettingsPage } from './pages/AccountSettingsPage'
 import { FileSystemsPage } from './pages/FileSystemsPage'
@@ -133,6 +135,11 @@ export default function App() {
           <Route
             path="ecr/repositories/:name"
             element={<EcrRepositoryDetailPage />}
+          />
+          <Route path="wafv2" element={<Wafv2WebAclsPage />} />
+          <Route
+            path="wafv2/web-acls/:name/:id"
+            element={<Wafv2WebAclDetailPage />}
           />
           <Route path="apigateway" element={<ApiGatewayPage />} />
           <Route

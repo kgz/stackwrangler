@@ -18,6 +18,7 @@ export type AppId =
   | 'sns'
   | 'dynamodb'
   | 'ecr'
+  | 'wafv2'
   | 'cloudtrail'
 
 export type ServiceDef = {
@@ -103,6 +104,13 @@ export const SERVICES: ServiceDef[] = [
     to: '/ecr',
   },
   {
+    id: 'wafv2',
+    abbr: 'WAF',
+    name: 'AWS WAF',
+    desc: 'Web ACLs and associations',
+    to: '/wafv2',
+  },
+  {
     id: 'cloudtrail',
     abbr: 'CT',
     name: 'CloudTrail',
@@ -130,6 +138,7 @@ export function currentApp(pathname: string): AppId {
   if (pathname.startsWith('/sns')) return 'sns'
   if (pathname.startsWith('/dynamodb')) return 'dynamodb'
   if (pathname.startsWith('/ecr')) return 'ecr'
+  if (pathname.startsWith('/wafv2')) return 'wafv2'
   if (pathname.startsWith('/cloudtrail')) return 'cloudtrail'
   return 's3'
 }
@@ -178,6 +187,8 @@ export const SEARCH_INDEX: SearchItem[] = [
   { type: 'Feature', label: 'Tables', to: '/dynamodb' },
   { type: 'Service', label: 'Elastic Container Registry', to: '/ecr' },
   { type: 'Feature', label: 'Private repositories', to: '/ecr' },
+  { type: 'Service', label: 'AWS WAF', to: '/wafv2' },
+  { type: 'Feature', label: 'Web ACLs', to: '/wafv2' },
   { type: 'Feature', label: 'Log groups', to: '/logs' },
   { type: 'Feature', label: 'API call log', to: '/cloudtrail' },
   { type: 'Service', label: 'CloudTrail', to: '/cloudtrail' },
@@ -228,6 +239,7 @@ const CRUMBS: Record<string, string> = {
   '/sns/create': 'Create topic',
   '/dynamodb': 'Tables',
   '/ecr': 'Private repositories',
+  '/wafv2': 'Web ACLs',
   '/apigateway': 'HTTP APIs',
   '/apigateway/rest-apis': 'REST APIs',
   '/cloudformation': 'Stacks',

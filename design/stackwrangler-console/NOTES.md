@@ -419,3 +419,7 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create rule (pattern + schedule) → LocalEmu `PutRule`
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
+
+## Issue #324 — WAFv2 console
+
+See `NOTES-324-wafv2.md`. Hand-landed Web ACL list/empty/detail under `screens/wafv2-*.html` (OD daemon unavailable).

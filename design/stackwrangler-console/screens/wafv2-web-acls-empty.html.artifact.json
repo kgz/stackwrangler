@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "screens/wafv2-web-acls-empty.html",
+  "entry": "screens/wafv2-web-acls-empty.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-12-01T10:24:35Z",
+  "updatedAt": "2026-12-01T10:24:35Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true,
+    "handLanded": true,
+    "issue": 324
+  }
+}
