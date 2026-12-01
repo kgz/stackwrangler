@@ -398,4 +398,4 @@
 844	in-review	RDS: delete-db-instance/cluster leaves localemu-rds-*-data volumes in --test mode
 845	backlog	Debt: Aurora MySQL reader endpoint reaches readers (from #827)
 846	in-review	Debt: RDS Endpoint.Address resolvable (#846)
-690	in-progress	Lambda REPORT Init Duration on cold starts
+690	in-review	Lambda REPORT Init Duration on cold starts
