@@ -82,6 +82,7 @@ Map kinds added for this shape: `route53`, `asg`, plus ALB→EC2 via `DescribeTa
 | Topology gaps (orphan queue, SG/resource-policy TODOs) | Live |
 | Prowler-shaped FAIL findings | Lab fixture — `testdata/architecture-map/prowler-findings.fixture.json` + `console/src/lib/prowlerFindingsFixture.ts` (internet-facing ALB, SG :80/0.0.0.0/0, privilege-escalation IAM, unencrypted SQS, RDS backup, log retention) |
 | Parliament | Collector stub — Debt |
+| Reachability / passive network audits | Always-on `source: reachability` — Trace Path detectors (hairpin / SG / cross-zone) + Lab-tag stubs (fake-public / Lambda VPC / DNS / gateway RTB). Collector: `architectureMapNetworkAudits.ts` · prove: `./bin/architecture-map-network-audits-smoke.sh` · [#930](https://github.com/kgz/stackwrangler/issues/930) |
 
 ## Data orchestration
 
@@ -126,7 +127,8 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 6. **Sidebar node tree** — VPC → layer grouping over the filtered visible set; expand-to-selection; `idInVisibleNodes` clears select/hover when a layer/tenant/findings filter hides the node. Run: `./bin/architecture-map-node-tree-smoke.sh` · [#920](https://github.com/kgz/stackwrangler/issues/920).
 7. **Sibling ×N collapse** — pure heuristic (`architectureMapCollapse.ts`): same kind + VPC/tenant parent + edge pattern (stable name prefix in the key). IAM roles never stack; divergent Allow topology refuses collapse; findings roll up onto the card. Prove: `./bin/architecture-map-collapse-smoke.sh` · [#917](https://github.com/kgz/stackwrangler/issues/917). Visual soak: `./bin/architecture-map-stress-seed.sh` (`…-bkt-N`, `…-q-N`, `…-proxy-N`).
 8. **Trace Path** — in-map reachability (not Network Insights). Toggle **Trace Path** near Findings only; click A then B (+ TCP/UDP port); deterministic BFS over attach/route/traffic; dim unrelated; green/red path; hop cards in the sheet. Labs: hairpin / NLB loopback / SG mismatch / cross-zone empty AZ via `./bin/architecture-map-trace-path-seed.sh` + fixtures. Prove: `./bin/architecture-map-trace-path-smoke.sh` · mock: `design/stackwrangler-console/screens/architecture-map-trace-path.html` · [#921](https://github.com/kgz/stackwrangler/issues/921)–[#923](https://github.com/kgz/stackwrangler/issues/923).
-9. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
+9. **Passive network audits pack** — always-on `reachability` badges (same Findings drawer / Findings only filter as Prowler). Reuses Trace Path detectors; Lab stubs for #924/#926/#927/#929 until depth tickets land. Prove: `./bin/architecture-map-network-audits-smoke.sh` · [#930](https://github.com/kgz/stackwrangler/issues/930).
+10. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
 
 ## Trace Path / local reachability (#921)
 
@@ -139,7 +141,7 @@ Path evaluation stays on the architecture canvas — same drawer pattern as Find
 | Hop walk | Deterministic BFS over proven `attach` / `route` / `traffic` edges (attach bidirectional). Reasons cite SG / route-NACL / LB-TG / ingress from graph metadata. |
 | Canvas | Dim nodes off-path; light path edges green; blocked hop red badge + dashed edge. |
 | Sheet | Hop cards (`ok` / `blocked`) with short reasons. |
-| Hairpin / NLB loopback | Graph check `detectHairpinRisks` — same-host/same-ENI ALB return stamps `BLOCKED: ALB hairpin`; NLB + `preserve_client_ip` stamps `BLOCKED: NLB preserve_client_ip loopback`. Optional static gap badges. Seed: `./bin/architecture-map-trace-path-seed.sh` · [#922](https://github.com/kgz/stackwrangler/issues/922). |
+| Hairpin / NLB loopback | Graph check `detectHairpinRisks` — same-host/same-ENI ALB return stamps `BLOCKED: ALB hairpin`; NLB + `preserve_client_ip` stamps `BLOCKED: NLB preserve_client_ip loopback`. Passive `reachability` badges (Findings only). Seed: `./bin/architecture-map-trace-path-seed.sh` · [#922](https://github.com/kgz/stackwrangler/issues/922). |
 | ALB/target SG mismatch | `detectLbPathRisks` — target `SG ingress` must list the LB security group (not only `0.0.0.0/0` or a stale peer). Hop stamps `BLOCKED: target SG does not allow LB SG`. Fixture: `sgMismatchFixture()` · [#923](https://github.com/kgz/stackwrangler/issues/923). |
 | Cross-zone empty AZ | Cross-zone off + LB AZ with no healthy targets → `BLOCKED: cross-zone off · empty AZ blackhole` on the path (and passive LB badge). Fixture: `crossZoneBlackholeFixture()` · [#923](https://github.com/kgz/stackwrangler/issues/923). |
 
@@ -175,7 +177,7 @@ Non-goals: separate reachability app; paid real-AWS Network Insights as the defa
 | Lambda-in-VPC blackhole + ENI exhaustion | [#927](https://github.com/kgz/stackwrangler/issues/927) |
 | Peering non-transitive / one-sided / overlapping CIDR | [#928](https://github.com/kgz/stackwrangler/issues/928) |
 | VPC DNS flags + resource-policy deny hop | [#929](https://github.com/kgz/stackwrangler/issues/929) |
-| Passive static network audits pack | [#930](https://github.com/kgz/stackwrangler/issues/930) |
+| Passive static network audits pack | **Shipped** [#930](https://github.com/kgz/stackwrangler/issues/930) — `source: reachability`; Trace Path detectors + Lab stubs; `./bin/architecture-map-network-audits-smoke.sh`; depth still on [#924](https://github.com/kgz/stackwrangler/issues/924)–[#929](https://github.com/kgz/stackwrangler/issues/929) |
 | Draft Mode canvas (add/wire before code) | [#931](https://github.com/kgz/stackwrangler/issues/931) |
 | Draft intent JSON + `/api/draft/spec` for agents | [#932](https://github.com/kgz/stackwrangler/issues/932) |
 | MCP/agent tools (draft + verify) | [#933](https://github.com/kgz/stackwrangler/issues/933) |
@@ -188,7 +190,7 @@ Pillar milestone **Topology & reachability** (#35). Product cut label **`v0.1.9`
 
 - **Nav:** ~~sidebar tree~~ shipped [#920](https://github.com/kgz/stackwrangler/issues/920)
 - **Active:** ~~Trace Path mode~~ shipped [#921](https://github.com/kgz/stackwrangler/issues/921); ~~ALB/NLB hairpin~~ shipped [#922](https://github.com/kgz/stackwrangler/issues/922); ~~ALB/target SG + cross-zone empty AZ~~ shipped [#923](https://github.com/kgz/stackwrangler/issues/923); check children [#924](https://github.com/kgz/stackwrangler/issues/924)–[#929](https://github.com/kgz/stackwrangler/issues/929)
-- **Passive:** auto-badges pack [#930](https://github.com/kgz/stackwrangler/issues/930)
+- **Passive:** ~~auto-badges pack~~ shipped [#930](https://github.com/kgz/stackwrangler/issues/930) (`reachability` collector; depth children [#924](https://github.com/kgz/stackwrangler/issues/924)–[#929](https://github.com/kgz/stackwrangler/issues/929))
 - **Draft → agent TF (not UI HCL rewrite):** canvas Draft Mode [#931](https://github.com/kgz/stackwrangler/issues/931) → intent JSON/API [#932](https://github.com/kgz/stackwrangler/issues/932) → MCP/agent tools [#933](https://github.com/kgz/stackwrangler/issues/933) → draft↔live reconcile [#934](https://github.com/kgz/stackwrangler/issues/934); optional snippet drawer [#935](https://github.com/kgz/stackwrangler/issues/935)
 
 ## Parked feedback (do not implement yet)

@@ -503,6 +503,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Architecture map Trace Path ALB/target SG mismatch badge | sad/other | covered | `bin/architecture-map-trace-path-smoke.sh` (`sgMismatchFixture`) + `testdata/architecture-map/trace-path-sg-crosszone.fixture.json` · [#923](https://github.com/kgz/stackwrangler/issues/923) |
 | Architecture map Trace Path cross-zone empty AZ blackhole | sad/other | covered | `bin/architecture-map-trace-path-smoke.sh` (`crossZoneBlackholeFixture`) + seed · [#923](https://github.com/kgz/stackwrangler/issues/923) |
 | Architecture map Trace Path OD mock | ui | covered | `design/stackwrangler-console/screens/architecture-map-trace-path.html` · [#921](https://github.com/kgz/stackwrangler/issues/921) |
+| Architecture map passive network audits pack (`reachability` badges) | happy | covered | `bin/architecture-map-network-audits-smoke.sh` → `architectureMapNetworkAudits.ts` (≥2 badge types; Findings only) · [#930](https://github.com/kgz/stackwrangler/issues/930) |
 | Transfer / RDS / ECS / VPC / load balancer detail pages (tabs, sections, disabled controls) | ui | covered | `console/e2e/services-detail.spec.ts` |
 | ECS Run task / Create service / Stop / awslogs → CloudWatch Logs | ui | covered | `console/e2e/ecs-run-service-logs.spec.ts` · [#545](https://github.com/kgz/stackwrangler/issues/545) |
 | Transfer create-server / create-user API | happy | covered | `./smokes/transfer/transfer-smoke.sh` |

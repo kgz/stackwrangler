@@ -1,0 +1,25 @@
+{
+  "lab": "passive-network-audits",
+  "issue": 930,
+  "related": [921, 922, 923, 924, 926, 927, 929],
+  "description": "Always-on reachability nodeAlerts pack. Trace Path detectors (hairpin / SG / cross-zone) plus Lab-tag stubs for deeper checks.",
+  "source": "reachability",
+  "requiredBadgeTypes": [
+    "reachability.alb_hairpin",
+    "reachability.alb_target_sg_mismatch"
+  ],
+  "stubCheckIds": [
+    "reachability.lambda_vpc_blackhole",
+    "reachability.vpc_dns_flags",
+    "reachability.gateway_endpoint_rtb",
+    "reachability.fake_public_subnet"
+  ],
+  "depthTickets": {
+    "reachability.fake_public_subnet": 924,
+    "reachability.gateway_endpoint_rtb": 926,
+    "reachability.lambda_vpc_blackhole": 927,
+    "reachability.vpc_dns_flags": 929
+  },
+  "prove": "./bin/architecture-map-network-audits-smoke.sh",
+  "seed": "./bin/architecture-map-trace-path-seed.sh"
+}

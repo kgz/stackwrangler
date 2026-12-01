@@ -178,10 +178,16 @@ export type TopologyGap = {
   detail: string
 }
 
-export type ArchAlertSource = 'iam' | 'prowler' | 'parliament' | 'gap'
+export type ArchAlertSource =
+  | 'iam'
+  | 'prowler'
+  | 'parliament'
+  | 'gap'
+  /** Passive static network audits (hairpin / SG / cross-zone / Lab stubs) · #930 */
+  | 'reachability'
 export type ArchAlertSeverity = 'info' | 'low' | 'medium' | 'high' | 'critical'
 
-/** Finding overlay on a map node (Prowler / Parliament / IAM / topology gaps). */
+/** Finding overlay on a map node (Prowler / Parliament / IAM / gaps / reachability). */
 export type ArchNodeAlert = {
   id: string
   source: ArchAlertSource

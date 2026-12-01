@@ -1010,8 +1010,8 @@ export function hairpinAlertsFromRisks(
         ? `Same-host/ENI path via NLB with client-IP preservation (${r.colocation}) — Trace Path stamps ${NLB_LOOPBACK_REASON}.`
         : `Client is also a registered target of the ALB (${r.colocation}) — Trace Path stamps ${ALB_HAIRPIN_REASON}.`
     out.push({
-      id: `gap:hairpin:${r.kind}:${r.clientId}:${r.loadBalancerId}`,
-      source: 'gap',
+      id: `reachability:hairpin:${r.kind}:${r.clientId}:${r.loadBalancerId}`,
+      source: 'reachability',
       severity: 'high',
       title,
       detail,
@@ -1022,8 +1022,8 @@ export function hairpinAlertsFromRisks(
       nodeId: r.clientId,
     })
     out.push({
-      id: `gap:hairpin-lb:${r.kind}:${r.loadBalancerId}:${r.clientId}`,
-      source: 'gap',
+      id: `reachability:hairpin-lb:${r.kind}:${r.loadBalancerId}:${r.clientId}`,
+      source: 'reachability',
       severity: 'high',
       title,
       detail,
@@ -1038,7 +1038,7 @@ export function hairpinAlertsFromRisks(
 }
 
 /** Merge alerts onto nodes; one finding per (nodeId, checkId). */
-function mergeNodeAlerts(
+export function mergeNodeAlerts(
   nodes: readonly ArchNode[],
   alerts: readonly ArchNodeAlert[],
 ): ArchNode[] {
@@ -1091,8 +1091,8 @@ export function lbPathAlertsFromRisks(
         ? 'reachability.alb_target_sg_mismatch'
         : 'reachability.cross_zone_empty_az'
     out.push({
-      id: `gap:lb-path:${r.kind}:${r.loadBalancerId}:${r.targetId ?? r.emptyAz ?? ''}`,
-      source: 'gap',
+      id: `reachability:lb-path:${r.kind}:${r.loadBalancerId}:${r.targetId ?? r.emptyAz ?? ''}`,
+      source: 'reachability',
       severity: 'high',
       title,
       detail: r.detail,
@@ -1101,8 +1101,8 @@ export function lbPathAlertsFromRisks(
     })
     if (r.targetId) {
       out.push({
-        id: `gap:lb-path-tgt:${r.kind}:${r.targetId}:${r.loadBalancerId}`,
-        source: 'gap',
+        id: `reachability:lb-path-tgt:${r.kind}:${r.targetId}:${r.loadBalancerId}`,
+        source: 'reachability',
         severity: 'high',
         title,
         detail: r.detail,
@@ -1125,7 +1125,10 @@ export function applyLbPathAlerts(
   )
 }
 
-/** Hairpin + SG mismatch + cross-zone empty AZ badges for the map. */
+/**
+ * Hairpin + SG mismatch + cross-zone badges.
+ * Full passive pack (incl. Lab stubs) lives in `applyNetworkAuditAlerts` (#930).
+ */
 export function applyReachabilityAlerts(
   nodes: readonly ArchNode[],
   edges: readonly ArchEdge[],

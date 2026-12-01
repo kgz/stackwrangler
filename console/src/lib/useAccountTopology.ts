@@ -1,17 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
-import { applyReachabilityAlerts } from './architectureMapTracePath'
+import { applyNetworkAuditAlerts } from './architectureMapNetworkAudits'
 import { attachNodeAlerts } from './nodeAlerts'
 import { fetchAccountTopology, type AccountTopology } from './topology'
 
 export const ACCOUNT_TOPOLOGY_KEY = ['account-topology'] as const
 
 export async function loadAccountTopology(): Promise<AccountTopology> {
+  // attachNodeAlerts includes networkAuditCollector (reachability); merge again
+  // so meta stubs + Trace Path detectors stay aligned if collectors are swapped.
   const withAlerts = attachNodeAlerts(
     await fetchAccountTopology({ force: true }),
   )
   return {
     ...withAlerts,
-    nodes: applyReachabilityAlerts(withAlerts.nodes, withAlerts.edges),
+    nodes: applyNetworkAuditAlerts(withAlerts.nodes, withAlerts.edges),
   }
 }
 

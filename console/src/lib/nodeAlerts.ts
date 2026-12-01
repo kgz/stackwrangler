@@ -1,3 +1,4 @@
+import { collectNetworkAuditsFromTopo } from './architectureMapNetworkAudits'
 import type {
   AccountTopology,
   ArchAlertSeverity,
@@ -191,11 +192,18 @@ const gapCollector: AlertCollector = {
   },
 }
 
+/** Passive network audits (hairpin / SG / cross-zone / Lab stubs) · #930 */
+const reachabilityCollector: AlertCollector = {
+  source: 'reachability',
+  collect: collectNetworkAuditsFromTopo,
+}
+
 export const DEFAULT_ALERT_COLLECTORS: AlertCollector[] = [
   iamCollector,
   gapCollector,
   prowlerCollector,
   parliamentCollector,
+  reachabilityCollector,
 ]
 
 export function attachNodeAlerts(
