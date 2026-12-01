@@ -46,7 +46,10 @@ import {
   type TraceHop,
   type TraceProtocol,
 } from '../lib/architectureMapTracePath'
-import { ArchitectureMapConnectors } from './ArchitectureMapConnectors'
+import {
+  ArchitectureMapConnectors,
+  estimateArchNodeHeight,
+} from './ArchitectureMapConnectors'
 import { ArchitectureMapNodeTree } from './ArchitectureMapNodeTree'
 import './ArchitectureMapPage.css'
 
@@ -541,6 +544,13 @@ export function ArchitectureMapPage() {
   )
 
   const visible = collapsed.nodes
+  const cardHeightById = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const n of visible) {
+      m.set(n.id, estimateArchNodeHeight(n))
+    }
+    return m
+  }, [visible])
   const layoutEdges = collapsed.edges
 
   // Layer / findings / staff / tenant filters can hide the current node —
@@ -1299,6 +1309,7 @@ export function ArchitectureMapPage() {
                         height={mapLayout.height}
                         edges={visibleEdges}
                         positions={mapLayout.positions}
+                        cardHeightById={cardHeightById}
                         selectedId={
                           tracePathMode && traceResult
                             ? null

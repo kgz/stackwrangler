@@ -584,10 +584,12 @@
   flex-direction: column;
   align-items: center;
   gap: 3px;
+  box-sizing: border-box;
   width: 120px;
   margin: 0;
   padding: 4px;
-  border: 1px solid transparent;
+  /* Always-on edge so connector ports meet a visible border */
+  border: 1px solid color-mix(in srgb, var(--awsbox-border) 75%, transparent);
   border-radius: 4px;
   background: transparent;
   color: var(--awsbox-fg);
@@ -614,8 +616,8 @@
 }
 
 .arch-node.is-iam-mid {
-  width: 96px;
-  border-color: color-mix(in srgb, var(--awsbox-warning, #e2b15a) 45%, transparent);
+  /* Keep NODE_W — narrower box left connector ports floating in empty space */
+  border-color: color-mix(in srgb, var(--awsbox-warning, #e2b15a) 45%, var(--awsbox-border));
 }
 
 .arch-node.is-iam-mid .arch-node-icon {

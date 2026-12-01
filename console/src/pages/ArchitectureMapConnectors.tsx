@@ -19,10 +19,11 @@ const NODE_PAD = 4
 const ICON = 48
 const ICON_CX = NODE_W / 2
 const ICON_CY = NODE_PAD + ICON / 2
-/** Card grows past NODE_H when status/label show — match nodeRect. */
-const CARD_H = NODE_H + 28
+/** Fallback when a node isn’t in cardHeightById (obstacle pad). */
+const CARD_H_FALLBACK = NODE_H + 28
 const ARROW_PAD = 3
-const STUB = 18
+/** Short stub — long stubs read as floating gaps off the border. */
+const STUB = 8
 const PORT_GAP = 14
 /**
  * IAM Allow hops shorter than this use the same local ortho as traffic.
@@ -32,6 +33,24 @@ const SHORT_ALLOW_PX = NODE_W * 2.5
 
 type Side = 'l' | 'r' | 't' | 'b'
 type AllowRoute = 'local' | 'outside'
+
+/** Match measured .arch-node heights (label wrap + optional status). */
+export function estimateArchNodeHeight(node: {
+  label: string
+  status?: string
+}): number {
+  const labelLines = node.label.length > 16 ? 2 : 1
+  let h =
+    NODE_PAD +
+    ICON +
+    3 +
+    14 +
+    3 +
+    Math.round(12 * 1.3 * labelLines) +
+    NODE_PAD
+  if (node.status) h += 3 + 22
+  return Math.max(NODE_H, h)
+}
 
 function centerOf(pos: NodePos | undefined): Pt | null {
   if (!pos) return null
@@ -47,9 +66,9 @@ function facingSide(from: Pt, to: Pt): Side {
 
 /**
  * Distance from icon-center to the card outline (not the 48px icon).
- * Icon-edge ports left trunks running through the label box.
+ * Bottom uses per-node cardH so ports meet the painted border.
  */
-function portRadius(side: Side, arrow = false): number {
+function portRadius(side: Side, cardH: number, arrow = false): number {
   const pad = arrow ? ARROW_PAD : 0
   switch (side) {
     case 'l':
@@ -58,7 +77,7 @@ function portRadius(side: Side, arrow = false): number {
     case 't':
       return ICON_CY + pad
     case 'b':
-      return CARD_H - ICON_CY + pad
+      return cardH - ICON_CY + pad
   }
 }
 
@@ -139,9 +158,23 @@ function orthoPorts(
   toSlots: number,
   verticalFirst: boolean,
   obstacles: readonly Rect[],
+  fromH: number,
+  toH: number,
 ): string {
-  const fromB = portOnSide(fromC, fromSide, portRadius(fromSide), fromSlot, fromSlots)
-  const toB = portOnSide(toC, toSide, portRadius(toSide, true), toSlot, toSlots)
+  const fromB = portOnSide(
+    fromC,
+    fromSide,
+    portRadius(fromSide, fromH),
+    fromSlot,
+    fromSlots,
+  )
+  const toB = portOnSide(
+    toC,
+    toSide,
+    portRadius(toSide, toH, true),
+    toSlot,
+    toSlots,
+  )
   const fromS = stubFrom(fromB, fromSide, STUB)
   const toS = stubFrom(toB, toSide, STUB)
 
@@ -167,6 +200,8 @@ function orthoLocal(
   toSlot: number,
   toSlots: number,
   obstacles: readonly Rect[],
+  fromH: number,
+  toH: number,
 ): string {
   return orthoPorts(
     fromC,
@@ -179,15 +214,13 @@ function orthoLocal(
     toSlots,
     false,
     obstacles,
+    fromH,
+    toH,
   )
 }
 
-/**
- * Obstacle covers icon + kind/label/status — cards grow past NODE_H when
- * status text is shown; pad so horizontals don't clip "Active" (#950).
- */
-function nodeRect(pos: NodePos): Rect {
-  return { x: pos.x, y: pos.y, w: NODE_W, h: CARD_H }
+function nodeRect(pos: NodePos, h: number): Rect {
+  return { x: pos.x, y: pos.y, w: NODE_W, h }
 }
 
 export function ArchitectureMapConnectors({
@@ -195,6 +228,7 @@ export function ArchitectureMapConnectors({
   height,
   edges,
   positions,
+  cardHeightById,
   selectedId,
   activeEdgeIds,
   allowFocusIds,
@@ -205,6 +239,8 @@ export function ArchitectureMapConnectors({
   height: number
   edges: ArchEdge[]
   positions: Map<string, NodePos>
+  /** Painted .arch-node heights — ports snap to these, not NODE_H+pad. */
+  cardHeightById?: ReadonlyMap<string, number>
   selectedId: string | null
   activeEdgeIds: Set<string>
   /** Hover/selection ids — yellow Allows go full opacity when touched. */
@@ -216,9 +252,11 @@ export function ArchitectureMapConnectors({
   if (width === 0 || height === 0) return null
 
   const allowFocus = allowFocusIds ?? new Set<string>()
+  const heightOf = (id: string): number =>
+    cardHeightById?.get(id) ?? CARD_H_FALLBACK
   const allRects = new Map<string, Rect>()
   for (const [id, pos] of positions) {
-    allRects.set(id, nodeRect(pos))
+    allRects.set(id, nodeRect(pos, heightOf(id)))
   }
 
   type Prep = {
@@ -227,6 +265,8 @@ export function ArchitectureMapConnectors({
     toC: Pt
     fromSide: Side
     toSide: Side
+    fromH: number
+    toH: number
     route: AllowRoute | 'default'
     active: boolean
     obstacles: Rect[]
@@ -260,6 +300,9 @@ export function ArchitectureMapConnectors({
         (Boolean(selectedId) && activeEdgeIds.has(edge.id))
     }
 
+    const fromH = heightOf(edge.from)
+    const toH = heightOf(edge.to)
+
     if (isAllowEdge(edge) && dist(fromC, toC) > SHORT_ALLOW_PX) {
       const sides = allowOutsideSides(fromC, toC)
       prepped.push({
@@ -268,6 +311,8 @@ export function ArchitectureMapConnectors({
         toC,
         fromSide: sides.fromSide,
         toSide: sides.toSide,
+        fromH,
+        toH,
         route: 'outside',
         active,
         obstacles,
@@ -281,6 +326,8 @@ export function ArchitectureMapConnectors({
       toC,
       fromSide: facingSide(fromC, toC),
       toSide: facingSide(toC, fromC),
+      fromH,
+      toH,
       route: isAllowEdge(edge) ? 'local' : 'default',
       active,
       obstacles,
@@ -340,14 +387,20 @@ export function ArchitectureMapConnectors({
     for (const [fk, members] of byFrom) {
       if (members.length < 2) continue
       const p0 = members[0]
-      const fromB = portOnSide(p0.fromC, p0.fromSide, portRadius(p0.fromSide), 0, 1)
+      const fromB = portOnSide(
+        p0.fromC,
+        p0.fromSide,
+        portRadius(p0.fromSide, p0.fromH),
+        0,
+        1,
+      )
       const fromS = stubFrom(fromB, p0.fromSide, STUB)
       const toStubs: Pt[] = []
       for (const p of members) {
         const toB = portOnSide(
           p.toC,
           p.toSide,
-          portRadius(p.toSide, true),
+          portRadius(p.toSide, p.toH, true),
           0,
           1,
         )
@@ -374,13 +427,19 @@ export function ArchitectureMapConnectors({
       const stubs: Pt[] = []
       let toS: Pt | null = null
       for (const p of members) {
-        const fromB = portOnSide(p.fromC, p.fromSide, portRadius(p.fromSide), 0, 1)
+        const fromB = portOnSide(
+          p.fromC,
+          p.fromSide,
+          portRadius(p.fromSide, p.fromH),
+          0,
+          1,
+        )
         stubs.push(stubFrom(fromB, p.fromSide, STUB))
         if (!toS) {
           const toB = portOnSide(
             p.toC,
             p.toSide,
-            portRadius(p.toSide, true),
+            portRadius(p.toSide, p.toH, true),
             0,
             1,
           )
@@ -424,11 +483,17 @@ export function ArchitectureMapConnectors({
 
     let d: string
     if (useFanOut && fanOut) {
-      const fromB = portOnSide(p.fromC, p.fromSide, portRadius(p.fromSide), 0, 1)
+      const fromB = portOnSide(
+        p.fromC,
+        p.fromSide,
+        portRadius(p.fromSide, p.fromH),
+        0,
+        1,
+      )
       const toB = portOnSide(
         p.toC,
         p.toSide,
-        portRadius(p.toSide, true),
+        portRadius(p.toSide, p.toH, true),
         toSlot,
         1,
       )
@@ -443,11 +508,17 @@ export function ArchitectureMapConnectors({
       )
       d = poly([fromB, ...mid, toB])
     } else if (useFanIn && fanIn) {
-      const fromB = portOnSide(p.fromC, p.fromSide, portRadius(p.fromSide), fromSlot, 1)
+      const fromB = portOnSide(
+        p.fromC,
+        p.fromSide,
+        portRadius(p.fromSide, p.fromH),
+        fromSlot,
+        1,
+      )
       const toB = portOnSide(
         p.toC,
         p.toSide,
-        portRadius(p.toSide, true),
+        portRadius(p.toSide, p.toH, true),
         0,
         1,
       )
@@ -473,6 +544,8 @@ export function ArchitectureMapConnectors({
         inCount.get(ik) ?? 1,
         true,
         p.obstacles,
+        p.fromH,
+        p.toH,
       )
     } else {
       d = orthoLocal(
@@ -483,6 +556,8 @@ export function ArchitectureMapConnectors({
         toSlot,
         inCount.get(ik) ?? 1,
         p.obstacles,
+        p.fromH,
+        p.toH,
       )
     }
 
