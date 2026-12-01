@@ -226,7 +226,7 @@
 322	backlog	Debt: Transfer LOGICAL/IdP/SFTP-byte authz (from #141)
 324	backlog	Debt: WAFv2 console (from #55)
 325	backlog	Debt: CFN AWS::WAFv2 (from #55)
-326	backlog	Debt: WAFv2 rule evaluation (from #55)
+326	in-review	Debt: WAFv2 rule evaluation (from #55)
 328	backlog	Debt: Serverless http authorizer CFN PutMethod (from #185)
 329	backlog	Debt: serverless-domain-manager (from #185)
 330	backlog	Debt: Serverless v3 smoke sad path (from #185)

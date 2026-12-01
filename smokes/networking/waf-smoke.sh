@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WAFv2 control plane: WebACL (rate + managed-style rule) + associate to API GW stage.
-# Rule evaluation is NOT real edge WAF — API store/associate only (docs/waf.md).
+# Narrow ByteMatch edge eval is covered by waf-rule-eval-smoke.sh (docs/waf.md).
 # Slice shape: examples/serverless-v3-rest/slices/waf/
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -137,6 +137,6 @@ LOCK="$(aws wafv2 get-web-acl --name "$ACL_NAME" --scope REGIONAL --id "$ACL_ID"
 	--query 'LockToken' --output text)"
 
 echo "OK: wafv2 WebACL + associate (${ACL_NAME})"
-echo "NOTE: rule evaluation is not real edge WAF — control-plane / association only"
+echo "NOTE: rate/managed rules not evaluated here — see waf-rule-eval-smoke.sh for ByteMatch 403"
 echo "OK: waf classic ListWebACLs stub"
 echo "OK: SSM ${SSM_PARAM} → ACL ARN (slice shape)"
