@@ -53,6 +53,7 @@ Smoke: `./smokes/transfer/transfer-sftp-port-smoke.sh`.
 | Authz under Transfer role | Empty / under-permissioned role → SFTP put fails with Permission denied and the object is absent (`transfer-authz-smoke.sh`). Simulate-principal-policy remains a control-plane probe in the same smoke |
 | IdP / custom identity providers | **Not supported.** `create-server` may accept `API_GATEWAY` / `AWS_DIRECTORY_SERVICE` / `AWS_LAMBDA` for IaC shape; inbound SFTP never invokes an IdP — only SERVICE_MANAGED SSH keys (`transfer-authz-smoke.sh`) |
 | Console create user / import key | Server detail → Add user / Add SSH key ([#321](https://github.com/kgz/stackwrangler/issues/321)); e2e `console/e2e/transfer-create-user.spec.ts` |
+| Console connectors list / create / delete / test-connection | Transfer → Connectors ([#313](https://github.com/kgz/stackwrangler/issues/313)); e2e `console/e2e/transfer-connectors.spec.ts` |
 | Host key | Ephemeral RSA in the LocalEmu container (`StrictHostKeyChecking=no` in smokes) |
 
 ## Outbound SFTP connectors
@@ -89,6 +90,10 @@ The role is **assumed through the gateway**, so its identity policy is enforced 
 ### Logging
 
 With a `LoggingRole` (needs `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents`), events go to `/aws/transfer/<connector-id>` (one stream per transfer): `TRANSFER_STARTED`, `SEND_FILE_COMPLETED`, `SEND_FILE_FAILED`, `TRANSFER_FAILED`.
+
+### Console
+
+List / create / delete / test-connection: Transfer Family → **Connectors** (`/transfer/connectors`). Shows URL, access role, user secret id, and trusted host keys for connectors created by the CLI or UI. E2e: `console/e2e/transfer-connectors.spec.ts` (#313).
 
 ### Smoke
 

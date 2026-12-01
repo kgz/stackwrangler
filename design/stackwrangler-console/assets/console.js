@@ -387,6 +387,17 @@
             { id: "transfer-server-detail", label: "Server detail", href: "transfer-server-detail.html" },
           ],
         },
+        {
+          id: "xfer-connectors",
+          label: "Connectors",
+          open: true,
+          items: [
+            { id: "transfer-connectors", label: "Connectors", href: "transfer-connectors.html" },
+            { id: "transfer-connectors-empty", label: "Connectors (empty)", href: "transfer-connectors-empty.html" },
+            { id: "transfer-connector-detail", label: "Connector detail", href: "transfer-connector-detail.html" },
+            { id: "transfer-connector-create", label: "Create connector", href: "transfer-connector-create.html" },
+          ],
+        },
       ],
       foot: [],
     },
