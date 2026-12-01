@@ -6,7 +6,8 @@
 export type Pt = { x: number; y: number }
 export type Rect = { x: number; y: number; w: number; h: number }
 
-const PAD = 10
+/** Extra clearance around cards (status / label sit near the bottom). */
+const PAD = 14
 
 export function inflate(r: Rect, pad = PAD): Rect {
   return {
@@ -169,4 +170,61 @@ export function routeOrthoClear(
     }
   }
   return best ?? pathMidX(fromS, toS, defaultMidX)
+}
+
+/**
+ * Fan-in: each source drops to a shared collector Y, merges onto trunkX,
+ * then one vertical into the target (#950 look-see).
+ */
+export function routeAllowFanIn(
+  fromS: Pt,
+  toS: Pt,
+  joinY: number,
+  trunkX: number,
+  obstacles: readonly Rect[] = [],
+): Pt[] {
+  const inflated = obstacles.map((o) => inflate(o))
+  const candidates: Pt[][] = [
+    [
+      fromS,
+      { x: fromS.x, y: joinY },
+      { x: trunkX, y: joinY },
+      { x: trunkX, y: toS.y },
+      toS,
+    ],
+    // Nudge collector below/above if the default clips a label box
+    [
+      fromS,
+      { x: fromS.x, y: joinY + 28 },
+      { x: trunkX, y: joinY + 28 },
+      { x: trunkX, y: toS.y },
+      toS,
+    ],
+    [
+      fromS,
+      { x: fromS.x, y: joinY - 28 },
+      { x: trunkX, y: joinY - 28 },
+      { x: trunkX, y: toS.y },
+      toS,
+    ],
+  ]
+  for (const c of candidates) {
+    if (!polyHitsObstacles(c, inflated)) return c
+  }
+  return candidates[0]
+}
+
+/** Pick a shared collector Y for sources fanning into one target. */
+export function sharedJoinY(
+  fromStubs: readonly Pt[],
+  toStub: Pt,
+): number {
+  if (fromStubs.length === 0) return toStub.y
+  const below = Math.max(...fromStubs.map((p) => p.y))
+  const above = Math.min(...fromStubs.map((p) => p.y))
+  // Sources above target → join just under the lowest source
+  if (below < toStub.y - 8) return below + 24
+  // Sources below target → join just above the highest source
+  if (above > toStub.y + 8) return above - 24
+  return (below + toStub.y) / 2
 }

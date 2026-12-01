@@ -5,7 +5,9 @@ import {
 } from '../lib/architectureMapAllowEdges'
 import { NODE_H, NODE_W, type NodePos } from '../lib/architectureMapLayout'
 import {
+  routeAllowFanIn,
   routeOrthoClear,
+  sharedJoinY,
   type Pt,
   type Rect,
 } from '../lib/architectureMapOrtho'
@@ -158,8 +160,12 @@ function orthoLocal(
   )
 }
 
+/**
+ * Obstacle covers icon + kind/label/status — cards grow past NODE_H when
+ * status text is shown; pad so horizontals don't clip "Active" (#950).
+ */
 function nodeRect(pos: NodePos): Rect {
-  return { x: pos.x, y: pos.y, w: NODE_W, h: NODE_H }
+  return { x: pos.x, y: pos.y, w: NODE_W, h: NODE_H + 28 }
 }
 
 export function ArchitectureMapConnectors({
@@ -278,6 +284,50 @@ export function ArchitectureMapConnectors({
     return a.toC.y - b.toC.y || a.toC.x - b.toC.x
   })
 
+  /** Long Allows into the same target share one trunk (no parallel ribbon). */
+  const allowFanTargets = new Set<string>()
+  {
+    const byTo = new Map<string, Prep[]>()
+    for (const p of prepped) {
+      if (p.route !== 'outside') continue
+      const list = byTo.get(p.edge.to) ?? []
+      list.push(p)
+      byTo.set(p.edge.to, list)
+    }
+    for (const [to, list] of byTo) {
+      if (list.length >= 2) allowFanTargets.add(to)
+    }
+  }
+
+  type FanPlan = { joinY: number; trunkX: number }
+  const fanByTarget = new Map<string, FanPlan>()
+  for (const to of allowFanTargets) {
+    const members = prepped.filter(
+      (p) => p.route === 'outside' && p.edge.to === to,
+    )
+    const stubs: Pt[] = []
+    let toS: Pt | null = null
+    for (const p of members) {
+      const fromB = portOnSide(p.fromC, p.fromSide, ICON_HALF, 0, 1)
+      stubs.push(stubFrom(fromB, p.fromSide, STUB))
+      if (!toS) {
+        const toB = portOnSide(
+          p.toC,
+          p.toSide,
+          ICON_HALF + ARROW_PAD,
+          0,
+          1,
+        )
+        toS = stubFrom(toB, p.toSide, STUB)
+      }
+    }
+    if (!toS || stubs.length === 0) continue
+    fanByTarget.set(to, {
+      joinY: sharedJoinY(stubs, toS),
+      trunkX: toS.x,
+    })
+  }
+
   const paths: Array<{
     edge: ArchEdge
     d: string
@@ -289,32 +339,55 @@ export function ArchitectureMapConnectors({
     const ik = inKey(p.edge.to, p.toSide)
     const fromSlot = outIndex.get(ok) ?? 0
     outIndex.set(ok, fromSlot + 1)
-    const toSlot = inIndex.get(ik) ?? 0
-    inIndex.set(ik, toSlot + 1)
+    const fan = fanByTarget.get(p.edge.to)
+    const useFan = p.route === 'outside' && fan !== undefined
+    const toSlot = useFan ? 0 : (inIndex.get(ik) ?? 0)
+    if (!useFan) inIndex.set(ik, toSlot + 1)
 
-    const d =
-      p.route === 'outside'
-        ? orthoPorts(
-            p.fromC,
-            p.toC,
-            p.fromSide,
-            p.toSide,
-            fromSlot,
-            outCount.get(ok) ?? 1,
-            toSlot,
-            inCount.get(ik) ?? 1,
-            true,
-            p.obstacles,
-          )
-        : orthoLocal(
-            p.fromC,
-            p.toC,
-            fromSlot,
-            outCount.get(ok) ?? 1,
-            toSlot,
-            inCount.get(ik) ?? 1,
-            p.obstacles,
-          )
+    let d: string
+    if (useFan && fan) {
+      const fromB = portOnSide(p.fromC, p.fromSide, ICON_HALF, fromSlot, 1)
+      const toB = portOnSide(
+        p.toC,
+        p.toSide,
+        ICON_HALF + ARROW_PAD,
+        0,
+        1,
+      )
+      const fromS = stubFrom(fromB, p.fromSide, STUB)
+      const toS = stubFrom(toB, p.toSide, STUB)
+      const mid = routeAllowFanIn(
+        fromS,
+        toS,
+        fan.joinY,
+        fan.trunkX,
+        p.obstacles,
+      )
+      d = poly([fromB, ...mid, toB])
+    } else if (p.route === 'outside') {
+      d = orthoPorts(
+        p.fromC,
+        p.toC,
+        p.fromSide,
+        p.toSide,
+        fromSlot,
+        outCount.get(ok) ?? 1,
+        toSlot,
+        inCount.get(ik) ?? 1,
+        true,
+        p.obstacles,
+      )
+    } else {
+      d = orthoLocal(
+        p.fromC,
+        p.toC,
+        fromSlot,
+        outCount.get(ok) ?? 1,
+        toSlot,
+        inCount.get(ik) ?? 1,
+        p.obstacles,
+      )
+    }
 
     paths.push({
       edge: p.edge,
