@@ -105,6 +105,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Lambda MemorySize → Docker mem_limit; REPORT Max Memory Used from cgroup peak | happy | covered | `./smokes/lambda/lambda-memory-limit-smoke.sh` · [#688](https://github.com/kgz/stackwrangler/issues/688) |
 | Lambda MemorySize → Docker NanoCpus (1769 MB = 1 vCPU, host-capped) | happy | covered | `./smokes/lambda/lambda-memory-limit-smoke.sh` · [#689](https://github.com/kgz/stackwrangler/issues/689) |
 | Lambda allocate past MemorySize → Runtime.OutOfMemory | sad/other | covered | `./smokes/lambda/lambda-memory-limit-smoke.sh` · [#688](https://github.com/kgz/stackwrangler/issues/688) |
+| Lambda cold-start REPORT includes Init Duration; Billed Duration includes it | happy | covered | `./smokes/lambda/lambda-init-duration-smoke.sh` · [#690](https://github.com/kgz/stackwrangler/issues/690) |
+| Lambda warm REPORT has no Init Duration | sad/other | covered | `./smokes/lambda/lambda-init-duration-smoke.sh` · [#690](https://github.com/kgz/stackwrangler/issues/690) |
 | Lambda invoke hello (basic role) | happy | covered | `./smokes/lambda/lambda-smoke.sh` |
 | Lambda deploy zip | happy | covered | `./smokes/lambda/lambda-deploy-smoke.sh` |
 | Lambda UpdateFunctionCode after PERSISTENCE recreate (code missing → Failed) | happy | covered | `./smokes/lambda/lambda-persist-update-smoke.sh` · [#713](https://github.com/kgz/stackwrangler/issues/713) |
