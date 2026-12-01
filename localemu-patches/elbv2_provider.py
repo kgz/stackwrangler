@@ -21,7 +21,7 @@ Operations intercepted:
   - DescribeLoadBalancers     : ensure DNS names match what we emit
   - DescribeTargetHealth      : return real TCP-probe-derived health
   - CreateRule / ModifyRule / DescribeRules : persist + apply Transforms
-                                (url-rewrite / host-header-rewrite; #766)
+                                (url-rewrite / host-header-rewrite; #766/#816)
 
 All other operations (tags, SSL policies, attributes, NLB details,
 etc.) fall through to Moto via `_proxy_moto`.
