@@ -18,6 +18,7 @@ Headless (no LocalEmu): alerts fixture + ELK layout matrix across platform / cla
 ```bash
 ./bin/architecture-map-alerts-smoke.sh
 ./bin/architecture-map-layout-matrix.sh
+./bin/architecture-map-node-tree-smoke.sh
 ```
 
 Live seed + screenshot (needs stack up; after #389 merges to `main`):

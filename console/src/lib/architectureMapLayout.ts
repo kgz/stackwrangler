@@ -42,10 +42,6 @@ export function inVpc(n: ArchNode): boolean {
   )
 }
 
-function isAllowEdge(e: ArchEdge): boolean {
-  return e.kind === 'allow' || e.proof.includes('IAM Allow')
-}
-
 /** True when node boxes overlap (or sit closer than `gap` px). */
 export function boxesOverlap(a: NodePos, b: NodePos, gap = 24): boolean {
   return !(

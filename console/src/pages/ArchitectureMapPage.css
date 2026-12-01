@@ -128,8 +128,8 @@
 
 .arch-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 0fr;
-  gap: 0;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) 0fr;
+  gap: 12px;
   flex: 1 1 auto;
   min-height: 0;
   align-items: stretch;
@@ -137,8 +137,144 @@
 }
 
 .arch-stage.is-open {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(300px, 340px);
   gap: 16px;
+}
+
+/* Sidebar explorer — Shell aws-nav patterns, grey-rose tokens (#920). */
+.arch-tree {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  background: var(--awsbox-chrome);
+  border: 1px solid var(--awsbox-border);
+  border-radius: 4px;
+  padding: 8px 0 16px;
+}
+
+.arch-tree-head {
+  padding: 4px 14px 10px;
+  color: var(--awsbox-fg);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.arch-tree-empty {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--awsbox-quiet);
+}
+
+.arch-tree-section {
+  margin-bottom: 2px;
+}
+
+.arch-tree-layer {
+  margin-left: 8px;
+}
+
+.arch-tree-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--awsbox-fg);
+  font: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
+.arch-tree-summary:hover {
+  background: color-mix(in srgb, var(--awsbox-fg) 4%, transparent);
+}
+
+.arch-tree-summary .caret {
+  width: 12px;
+  flex: 0 0 auto;
+  color: var(--awsbox-quiet);
+  transition: transform 0.12s;
+}
+
+.arch-tree-summary .caret.is-closed {
+  transform: rotate(-90deg);
+}
+
+.arch-tree-section-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arch-tree-count {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--awsbox-quiet);
+}
+
+.arch-tree-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 12px 4px 28px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: var(--awsbox-body);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.arch-tree-layer .arch-tree-link {
+  padding-left: 36px;
+}
+
+.arch-tree-link:hover {
+  color: var(--awsbox-fg);
+  background: color-mix(in srgb, var(--awsbox-fg) 4%, transparent);
+}
+
+.arch-tree-link.active {
+  color: var(--awsbox-link);
+  border-left-color: var(--awsbox-accent);
+  background: var(--awsbox-selected);
+}
+
+.arch-tree-kind {
+  flex: 0 0 auto;
+  min-width: 2.6em;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  color: var(--awsbox-quiet);
+}
+
+.arch-tree-link.active .arch-tree-kind {
+  color: var(--awsbox-link);
+}
+
+.arch-tree-node-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .arch-canvas-wrap {

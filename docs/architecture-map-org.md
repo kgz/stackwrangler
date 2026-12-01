@@ -113,7 +113,8 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 2. **Alert unit shape** — `summarizeAlerts()` in `nodeAlerts.ts` (pure; fixture + IAM heuristics). Run: `./bin/architecture-map-alerts-smoke.sh`.
 3. **Allow hide-until-focus** — `./bin/architecture-map-allow-edges-smoke.sh` (#916); visual soak with stress seed + toggle off.
 4. **Layout matrix** — headless ELK over synthetic platform / classic / org graphs (no LocalEmu). Asserts no node-box overlap beyond 1px, VPC hull contains in-VPC kids, position fingerprint stable across two polls (guards zoom flicker from re-layout). Wide AZ counts on platform (3) + classic (2). Run: `./bin/architecture-map-layout-matrix.sh` · [#912](https://github.com/kgz/stackwrangler/issues/912).
-5. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
+5. **Sidebar node tree** — VPC → layer grouping over the filtered visible set; expand-to-selection; `idInVisibleNodes` clears select/hover when a layer/tenant/findings filter hides the node. Run: `./bin/architecture-map-node-tree-smoke.sh` · [#920](https://github.com/kgz/stackwrangler/issues/920).
+6. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
 
 ## Gap board (where we are)
 
@@ -135,7 +136,7 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 | BYO company baseline (not shipped prod) | [#919](https://github.com/kgz/stackwrangler/issues/919) |
 | Extra scanners (Checkov / Access Analyzer) | Note on [#915](https://github.com/kgz/stackwrangler/issues/915) |
 | “Ship real prod topology” as default seed | **Pushback** — BYO / private only ([#919](https://github.com/kgz/stackwrangler/issues/919)) |
-| Sidebar node tree (click → canvas select) | [#920](https://github.com/kgz/stackwrangler/issues/920) — pillar **Topology & reachability** |
+| Sidebar node tree (click → canvas select) | **Shipped** [#920](https://github.com/kgz/stackwrangler/issues/920) — VPC → layer tree; click ↔ canvas selection; clears when filters hide node |
 | Trace Path / local reachability mode (in-map) | [#921](https://github.com/kgz/stackwrangler/issues/921) epic — not a separate tool |
 | ALB/NLB same-host hairpin + NLB client-IP loopback | [#922](https://github.com/kgz/stackwrangler/issues/922) |
 | ALB/target SG mismatch + cross-zone empty AZ | [#923](https://github.com/kgz/stackwrangler/issues/923) |
@@ -156,7 +157,7 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 
 Pillar milestone **Topology & reachability** (#35). Product cut label **`v0.1.9`** (`docs/CURRENT_RELEASE`). Founding inspiration: ALB/ECS same-host hairpinning when Reachability Analyzer perms are gated. **Do not implement while another agent holds the stack** — tickets only until claimed.
 
-- **Nav:** sidebar tree [#920](https://github.com/kgz/stackwrangler/issues/920)
+- **Nav:** ~~sidebar tree~~ shipped [#920](https://github.com/kgz/stackwrangler/issues/920)
 - **Active:** Trace Path mode [#921](https://github.com/kgz/stackwrangler/issues/921) + check children [#922](https://github.com/kgz/stackwrangler/issues/922)–[#929](https://github.com/kgz/stackwrangler/issues/929)
 - **Passive:** auto-badges pack [#930](https://github.com/kgz/stackwrangler/issues/930)
 - **Draft → agent TF (not UI HCL rewrite):** canvas Draft Mode [#931](https://github.com/kgz/stackwrangler/issues/931) → intent JSON/API [#932](https://github.com/kgz/stackwrangler/issues/932) → MCP/agent tools [#933](https://github.com/kgz/stackwrangler/issues/933) → draft↔live reconcile [#934](https://github.com/kgz/stackwrangler/issues/934); optional snippet drawer [#935](https://github.com/kgz/stackwrangler/issues/935)
