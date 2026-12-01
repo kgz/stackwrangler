@@ -50,13 +50,9 @@ React (grey-rose): `/network-firewall/firewalls`, `/network-firewall/policies`, 
 | Firewall create / describe / list | moto (needs a policy ARN) |
 | Packet filtering / Suricata eval | Local `EvaluatePacket` pass/drop (#441); no inline VPC filter |
 | FMS Put/Get/List/Delete policy | Working (in-memory stub) |
-| FMS org enforcement / account fan-out | SECURITY_GROUPS_COMMON fan-out → [#442](https://github.com/kgz/stackwrangler/issues/442) |
+| FMS org enforcement / account fan-out | `SECURITY_GROUPS_COMMON` managed SG in IncludeMap accounts; List/GetComplianceStatus ([#442](https://github.com/kgz/stackwrangler/issues/442)) |
+| Other FMS policy types (WAFV2, NETWORK_FIREWALL, …) | Stored only — no member fan-out yet |
 | Network Firewall console | List/detail (Create stubbed) → [#438](https://github.com/kgz/stackwrangler/issues/438) |
 | Firewall Manager console | List + detail (Create/Delete/Edit stubbed) → [#439](https://github.com/kgz/stackwrangler/issues/439) |
 | Authz (deny-user) | Smoked → `./smokes/networking/network-firewall-fms-authz-smoke.sh` ([#440](https://github.com/kgz/stackwrangler/issues/440)) |
 
-| FMS `SECURITY_GROUPS_COMMON` org fan-out | Working — managed SG in IncludeMap accounts; List/GetComplianceStatus |
-| Other FMS policy types (WAFV2, NETWORK_FIREWALL, …) | Stored only — no member fan-out yet |
-| Network Firewall console | None → [#438](https://github.com/kgz/stackwrangler/issues/438) |
-| Firewall Manager console | None → [#439](https://github.com/kgz/stackwrangler/issues/439) |
-| Authz (deny-user) | Smoked → [#440](https://github.com/kgz/stackwrangler/issues/440) |

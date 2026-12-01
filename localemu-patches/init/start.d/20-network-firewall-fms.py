@@ -8,28 +8,15 @@ policy store.
 #441 adds a local-only ``EvaluatePacket`` dataplane hook: stateless
 ``aws:pass`` / ``aws:drop`` MatchAttributes plus a narrow Suricata
 ``pass``/``drop`` RulesString path. Not real inline VPC interception.
-
-"""Network Firewall policy/rule-group + Firewall Manager stubs (#109 / #442).
-
-moto's networkfirewall covers Create/Describe/List firewall + logging but not
-policy/rule-group APIs. Those are stubbed via stub_providers (moto fallthrough
-for the rest). FMS has no moto backend — stub_providers Put/Get/List/Delete
-policy store. PutPolicy with SECURITY_GROUPS_COMMON fans out a managed SG into
-IncludeMap member accounts (local multi-account). No packet filtering.
 """
 
 from __future__ import annotations
 
 import ipaddress
 import logging
-
-import json
-import logging
-import os
 import re
 import threading
 import uuid
-from datetime import datetime, timezone
 
 LOG = logging.getLogger("localemu.awsbox.network_firewall_fms")
 
@@ -37,7 +24,6 @@ _LOCK = threading.RLock()
 _RULE_GROUPS: dict[tuple[str, str], dict[str, dict]] = {}
 _FW_POLICIES: dict[tuple[str, str], dict[str, dict]] = {}
 _FMS_POLICIES: dict[tuple[str, str], dict[str, dict]] = {}
-_ACCOUNT_RE = re.compile(r"\d{12}")
 
 _PROTO_NAME_TO_NUM = {
     "ip": None,
