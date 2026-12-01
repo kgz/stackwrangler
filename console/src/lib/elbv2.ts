@@ -49,20 +49,32 @@ export async function listTargetGroups(
   return out.TargetGroups ?? []
 }
 
-/** LocalEmu DescribeTargetHealth can sit 4–6s even on empty TGs — cap for map budget (#913). */
-const TG_HEALTH_TIMEOUT_MS = 100
-
 export async function describeTargetHealth(
+  targetGroupArn: string,
+): Promise<TargetHealthDescription[]> {
+  const out = await client().send(
+    new DescribeTargetHealthCommand({ TargetGroupArn: targetGroupArn }),
+  )
+  return out.TargetHealthDescriptions ?? []
+}
+
+/**
+ * Architecture-map only (#913): LocalEmu DescribeTargetHealth can sit 4–6s even
+ * on empty TGs. Cap so server snapshot stays ≤250ms; omit TG→instance edges on
+ * abort. Do not use from Load Balancers UI — that needs the full wait.
+ */
+const MAP_TG_HEALTH_TIMEOUT_MS = 100
+
+export async function describeTargetHealthForMap(
   targetGroupArn: string,
 ): Promise<TargetHealthDescription[]> {
   try {
     const out = await client().send(
       new DescribeTargetHealthCommand({ TargetGroupArn: targetGroupArn }),
-      { abortSignal: AbortSignal.timeout(TG_HEALTH_TIMEOUT_MS) },
+      { abortSignal: AbortSignal.timeout(MAP_TG_HEALTH_TIMEOUT_MS) },
     )
     return out.TargetHealthDescriptions ?? []
   } catch {
-    // Timeout / emulator stall — omit TG→instance edges rather than blow ≤250ms.
     return []
   }
 }

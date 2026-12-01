@@ -24,7 +24,7 @@ import {
   type Service,
 } from './ecs'
 import {
-  describeTargetHealth,
+  describeTargetHealthForMap,
   listLoadBalancers,
   listTargetGroups,
   type LoadBalancer,
@@ -1572,7 +1572,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
             .filter((arn): arn is string => Boolean(arn))
             .map(async (arn) => {
               try {
-                const health = await describeTargetHealth(arn)
+                const health = await describeTargetHealthForMap(arn)
                 const ids = health
                   .map((h) => h.Target?.Id)
                   .filter(
