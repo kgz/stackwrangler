@@ -307,6 +307,22 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       },
     ],
   },
+  acm: {
+    title: 'Certificate Manager',
+    sections: [
+      {
+        id: 'acm-main',
+        label: 'Certificate Manager',
+        items: [
+          {
+            label: 'Certificates',
+            to: '/acm',
+            active: under('/acm'),
+          },
+        ],
+      },
+    ],
+  },
   sns: {
     title: 'SNS',
     sections: [
@@ -499,6 +515,22 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
             label: 'Load balancers',
             to: '/ec2/load-balancers',
             active: under('/ec2/load-balancers'),
+          },
+        ],
+      },
+    ],
+  },
+  route53: {
+    title: 'Route 53',
+    sections: [
+      {
+        id: 'route53-hz',
+        label: 'Hosted zones',
+        items: [
+          {
+            label: 'Hosted zones',
+            to: '/route53/hosted-zones',
+            active: under('/route53/hosted-zones'),
           },
         ],
       },

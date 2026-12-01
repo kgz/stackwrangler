@@ -1,16 +1,19 @@
-"""Route 53 hosted-zone resolver for VPC workloads (and loopback dig).
+"""Route 53 hosted-zone resolver for VPC workloads (and host / loopback dig).
 
 Runs as its own process (root, UDP/TCP 53) so it can bind port 53 after
 the gateway drops capabilities. Answers are scoped by the destination
 IP: each VPC's Docker network has this container's address, and workloads
 are started with ``--dns`` set to that address. A query arriving on
 VPC A's address only sees **private** zones associated with VPC A.
-**Public** hosted zones answer on every VPC address and on loopback
-(``127.0.0.1``) so ``dig @127.0.0.1`` from inside the emulator works.
+**Public** hosted zones answer on every VPC address, on loopback
+(``127.0.0.1``), and on the compose/bridge NIC so a host-published DNS
+port (``STACKWRANGLER_DNS_HOST_PORT``, default 5353) works without
+``docker exec`` (#300).
 
-A/AAAA/CNAME come from Route 53. Alias and ``*.elb.amazonaws.com`` names
-synthesize an A record for this container's address on that VPC network,
-where the ELBv2 listener (elbv2_listener_router) is bound.
+A/AAAA/CNAME come from Route 53. Alias / ``*.elb.amazonaws.com`` and
+``*.execute-api.*.amazonaws.com`` (API Gateway regional domain) names
+synthesize an A record for this container's address on that VPC network
+(ELBv2 listener or the edge gateway on :4566).
 
 Interface endpoint names (vpce_private_dns) are answered here too, since
 only one process can own port 53 on the VPC address.
@@ -227,6 +230,37 @@ def _elb_answer(lb: dict, vpc_id: str | None, qtype: int, local_ip: str | None) 
     return _Answer(0, [(_norm(str(lb.get("DNSName") or "")), _A, 60, _a_rdata(ip))])
 
 
+def _is_execute_api_name(name: str) -> bool:
+    """True for ``d-xxx.execute-api.<region>.amazonaws.com`` regional targets."""
+    parts = _norm(name).split(".")
+    # d-xxx . execute-api . <region> . amazonaws . com
+    return (
+        len(parts) >= 5
+        and parts[-1] == "com"
+        and parts[-2] == "amazonaws"
+        and parts[-4] == "execute-api"
+    )
+
+
+def _edge_answer(name: str, vpc_id: str | None, qtype: int, local_ip: str | None) -> _Answer:
+    """A record for the LocalEmu edge (API Gateway custom-domain target)."""
+    if qtype == _AAAA:
+        return _Answer(0, [])
+    if qtype not in {_A, 255}:
+        return _Answer(0, [])
+    ip = local_ip if local_ip else None
+    if ip is None and vpc_id:
+        ip = dns_server_ip_for_vpc(vpc_id)
+    if ip is None:
+        # Host / loopback dig: any VPC NIC, else first known self IP.
+        for addr, _vpc in dns.SELF_IPS.items():
+            ip = addr
+            break
+    if not ip:
+        return _Answer(_SERVFAIL, [])
+    return _Answer(0, [(_norm(name), _A, 60, _a_rdata(ip))])
+
+
 def _follow(name: str, qtype: int, vpc_id: str | None, local_ip: str | None, depth: int) -> _Answer | None:
     if depth > 6:
         return _Answer(0, [])
@@ -383,6 +417,8 @@ def _lookup(qname: str, qtype: int, vpc_id: str | None, local_ip: str | None, de
     lb = _lb_by_name(name)
     if lb is not None:
         return _elb_answer(lb, vpc_id, qtype, local_ip)
+    if _is_execute_api_name(name):
+        return _edge_answer(name, vpc_id, qtype, local_ip)
     return _vpce_answer(name, qtype, vpc_id)
 
 

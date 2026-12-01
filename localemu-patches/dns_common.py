@@ -157,6 +157,28 @@ def dns_server_ip_for_subnet(subnet_id: str, account_id: str, region: str) -> st
     return dns_server_ip_for_vpc(vpc_id)
 
 
+def host_bind_ips() -> set[str]:
+    """IPv4 addresses to listen on for host-published DNS (#300).
+
+    VPC addresses stay in ``SELF_IPS`` (scoped). Extra addresses (loopback +
+    compose/bridge NICs) answer with ``vpc_id=None`` so only public zones match.
+    """
+    found: set[str] = {"127.0.0.1"}
+    try:
+        import subprocess
+
+        out = subprocess.check_output(
+            ["hostname", "-I"], text=True, stderr=subprocess.DEVNULL, timeout=2
+        )
+        for token in out.split():
+            if ":" in token:
+                continue
+            found.add(token.strip())
+    except Exception:
+        LOG.debug("hostname -I for DNS bind failed", exc_info=True)
+    return found
+
+
 def refresh_self_ips(force: bool = False) -> None:
     global _SELF_IPS_AT
     now = time.time()
@@ -376,9 +398,9 @@ def _tcp_server(lookup: Lookup) -> None:
 
 def _ensure_udp(bound: dict[str, socket.socket]) -> None:
     refresh_self_ips()
-    # Loopback for dig @127.0.0.1 inside the emulator (public zones).
+    # Loopback + compose/bridge NICs for dig @127.0.0.1 and host-published :53 (#300).
     want = set(SELF_IPS)
-    want.add("127.0.0.1")
+    want.update(host_bind_ips())
     for ip in list(want):
         if ip in bound:
             continue

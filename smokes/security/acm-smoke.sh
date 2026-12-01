@@ -20,6 +20,7 @@ KEEP="${AWSBOX_ACM_KEEP:-0}"
 WORK="${TMPDIR:-/tmp}/awsbox-acm-${TS}"
 CERT=""
 IMPORT_CERT=""
+DNS_CERT=""
 API_ID=""
 DOMAIN_CREATED=0
 VPC=""
@@ -29,6 +30,7 @@ SG=""
 TG=""
 LB=""
 LIS=""
+HZ=""
 DENY_USER=""
 DENY_KEY=""
 DENY_POLICY=""
@@ -49,6 +51,30 @@ cleanup() {
 	[[ -n "$API_ID" ]] && aws apigateway delete-rest-api --rest-api-id "$API_ID" >/dev/null 2>&1
 	[[ -n "$CERT" ]] && aws acm delete-certificate --certificate-arn "$CERT" >/dev/null 2>&1
 	[[ -n "$IMPORT_CERT" ]] && aws acm delete-certificate --certificate-arn "$IMPORT_CERT" >/dev/null 2>&1
+	[[ -n "$DNS_CERT" ]] && aws acm delete-certificate --certificate-arn "$DNS_CERT" >/dev/null 2>&1
+	if [[ -n "$HZ" ]]; then
+		# Drop non-apex records so DeleteHostedZone succeeds.
+		aws route53 list-resource-record-sets --hosted-zone-id "$HZ" --output json 2>/dev/null \
+			| EP="$EP" HZ="$HZ" REGION="$REGION" python3 -c '
+import json, os, sys, subprocess
+data = json.load(sys.stdin)
+changes = []
+for rs in data.get("ResourceRecordSets") or []:
+    if rs.get("Type") in ("NS", "SOA"):
+        continue
+    changes.append({"Action": "DELETE", "ResourceRecordSet": rs})
+if not changes:
+    raise SystemExit(0)
+batch = {"Changes": changes}
+subprocess.check_call([
+    "aws", "--endpoint-url", os.environ["EP"], "--region", os.environ["REGION"],
+    "route53", "change-resource-record-sets",
+    "--hosted-zone-id", os.environ["HZ"],
+    "--change-batch", json.dumps(batch),
+], stdout=subprocess.DEVNULL)
+' 2>/dev/null || true
+		aws route53 delete-hosted-zone --id "$HZ" >/dev/null 2>&1
+	fi
 	[[ -n "$SG" ]] && aws ec2 delete-security-group --group-id "$SG" >/dev/null 2>&1
 	[[ -n "$SUB_A" ]] && aws ec2 delete-subnet --subnet-id "$SUB_A" >/dev/null 2>&1
 	[[ -n "$SUB_B" ]] && aws ec2 delete-subnet --subnet-id "$SUB_B" >/dev/null 2>&1
@@ -91,7 +117,10 @@ set -e
 echo "$DENY_OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny' || fail "$DENY_OUT"
 echo "OK: acm RequestCertificate AccessDenied"
 
-echo "==> request DNS-validated cert for ${DOMAIN}"
+echo "==> VPC for private hosted zone + ALB"
+VPC="$(aws ec2 create-vpc --cidr-block 10.74.0.0/16 --query 'Vpc.VpcId' --output text)"
+
+echo "==> request DNS-validated cert for ${DOMAIN} (PendingValidation + DomainValidationOptions)"
 CERT="$(aws acm request-certificate \
 	--domain-name "$DOMAIN" \
 	--validation-method DNS \
@@ -104,7 +133,14 @@ import json, os, sys
 c = json.load(sys.stdin)["Certificate"]
 assert c["CertificateArn"] == os.environ["CERT"], c
 assert c["DomainName"] == os.environ["DOMAIN"], c
-print("status", c.get("Status") or c.get("CertificateStatus") or "?")
+status = c.get("Status") or c.get("CertificateStatus") or ""
+assert status == "PENDING_VALIDATION", status
+opts = c.get("DomainValidationOptions") or []
+assert opts, c
+rr = (opts[0].get("ResourceRecord") or {})
+assert rr.get("Type") == "CNAME", rr
+assert rr.get("Name") and rr.get("Value"), rr
+print("status", status, "cname", rr["Name"], "->", rr["Value"])
 '
 LIST="$(aws acm list-certificates --output json)"
 echo "$LIST" | CERT="$CERT" python3 -c '
@@ -113,7 +149,61 @@ arns = [x["CertificateArn"] for x in json.load(sys.stdin).get("CertificateSummar
 want = os.environ["CERT"]
 assert want in arns, arns
 '
-echo "OK: request/describe/list ${CERT}"
+echo "OK: request/describe/list ${CERT} (PendingValidation + CNAME)"
+
+echo "==> private Route 53 zone + tag-driven DNS validation → Issued"
+ZONE_NAME="example.test"
+HZ_JSON="$(aws route53 create-hosted-zone \
+	--name "$ZONE_NAME" \
+	--caller-reference "acm-dns-${TS}" \
+	--hosted-zone-config Comment=acm-dns-smoke,PrivateZone=true \
+	--vpc "VPCRegion=${REGION},VPCId=${VPC}" \
+	--output json)"
+HZ="$(echo "$HZ_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["HostedZone"]["Id"])')"
+HZ_ID="${HZ##*/}"
+DNS_CERT="$(aws acm request-certificate \
+	--domain-name "dns.${ZONE_NAME}" \
+	--validation-method DNS \
+	--tags "Key=stackwrangler:acm-hosted-zone-id,Value=${HZ_ID}" \
+	--query CertificateArn --output text)"
+[[ "$DNS_CERT" == arn:aws:acm:* ]] || fail "bad DNS-auto ARN: $DNS_CERT"
+DNS_DESC="$(aws acm describe-certificate --certificate-arn "$DNS_CERT" --output json)"
+echo "$DNS_DESC" | EP="$EP" CERT="$DNS_CERT" HZ_ID="$HZ_ID" AWS_DEFAULT_REGION="$REGION" python3 -c '
+import json, os, sys, subprocess
+c = json.load(sys.stdin)["Certificate"]
+assert c["CertificateArn"] == os.environ["CERT"], c
+assert c.get("Status") == "ISSUED", c.get("Status")
+opts = c.get("DomainValidationOptions") or []
+assert opts and (opts[0].get("ValidationStatus") == "SUCCESS"), opts
+rr = opts[0].get("ResourceRecord") or {}
+name, value = rr.get("Name"), rr.get("Value")
+assert name and value, rr
+out = subprocess.check_output([
+    "aws", "--endpoint-url", os.environ["EP"],
+    "--region", os.environ["AWS_DEFAULT_REGION"],
+    "route53", "list-resource-record-sets", "--hosted-zone-id", os.environ["HZ_ID"],
+    "--output", "json",
+], text=True)
+sets = json.loads(out).get("ResourceRecordSets") or []
+want_name = name.rstrip(".").lower()
+want_value = value.rstrip(".").lower()
+found = False
+for rs in sets:
+    if str(rs.get("Type") or "").upper() != "CNAME":
+        continue
+    if str(rs.get("Name") or "").rstrip(".").lower() != want_name:
+        continue
+    vals = [
+        str(v.get("Value") or "").rstrip(".").lower()
+        for v in (rs.get("ResourceRecords") or [])
+    ]
+    if want_value in vals:
+        found = True
+        break
+assert found, {"name": name, "value": value, "sets": sets}
+print("issued", c["CertificateArn"], "cname in zone", os.environ["HZ_ID"])
+'
+echo "OK: DNS validation automation → Issued via private zone ${HZ_ID}"
 
 echo "==> import self-signed certificate"
 openssl req -x509 -newkey rsa:2048 -nodes \
@@ -141,7 +231,6 @@ GOT_CERT="$(aws apigateway get-domain-name --domain-name "$DOMAIN" \
 echo "OK: custom domain ${DOMAIN} → ${CERT}"
 
 echo "==> ALB HTTPS listener stores cert ARN"
-VPC="$(aws ec2 create-vpc --cidr-block 10.74.0.0/16 --query 'Vpc.VpcId' --output text)"
 SUB_A="$(aws ec2 create-subnet --vpc-id "$VPC" --cidr-block 10.74.1.0/24 \
 	--availability-zone "${REGION}a" --query 'Subnet.SubnetId' --output text)"
 SUB_B="$(aws ec2 create-subnet --vpc-id "$VPC" --cidr-block 10.74.2.0/24 \

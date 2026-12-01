@@ -127,6 +127,8 @@ echo "==> VPC routing"
 
 echo "==> Security groups (allow SG A, refuse SG B, live reapply)"
 ./smokes/networking/sg-enforcement-smoke.sh
+echo "==> awsvpc SG without iptables / without internet egress (#282)"
+./smokes/networking/ecs-awsvpc-no-iptables-sg-smoke.sh
 echo "==> ELBv2 data plane"
 if [[ "${AWSBOX_ELBV2_E2E:-0}" == "1" ]]; then
 	./smokes/networking/elbv2-smoke.sh

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Route 53 public hosted zone + A / A-alias / CNAME records (#56).
 # Creates a public zone, UPSERTs records, list-resource-record-sets shows them,
-# dig @127.0.0.1 inside the emulator resolves. Optional: profile local list.
+# dig @127.0.0.1 inside the emulator resolves, and the host-published DNS port
+# answers the same public names without docker exec (#300).
+# Optional: profile local list.
 # Private zones: see ./smokes/networking/r53-private-smoke.sh · docs/r53-private.md
 # Slice: examples/serverless-v3-rest/slices/dns/
 set -euo pipefail
@@ -26,6 +28,7 @@ S3_PORT="${AWSBOX_R53Z_S3_HOST_PORT:-28356}"
 ECR_PORT="${AWSBOX_R53Z_ECR_HOST_PORT:-25056}"
 SFTP_PORT="${AWSBOX_R53Z_SFTP_HOST_PORT:-22256}"
 CREDS_PORT="${AWSBOX_R53Z_ECS_CREDS_PORT:-24572}"
+DNS_PORT="${AWSBOX_R53Z_DNS_HOST_PORT:-${AWSBOX_DNS_HOST_PORT:-25356}}"
 ZONE_NAME="${AWSBOX_R53Z_ZONE:-example-${TS}.test}"
 PROFILE_CHECK="${AWSBOX_R53Z_PROFILE_LIST:-1}"
 
@@ -37,6 +40,8 @@ export AWSBOX_S3_HOST_PORT="$S3_PORT"
 export AWSBOX_ECR_HOST_PORT="$ECR_PORT"
 export AWSBOX_SFTP_HOST_PORT="$SFTP_PORT"
 export AWSBOX_ECS_CREDS_PORT="$CREDS_PORT"
+export AWSBOX_DNS_HOST_PORT="$DNS_PORT"
+export STACKWRANGLER_DNS_HOST_PORT="$DNS_PORT"
 export AWSBOX_SECRET_KEY="$SECRET"
 export AWSBOX_ACCESS_KEY="$KEY"
 
@@ -243,6 +248,56 @@ for name in "target.${ZONE_NAME}" "api.${ZONE_NAME}" "www.${ZONE_NAME}"; do
 	echo "ok dig @127.0.0.1 ${name} -> 203.0.113.50"
 done
 
+# Host-published DNS (#300): dig @127.0.0.1 -p $DNS_PORT without docker exec.
+resolve_a_host() {
+	local name="$1"
+	python3 - "$name" "$DNS_PORT" <<'PY'
+import socket, struct, sys
+
+name = sys.argv[1].rstrip(".") + "."
+port = int(sys.argv[2])
+
+def enc(n: str) -> bytes:
+    return b"".join(bytes([len(p)]) + p.encode() for p in n.rstrip(".").split(".")) + b"\x00"
+
+q = struct.pack("!HHHHHH", 0x56A2, 0x0100, 1, 0, 0, 0) + enc(name) + struct.pack("!HH", 1, 1)
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+sock.settimeout(3)
+sock.sendto(q, ("127.0.0.1", port))
+data, _ = sock.recvfrom(4096)
+ancount = struct.unpack("!H", data[6:8])[0]
+off = 12
+while data[off] != 0:
+    off += 1 + data[off]
+off += 5
+addrs: list[str] = []
+for _ in range(ancount):
+    if data[off] & 0xC0 == 0xC0:
+        off += 2
+    else:
+        while data[off] != 0:
+            off += 1 + data[off]
+        off += 1
+    typ, _c, _t, rdlen = struct.unpack("!HHIH", data[off : off + 10])
+    off += 10
+    rdata = data[off : off + rdlen]
+    off += rdlen
+    if typ == 1 and rdlen == 4:
+        addrs.append(socket.inet_ntoa(rdata))
+print("\n".join(addrs))
+PY
+}
+host_out=""
+for _ in $(seq 1 20); do
+	if host_out="$(resolve_a_host "target.${ZONE_NAME}" 2>/dev/null)" && echo "$host_out" | grep -q "203.0.113.50"; then
+		break
+	fi
+	host_out=""
+	sleep 1
+done
+[[ -n "$host_out" ]] || fail "host dig @127.0.0.1 -p ${DNS_PORT} target.${ZONE_NAME} expected 203.0.113.50"
+echo "ok host dig @127.0.0.1 -p ${DNS_PORT} target.${ZONE_NAME} -> 203.0.113.50"
+
 # --- private zone still creatable (resolution covered by r53-private-smoke) ---
 PRIV_VPC="$(aws ec2 create-vpc --cidr-block 10.56.0.0/16 --query 'Vpc.VpcId' --output text)"
 # Comment is optional (#681); omit it so we catch moto KeyError regressions.
@@ -290,4 +345,4 @@ echo "ok route53 ListHostedZones denied"
 [[ -f "$SLICE/serverless.yml" ]] || fail "missing slice serverless.yml"
 echo "ok slice dns present"
 
-echo "OK: route53 public zone + A/alias/CNAME; dig; private create; profile list; ListHostedZones deny"
+echo "OK: route53 public zone + A/alias/CNAME; dig; host DNS :${DNS_PORT}; private create; profile list; ListHostedZones deny"

@@ -77,6 +77,9 @@ services:
       - "127.0.0.1:${STACKWRANGLER_ECS_CREDS_PORT:-${AWSBOX_ECS_CREDS_PORT:-4571}}:${STACKWRANGLER_ECS_CREDS_PORT:-${AWSBOX_ECS_CREDS_PORT:-4571}}"
       # Native Transfer SFTP (SSH public keys). See docs/transfer.md.
       - "127.0.0.1:${STACKWRANGLER_SFTP_HOST_PORT:-${AWSBOX_SFTP_HOST_PORT:-2222}}:${STACKWRANGLER_TRANSFER_SFTP_PORT:-${AWSBOX_TRANSFER_SFTP_PORT:-2222}}"
+      # Route 53 public-zone resolver for the host (no docker exec). #300
+      - "127.0.0.1:${STACKWRANGLER_DNS_HOST_PORT:-${AWSBOX_DNS_HOST_PORT:-5353}}:53/udp"
+      - "127.0.0.1:${STACKWRANGLER_DNS_HOST_PORT:-${AWSBOX_DNS_HOST_PORT:-5353}}:53/tcp"
     extra_hosts:
       # Bridge-mode task ports are published on the Docker host. Health checks
       # and the loopback NLB forwarder dial them from inside LocalEmu (#207).

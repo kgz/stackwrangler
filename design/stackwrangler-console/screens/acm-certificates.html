@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Certificates — Certificate Manager</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="acm-certificates" data-nav="acm-certificates" data-service="acm" data-title="Certificates" data-crumb="Certificates">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+      <h1 class="aws-h1" data-od-id="page-title">Certificates</h1>
+      <p class="aws-desc">AWS Certificate Manager (ACM) handles the complexity of creating, storing, and renewing public and private SSL/TLS X.509 certificates and keys that protect your AWS websites and applications.</p>
+      <section class="aws-card" data-od-id="content-card">
+        <div class="aws-card-body">
+          <div class="aws-toolbar" data-od-id="action-toolbar">
+            <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+            <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-delete-cert" title="Select a row">Delete</button>
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-import-cert" title="To implement">Import</button>
+            <button type="button" class="btn btn-primary" disabled aria-disabled="true" data-od-id="btn-request-cert" title="To implement">Request</button>
+          </div>
+          <div class="aws-table-tools">
+            <label class="aws-find" style="max-width: 520px"><span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Filter certificates by domain name" data-find-table="#data-table" aria-label="Filter certificates by domain name" data-od-id="find-certs" />
+            </label>
+            <div class="aws-pager" data-od-id="pagination">
+              <button type="button" disabled aria-label="Previous">‹</button>
+              <span class="page">1</span>
+              <button type="button" disabled aria-label="Next">›</button>
+              <button type="button" class="btn-icon" aria-label="Table settings" title="To implement" disabled aria-disabled="true">⚙</button>
+            </div>
+          </div>
+          <div class="aws-table-wrap">
+            <table class="aws-table" id="data-table" data-od-id="acm-certificates-table">
+              <thead>
+                <tr>
+                  <th class="check" scope="col"><input type="checkbox" aria-label="Select all" /></th>
+                  <th scope="col"><span class="th-inner">Domain name <span aria-hidden="true">↑</span></span></th>
+                  <th scope="col"><span class="th-inner">Type <button type="button" class="filter" aria-label="Filter Type" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">Status <button type="button" class="filter" aria-label="Filter Status" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">In use? <button type="button" class="filter" aria-label="Filter In use" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">Renewal eligibility <button type="button" class="filter" aria-label="Filter Renewal eligibility" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-name="api.example.test">
+                  <td class="check"><input type="checkbox" aria-label="Select api.example.test" /></td>
+                  <td><a href="acm-certificate-detail.html" data-od-id="cert-api">api.example.test</a></td>
+                  <td>Amazon issued</td>
+                  <td>Issued</td>
+                  <td>Yes</td>
+                  <td>Eligible</td>
+                </tr>
+                <tr data-name="www.local.dev">
+                  <td class="check"><input type="checkbox" aria-label="Select www.local.dev" /></td>
+                  <td><a href="acm-certificate-detail.html" data-od-id="cert-www">www.local.dev</a></td>
+                  <td>Imported</td>
+                  <td>Issued</td>
+                  <td>No</td>
+                  <td>Ineligible</td>
+                </tr>
+                <tr data-name="pending.example.test">
+                  <td class="check"><input type="checkbox" aria-label="Select pending.example.test" /></td>
+                  <td><a href="acm-certificate-detail.html" data-od-id="cert-pending">pending.example.test</a></td>
+                  <td>Amazon issued</td>
+                  <td>Pending validation</td>
+                  <td>No</td>
+                  <td>Ineligible</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

@@ -90,6 +90,18 @@ const lists: Array<{
     enabledLinks: ['Create key'],
   },
   {
+    path: '/acm',
+    heading: 'Certificates',
+    columns: [
+      'Domain name',
+      'Type',
+      'Status',
+      'In use?',
+      'Renewal eligibility',
+    ],
+    disabled: ['Request', 'Import', 'Delete'],
+  },
+  {
     path: '/sns',
     heading: 'Topics',
     columns: ['Name', 'Type', 'ARN'],
@@ -191,6 +203,18 @@ const lists: Array<{
     heading: 'Load balancers',
     columns: ['Name', 'DNS name', 'Availability Zones', 'Date created'],
     disabled: ['Actions ▾', 'Create load balancer'],
+  },
+  {
+    path: '/route53/hosted-zones',
+    heading: 'Hosted zones',
+    columns: [
+      'Hosted zone name',
+      'Type',
+      'Record count',
+      'Description',
+      'Hosted zone ID',
+    ],
+    disabled: ['Actions ▾', 'Create hosted zone'],
   },
 ]
 

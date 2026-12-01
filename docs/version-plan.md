@@ -143,11 +143,11 @@ Shipped-surface console create/detail Debt (ECR, DynamoDB, KMS, Secrets, EventBr
 
 Lambda REPORT/Init Duration, custom-runtime CA, ESM NotFound honesty, HTTP API detail, editor polish. Gate: compute + API Gateway fidelity on shipped surfaces.
 
-### v0.1.7 — Networking polish *(active — `CURRENT_RELEASE`)*
+### v0.1.7 — Networking polish *(shipped)*
 
 ALB rule transforms, SG multi-ARN parity, Route 53 console/alias, awsvpc iptables, ACM console/DNS validation. Gate: ELB / VPC / R53 / ACM polish on shipped networking.
 
-### v0.1.8 — WAF / Firewall edge *(planned)*
+### v0.1.8 — WAF / Firewall edge *(active — `CURRENT_RELEASE`)*
 
 WAFv2 console + CFN + rule evaluation; Network Firewall / Firewall Manager console + dataplane Debt. Gate: edge/security-cluster Debt scored for this cut. Score before implementing.
 

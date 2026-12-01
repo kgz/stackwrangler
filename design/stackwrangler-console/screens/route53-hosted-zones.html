@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hosted zones — Route 53</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="route53-hosted-zones" data-nav="route53-hosted-zones" data-service="route53" data-title="Hosted zones" data-crumb="Hosted zones">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Hosted zones</h1>
+      <p class="aws-desc">A hosted zone is a container for DNS records that define how traffic is routed for a domain.</p>
+
+      <section class="aws-card" data-od-id="content-card">
+        <div class="aws-card-body">
+          <div class="aws-toolbar" data-od-id="action-toolbar">
+            <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+            <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-actions" title="Select a row">Actions ▾</button>
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-primary" data-od-id="btn-create-hosted-zone" title="To implement" disabled aria-disabled="true">Create hosted zone</button>
+          </div>
+
+          <div class="aws-table-tools">
+            <label class="aws-find"><span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Search hosted zones" data-find-table="#route53-hz-table" aria-label="Search hosted zones" data-od-id="find-hosted-zones" />
+            </label>
+            <div class="aws-pager" data-od-id="pagination">
+              <button type="button" disabled aria-label="Previous" title="To implement">‹</button>
+              <span class="page">1</span>
+              <button type="button" disabled aria-label="Next" title="To implement">›</button>
+              <button type="button" class="btn-icon" aria-label="Table settings" title="To implement" disabled aria-disabled="true">⚙</button>
+            </div>
+          </div>
+
+          <div class="aws-table-wrap">
+            <table class="aws-table" id="route53-hz-table" data-od-id="route53-hz-table" data-testid="route53-hosted-zones-table">
+              <thead>
+                <tr>
+                  <th class="check" scope="col"><input type="checkbox" aria-label="Select all" disabled title="To implement" /></th>
+                  <th scope="col"><span class="th-inner">Hosted zone name <span aria-hidden="true">↑</span></span></th>
+                  <th scope="col"><span class="th-inner">Type <button type="button" class="filter" aria-label="Filter Type" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">Record count</span></th>
+                  <th scope="col"><span class="th-inner">Description</span></th>
+                  <th scope="col"><span class="th-inner">Hosted zone ID</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-name="lab.internal" data-od-id="hz-row-lab-internal">
+                  <td class="check"><input type="checkbox" aria-label="Select lab.internal" /></td>
+                  <td>lab.internal.</td>
+                  <td>Private</td>
+                  <td>4</td>
+                  <td>stackwrangler private</td>
+                  <td><code class="aws-mono">Z045PRIVATEZONEID</code></td>
+                </tr>
+                <tr data-name="example.com" data-od-id="hz-row-example-com">
+                  <td class="check"><input type="checkbox" aria-label="Select example.com" /></td>
+                  <td>example.com.</td>
+                  <td>Public</td>
+                  <td>6</td>
+                  <td>—</td>
+                  <td><code class="aws-mono">Z045PUBLICZONEIDXX</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

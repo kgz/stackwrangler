@@ -2,6 +2,35 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
+## v0.1.7 — Networking polish (2026-12-01)
+
+ELB / VPC / Route 53 / ACM polish on shipped StackWrangler networking: ALB rule transforms, SG multi-ARN parity, awsvpc iptables sidecar, ACM console + DNS validation, Route 53 console/alias.
+
+### Networking
+
+- ALB listener-rule url/host Transforms before actions ([#816](https://github.com/kgz/stackwrangler/issues/816))
+- CreateSecurityGroup multi-resource ARN parity ([#813](https://github.com/kgz/stackwrangler/issues/813))
+- awsvpc SG via netns sidecar when image lacks iptables ([#282](https://github.com/kgz/stackwrangler/issues/282))
+- ACM console + DNS validation automation ([#333](https://github.com/kgz/stackwrangler/issues/333), [#339](https://github.com/kgz/stackwrangler/issues/339))
+- Route 53 hosted zones console + API GW alias / public host DNS ([#245](https://github.com/kgz/stackwrangler/issues/245), [#300](https://github.com/kgz/stackwrangler/issues/300))
+
+### Prove
+
+- Parity suite `v017` (free local SG + ALB transforms; CreateAction=CreateVpc sad path documented local-only vs AWS)
+
+### Install this cut
+
+```bash
+mkdir -p ~/.stackwrangler ~/.aws
+docker pull ghcr.io/kgz/stackwrangler:v0.1.7
+docker run --rm --network host \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/.stackwrangler:/data" \
+  -v "$HOME/.aws:/root/.aws" \
+  ghcr.io/kgz/stackwrangler:v0.1.7 up
+```
+
+
 ## v0.1.6 — Lambda / ESM / APIGW fidelity (2026-12-01)
 
 Compute and API Gateway fidelity on shipped StackWrangler surfaces: Init Duration on cold REPORT, ESM Get/Update when a Failed function is kept, PHP custom-runtime CA, HTTP API detail, Monaco format.

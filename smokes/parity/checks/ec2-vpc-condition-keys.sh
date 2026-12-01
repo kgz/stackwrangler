@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dual-target: EC2 SG ec2:Vpc / ResourceTag / RequestTag / CreateAction (#664/#669).
+# Dual-target: EC2 SG multi-resource CreateSecurityGroup + Vpc/ResourceTag/CreateAction (#664/#669/#813).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 # shellcheck disable=SC1091
@@ -92,28 +92,16 @@ aws iam create-role \
 	--role-name "$CA_ROLE" \
 	--assume-role-policy-document "file://$WORK/deploy-trust.json" >/dev/null
 
-# Real AWS: CreateSecurityGroup must name the VPC ARN (Resource "*" authorizes any VPC).
+# CreateSecurityGroup is multi-resource: VPC ARN + security-group/* (both must Allow).
 # aws:RequestTag is not in the CreateSecurityGroup context for security-group/* — tag-on-create
-# is enforced via CreateTags + ec2:CreateAction.
-# LocalEmu: CreateSecurityGroup still uses Resource "*" + ec2:Vpc (multi-resource ARN gap);
-# CreateTags + ec2:CreateAction matches AWS (#669).
-if [[ "$PARITY_TARGET" == "real" ]]; then
-	CREATE_SG_RESOURCE=$(cat <<EOF
+# is enforced via CreateTags + ec2:CreateAction (#669). Local matches AWS multi-resource (#813).
+CREATE_SG_RESOURCE=$(cat <<EOF
       "Resource": [
         "${VPC_OK_ARN}",
         "arn:aws:ec2:${REGION}:${ACCT}:security-group/*"
       ]
 EOF
-	)
-else
-	CREATE_SG_RESOURCE=$(cat <<EOF
-      "Resource": "*",
-      "Condition": {
-        "ArnEquals": { "ec2:Vpc": "${VPC_OK_ARN}" }
-      }
-EOF
-	)
-fi
+)
 
 cat >"$WORK/deploy-inline.json" <<EOF
 {
@@ -290,7 +278,44 @@ expect_deny "create-security-group denied when CreateAction is CreateVpc (wrong 
 
 parity_restore_admin "$ADMIN_KEY" "$ADMIN_SECRET" "$ADMIN_TOKEN"
 
-# --- Full deploy role: Vpc / ResourceTag / CreateAction (#664 + #669) ---
+# SG-only Resource (no VPC ARN) must deny — multi-resource evaluation (#813).
+cat >"$WORK/ca-sg-only.json" <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:${REGION}:${ACCT}:security-group/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": "arn:aws:iam::${ACCT}:role/${CA_ROLE}"
+    }
+  ]
+}
+EOF
+aws iam put-role-policy \
+	--role-name "$CA_ROLE" \
+	--policy-name allow \
+	--policy-document "file://$WORK/ca-sg-only.json" >/dev/null
+parity_wait_iam 5
+assume_role "$CA_ROLE" ec2vpc-ca-sg-only
+
+set +e
+aws ec2 create-security-group \
+	--group-name "sw-parity-ec2vpc-sg-only-${TS}" \
+	--description "sg resource only" \
+	--vpc-id "$VPC_OK" \
+	>"$WORK/ca-sg-only.out" 2>&1
+echo $? >"$WORK/ca-sg-only.out.rc"
+set -e
+expect_deny "create-security-group denied when Resource omits VPC ARN" "$WORK/ca-sg-only.out"
+
+parity_restore_admin "$ADMIN_KEY" "$ADMIN_SECRET" "$ADMIN_TOKEN"
+
+# --- Full deploy role: multi-resource CreateSecurityGroup + Vpc/ResourceTag/CreateAction ---
 assume_role "$DEPLOY_ROLE" ec2vpc-parity
 
 set +e

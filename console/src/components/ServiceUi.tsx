@@ -30,7 +30,8 @@ export function statusKind(status: string | undefined): StatusKind {
     s === 'available' ||
     s === 'active' ||
     s === 'online' ||
-    s === 'associated'
+    s === 'associated' ||
+    s === 'issued'
   ) {
     return 'success'
   }

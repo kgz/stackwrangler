@@ -274,7 +274,21 @@ export function crumbFor(pathname: string): string {
   )
   if (pgDetail?.[1]) return decodeURIComponent(pgDetail[1])
   const parts = pathname.split('/').filter(Boolean)
-  const last = parts[parts.length - 1]
+  const last = parts[parts.length - 1  {
+    id: 'acm',
+    abbr: 'ACM',
+    name: 'Certificate Manager',
+    desc: 'Provision and manage SSL/TLS certificates',
+    to: '/acm',
+  },,
+  {
+    id: 'route53',
+    abbr: 'R53',
+    name: 'Route 53',
+    desc: 'Scalable DNS and domain name registration',
+    to: '/route53/hosted-zones',
+  },,
+]
   return last ? decodeURIComponent(last) : 'Buckets'
 }
 

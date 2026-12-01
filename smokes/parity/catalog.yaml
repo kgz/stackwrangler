@@ -59,14 +59,16 @@ checks:
   - local
   - real
 - id: ec2-vpc-condition-keys
-  title: EC2 SG ec2:Vpc / ResourceTag / RequestTag / CreateAction
+  title: EC2 SG multi-resource CreateSecurityGroup + Vpc/ResourceTag/CreateAction
   issues:
   - 664
   - 669
+  - 813
   covers:
-  - 'happy: CreateSecurityGroup + CreateTags/DeleteTags + egress + delete in allowed VPC'
+  - 'happy: CreateSecurityGroup with VPC ARN + security-group/* + CreateTags/DeleteTags + egress + delete'
   - 'happy: CreateAction-only CreateTags on tag-on-create'
-  - 'sad: other VPC; mismatched RequestTag; CreateTags on untagged SG; standalone CreateTags without CreateAction; wrong CreateAction=CreateVpc'
+  - 'sad: other VPC; SG-only Resource (no VPC ARN); mismatched RequestTag; CreateTags on untagged SG; standalone CreateTags
+    without CreateAction; wrong CreateAction=CreateVpc'
   cost_tier: free
   est_cost: ~$0 (empty VPCs + SGs; no NAT/EIP)
   residual: none
@@ -75,6 +77,7 @@ checks:
   - iam
   - v005
   - free-ci
+  - v017
   script: smokes/parity/checks/ec2-vpc-condition-keys.sh
   targets:
   - local
@@ -135,6 +138,7 @@ checks:
   - networking
   - v008
   - low
+  - v017
   script: smokes/parity/checks/elbv2-sg-member.sh
   targets:
   - local
@@ -360,5 +364,21 @@ checks:
   - v016
   - lambda
   script: smokes/parity/checks/esm-failed-fn-get-local.sh
+  targets:
+  - local
+- id: elbv2-rule-transforms-local
+  title: ALB rule Transforms before actions (#816)
+  issues:
+  - 816
+  covers:
+  - url/host rewrite Transforms apply before forward/redirect/fixed-response
+  cost_tier: free
+  est_cost: $0 local
+  residual: none
+  suites:
+  - v017
+  - elbv2
+  - networking
+  script: smokes/parity/checks/elbv2-rule-transforms-local.sh
   targets:
   - local

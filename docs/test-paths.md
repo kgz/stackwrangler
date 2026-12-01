@@ -85,9 +85,11 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | `sns:Unsubscribe` / `GetSubscriptionAttributes` / `SetSubscriptionAttributes` on subscription ARN (`<topicArn>:*`) | happy | covered | `./smokes/security/iam-alarm-sns-sub-arn-smoke.sh` · [#651](https://github.com/kgz/stackwrangler/issues/651) |
 | Alarm / SNS subscription manage actions allowed only on a different alarm or topic → AccessDenied cites concrete ARN (not `:*`) | sad/authz | covered | `./smokes/security/iam-alarm-sns-sub-arn-smoke.sh` |
 | `ec2:CreateSecurityGroup` with TagSpecifications → implicit `ec2:CreateTags` + `ec2:CreateAction` + `aws:RequestTag` | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` · [iam-request-condition-keys.md](iam-request-condition-keys.md) · [#669](https://github.com/kgz/stackwrangler/issues/669) |
+| `ec2:CreateSecurityGroup` multi-resource (VPC ARN + `security-group/*`, no Resource `*`) | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` · [#813](https://github.com/kgz/stackwrangler/issues/813) |
 | `ec2:CreateSecurityGroup` in other VPC / mismatched RequestTag denied | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
+| `ec2:CreateSecurityGroup` denied when Resource is only `security-group/*` (omits VPC ARN) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` · [#813](https://github.com/kgz/stackwrangler/issues/813) |
 | Standalone `ec2:CreateTags` with matching RequestTag denied (no `ec2:CreateAction`) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
-| Tag-on-create denied when Allow requires wrong `ec2:CreateAction` (e.g. CreateVpc vs CreateSecurityGroup) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
+| Tag-on-create denied when Allow requires wrong `ec2:CreateAction` (e.g. CreateVpc vs CreateSecurityGroup) | sad/authz | covered (local-only) | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` — **local stricter**: real AWS allowed CreateSecurityGroup under CreateAction=CreateVpc (2026-12-01); do not treat as AWS-identical · [parity-cut-suites.md](parity-cut-suites.md) |
 | `ec2:AuthorizeSecurityGroupEgress` / `DeleteSecurityGroup` with `ec2:Vpc` + `ec2:ResourceTag` | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:CreateTags` / `DeleteTags` with `ec2:Vpc` + `ec2:ResourceTag` + `aws:ResourceTag` on SG | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:CreateTags` on untagged SG denied by ResourceTag conditions | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
@@ -196,17 +198,20 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ECS in-container SDK via 169.254 creds URI (`AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` → DNAT → LocalEmu; empty task role PutObject AccessDenied; no host-side cred fetch) | sad/authz | covered | `./smokes/compute/ecs-authz-smoke.sh` |
 | ECS `bridge` task role on image **without** iptables (sidecar DNAT; no host iptables) | sad/authz | covered | `./smokes/compute/ecs-bridge-no-iptables-authz-smoke.sh` · [#254](https://github.com/kgz/stackwrangler/issues/254) |
 | Public hosted zone + UPSERT A / A-alias / CNAME; `list-resource-record-sets` | happy | covered | `./smokes/networking/route53-smoke.sh` · [r53.md](r53.md) |
+| Public zone A resolves from the host via published DNS port (no `docker exec`) | happy | covered | `./smokes/networking/route53-smoke.sh` · [r53.md](r53.md) · [#300](https://github.com/kgz/stackwrangler/issues/300) |
 | Public zone names resolve via `dig @127.0.0.1` inside LocalEmu | happy | covered | `./smokes/networking/route53-smoke.sh` |
 | Profile `local` `route53 list-hosted-zones` includes the public zone | happy | covered | `./smokes/networking/route53-smoke.sh` |
 | Private zone create without `HostedZoneConfig.Comment` still works alongside public | happy | covered | `./smokes/networking/route53-smoke.sh` · [#681](https://github.com/kgz/stackwrangler/issues/681) |
 | **`route53:ListHostedZones` explicit deny** (public smoke) | sad/authz | covered | `./smokes/networking/route53-smoke.sh` |
 | Private zone CNAME → internal NLB resolves and connects from ECS in the associated VPC | happy | covered | `./smokes/networking/r53-private-smoke.sh` · [r53-private.md](r53-private.md) |
 | Private zone alias to ALB returns the ALB addresses | happy | covered | `./smokes/networking/r53-private-smoke.sh` |
+| Private zone alias to API Gateway custom domain resolves and connects from ECS | happy | covered | `./smokes/networking/r53-private-smoke.sh` · [r53-private.md](r53-private.md) · [#300](https://github.com/kgz/stackwrangler/issues/300) |
 | Private zone A and AAAA from the associated VPC | happy | covered | `./smokes/networking/r53-private-smoke.sh` |
 | EC2 in the associated VPC resolves the private zone | happy | covered | `./smokes/networking/r53-private-smoke.sh` |
 | Private names from an unassociated VPC | sad/other | covered | `./smokes/networking/r53-private-smoke.sh` |
 | **`route53:ListHostedZones` explicit deny** | sad/authz | covered | `./smokes/networking/r53-private-smoke.sh` |
-| Lambda `VpcConfig` private DNS | happy | missing | [#245](https://github.com/kgz/awsl/issues/245) |
+| Lambda `VpcConfig` private DNS associated vs unassociated VPC | happy | covered | `./smokes/networking/r53-lambda-private-dns-smoke.sh` · [#245](https://github.com/kgz/stackwrangler/issues/245) |
+| Console lists private hosted zone from CLI | happy | covered | console `/route53/hosted-zones` · `r53-lambda-private-dns-smoke.sh` list check · [#245](https://github.com/kgz/stackwrangler/issues/245) |
 | ECS host/bridge service+task omit empty `networkConfiguration` | happy | covered | `./smokes/compute/ecs-empty-networkconfig-smoke.sh` · [#708](https://github.com/kgz/stackwrangler/issues/708) |
 | ECS EC2 bridge service behind an internal NLB (2 tasks) | happy | covered | `./smokes/compute/ecs-ec2-smoke.sh` |
 | ECS task killed → replaced and re-registered in the target group | happy | covered | `./smokes/compute/ecs-ec2-smoke.sh` |
@@ -251,6 +256,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Same service hostname from another VPC does not resolve to that endpoint IP | sad/other | covered | `./smokes/networking/vpce-private-dns-smoke.sh` |
 | Gateway endpoint prefix-list route | sad/other | covered | `./smokes/networking/vpc-egress-smoke.sh` · [#230](https://github.com/kgz/awsl/issues/230) |
 | SG allows TCP only from SG A: EC2 and ECS in A connect, B refused | happy | covered | `./smokes/networking/sg-enforcement-smoke.sh` · [sg-enforcement.md](sg-enforcement.md) |
+| ECS awsvpc alpine/nginx without iptables: SG_IN/SG_OUT via awsbox-rt sidecar on private subnet (no default route / no public egress) | happy | covered | `./smokes/networking/ecs-awsvpc-no-iptables-sg-smoke.sh` · [#282](https://github.com/kgz/stackwrangler/issues/282) |
+| ECS awsvpc no-iptables SG B client timed out by target SG_IN; public wget fails | sad/other | covered | `./smokes/networking/ecs-awsvpc-no-iptables-sg-smoke.sh` · [#282](https://github.com/kgz/stackwrangler/issues/282) |
 | ALB in SG A; target admits 8080 only from A → healthy + listener forward; peer outside A refused; empty SG ref unchanged | happy | covered | `./smokes/networking/elbv2-sg-member-smoke.sh` · [#768](https://github.com/kgz/stackwrangler/issues/768) |
 | SG rule revoke/authorize updates a running target | sad/other | covered | `./smokes/networking/sg-enforcement-smoke.sh` |
 | Prefix list and CIDR allow one address and refuse another | happy | covered | `./smokes/networking/sg-enforcement-smoke.sh` |
@@ -277,6 +284,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ALB host + path → TG-A, other requests → default TG | happy | covered | `./smokes/networking/elbv2-smoke.sh` |
 | ALB fixed-response 404 default + `/svc/*` forward; ModifyListener redirect then forward | happy | covered | `./smokes/networking/elbv2-nonforward-default-smoke.sh` · [#767](https://github.com/kgz/stackwrangler/issues/767) |
 | ALB rule url-rewrite + host-header-rewrite; DescribeRules / ResetTransforms | happy | covered | `./smokes/networking/elbv2-rule-transforms-smoke.sh` · [#766](https://github.com/kgz/stackwrangler/issues/766) |
+| ALB rule url-rewrite + redirect Location / fixed-response after transform | happy | covered | `./smokes/networking/elbv2-rule-transforms-smoke.sh` · [#816](https://github.com/kgz/stackwrangler/issues/816) |
 | LB DNS from a VPC instance and from the host | happy | covered | `./smokes/networking/elbv2-smoke.sh` |
 | Unhealthy NLB target receives no new connections | sad/other | covered | `./smokes/networking/elbv2-smoke.sh` |
 | ELBv2 `RegisterTargets` preserves `host_override` / bridge dial | happy | covered | `./smokes/networking/elbv2-host-override-register-smoke.sh` · [#603](https://github.com/kgz/awsl/issues/603) |
@@ -289,12 +297,13 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ELBv2 TLS listener presents its ACM certificate | happy | missing | [#242](https://github.com/kgz/awsl/issues/242) |
 | ELBv2 RemoveListenerCertificates secondary no-flip; clear-default → LocalEmu PEM | happy | covered | `./smokes/networking/elbv2-smoke.sh` · [#628](https://github.com/kgz/awsl/issues/628) |
 | ELBv2 HTTPS ALB ModifyListener / Add first-default ACM reload | happy | covered | `./smokes/networking/elbv2-smoke.sh` · [#629](https://github.com/kgz/awsl/issues/629) |
-| ACM request DNS-validated cert + describe/list | happy | covered | `./smokes/security/acm-smoke.sh` · [acm.md](acm.md) |
+| ACM request DNS-validated cert → PendingValidation + DomainValidationOptions CNAME | happy | covered | `./smokes/security/acm-smoke.sh` · [acm.md](acm.md) · [#339](https://github.com/kgz/stackwrangler/issues/339) |
+| ACM DNS validation via `stackwrangler:acm-hosted-zone-id` → R53 CNAME + Issued | happy | covered | `./smokes/security/acm-smoke.sh` · [#339](https://github.com/kgz/stackwrangler/issues/339) |
 | ACM import-certificate | happy | covered | `./smokes/security/acm-smoke.sh` |
 | ACM ARN on API GW custom domain | happy | covered | `./smokes/security/acm-smoke.sh` |
 | ACM ARN stored on ALB HTTPS listener | happy | covered | `./smokes/security/acm-smoke.sh` |
 | **ACM deny-user RequestCertificate → AccessDenied** | sad/authz | covered | `./smokes/security/acm-smoke.sh` |
-| ACM console | ui | missing | [#333](https://github.com/kgz/awsl/issues/333) |
+| ACM console list + detail | ui | covered | `console/e2e/acm-certificates.spec.ts` · [#333](https://github.com/kgz/stackwrangler/issues/333) |
 | ELBv2 HTTP health check treats 500 as unhealthy | sad/other | covered | `./smokes/networking/elbv2-smoke.sh` |
 | WAFv2 create WebACL + associate API GW stage; get/list association | happy | covered | `./smokes/networking/waf-smoke.sh` · [waf.md](waf.md) |
 | Network Firewall create rule group + firewall policy; describe/list | happy | covered | `./smokes/networking/network-firewall-fms-smoke.sh` · [network-firewall.md](network-firewall.md) |

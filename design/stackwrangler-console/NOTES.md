@@ -420,35 +420,36 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
 
-## Issue #482 — Lambda Monaco Format
+## Issue #333 — ACM certificates list + detail
 
 ### Mode
-- Hand mock (OD `./bin/od-design-run.sh --issue 482` failed: conversation/messages HTTP 404)
-- Extend existing `lambda-function-detail.html` Code toolbar — grey-rose theme unchanged
+- Hand-land (OD run failed: cursor-agent GLIBC_2.36 in daemon; see `NOTES-333-acm.md`)
+- Grey-rose web-clone of AWS Certificate Manager Certificates list + detail
+- Structure follows `kms-keys.html` / `secrets-detail.html`
 
-## Issue #354 — API Gateway HTTP API detail
+## Issue #245 — Route 53 hosted zones list
 
 ### Mode
-- Web-clone of AWS API Gateway **HTTP API detail** into grey-rose console chrome
-- Designs only — LocalEmu-shaped sample (demo-http / ab12cd34ef); no real AWS resources / API writes
-- Structure follows `apigateway-rest-api-detail.html`: back link + header toolbar + tabbed card
+- Grey-rose hosted zones list (web-clone shape) so a private zone created via CLI shows in console
+- `od-design-run --issue 245` started; cursor-agent failed (GLIBC_2.36 in OD container) — mocks hand-landed to match existing list chrome (`ec2-vpcs.html`)
+- Designs + React list; create/detail remain stubs (`disabled` + `title="To implement"`)
 
 ### Deliverables
 | File | Covers |
 |---|---|
-| `lambda-function-detail.html` | Code toolbar `btn-format` + hint that format-before-deploy ships |
-
-### Product note
-- Ships: one-click **Format** + **format-before-deploy** (Deploy runs format first; failure is non-fatal)
-- Not this cut: format-on-save only / format-on-type
-- Screenshot Doc: [#894](https://github.com/kgz/stackwrangler/issues/894) (LocalEmu capture parked)
-
-### Dead controls (unchanged)
-- `title="To implement"`: Actions ▾, Permissions, Monitor, Refresh
-
-| `apigateway-http-api-detail.html` | Overview / Routes / Integrations / Stages / Invoke URL / Settings (disabled) |
-| `apigateway-http-apis.html` | API name linked to detail; row aligned to demo-http / ab12cd34ef |
+| `acm-certificates.html` | Domain / Type / Status / In use? / Renewal eligibility · 3 sample rows |
+| `acm-certificates-empty.html` | Empty twin · Refresh + Import + Request |
+| `acm-certificate-detail.html` | ARN, domain, status, type, algorithms, renewal, created · Tags tab stub |
 
 ### Dead controls
-- `title="To implement"`: Refresh, Delete, Actions, Create route, Probe GET, Settings tab
-- Working: back link, tab switching, HTTP APIs list → detail link
+- `title="To implement"`: Request, Import, Refresh, table settings, Tags, Actions, detail Delete
+- `title="Select a row"`: list Delete
+- Working: domain → detail, empty → sample rows, Services/search → ACM
+
+| `route53-hosted-zones.html` | Name / Type / Record count / Description / Hosted zone ID · private `lab.internal` + public sample |
+| `route53-hosted-zones-empty.html` | Empty twin · Refresh + Create hosted zone |
+
+### Dead controls
+- `title="To implement"`: Create hosted zone, Refresh, table settings, column filters
+- `title="Select a row"`: Actions ▾
+- Working: find field, pager chrome, Services/search → hosted zones

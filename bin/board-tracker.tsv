@@ -187,7 +187,7 @@
 241	in-review	Debt: ELBv2 console (from #203)
 242	in-review	Debt: ELBv2 listeners ignore the ACM certificate (from #203)
 243	in-review	Debt: ELBv2 HTTP health checks are TCP connects (from #203)
-245	backlog	Debt: Route 53 console + Lambda private DNS smoke (from #206)
+245	in-review	Debt: Route 53 console + Lambda private DNS smoke (from #206)
 247	in-review	Debt: ECS bridge target health vs ELBv2 instance IP (from #207)
 603	in-review	Debt: preserve ELBv2 host_override across RegisterTargets (from #247)
 254	done	Debt: ECS bridge/awsvpc task-role creds when image has no iptables (from #252)
@@ -201,7 +201,7 @@
 269	done	v1: ECS tasks reach emulator endpoint
 270	done	v1: no-default-route for non-root containers
 271	done	v1: awsvpc not on default docker bridge
-282	backlog	Debt: SG iptables install needs egress (from #271)
+282	in-review	Debt: SG iptables install needs egress (from #271)
 285	done	Debt: ESM post-create role revoke stops polling (from #266)
 288	in-review	v1: Mode selection test/dev (up --dev|--test, reset)
 200	in-review	Persistence across recreate (dev mode only)
@@ -210,7 +210,7 @@
 296	done	DynamoDB depth
 297	done	EventBridge schedule
 299	backlog	Debt: mirror resource-id patch breaks EC2 provider patches (from #203)
-300	backlog	Debt: Route 53 alias to API Gateway and public zones for the host (from #206)
+300	in-review	Debt: Route 53 alias to API Gateway and public zones for the host (from #206)
 302	backlog	Debt: Real-AWS networking parity deferred (from full-flow)
 304	done	Design: S3 console missing UI via Open Design web-clone
 305	in-review	Rebrand awsbox to stackwrangler
@@ -232,11 +232,11 @@
 328	backlog	Debt: Serverless http authorizer CFN PutMethod (from #185)
 329	backlog	Debt: serverless-domain-manager (from #185)
 330	backlog	Debt: Serverless v3 smoke sad path (from #185)
-333	backlog	Debt: ACM console (from #74)
+333	in-review	Debt: ACM console (from #74)
 334	backlog	Debt: Batch/Beanstalk/App Runner/ASG authz (from #83)
 335	backlog	Debt: Batch/Beanstalk/App Runner dataplane (from #83)
 337	backlog	Debt: Batch/Beanstalk/App Runner/ASG console (from #83)
-339	backlog	Debt: ACM DNS validation automation (from #74)
+339	in-review	Debt: ACM DNS validation automation (from #74)
 340	backlog	Debt: CodeDeploy Lambda canary alias weight (from #98)
 341	backlog	Debt: CodeDeploy authz smoke + console (from #98)
 344	backlog	Debt: Serverless endpoint override without editing serverless.yml (from #185)
@@ -361,6 +361,7 @@
 665	in-review	Scheduler AssumeRole SourceArn/SourceAccount
 666	in-review	IAM: kms:ViaService + ResourceAliases on SM/SSM-mediated KMS
 669	in-review	Debt: ec2:CreateAction on tag-on-create CreateTags (from #664)
+813	in-review	Debt: CreateSecurityGroup multi-resource ARN parity (from #669)
 675	backlog	v0.0.6 maturity
 676	backlog	v0.0.6 maturity
 677	in-review	v0.0.6 maturity

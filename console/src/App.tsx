@@ -86,6 +86,9 @@ import { Ec2InstancesPage } from './pages/Ec2InstancesPage'
 import { LoadBalancersPage } from './pages/LoadBalancersPage'
 import { VpcsPage } from './pages/VpcsPage'
 import { ApiCallLogPage } from './pages/ApiCallLogPage'
+import { AcmCertificateDetailPage } from './pages/AcmCertificateDetailPage'
+import { AcmCertificatesPage } from './pages/AcmCertificatesPage'
+import { Route53HostedZonesPage } from './pages/Route53HostedZonesPage'
 
 export default function App() {
   return (
@@ -179,6 +182,14 @@ export default function App() {
           <Route path="kms" element={<KmsKeysPage />} />
           <Route path="kms/create" element={<KmsCreateKeyPage />} />
           <Route path="kms/keys/:keyId" element={<KmsKeyDetailPage />} />
+
+          <Route path="acm" element={<AcmCertificatesPage />} />
+
+          <Route
+            path="acm/certificates/:certificateId"
+            element={<AcmCertificateDetailPage />}
+
+          <Route path="route53/hosted-zones" element={<Route53HostedZonesPage />} />
           <Route path="sns" element={<SnsTopicsPage />} />
           <Route path="sns/create" element={<SnsCreateTopicPage />} />
           <Route
