@@ -534,35 +534,15 @@ export function hvCrossing(h: Seg, v: Seg, joinEps = 2): Pt | null {
 /**
  * Local fan-in: join each source into the vertical rail at its own stub Y
  * (no drop to a distant joinY — that squared U is the “multiple paths” grid).
- * When the stub→rail horizontal would run through card bodies, detour on a
- * clear highway Y instead (never paint the bus across card faces).
+ * Do NOT detour onto a far highway Y here — that left horizontals ending
+ * mid-air when the rail span didn’t include the detour.
  */
 export function tipIntoVerticalRail(
   fromB: Pt,
   fromS: Pt,
   trunkX: number,
-  obstacles: readonly Rect[] = [],
 ): Pt[] {
-  const direct: Pt[] = [fromB, fromS, { x: trunkX, y: fromS.y }]
-  if (obstacles.length === 0) return direct
-  if (
-    !horizontalPiercesCards(fromS.y, fromS.x, trunkX, obstacles) &&
-    !polyHitsObstacles(direct, obstacles.map((o) => inflate(o)))
-  ) {
-    return direct
-  }
-  const clearY = pickHorizontalHighway(
-    fromS.x,
-    trunkX,
-    fromS.y < (obstacles[0]?.y ?? fromS.y) ? fromS.y - 36 : fromS.y - 36,
-    obstacles,
-  )
-  return [
-    fromB,
-    fromS,
-    { x: fromS.x, y: clearY },
-    { x: trunkX, y: clearY },
-  ]
+  return [fromB, fromS, { x: trunkX, y: fromS.y }]
 }
 
 /** Local fan-out tip: leave the vertical rail at the target’s stub Y. */
@@ -570,28 +550,8 @@ export function tipFromVerticalRail(
   trunkX: number,
   toS: Pt,
   toB: Pt,
-  obstacles: readonly Rect[] = [],
 ): Pt[] {
-  const direct: Pt[] = [{ x: trunkX, y: toS.y }, toS, toB]
-  if (obstacles.length === 0) return direct
-  if (
-    !horizontalPiercesCards(toS.y, trunkX, toS.x, obstacles) &&
-    !polyHitsObstacles(direct, obstacles.map((o) => inflate(o)))
-  ) {
-    return direct
-  }
-  const clearY = pickHorizontalHighway(
-    trunkX,
-    toS.x,
-    toS.y - 36,
-    obstacles,
-  )
-  return [
-    { x: trunkX, y: clearY },
-    { x: toS.x, y: clearY },
-    toS,
-    toB,
-  ]
+  return [{ x: trunkX, y: toS.y }, toS, toB]
 }
 
 /**

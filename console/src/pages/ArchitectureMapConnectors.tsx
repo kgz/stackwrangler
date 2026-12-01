@@ -24,7 +24,6 @@ import {
   verticalRailPts,
 } from '../lib/architectureMapRail'
 import {
-  horizontalPiercesCards,
   pickHorizontalHighway,
   pickVerticalHighway,
   railXForSide,
@@ -429,8 +428,15 @@ export function ArchitectureMapConnectors({
     const xs = [fromS.x, ...toStubs.map((s) => s.x)]
     const busMinX = Math.min(...xs)
     const busMaxX = Math.max(...xs)
-    // All cards — bus/rail must not run through endpoint faces either.
-    const cards: Rect[] = [...allRects.values()]
+    // Foreign cards for highway pick. Endpoints stay free for short stubs;
+    // long-allow buses still clear every card face (see cardsAll below).
+    const foreign: Rect[] = []
+    for (const [id, rect] of allRects) {
+      if (id === p0.edge.from) continue
+      if (members.some((m) => m.edge.to === id)) continue
+      foreign.push(rect)
+    }
+    const cardsAll: Rect[] = [...allRects.values()]
     // Long allows → outside PCB rail. Local fans (ECS attach etc.) keep a
     // join next to the stubs — outside-cloud highways turn into a massive grid.
     const longAllowFan =
@@ -440,13 +446,11 @@ export function ArchitectureMapConnectors({
       ? fromS.y -
         Math.sign(fromS.y - (toStubs[0]?.y ?? fromS.y) || 1) * 48
       : sharedSplitY(fromS, toStubs, plan.fromSide)
-    const splitY = pickHorizontalHighway(
-      busMinX,
-      busMaxX,
-      preferredSplit,
-      cards,
-    )
-    const towardX = toStubs.reduce((s, t) => s + t.x, 0) / Math.max(1, toStubs.length)
+    const splitY = longAllowFan
+      ? pickHorizontalHighway(busMinX, busMaxX, preferredSplit, cardsAll)
+      : preferredSplit
+    const towardX =
+      toStubs.reduce((s, t) => s + t.x, 0) / Math.max(1, toStubs.length)
     const preferredTrunk = railXForSide(fromS.x, plan.fromSide, towardX)
     // Edges whose target has a fan-in plan draw as fan-in — exclude their
     // tip Y or the rail grows a dead overhang past the last real T.
@@ -467,17 +471,22 @@ export function ArchitectureMapConnectors({
     // All members prefer fan-in → no fan-out rail for this group.
     if (tipYs.length === 0 && !longAllowFan) continue
     const { y0: railY0, y1: railY1 } = railYSpan(
-      tipYs.length > 0
-        ? longAllowFan
-          ? [fromS.y, ...tipYs, splitY]
-          : [fromS.y, ...tipYs]
-        : [fromS.y],
+      tipYs.length > 0 ? [fromS.y, ...tipYs] : [fromS.y],
     )
+    // Local rails: only foreign obstacles so the trunk stays next to stubs.
+    // Long-allow: clear all faces. Always block the hub card for t/b so the
+    // spine can’t run through it.
+    const hubRect = allRects.get(p0.edge.from)
+    const vertObs = longAllowFan
+      ? cardsAll
+      : hubRect
+        ? [...foreign, hubRect]
+        : foreign
     const trunkX = pickVerticalHighway(
       longAllowFan ? fromS.y : railY0,
       longAllowFan ? splitY : railY1,
       preferredTrunk,
-      cards,
+      vertObs,
     )
     fanOutGeom.set(fk, {
       style: longAllowFan ? 'bus' : 'rail',
@@ -520,38 +529,42 @@ export function ArchitectureMapConnectors({
     const xs = [toS.x, ...fromStubs.map((s) => s.x)]
     const busMinX = Math.min(...xs)
     const busMaxX = Math.max(...xs)
-    const cards: Rect[] = [...allRects.values()]
+    const foreign: Rect[] = []
+    for (const [id, rect] of allRects) {
+      if (id === p0.edge.to) continue
+      if (members.some((m) => m.edge.from === id)) continue
+      foreign.push(rect)
+    }
+    const cardsAll: Rect[] = [...allRects.values()]
     const longAllowFan =
       members.every((m) => isAllowEdge(m.edge)) &&
       members.some((m) => dist(m.fromC, m.toC) > SHORT_ALLOW_PX)
     const preferredJoin = longAllowFan
       ? toS.y - 48
       : sharedJoinY(fromStubs, toS, plan.toSide)
-    // Always clear card faces — never a horizontal through lambda/IGW bodies.
-    const joinY = pickHorizontalHighway(
-      busMinX,
-      busMaxX,
-      preferredJoin,
-      cards,
-    )
+    // Bus / long-allow: never paint the shared horizontal through card faces.
+    // Local rail fans keep sharedJoinY (short tips at stub Y onto a nearby rail).
+    const joinY = longAllowFan
+      ? pickHorizontalHighway(busMinX, busMaxX, preferredJoin, cardsAll)
+      : preferredJoin
     const towardX =
       fromStubs.reduce((s, t) => s + t.x, 0) / Math.max(1, fromStubs.length)
     const preferredTrunk = railXForSide(toS.x, plan.toSide, towardX)
-    const stubYs = fromStubs.map((s) => {
-      // Tip may detour to a clear highway Y when stubY pierces cards.
-      if (!horizontalPiercesCards(s.y, s.x, preferredTrunk, cards)) return s.y
-      return pickHorizontalHighway(s.x, preferredTrunk, s.y - 36, cards)
-    })
+    const stubYs = fromStubs.map((s) => s.y)
     // Include hub port Y — excluding it left the rail floating below/above the
     // port T (looked like a dead spur + tip-only highlight into the card).
-    const { y0: railY0, y1: railY1 } = railYSpan(
-      longAllowFan ? [...stubYs, toS.y, joinY] : [...stubYs, toS.y],
-    )
+    const { y0: railY0, y1: railY1 } = railYSpan([...stubYs, toS.y])
+    const hubRect = allRects.get(p0.edge.to)
+    const vertObs = longAllowFan
+      ? cardsAll
+      : hubRect
+        ? [...foreign, hubRect]
+        : foreign
     const trunkX = pickVerticalHighway(
       longAllowFan ? joinY : railY0,
       longAllowFan ? toS.y : railY1,
       preferredTrunk,
-      cards,
+      vertObs,
     )
     fanInGeom.set(tk, {
       style: longAllowFan ? 'bus' : 'rail',
@@ -588,8 +601,6 @@ export function ArchitectureMapConnectors({
     drawnRailExit.add(k)
     return true
   }
-  const cardObstacles: Rect[] = [...allRects.values()]
-
   for (const p of prepped) {
     const kind = ribbonKind(p)
     const foKey = fanOutKey(kind, p.edge.from)
@@ -671,12 +682,7 @@ export function ArchitectureMapConnectors({
             paths.push({
               key: `exit-out:${foKey}`,
               edge: p.edge,
-              pts: tipIntoVerticalRail(
-                fromB,
-                fromS,
-                fanOut.trunkX,
-                cardObstacles,
-              ),
+              pts: [fromB, fromS, { x: fanOut.trunkX, y: fromS.y }],
               active: railHi.railActive,
               marker: false,
             })
@@ -695,15 +701,8 @@ export function ArchitectureMapConnectors({
           })
         }
         const tipOn = railHi.activeTipEdgeIds.includes(p.edge.id)
-        const tipPts = tipFromVerticalRail(
-          fanOut.trunkX,
-          toS,
-          toB,
-          cardObstacles,
-        )
         if (tipOn && !railHi.hubFocused) {
-          const joinY = tipPts[0]?.y ?? toS.y
-          const run = leafRailRunYs(fromS.y, joinY)
+          const run = leafRailRunYs(fromS.y, toS.y)
           paths.push({
             key: `${p.edge.id}:rail-run`,
             edge: p.edge,
@@ -715,7 +714,7 @@ export function ArchitectureMapConnectors({
         paths.push({
           key: p.edge.id,
           edge: p.edge,
-          pts: tipPts,
+          pts: tipFromVerticalRail(fanOut.trunkX, toS, toB),
           active: tipOn,
           trace,
           marker: true,
@@ -834,15 +833,8 @@ export function ArchitectureMapConnectors({
         }
         // One stub per source onto a shared trunk X — 2nd fan reuses it.
         const tipOn = railHi.activeTipEdgeIds.includes(p.edge.id)
-        const tipPts = tipIntoVerticalRail(
-          fromB,
-          fromS,
-          fanIn.trunkX,
-          cardObstacles,
-        )
-        const joinY = tipPts[tipPts.length - 1]?.y ?? fromS.y
         if (tipOn && !railHi.hubFocused) {
-          const run = leafRailRunYs(toS.y, joinY)
+          const run = leafRailRunYs(toS.y, fromS.y)
           paths.push({
             key: `${p.edge.id}:rail-run`,
             edge: p.edge,
@@ -855,7 +847,7 @@ export function ArchitectureMapConnectors({
           paths.push({
             key: p.edge.id,
             edge: p.edge,
-            pts: tipPts,
+            pts: tipIntoVerticalRail(fromB, fromS, fanIn.trunkX),
             active: tipOn,
             trace,
             marker: false,

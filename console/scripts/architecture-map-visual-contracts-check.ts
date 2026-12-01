@@ -50,6 +50,7 @@ import {
   tipPathIntoPort,
   type Rect,
 } from '../src/lib/architectureMapOrtho.ts'
+// tipIntoVerticalRail stays join-early (no mid-air detour)
 
 function fail(msg: string): never {
   console.error(`FAIL: ${msg}`)
@@ -562,27 +563,20 @@ function member(
   ok(`12 horizontal highway clears card faces (Y=${clearY})`)
 }
 
-// --- tip→rail detours instead of drawing through cards ---
+// --- tip→rail stays join-early (no mid-air highway detour) ---
 {
-  const cards: Rect[] = [
-    { x: 520, y: 312, w: 120, h: 119 },
-    { x: 660, y: 312, w: 120, h: 119 },
-    { x: 800, y: 312, w: 120, h: 119 },
-  ]
   const fromB = { x: 640, y: 340 }
   const fromS = { x: 648, y: 340 }
-  const trunkX = 1972
-  const tip = tipIntoVerticalRail(fromB, fromS, trunkX, cards)
-  const midY = tip.find(
-    (p, i) => i > 0 && Math.abs(p.x - fromS.x) < 0.5 && Math.abs(p.y - fromS.y) > 1,
-  )
-  if (!midY) fail('12: tip must rise/drop to a clear Y before crossing')
-  if (horizontalPiercesCards(midY.y, fromS.x, trunkX, cards)) {
-    fail(`12: detour Y=${midY.y} still pierces cards`)
+  const trunkX = 740
+  const tip = tipIntoVerticalRail(fromB, fromS, trunkX)
+  if (tip.length !== 3) fail(`12: expected 3-pt tip, got ${tip.length}`)
+  if (Math.abs(tip[tip.length - 1]!.y - fromS.y) > 0.5) {
+    fail('12: tip must join rail at stub Y (no mid-air detour)')
   }
-  const last = tip[tip.length - 1]!
-  if (Math.abs(last.x - trunkX) > 0.5) fail('12: tip must still end on the rail')
-  ok('12 tipIntoVerticalRail detours clear of card faces')
+  if (Math.abs(tip[tip.length - 1]!.x - trunkX) > 0.5) {
+    fail('12: tip must end on the rail')
+  }
+  ok('12 tipIntoVerticalRail joins at stub Y (no missing-line detour)')
 }
 
 // --- t/b rail lane is beside the card, not through it ---
