@@ -125,9 +125,15 @@ Patch cut for high-impact defects that escape v0.1.1 on prove/CI, org-path conso
 
 **Ship bar (met):** free-ci green on batch tip; real AWS `CreateTags` rejects `aws:` keys; curated CI smokes + CreateAction / Lambda mem·CPU / ELBv2 / Aurora failover / ECR·ECS·ELBv2 console / reserved tags / ECS service restore landed. Not catalogue width / not `v1.0.0`.
 
-### v0.1.3 — Escaped core fidelity *(active — `CURRENT_RELEASE`)*
+### v0.1.3 — Escaped core fidelity *(shipped 2026-12-01)*
 
 Patch lane for high-impact defects that escape v0.1.2 on core runtime, prove/CI, or shipped-console honesty. Gate: Impact ≥ 4 path/runtime/proof-critical. Do not dump catalogue width here.
+
+**Ship bar (met):** ACM persist; SQS ESM keep on failed Lambda restore; Aurora stable cluster endpoint + failover persist + multi-reader repoint + ReaderEndpoint; RDS `host.docker.internal` Describe address + container TLS SANs; delete removes RDS data volumes. Not catalogue width / not `v1.0.0`.
+
+### v0.1.4 — Escaped core fidelity *(active — `CURRENT_RELEASE`)*
+
+Patch lane for high-impact defects that escape v0.1.3 on core runtime, prove/CI, or shipped-console honesty. Gate: Impact ≥ 4 path/runtime/proof-critical. Do not dump catalogue width here.
 
 ### Unlabelled backlog
 
@@ -162,6 +168,7 @@ Catalogue width (ElastiCache, Cognito, SES, Code*, FinOps, TGW, AI stubs, niche 
 | **v0.1.1** | `label:v0.1.1` | Impact ↓, Effort ↑ |
 | **v0.1.2** | `label:v0.1.2` | Impact ↓, Effort ↑ |
 | **v0.1.3** | `label:v0.1.3` | Impact ↓, Effort ↑ |
+| **v0.1.4** | `label:v0.1.4` | Impact ↓, Effort ↑ |
 | **High Impact** | Impact ≥ 4 (or `label:high-focus` until scored) | Impact ↓, Effort ↑ |
 | **Unscored** | Impact empty | Updated ↓ |
 | **No version** | open + no `v0.*` / `v1.*` release label | Impact ↓ |
