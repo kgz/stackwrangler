@@ -405,6 +405,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | EventBridge `cron(* * * * ? *)` rule invokes Lambda target (other cron/rate forms: [#317](https://github.com/kgz/awsl/issues/317)) | happy | covered | `./smokes/messaging/events-schedule-smoke.sh` |
 | EventBridge console Rules list | happy | covered | console e2e `eventbridge-rules.spec.ts` · create/detail [#552](https://github.com/kgz/awsl/issues/552) · delete/edit/targets [#630](https://github.com/kgz/awsl/issues/630) |
 | EventBridge console Event buses list | happy | covered | console e2e `eventbridge-rules.spec.ts` (buses path) · create bus [#552](https://github.com/kgz/awsl/issues/552) |
+| EventBridge console event bus detail | happy | covered | console e2e `eventbridge-rules.spec.ts` · bus detail [#631](https://github.com/kgz/awsl/issues/631) |
 | EventBridge console delete / edit / put-targets | happy | covered | console e2e `eventbridge-rules.spec.ts` ([#630](https://github.com/kgz/awsl/issues/630)) |
 | DynamoDB put/get | happy | covered | `./smokes/data/dynamodb-smoke.sh` |
 | DynamoDB console tables list | ui | covered | `console/e2e/dynamodb-tables.spec.ts` |

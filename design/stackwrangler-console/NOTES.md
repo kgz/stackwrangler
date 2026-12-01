@@ -473,7 +473,6 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Palette unchanged: `brand-spec.md` grey rose `#B48AA0` / link `#E6D0DA` / page `#141414` / chrome `#1C1C1C`; no AWS orange, sky blue, or smile
 ## Issue #540 — KMS create + key detail
 
-### Mode
 - Web-clone of AWS KMS **Create key** wizard + **key detail** into grey-rose console chrome
 - `./bin/od-design-run.sh --issue 540` started (conversation `#540 KMS create/detail`); mocks landed in worktree to match `kms-keys.html` / SQS create / secrets detail (OD agents historically slow/fail on GLIBC)
 - Designs under `screens/`; React wires CreateKey / CreateAlias / PutKeyPolicy / EnableKeyRotation / DescribeKey / GetKeyPolicy / GetKeyRotationStatus / ListAliases / ScheduleKeyDeletion
@@ -507,3 +506,12 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Working (mock hrefs / wizard): Create key, alias links, Finish → detail, Cancel → list
 
 
+## Issue #631 — EventBridge event bus detail
+
+- Hand mocks (OD agents unavailable: cursor-agent `GLIBC_2.36` fail; opencode SIGTERM on daemon restart; OD workspace is parent `awsbox-console` — mocks land in worktree `stackwrangler-console`)
+- Screens: `eventbridge-bus-detail.html`; bus names on `eventbridge-buses.html` link to detail
+- Delete / Permissions / Archives / Schema discovery / Tags stay `disabled` + `title="To implement"`
+
+### Wired in React
+- Bus name → detail via LocalEmu `DescribeEventBus`
+- Rules tab via `ListRules` for that bus; Create rule link; Delete stub

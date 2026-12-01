@@ -113,7 +113,12 @@ export function EventBridgeBusesPage() {
                   />
                   <td>
                     <ResourceLabel ids={[b.name, b.arn]} detail={isSelected}>
-                      {b.name}
+                      <Link
+                        to={`/events/buses/${encodeURIComponent(b.name)}`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {b.name}
+                      </Link>
                     </ResourceLabel>
                   </td>
                   <td>{b.type}</td>

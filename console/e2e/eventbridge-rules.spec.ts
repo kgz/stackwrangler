@@ -313,7 +313,7 @@ test.describe('EventBridge rules UI (#173 / #552 / #630)', () => {
   })
 })
 
-test.describe('EventBridge event buses UI (#173 / #552)', () => {
+test.describe('EventBridge event buses UI (#173 / #552 / #631)', () => {
   test('lists default bus and a seeded custom bus', async ({ page }) => {
     const ts = Date.now()
     const name = `e2e-bus-ui-${ts}`
@@ -325,10 +325,12 @@ test.describe('EventBridge event buses UI (#173 / #552)', () => {
         page.getByRole('heading', { level: 1, name: 'Event buses' }),
       ).toBeVisible()
       await expect(page.getByTestId('eventbridge-buses-table')).toBeVisible()
-      await expect(page.getByText('default', { exact: true }).first()).toBeVisible(
-        { timeout: 15000 },
-      )
-      await expect(page.getByText(name, { exact: true })).toBeVisible({
+      await expect(
+        page.getByRole('link', { name: 'default', exact: true }),
+      ).toBeVisible({ timeout: 15000 })
+      await expect(
+        page.getByRole('link', { name, exact: true }),
+      ).toBeVisible({
         timeout: 15000,
       })
       await expect(
@@ -336,6 +338,61 @@ test.describe('EventBridge event buses UI (#173 / #552)', () => {
       ).toBeVisible()
     } finally {
       deleteBusQuiet(name)
+    }
+  })
+
+  test('opens bus detail with rules tab', async ({ page }) => {
+    const ts = Date.now()
+    const bus = `e2e-bus-detail-${ts}`
+    const rule = `e2e-bus-detail-rule-${ts}`
+    try {
+      aws(['events', 'create-event-bus', '--name', bus])
+      aws([
+        'events',
+        'put-rule',
+        '--name',
+        rule,
+        '--event-bus-name',
+        bus,
+        '--event-pattern',
+        '{"source":["awsbox.e2e.bus"]}',
+        '--state',
+        'ENABLED',
+      ])
+
+      await page.goto('/events/buses')
+      await page.getByRole('link', { name: bus, exact: true }).click()
+      await expect(page).toHaveURL(
+        new RegExp(`/events/buses/${bus}$`),
+      )
+      await expect(
+        page.getByRole('heading', { level: 1, name: bus }),
+      ).toBeVisible({ timeout: 15000 })
+      await expect(page.getByTestId('events-bus-tab-details')).toBeVisible()
+      await expect(page.getByText('Custom').first()).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Delete' })).toBeDisabled()
+      await expect(page.getByRole('button', { name: 'Delete' })).toHaveAttribute(
+        'title',
+        'To implement',
+      )
+      await expect(page.getByTestId('events-bus-tab-tags')).toBeDisabled()
+      await expect(page.getByTestId('events-bus-tab-tags')).toHaveAttribute(
+        'title',
+        'To implement',
+      )
+
+      await page.getByTestId('events-bus-tab-rules').click()
+      await expect(page.getByTestId('events-bus-rules-table')).toBeVisible()
+      await expect(
+        page.getByRole('link', { name: rule, exact: true }),
+      ).toBeVisible()
+      await page.getByRole('link', { name: rule, exact: true }).click()
+      await expect(page).toHaveURL(
+        new RegExp(`/events/rules/${rule}\\?bus=${bus}$`),
+      )
+    } finally {
+      deleteRuleQuiet(rule, bus)
+      deleteBusQuiet(bus)
     }
   })
 
@@ -353,11 +410,14 @@ test.describe('EventBridge event buses UI (#173 / #552)', () => {
         .getByTestId('events-create-bus-description')
         .fill('e2e custom bus')
       await page.getByTestId('events-create-bus-submit').click()
-      await expect(page).toHaveURL(/\/events\/buses$/, { timeout: 20000 })
+      await expect(page).toHaveURL(
+        new RegExp(`/events/buses/${name}$`),
+        { timeout: 20000 },
+      )
       created = true
-      await expect(page.getByText(name, { exact: true })).toBeVisible({
-        timeout: 15000,
-      })
+      await expect(
+        page.getByRole('heading', { level: 1, name }),
+      ).toBeVisible()
       await expect(page.getByText('e2e custom bus')).toBeVisible()
     } finally {
       if (created) deleteBusQuiet(name)
