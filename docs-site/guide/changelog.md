@@ -2,6 +2,31 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
+## v0.1.4 — Core Mode (2026-12-01)
+
+Single-container first-run for StackWrangler: `docker run -p 4566:4566 -p 3000:3000` without host Docker sock, `--network host`, or `~/.aws` mutation. Full Mode (`up` / sock) stays. Persist/prove honesty for a store that fails to save.
+
+### Platform / Core Mode
+
+- Core Mode image entry (`CMD core`) — API `:4566` + console `:3000` in one container ([#831](https://github.com/kgz/stackwrangler/issues/831))
+- Persist save-fail surfaces ERROR + `_manifest.json`; siblings still restore ([#843](https://github.com/kgz/stackwrangler/issues/843))
+- Free/local parity suite `v014` (`core-mode-local`, `persist-save-fail-local`)
+
+### Install this cut
+
+One `docker run … up` starts the **full account** (Full Mode). For Core Mode first-run without sock/host-net, follow [getting-started](/guide/getting-started) / [docker-install](https://github.com/kgz/stackwrangler/blob/main/docs/docker-install.md). Prefer the version tag for this release; `:latest` tracks the newest cut.
+
+```bash
+mkdir -p ~/.stackwrangler ~/.aws
+docker pull ghcr.io/kgz/stackwrangler:v0.1.4
+docker run --rm --network host \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/.stackwrangler:/data" \
+  -v "$HOME/.aws:/root/.aws" \
+  ghcr.io/kgz/stackwrangler:v0.1.4 up
+```
+
+
 ## v0.1.3 — Escaped core fidelity (2026-12-01)
 
 Patch cut for high-impact defects that escaped v0.1.2 on core runtime, persist/restore, and Aurora/RDS honesty. Not catalogue width / not `v1.0.0`.

@@ -42,6 +42,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ECS service `desiredCount=1` restores `runningCount=1` after `down` → `up --dev` (replaces STOPPED tasks) | happy | covered | `./smokes/platform/ecs-service-restore-replace-smoke.sh` · [#826](https://github.com/kgz/stackwrangler/issues/826) |
 | Dev keep-data: `up --dev` → `down` → `up --dev` keeps Seaweed + IAM; `reset` empties | happy | covered | `./smokes/platform/mode-dev-keep-data-smoke.sh` · [dev-mode.md](dev-mode.md) · [#288](https://github.com/kgz/stackwrangler/issues/288) |
 | Persist recreate: S3+IAM+Secrets+SSM+DDB+Lambda survive LocalEmu recreate | happy | covered | `./smokes/platform/persist-recreate-smoke.sh` · [dev-mode.md](dev-mode.md) · [#200](https://github.com/kgz/stackwrangler/issues/200) |
+| Persist save fail: forced store ERROR + `_manifest.json` errors; other stores restore | sad/other | covered | `./smokes/platform/persist-save-fail-smoke.sh` · [dev-mode.md](dev-mode.md) · [#843](https://github.com/kgz/stackwrangler/issues/843) |
 | Reset wipes `localemu-rds-*` containers + `localemu-rds-*-data` volumes | happy | covered | `./smokes/platform/mode-reset-rds-wipe-smoke.sh` · [dev-mode.md](dev-mode.md) · [#200](https://github.com/kgz/stackwrangler/issues/200) |
 | `delete-db-instance` / `delete-db-cluster` remove `localemu-rds-<id>-data` volumes (test + dev) | happy | covered | `./smokes/data/rds-delete-volume-cleanup-smoke.sh` · [dev-mode.md](dev-mode.md) · [#844](https://github.com/kgz/stackwrangler/issues/844) |
 | Terraform S3+DDB empty plan after LocalEmu recreate | happy | covered | `./smokes/iac/terraform-backend-persist-recreate-smoke.sh` · [terraform-stackwrangler.md](terraform-stackwrangler.md) · [#742](https://github.com/kgz/stackwrangler/issues/742) (from #200) |
@@ -58,6 +59,10 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Public path: console HTTP on release nginx image | happy | covered | `./smokes/platform/docker-image-install-smoke.sh` |
 | Public path: `aws --profile local` sts + s3 ls after image up | happy | covered | `./smokes/platform/docker-image-install-smoke.sh` |
 | Public path: orchestrator `up` without `/var/run/docker.sock` | sad/other | covered | `./smokes/platform/docker-image-install-smoke.sh` |
+| Core Mode: `docker run -p` + env-only sts/s3 (no sock / host-net / `~/.aws`) | happy | covered | `./smokes/platform/docker-core-mode-smoke.sh` · [docker-install.md](docker-install.md) · [#831](https://github.com/kgz/stackwrangler/issues/831) |
+| Core Mode: IAM deny-policy user AccessDenied on s3 ls | sad | covered | `./smokes/platform/docker-core-mode-smoke.sh` |
+| Core Mode: console HTTP 200 on published port | happy | covered | `./smokes/platform/docker-core-mode-smoke.sh` |
+| Core Mode: no write under probe AWS home | sad/other | covered | `./smokes/platform/docker-core-mode-smoke.sh` |
 | Public path: after image `ensure_env` + profile write, `~/.stackwrangler` / `~/.aws` files match mount owner (not root) + credentials `0600` | happy | covered | `./smokes/platform/docker-host-owned-smoke.sh` · [docker-install.md](docker-install.md) · [#746](https://github.com/kgz/stackwrangler/issues/746) |
 | `aws s3` mb/ls/cp/rm (SeaweedFS profile) | happy | covered | `./smokes/s3/s3-parity.sh` |
 | LocalEmu S3 `PERSISTENCE=1` recreate: GetObject + PutObject on restored bucket | happy | covered | `./smokes/s3/s3-persist-recreate-smoke.sh` · [#712](https://github.com/kgz/stackwrangler/issues/712) · [s3-backends.md](s3-backends.md) |

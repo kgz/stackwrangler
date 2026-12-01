@@ -39,7 +39,31 @@ Built on **LocalEmu** (not LocalStack Community — we need IAM enforcement) plu
 
 ## Install (Docker only — no git)
 
-**This is the primary public path.** Requires Docker Engine (Compose v2). Full detail: [docs/docker-install.md](docs/docker-install.md).
+**This is the primary public path.** Full detail: [docs/docker-install.md](docs/docker-install.md).
+
+### Core Mode (recommended)
+
+No `--network host`, no docker.sock, no `~/.aws` mutation:
+
+```bash
+docker pull ghcr.io/kgz/stackwrangler:latest
+docker run -d --name stackwrangler \
+  -p 4566:4566 -p 3000:3000 \
+  ghcr.io/kgz/stackwrangler:latest
+
+export AWS_ENDPOINT_URL=http://localhost:4566
+export AWS_ACCESS_KEY_ID=stackwrangler
+export AWS_SECRET_ACCESS_KEY=stackwranglerstackwrangler
+export AWS_DEFAULT_REGION=us-east-1
+
+aws sts get-caller-identity
+aws s3 ls
+# console: http://localhost:3000
+```
+
+`IAM_ENFORCEMENT=1` is on. Core Mode does **not** claim RDS/SFTP/ECR/Lambda-Docker parity — use Full Mode for sidecars.
+
+### Full Mode (sidecars)
 
 ```bash
 mkdir -p ~/.stackwrangler ~/.aws
@@ -51,29 +75,22 @@ docker run --rm --network host \
   ghcr.io/kgz/stackwrangler:latest up
 ```
 
-That `up` starts APIs **and** the console web app. Open <http://127.0.0.1:3000>, then:
+Upgrade / teardown / CI `services:` / limits: [docs/docker-install.md](docs/docker-install.md).
 
-```bash
-aws --profile local s3 ls
-aws --profile local --endpoint-url http://127.0.0.1:4566 sts get-caller-identity
-```
-
-Upgrade / teardown / ports / known limits (host Docker, sock mounts): [docs/docker-install.md](docs/docker-install.md).
-
-Optional thin CLI (GitHub Release asset `stackwrangler`): same `up` / `down` / `status` commands without typing `docker run`.
+Optional thin CLI (GitHub Release asset `stackwrangler`): Full Mode `up` / `down` / `status` without typing `docker run`.
 
 Contributor clone path: `./bin/stackwrangler up` copies `.env.example` → `.env` on first run. Defaults: access key `stackwrangler`, secret `stackwranglerstackwrangler`, profile `local`. Tear down with `./bin/stackwrangler down` (add `--remove-profile` to drop the profile). Modes: `up --test` (default, ephemeral) or `up --dev` (persistent); `reset` wipes deliberately — [docs/dev-mode.md](docs/dev-mode.md).
 
 | What | Where |
 |------|--------|
-| S3 (org path: console + `profile local` + IaC) | `http://127.0.0.1:4566` LocalEmu |
-| SeaweedFS (optional parity) | `http://127.0.0.1:8333` |
-| LocalEmu (IAM, Lambda, CFN, Transfer, RDS, …) | `http://127.0.0.1:4566` |
-| Transfer SFTP (native) | `127.0.0.1:2222` ([docs/transfer.md](docs/transfer.md)) |
-| Console | `http://127.0.0.1:3000` |
-| Profile | `local` |
-| Mode | `test` (default) / `dev` — `status` · [dev-mode.md](docs/dev-mode.md) |
-| Config / data | `~/.stackwrangler` |
+| S3 (org path: console + env / `profile local` + IaC) | `http://localhost:4566` LocalEmu |
+| SeaweedFS (optional parity — Full Mode) | `http://127.0.0.1:8333` |
+| LocalEmu (IAM, Lambda, CFN, …) | `http://localhost:4566` |
+| Transfer SFTP (native — Full Mode) | `127.0.0.1:2222` ([docs/transfer.md](docs/transfer.md)) |
+| Console | `http://localhost:3000` |
+| Creds | Env (`AWS_ENDPOINT_URL` + keys) or profile `local` (Full Mode / `init-profile`) |
+| Mode | Core (default image) / Full (`up`) · contributor `test`/`dev` — [dev-mode.md](docs/dev-mode.md) |
+| Config / data | Core: container `/data` · Full: `~/.stackwrangler` |
 
 Images publish to GHCR on product tags (`vX.Y.Z`) and `:latest` (current latest: **v0.1.1**). Public path is `docker pull` / `docker run` only — no clone. Local image builds (`./bin/build-release-images.sh`) are for contributors; see [docs/docker-install.md](docs/docker-install.md).
 

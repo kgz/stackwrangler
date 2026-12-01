@@ -131,11 +131,11 @@ Patch lane for high-impact defects that escape v0.1.2 on core runtime, prove/CI,
 
 **Ship bar (met):** ACM persist; SQS ESM keep on failed Lambda restore; Aurora stable cluster endpoint + failover persist + multi-reader repoint + ReaderEndpoint; RDS `host.docker.internal` Describe address + container TLS SANs; delete removes RDS data volumes. Not catalogue width / not `v1.0.0`.
 
-### v0.1.4 — Core Mode *(active — `CURRENT_RELEASE`)*
+### v0.1.4 — Core Mode *(shipped)*
 
 Single-container first-run (`docker run -p 4566:4566 -p 3000:3000`, no host sock / `--network host` / `~/.aws` mutation) while Full Mode (`up` / sock) stays. Gate: Core Mode path-critical + related persist/prove. Do not dump catalogue width here.
 
-### v0.1.5 — Console create/detail *(planned)*
+### v0.1.5 — Console create/detail *(active — `CURRENT_RELEASE`)*
 
 Shipped-surface console create/detail Debt (ECR, DynamoDB, KMS, Secrets, EventBridge, SFN, CW Logs, APIGW, RDS params, CFN drift, Transfer connectors, …). Gate: console depth on already-shipped services (Impact ≥ 2 OK for this cut). Soft WIP exceeded on purpose for a joint console-tour batch.
 

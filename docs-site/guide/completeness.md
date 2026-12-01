@@ -56,6 +56,13 @@ Org-path (Transfer → Lambda → S3 → ECS → RDS + VPC) is ahead of the full
 
 What you can actually exercise after `./bin/stackwrangler up` (happy path). Caveats stay in Gaps.
 
+### Install footprint
+
+| Path | Depth |
+|------|--------|
+| **Core Mode** (`docker run -p 4566:4566 -p 3000:3000`) | **Working** for IAM-enforced LocalEmu APIs + console — **no** RDS/SFTP/ECR/Lambda-Docker sidecars ([#831](https://github.com/kgz/stackwrangler/issues/831)) |
+| **Full Mode** (`up` + docker.sock) | Sidecar stack (SeaweedFS, ECR, Transfer SFTP, RDS/Lambda Docker) — [docker-install.md](https://github.com/kgz/stackwrangler/blob/main/docs/docker-install.md) |
+
 ### Platform
 
 | Area | Depth |

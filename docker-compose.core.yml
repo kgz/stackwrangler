@@ -1,0 +1,40 @@
+# Core Mode — LocalEmu + console in one container (CI / first-run).
+# No docker.sock, no --network host, no ~/.aws mount.
+#
+#   docker compose -f docker-compose.core.yml up -d
+#   export AWS_ENDPOINT_URL=http://localhost:4566
+#   export AWS_ACCESS_KEY_ID=stackwrangler
+#   export AWS_SECRET_ACCESS_KEY=stackwranglerstackwrangler
+#   export AWS_DEFAULT_REGION=us-east-1
+#   aws sts get-caller-identity
+#
+# Sidecars (RDS / SFTP / ECR / Lambda-Docker) need Full Mode — docs/docker-install.md
+name: stackwrangler-core
+
+services:
+  stackwrangler:
+    image: ${STACKWRANGLER_IMAGE:-ghcr.io/kgz/stackwrangler:latest}
+    ports:
+      - "${STACKWRANGLER_LOCALEMU_HOST_PORT:-4566}:4566"
+      - "${STACKWRANGLER_CONSOLE_HOST_PORT:-3000}:3000"
+    environment:
+      IAM_ENFORCEMENT: "1"
+      STACKWRANGLER_ACCESS_KEY: ${STACKWRANGLER_ACCESS_KEY:-stackwrangler}
+      STACKWRANGLER_SECRET_KEY: ${STACKWRANGLER_SECRET_KEY:-stackwranglerstackwrangler}
+      STACKWRANGLER_REGION: ${STACKWRANGLER_REGION:-us-east-1}
+    # Optional persist:
+    # volumes:
+    #   - stackwrangler-core-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4566/ | grep -qE '^[12345]'",
+        ]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 25s
+
+# volumes:
+#   stackwrangler-core-data:

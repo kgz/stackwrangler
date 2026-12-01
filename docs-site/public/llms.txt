@@ -60,5 +60,7 @@ Stackwrangler wins default-on IAM + console/call log + honest Partial labels. Fl
 
 - Prowler / Steampipe / diagrammers on `:4566` without production read-all keys — see scanners-diagrammers use case
 - API call log (AccessDenied loop): console `/cloudtrail`, `GET /_awsl/calls`
-- Pin image: `ghcr.io/kgz/stackwrangler:v0.1.1` (or `:latest`)
+- Core Mode first run: `docker run -d -p 4566:4566 -p 3000:3000 ghcr.io/kgz/stackwrangler:latest` then `AWS_ENDPOINT_URL=http://localhost:4566` (no sock / `--network host` / `~/.aws`)
+- Full Mode sidecars: `docker run … up` with docker.sock — see docker-install.md
+- Pin image: `ghcr.io/kgz/stackwrangler:v0.1.3` (or `:latest`)
 - Docs sitemap: https://stackwrangler.dev/sitemap.xml

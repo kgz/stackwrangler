@@ -50,21 +50,20 @@ Bring the account up, open the console, talk to it with the AWS CLI:
 ::: code-group
 
 ```bash [Bring up]
-mkdir -p ~/.stackwrangler ~/.aws
 docker pull ghcr.io/kgz/stackwrangler:latest
-docker run --rm --network host \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -v "$HOME/.stackwrangler:/data" \
-  -v "$HOME/.aws:/root/.aws" \
-  ghcr.io/kgz/stackwrangler:latest up
-# → http://127.0.0.1:3000
+docker run -d --name stackwrangler \
+  -p 4566:4566 -p 3000:3000 \
+  ghcr.io/kgz/stackwrangler:latest
+# → http://localhost:3000
 ```
 
 ```bash [CLI]
-aws --profile local s3 ls
-aws --profile local \
-  --endpoint-url http://127.0.0.1:4566 \
-  lambda list-functions
+export AWS_ENDPOINT_URL=http://localhost:4566
+export AWS_ACCESS_KEY_ID=stackwrangler
+export AWS_SECRET_ACCESS_KEY=stackwranglerstackwrangler
+export AWS_DEFAULT_REGION=us-east-1
+aws s3 ls
+aws sts get-caller-identity
 ```
 
 :::
@@ -77,7 +76,7 @@ Most free emulators **default-allow** IAM. StackWrangler enforces (`IAM_ENFORCEM
 
 | Hook | Why it matters |
 |------|----------------|
-| **AI coding agents** (Cursor, Claude Code, …) | Zero-credential local sandbox — agents can `tofu apply` / CLI against profile `local` and catch **AccessDenied** hops before staging. |
+| **AI coding agents** (Cursor, Claude Code, …) | Zero-credential local sandbox — agents can `tofu apply` / CLI against `AWS_ENDPOINT_URL` (or profile `local`) and catch **AccessDenied** hops before staging. |
 | **Security & diagramming** | Point Prowler, Steampipe, and AWS diagrammers at `127.0.0.1:4566` without requesting read-all production IAM keys — [use case](/guide/use-cases/scanners-diagrammers). |
 
 ### Local console

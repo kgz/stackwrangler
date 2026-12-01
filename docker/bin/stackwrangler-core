@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Core Mode — LocalEmu :4566 + console nginx :3000 in this container.
+# No docker.sock, no --network host, no ~/.aws writes.
+set -euo pipefail
+
+DATA="${STACKWRANGLER_DATA:-/data}"
+ACCESS_KEY="${STACKWRANGLER_ACCESS_KEY:-stackwrangler}"
+SECRET_KEY="${STACKWRANGLER_SECRET_KEY:-stackwranglerstackwrangler}"
+REGION="${STACKWRANGLER_REGION:-us-east-1}"
+
+CORE_SERVICES="${STACKWRANGLER_CORE_SERVICES:-iam,sts,s3,s3control,lambda,logs,apigateway,apigatewayv2,route53,acm,ecs,ec2,ecr,elbv2,codedeploy,cloudformation,transfer,rds,sqs,sns,events,scheduler,dynamodb,dynamodbstreams,stepfunctions,secretsmanager,kms,kinesis,ssm,cloudwatch,cloudtrail,organizations,backup,batch,application-autoscaling,autoscaling,elasticbeanstalk,apprunner,dax,wafv2,waf,network-firewall,fms}"
+
+prepare_data() {
+	mkdir -p "$DATA/localemu" "$DATA/awsbox"
+	# Image ships /var/lib/localemu → /data/localemu (and awsbox). Refresh owners for persist mounts.
+	if [[ -d /var/lib/localemu ]]; then
+		chown -R localemu:localemu /var/lib/localemu 2>/dev/null || true
+	fi
+	if [[ -d /var/lib/awsbox ]]; then
+		chown -R localemu:localemu /var/lib/awsbox 2>/dev/null || true
+	fi
+}
+
+export_core_env() {
+	export STACKWRANGLER_CORE_MODE="${STACKWRANGLER_CORE_MODE:-1}"
+	export GATEWAY_LISTEN="${GATEWAY_LISTEN:-0.0.0.0:4566}"
+	export IAM_ENFORCEMENT="${IAM_ENFORCEMENT:-1}"
+	export SERVICES="${SERVICES:-$CORE_SERVICES}"
+	export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-$REGION}"
+	export ROOT_ACCESS_KEYS="${ROOT_ACCESS_KEYS:-${ACCESS_KEY},AKIAIOSFODNN7EXAMPLE}"
+	export DISABLE_CORS_CHECKS="${DISABLE_CORS_CHECKS:-1}"
+	export EXTRA_CORS_ALLOWED_ORIGINS="${EXTRA_CORS_ALLOWED_ORIGINS:-*}"
+	export MOTO_S3_ALLOW_CROSSACCOUNT_ACCESS="${MOTO_S3_ALLOW_CROSSACCOUNT_ACCESS:-false}"
+	export PERSISTENCE="${PERSISTENCE:-${STACKWRANGLER_PERSISTENCE:-0}}"
+	export DEBUG="${DEBUG:-0}"
+	# Core Mode: no sidecars — do not claim RDS/SFTP/ECR/Lambda-Docker parity.
+	export RDS_DOCKER_BACKEND="${RDS_DOCKER_BACKEND:-0}"
+	export SQS_ENABLE_MESSAGE_RETENTION_PERIOD="${SQS_ENABLE_MESSAGE_RETENTION_PERIOD:-1}"
+	if [[ -z "${R53_RESOLVER_SECRET:-}" ]]; then
+		export R53_RESOLVER_SECRET="$SECRET_KEY"
+	fi
+	# Without a host sock, leave Docker-backed EC2/Lambda alone (LocalEmu still serves control plane).
+	if [[ ! -S /var/run/docker.sock ]]; then
+		export EC2_VM_MANAGER="${EC2_VM_MANAGER:-}"
+	else
+		export EC2_VM_MANAGER="${EC2_VM_MANAGER:-docker}"
+	fi
+}
+
+nginx_start() {
+	# Drop stock site if present; core.conf listens on :3000.
+	rm -f /etc/nginx/sites-enabled/default 2>/dev/null || true
+	nginx -t
+	nginx
+}
+
+nginx_stop() {
+	nginx -s quit 2>/dev/null || true
+}
+
+main() {
+	prepare_data
+	export_core_env
+	trap nginx_stop EXIT TERM INT
+	nginx_start
+	echo "stackwrangler Core Mode: LocalEmu :4566 + console :3000 (IAM_ENFORCEMENT=${IAM_ENFORCEMENT})"
+	echo "  AWS_ENDPOINT_URL=http://localhost:4566"
+	echo "  AWS_ACCESS_KEY_ID=${ACCESS_KEY}"
+	echo "  console: http://localhost:3000"
+	echo "  Full Mode (RDS/SFTP/ECR/Lambda-Docker): docker run … up with docker.sock — docs/docker-install.md"
+	# Original LocalEmu entrypoint (privilege drop + runtime).
+	exec /usr/local/bin/docker-entrypoint.sh
+}
+
+main "$@"
