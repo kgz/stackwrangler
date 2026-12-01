@@ -45,8 +45,16 @@ function waitActive(name: string) {
   throw new Error(`table not ACTIVE: ${name}`)
 }
 
-test.describe('DynamoDB tables UI (#174)', () => {
-  test('lists a seeded table', async ({ page }) => {
+function deleteQuiet(name: string) {
+  try {
+    aws(['dynamodb', 'delete-table', '--table-name', name])
+  } catch {
+    /* ignore */
+  }
+}
+
+test.describe('DynamoDB tables UI (#174 / #549)', () => {
+  test('lists a seeded table and opens detail', async ({ page }) => {
     const ts = Date.now()
     const name = `e2e-ddb-ui-${ts}`
     try {
@@ -70,25 +78,55 @@ test.describe('DynamoDB tables UI (#174)', () => {
       ).toBeVisible()
       await expect(page.getByTestId('dynamodb-tables-table')).toBeVisible()
       await expect(
-        page.getByRole('button', { name, exact: true }),
+        page.getByRole('link', { name, exact: true }),
       ).toBeVisible({ timeout: 15000 })
-      await expect(
-        page.getByRole('button', { name: 'Create table' }),
-      ).toBeDisabled()
-      await expect(
-        page.getByRole('button', { name: 'Create table' }),
-      ).toHaveAttribute('title', 'To implement')
-      await expect(page.getByRole('button', { name: 'Delete' })).toBeDisabled()
-      await expect(page.getByRole('button', { name: 'Delete' })).toHaveAttribute(
+      await expect(page.getByTestId('dynamodb-create')).toBeVisible()
+      await expect(page.getByTestId('dynamodb-delete')).toBeDisabled()
+      await expect(page.getByTestId('dynamodb-delete')).toHaveAttribute(
         'title',
         'Select a row',
       )
+
+      await page.getByRole('link', { name, exact: true }).click()
+      await expect(page).toHaveURL(
+        new RegExp(`/dynamodb/tables/${name}$`),
+      )
+      await expect(
+        page.getByRole('heading', { level: 1, name }),
+      ).toBeVisible()
+      await expect(page.getByTestId('dynamodb-tab-overview')).toBeVisible()
+      await expect(page.getByText('On-demand').first()).toBeVisible()
+      await expect(page.getByTestId('dynamodb-detail-delete')).toBeEnabled()
     } finally {
-      try {
-        aws(['dynamodb', 'delete-table', '--table-name', name])
-      } catch {
-        /* ignore */
-      }
+      deleteQuiet(name)
+    }
+  })
+
+  test('creates an on-demand table from the console', async ({ page }) => {
+    const ts = Date.now()
+    const name = `e2e-ddb-create-${ts}`
+    try {
+      await page.goto('/dynamodb')
+      await page.getByTestId('dynamodb-create').click()
+      await expect(page).toHaveURL(/\/dynamodb\/create$/)
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Create table' }),
+      ).toBeVisible()
+      await page.getByTestId('dynamodb-create-name').fill(name)
+      await page.getByTestId('dynamodb-create-pk-name').fill('pk')
+      await page.getByTestId('dynamodb-mode-on-demand').check()
+      await page.getByTestId('dynamodb-create-submit').click()
+      await expect(page).toHaveURL(
+        new RegExp(`/dynamodb/tables/${name}$`),
+        { timeout: 20000 },
+      )
+      await expect(
+        page.getByRole('heading', { level: 1, name }),
+      ).toBeVisible({ timeout: 15000 })
+      await expect(page.getByText('pk (S)').first()).toBeVisible()
+      await expect(page.getByText('On-demand').first()).toBeVisible()
+    } finally {
+      deleteQuiet(name)
     }
   })
 })

@@ -32,6 +32,8 @@ import { KmsKeysPage } from './pages/KmsKeysPage'
 import { SnsCreateTopicPage } from './pages/SnsCreateTopicPage'
 import { SnsTopicDetailPage } from './pages/SnsTopicDetailPage'
 import { SnsTopicsPage } from './pages/SnsTopicsPage'
+import { DynamoDBCreateTablePage } from './pages/DynamoDBCreateTablePage'
+import { DynamoDBTableDetailPage } from './pages/DynamoDBTableDetailPage'
 import { DynamoDBTablesPage } from './pages/DynamoDBTablesPage'
 import { EcrCreateRepositoryPage } from './pages/EcrCreateRepositoryPage'
 import { EcrRepositoriesPage } from './pages/EcrRepositoriesPage'
@@ -130,6 +132,11 @@ export default function App() {
             element={<SnsTopicDetailPage />}
           />
           <Route path="dynamodb" element={<DynamoDBTablesPage />} />
+          <Route path="dynamodb/create" element={<DynamoDBCreateTablePage />} />
+          <Route
+            path="dynamodb/tables/:name"
+            element={<DynamoDBTableDetailPage />}
+          />
           <Route path="ecr" element={<EcrRepositoriesPage />} />
           <Route path="ecr/create" element={<EcrCreateRepositoryPage />} />
           <Route
