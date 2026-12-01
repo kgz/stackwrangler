@@ -14,6 +14,13 @@ import { emuCreds } from './emu'
 
 export type SqsQueueType = 'Standard' | 'FIFO'
 
+/** Topology / map-friendly queue shape (arn optional). */
+export type SqsQueue = {
+  url: string
+  name: string
+  arn?: string
+}
+
 export type SqsQueueRow = {
   name: string
   url: string
@@ -60,8 +67,10 @@ export type SendQueueMessageInput = {
   messageDeduplicationId?: string
 }
 
+let cachedSqs: SQSClient | undefined
 function sqsClient(): SQSClient {
-  return new SQSClient(emuCreds())
+  if (!cachedSqs) cachedSqs = new SQSClient(emuCreds())
+  return cachedSqs
 }
 
 function queueNameFromUrl(url: string): string {
@@ -108,6 +117,14 @@ async function listQueueUrls(): Promise<string[]> {
     if (!nextToken) break
   }
   return urls
+}
+
+/** Names + URLs only — no GetQueueAttributes (topology / map hot path). */
+export async function listQueueRefs(): Promise<
+  Array<{ name: string; url: string }>
+> {
+  const urls = await listQueueUrls()
+  return urls.map((url) => ({ name: queueNameFromUrl(url), url }))
 }
 
 export async function listQueues(): Promise<SqsQueueRow[]> {
