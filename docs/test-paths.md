@@ -173,6 +173,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ECS awsvpc + official `php:8.x-cli` (SDK only) DynamoDB GetItem via injected https `AWS_ENDPOINT_URL` (PHP_INI_SCAN_DIR / zz-awsbox-ca.ini) | happy | covered | `./smokes/compute/ecs-php-endpoint-ca-smoke.sh` · [#771](https://github.com/kgz/stackwrangler/issues/771) |
 | ECS awsvpc + official Temurin JRE (SDK only) DynamoDB GetItem via injected https `AWS_ENDPOINT_URL` (JAVA_TOOL_OPTIONS PKCS12) | happy | covered | `./smokes/compute/ecs-java-endpoint-ca-smoke.sh` · [#771](https://github.com/kgz/stackwrangler/issues/771) |
 | Lambda injects PHP_INI_SCAN_DIR + Java truststore mount/env with https endpoint | happy | covered | `./smokes/lambda/lambda-secure-transport-smoke.sh` · [#771](https://github.com/kgz/stackwrangler/issues/771) |
+| Lambda PHP custom-runtime (`provided.al2023` Image) DynamoDB GetItem via injected https `AWS_ENDPOINT_URL` (PHP_INI_SCAN_DIR / zz-awsbox-ca.ini; no image-baked CA) | happy | covered | `./smokes/lambda/lambda-php-endpoint-ca-smoke.sh` · [#778](https://github.com/kgz/stackwrangler/issues/778) |
 | ECS private awsvpc + tight egress SG + VPCEs: task-role creds + `AWS_ENDPOINT_URL` / S3 GetObject | happy | covered | `./smokes/compute/ecs-sg-creds-endpoint-smoke.sh` · [#686](https://github.com/kgz/stackwrangler/issues/686) |
 | ECS tight egress SG without VPCEs: creds still work; `AWS_ENDPOINT_URL` times out | sad/other | covered | `./smokes/compute/ecs-sg-creds-endpoint-smoke.sh` · [#686](https://github.com/kgz/stackwrangler/issues/686) |
 | Lambda `https://localemu.awsbox:4566` + CA env/mount (incl. PHP ini + Java PKCS12); DenyNonSSL bucket allows role GetObject | happy | covered | `./smokes/lambda/lambda-secure-transport-smoke.sh` · [#696](https://github.com/kgz/stackwrangler/issues/696) / [#771](https://github.com/kgz/stackwrangler/issues/771) (from [#687](https://github.com/kgz/stackwrangler/issues/687)) |
@@ -546,6 +547,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 ./smokes/lambda/lambda-smoke.sh           # happy
 ./smokes/lambda/lambda-authz-smoke.sh     # sad/authz
 ./smokes/lambda/lambda-secure-transport-smoke.sh  # https endpoint + DenyNonSSL (#696); PHP/Java CA mounts (#771)
+./smokes/lambda/lambda-php-endpoint-ca-smoke.sh   # Lambda PHP Image GetItem via injected https CA (#778)
 ./smokes/compute/ecs-php-endpoint-ca-smoke.sh     # PHP SDK GetItem via injected https CA (#771)
 ./smokes/compute/ecs-java-endpoint-ca-smoke.sh    # Java SDK GetItem via PKCS12 truststore (#771)
 ./smokes/security/multi-account-smoke.sh    # key→account, AssumeRole, hidden bucket
