@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "screens/apigateway-http-api-detail.html",
+  "entry": "screens/apigateway-http-api-detail.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-12-01T10:23:56.000Z",
+  "updatedAt": "2026-12-01T10:23:56.000Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true,
+    "issue": 354,
+    "note": "OD web-clone via opencode (#354); copied from daemon writeback into worktree"
+  }
+}

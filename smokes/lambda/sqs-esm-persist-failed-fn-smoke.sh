@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # PERSISTENCE=1: a function whose code fails to restore keeps its SQS ESM;
-# the poller starts once the code is updated, and the mapping survives later restarts (#836).
+# Get/Update work while workerless (#842); the poller starts once the code is
+# updated (with the updated BatchSize), and the mapping survives later restarts (#836).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -143,7 +144,22 @@ st="$(aws_emu lambda get-function --function-name "$FN" --query 'Configuration.S
 [[ "$(count_listed)" == "1" ]] || { echo "FAIL: ESM dropped while its function exists (Failed)" >&2; exit 1; }
 echo "OK: function Failed, ESM kept"
 
-echo "== update code -> poller starts =="
+NEW_BATCH=5
+echo "== get/update while function Failed (workerless) (#842) =="
+got_uuid="$(aws_emu lambda get-event-source-mapping --uuid "$UUID" --query 'UUID' --output text 2>/dev/null || true)"
+[[ "$got_uuid" == "$UUID" ]] || {
+	echo "FAIL: get-event-source-mapping NotFound for kept mapping" >&2
+	exit 1
+}
+aws_emu lambda update-event-source-mapping --uuid "$UUID" --batch-size "$NEW_BATCH" >/dev/null
+bs="$(aws_emu lambda get-event-source-mapping --uuid "$UUID" --query 'BatchSize' --output text 2>/dev/null || true)"
+[[ "$bs" == "$NEW_BATCH" ]] || {
+	echo "FAIL: update BatchSize not visible on get (got '$bs')" >&2
+	exit 1
+}
+echo "OK: get/update succeed for kept workerless ESM (BatchSize=$NEW_BATCH)"
+
+echo "== update code -> poller starts with updated BatchSize =="
 aws_emu lambda update-function-code --function-name "$FN" --zip-file "fileb://$TMP/fn.zip" >/dev/null
 for _ in $(seq 1 30); do
 	st="$(aws_emu lambda get-function --function-name "$FN" --query 'Configuration.State' --output text 2>/dev/null || true)"
@@ -151,6 +167,16 @@ for _ in $(seq 1 30); do
 	sleep 1
 done
 [[ "$st" == "Active" ]] || { echo "FAIL: function not Active after update ($st)" >&2; exit 1; }
+# Reconcile may take a few seconds to attach the poller with the stored config.
+for _ in $(seq 1 30); do
+	bs="$(aws_emu lambda get-event-source-mapping --uuid "$UUID" --query 'BatchSize' --output text 2>/dev/null || true)"
+	[[ "$bs" == "$NEW_BATCH" ]] && break
+	sleep 1
+done
+[[ "$bs" == "$NEW_BATCH" ]] || {
+	echo "FAIL: BatchSize lost after function Active (got '$bs')" >&2
+	exit 1
+}
 aws_emu sqs send-message --queue-url "$QURL" --message-body ping >/dev/null
 left=""
 for _ in $(seq 1 30); do
@@ -161,11 +187,11 @@ for _ in $(seq 1 30); do
 	sleep 2
 done
 [[ "$left" == "0" ]] || { echo "FAIL: message not consumed after code update (left=$left)" >&2; exit 1; }
-echo "OK: kept ESM delivered a message after the code update"
+echo "OK: kept ESM delivered a message after the code update (BatchSize=$NEW_BATCH)"
 
 echo "== plain restart -> mapping still there =="
 restart_saved
 [[ "$(count_listed)" == "1" ]] || { echo "FAIL: ESM lost on a clean restart" >&2; exit 1; }
 echo "OK: ESM survives a clean restart"
 
-echo "OK: SQS ESM kept across failed function restore (#836)"
+echo "OK: SQS ESM kept across failed function restore (#836/#842)"

@@ -329,3 +329,36 @@ checks:
   script: smokes/parity/checks/console-surface-apis-local.sh
   targets:
   - local
+- id: lambda-init-duration
+  title: Lambda REPORT Init Duration cold/warm (#690)
+  issues:
+  - 690
+  covers:
+  - cold REPORT has Init Duration
+  - warm omits Init Duration
+  - Billed Duration includes init
+  cost_tier: free
+  est_cost: ~$0 (2 invokes + torn-down role/fn)
+  residual: none
+  suites:
+  - v016
+  - lambda
+  script: smokes/parity/checks/lambda-init-duration.sh
+  targets:
+  - local
+  - real
+- id: esm-failed-fn-get-local
+  title: ESM Get/Update when function Failed (#842)
+  issues:
+  - 842
+  covers:
+  - kept mapping Get/Update not ResourceNotFound during Failed fn window
+  cost_tier: free
+  est_cost: $0
+  residual: none
+  suites:
+  - v016
+  - lambda
+  script: smokes/parity/checks/esm-failed-fn-get-local.sh
+  targets:
+  - local

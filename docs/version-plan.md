@@ -139,11 +139,11 @@ Single-container first-run (`docker run -p 4566:4566 -p 3000:3000`, no host sock
 
 Shipped-surface console create/detail Debt (ECR, DynamoDB, KMS, Secrets, EventBridge, SFN, CW Logs, APIGW, RDS params, CFN drift, Transfer connectors, …). Gate: console depth on already-shipped services (Impact ≥ 2 OK for this cut). Soft WIP exceeded on purpose for a joint console-tour batch.
 
-### v0.1.6 — Lambda / ESM / APIGW fidelity *(active — `CURRENT_RELEASE`)*
+### v0.1.6 — Lambda / ESM / APIGW fidelity *(shipped)*
 
 Lambda REPORT/Init Duration, custom-runtime CA, ESM NotFound honesty, HTTP API detail, editor polish. Gate: compute + API Gateway fidelity on shipped surfaces.
 
-### v0.1.7 — Networking polish *(planned)*
+### v0.1.7 — Networking polish *(active — `CURRENT_RELEASE`)*
 
 ALB rule transforms, SG multi-ARN parity, Route 53 console/alias, awsvpc iptables, ACM console/DNS validation. Gate: ELB / VPC / R53 / ACM polish on shipped networking.
 

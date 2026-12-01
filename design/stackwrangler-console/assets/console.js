@@ -104,6 +104,7 @@
     { type: "Service", label: "EventBridge Scheduler", href: "eventbridge-scheduler-schedules.html" },
     { type: "Feature", label: "Tables", href: "dynamodb-tables.html" },
     { type: "Feature", label: "HTTP APIs", href: "apigateway-http-apis.html" },
+    { type: "Feature", label: "demo-http", href: "apigateway-http-api-detail.html" },
     { type: "Feature", label: "REST APIs", href: "apigateway-rest-apis.html" },
     { type: "Feature", label: "demo-rest", href: "apigateway-rest-api-detail.html" },
     { type: "Feature", label: "Create authorizer", href: "apigateway-rest-api-create-authorizer.html" },

@@ -2,6 +2,38 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
+## v0.1.6 — Lambda / ESM / APIGW fidelity (2026-12-01)
+
+Compute and API Gateway fidelity on shipped StackWrangler surfaces: Init Duration on cold REPORT, ESM Get/Update when a Failed function is kept, PHP custom-runtime CA, HTTP API detail, Monaco format.
+
+### Lambda / ESM
+
+- REPORT `Init Duration` on cold starts; warm omits it ([#690](https://github.com/kgz/stackwrangler/issues/690))
+- Get/UpdateEventSourceMapping for kept mappings whose function is Failed ([#842](https://github.com/kgz/stackwrangler/issues/842))
+- PHP custom-runtime GetItem via injected HTTPS CA ([#778](https://github.com/kgz/stackwrangler/issues/778))
+
+### Console / APIGW
+
+- Lambda Monaco Format + format-before-deploy ([#482](https://github.com/kgz/stackwrangler/issues/482))
+- HTTP API detail (routes / stages / integrations) ([#354](https://github.com/kgz/stackwrangler/issues/354))
+
+### Prove
+
+- Parity suite `v016` (`lambda-init-duration` dual-target + `esm-failed-fn-get-local`)
+
+### Install this cut
+
+```bash
+mkdir -p ~/.stackwrangler ~/.aws
+docker pull ghcr.io/kgz/stackwrangler:v0.1.6
+docker run --rm --network host \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/.stackwrangler:/data" \
+  -v "$HOME/.aws:/root/.aws" \
+  ghcr.io/kgz/stackwrangler:v0.1.6 up
+```
+
+
 ## v0.1.5 — Console create/detail (2026-12-01)
 
 Shipped-surface console create/detail depth for StackWrangler: ECR, DynamoDB, KMS, Secrets, EventBridge, Step Functions, CloudWatch Logs, API Gateway, RDS parameter groups, CFN drift/notifications, Transfer connectors, and related Actions.

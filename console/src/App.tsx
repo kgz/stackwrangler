@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from './components/Shell'
 import { BucketObjectsPage } from './pages/BucketObjectsPage'
 import { BucketsPage } from './pages/BucketsPage'
+import { ApiGatewayHttpApiDetailPage } from './pages/ApiGatewayHttpApiDetailPage'
 import { ApiGatewayPage } from './pages/ApiGatewayPage'
 import { ApiGatewayRestApiCreatePage } from './pages/ApiGatewayRestApiCreatePage'
 import { ApiGatewayRestApiDetailPage } from './pages/ApiGatewayRestApiDetailPage'
@@ -197,6 +198,10 @@ export default function App() {
             element={<EcrRepositoryDetailPage />}
           />
           <Route path="apigateway" element={<ApiGatewayPage />} />
+          <Route
+            path="apigateway/apis/:apiId"
+            element={<ApiGatewayHttpApiDetailPage />}
+          />
           <Route
             path="apigateway/rest-apis"
             element={<ApiGatewayRestApisPage />}

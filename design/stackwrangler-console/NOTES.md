@@ -126,26 +126,8 @@ Regenerator: `node scripts/generate-screens.mjs` (S3) · `node scripts/generate-
 | `secrets-list-empty.html` | Empty twin · Refresh + Store a new secret + empty panel |
 
 ### Dead controls (`title="To implement"`)
-- Rotate, Refresh, header filters, table settings (Store + name links wired in #535; Delete selection-gated in #606)
+- Store a new secret, Delete, Rotate, Refresh, header filters, secret name links, table settings
 - Working: find field filters rows through shared `data-find-table` wiring; pager and nav links unchanged
-
-## Issue #606 — Secrets Manager delete + rotate
-
-### Mode
-- Affordance update on existing Secrets list/detail mocks (grey rose unchanged)
-- Delete: selection-gated on list (`title="Select a row"`); enabled on detail → force-delete confirm overlay
-- Rotate: stays `disabled` + `title="To implement"` — LocalEmu/moto `RotateSecret` needs a rotation Lambda; without one it leaves empty `AWSPENDING`
-
-### Deliverables
-| File | Covers |
-|---|---|
-| `secrets-list.html` | Delete `title="Select a row"`; Rotate still To implement |
-| `secrets-detail.html` | Delete links to confirm overlay mock |
-| `secrets-delete-confirm.html` | Force-delete confirm (`ForceDeleteWithoutRecovery` copy) |
-
-### Dead controls
-- Rotate, Actions ▾, Rotation / Resource permission tabs — `title="To implement"`
-- List Delete when no row selected — `title="Select a row"`
 
 ## Issue #178 — Kinesis Data streams list
 
@@ -204,24 +186,6 @@ Regenerator: `node scripts/generate-screens.mjs` (S3) · `node scripts/generate-
 - Detail: Refresh, Deploy API, Actions, Create resource/method/authorizer/stage
 - Working: HTTP ↔ REST tabs; name cells → detail; detail tab panels; find field; Services/search → REST list
 
-## Issue #612 — REST authorizer create + Actions
-
-### Mode
-- Web-clone AWS API Gateway REST **Create authorizer** + detail **Actions ▾** into grey-rose chrome
-- TOKEN + REQUEST Lambda authorizers (LocalEmu); Cognito / keys / usage plans stay out of scope (#310)
-- Stages **Create** remains dead (Deploy API creates stages)
-
-### Deliverables
-| File | Covers |
-|---|---|
-| `apigateway-rest-api-detail.html` | Actions menu: Delete API enabled; Export/Import OpenAPI disabled · Create authorizer link |
-| `apigateway-rest-api-create-authorizer.html` | Name · Lambda · TOKEN/REQUEST · identity/token fields · TTL |
-
-### Dead controls
-- Actions: Export OpenAPI, Import OpenAPI (`title="To implement"`)
-- Stages Create; Cognito authorizer type
-- Working: Actions ▾ open/close; Delete API item; Create authorizer → form screen
-
 ## Run
 
 ```bash
@@ -251,42 +215,15 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 | Shared `assets/console.js` + CSS | `ecr` service definition / sidebar (Private repositories + detail); search index (ECR, Elastic Container Registry, Private repositories, `awsbox-api`); Services panel tile |
 | `index.html` | ECR launcher section (#217) |
 
-### Dead controls (superseded by #822)
-- `title="To implement"` at #217: Create repository, Refresh, table settings, column filters, Delete/Delete repository on detail, View push commands, disabled detail tabs (Permissions / Lifecycle policy / Scan settings)
+### Dead controls
+- `title="To implement"`: Create repository, Refresh, table settings, column filters, Delete/Delete repository on detail, View push commands, disabled detail tabs (Permissions / Lifecycle policy / Scan settings)
 - `title="Select a row"`: Delete on populated list when no row selected
 - Working: find field (`data-find-table`), images/detail tab panels, breadcrumb + back link, name cells → detail, Services/search/favorites → ECR list
-- #822 wired Create repository, Delete, and View push commands; only Permissions / Lifecycle policy / Scan settings plus Refresh and table chrome stay disabled.
 
 ### Gaps
-1. Create repository form, force-delete confirmation, and push-commands flow were intentionally disabled in #217 — delivered in #822.
+1. No Create repository form / push-commands flow — controls intentionally disabled.
 2. Permissions / Lifecycle / Scan-settings detail tabs stubbed (disabled), matching the design-only scope.
 3. No real AWS writes; all ARNs/URIs are LocalEmu-shaped placeholders.
-
-## Issue #822 — ECR create / delete / push commands
-
-### Mode
-- Completes the #217 ECR private-repository depth in the same grey-rose console chrome
-- Web-clone of AWS ECR **Create repository**, **Delete repository** (force images), and **View push commands**
-- Structure follows `sqs-create-queue.html` (form + Cancel/Create) and `sns-delete-topic.html` (detail behind modal)
-- Designs only — LocalEmu-shaped rows; no AWS writes
-
-### Deliverables
-| File | Covers |
-|---|---|
-| `screens/ecr-create-repository.html` | Repository name + live URI preview · Mutable / Immutable · Scan on push · AES-256 / AWS KMS + key · disabled Tags / pull-through cache |
-| `screens/ecr-delete-repository.html` | `awsbox-api` details + 2 images · delete modal · Force delete checkbox gates **Delete repository** |
-| `screens/ecr-push-commands.html` | Four push steps (login, build, tag, push) in a modal · working Copy buttons |
-| `screens/ecr-repositories.html` / `-empty` / `ecr-repository-detail.html` | Create / Delete / View push commands now navigate |
-| `index.html` | ECR launcher links for #822 |
-
-### Dead controls
-- `title="To implement"`: Tags, pull-through cache, Refresh, table settings, column filters on the ECR list; Permissions / Lifecycle policy / Scan settings tabs stay disabled
-- Working: form name → URI preview, AES/KMS key reveal, force-delete gate, command copy, tab panels, find, breadcrumbs
-
-### Gaps
-1. KMS key list is sample data; no real KMS lookup.
-2. Push commands are static strings for `ap-southeast-2` / `awsbox-api`; copy is client-side only.
-3. Create navigates straight to the sample detail; no persistence or API validation.
 
 ## Issue #172 — SNS Topics list
 
@@ -369,10 +306,10 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 | `kms-keys.html` | Alias / Key ID / Status / Key spec / Key usage / Creation date · 3 rows (`alias/app-data`, `alias/local-dev`, `alias/secrets-envelope`) |
 | `kms-keys-empty.html` | Empty twin · Refresh + Create key + empty panel · link to sample rows |
 
-### Dead controls (updated by #540)
-- `title="To implement"`: Refresh, table settings (column filters removed in #540 list mock)
-- `title="Select a row"`: Schedule key deletion when none selected
-- Working: Create key → `kms-create-key.html`, alias → `kms-key-detail.html`, find field, pager
+### Dead controls
+- `title="To implement"`: Create key, Refresh, table settings, column filters, alias dead links
+- `title="Select a row"`: Delete, Schedule key deletion
+- Working: find field (`data-find-table`), pager chrome, Services/search → `kms-keys.html`
 
 ## Issue #145 — RDS Create database
 
@@ -483,106 +420,35 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
 
-## Issue #549 — DynamoDB create/detail
+## Issue #482 — Lambda Monaco Format
 
 ### Mode
-- Web-clone of the AWS DynamoDB **Create table** form and **table detail** overview into grey-rose console chrome
-- Designs only — LocalEmu-shaped sample table (`orders`); no real AWS resources or API writes
-- Palette unchanged: `brand-spec.md` grey rose `#B48AA0` / link `#E6D0DA` / page `#141414` / chrome `#1C1C1C`; no AWS orange, sky blue, or smile
-## Issue #540 — KMS create + key detail
+- Hand mock (OD `./bin/od-design-run.sh --issue 482` failed: conversation/messages HTTP 404)
+- Extend existing `lambda-function-detail.html` Code toolbar — grey-rose theme unchanged
 
-- Web-clone of AWS KMS **Create key** wizard + **key detail** into grey-rose console chrome
-- `./bin/od-design-run.sh --issue 540` started (conversation `#540 KMS create/detail`); mocks landed in worktree to match `kms-keys.html` / SQS create / secrets detail (OD agents historically slow/fail on GLIBC)
-- Designs under `screens/`; React wires CreateKey / CreateAlias / PutKeyPolicy / EnableKeyRotation / DescribeKey / GetKeyPolicy / GetKeyRotationStatus / ListAliases / ScheduleKeyDeletion
-## Issue #670 — EventBridge Scheduler schedules + schedule groups
-
-- Web-clone of AWS EventBridge **Schedules** / **Schedule groups** into grey-rose console chrome
-- `./bin/od-design-run.sh --issue 670` attempted; cursor-agent failed (`GLIBC_2.36`); OD project `baseDir` still points at empty `design/awsbox-console`. Mocks landed to match `eventbridge-buses.html` / KMS list patterns.
-- Designs under `screens/`; React lists via LocalEmu `ListSchedules` / `ListScheduleGroups`
-
-## Issue #733 — RDS parameter groups console
+## Issue #354 — API Gateway HTTP API detail
 
 ### Mode
-- Open Design `web-clone` attempted (`./bin/od-design-run.sh --issue 733` on worktree project `stackwrangler-console-733-wt`). cursor-agent failed (`GLIBC_2.36`); opencode run lost on daemon recreate. Hand mocks match existing RDS grey-rose screens (`rds-databases.html` / create form patterns).
+- Web-clone of AWS API Gateway **HTTP API detail** into grey-rose console chrome
+- Designs only — LocalEmu-shaped sample (demo-http / ab12cd34ef); no real AWS resources / API writes
+- Structure follows `apigateway-rest-api-detail.html`: back link + header toolbar + tabbed card
 
 ### Deliverables
 | File | Covers |
 |---|---|
-| `screens/dynamodb-create-table.html` | Table name (required) · partition key name + S/N/B type · optional sort key name + S/N/B type · Default/Customize settings · On-demand/Provisioned (RCU/WCU) · Create → detail, Cancel → tables |
-| `screens/dynamodb-table-detail.html` | `orders` · Active status · Overview KV (partition key, sort key, ARN, capacity mode, Item count —, Size —, Created) · Overview tab active · Delete → confirm overlay → tables · Refresh live in React |
-| `screens/dynamodb-tables.html` | Create table enabled primary link → create; table names link → detail; column filter affordances removed (React PlainHeader); selection-gated Delete |
-| `NOTES.md` | This section |
+| `lambda-function-detail.html` | Code toolbar `btn-format` + hint that format-before-deploy ships |
 
-### Wired
-- Create form: native `required` validation on name + partition key (sort key required only when enabled); Customize reveals table class; Provisioned reveals RCU/WCU; Create submits to the detail mock
-- Detail: overview tab panel, Delete confirm overlay (Cancel returns to detail, Delete table returns to list), back link to Tables
-- List: `data-find-table` filtering, pager chrome, Services/search/nav chrome
+### Product note
+- Ships: one-click **Format** + **format-before-deploy** (Deploy runs format first; failure is non-fatal)
+- Not this cut: format-on-save only / format-on-type
+- Screenshot Doc: [#894](https://github.com/kgz/stackwrangler/issues/894) (LocalEmu capture parked)
 
-### Remaining controls marked `title="To implement"` (disabled)
-- Create table: Secondary indexes, Encryption, Tags (and Streams if present)
-- Table detail: Items tab, Indexes tab, Additional info tab
-- Tables list: table settings gear; Delete while no row is selected (`title="Select a row"`)
-- Column filters: removed from list (not left as dead To implement)
-- Never-ship controls omitted: no auto-scaling editor, no IAM access policy, no backup/restore or point-in-time recovery picker
-| `kms-create-key.html` | Wizard steps Configure → Labels → Policy → Review · rotation checkbox · Finish |
-| `kms-key-detail.html` | Overview / Key policy / Key rotation / Aliases |
-| `kms-keys.html` / `kms-keys-empty.html` | Create key link · alias → detail · column filter stubs removed · Schedule selection-gated |
+### Dead controls (unchanged)
+- `title="To implement"`: Actions ▾, Permissions, Monitor, Refresh
+
+| `apigateway-http-api-detail.html` | Overview / Routes / Integrations / Stages / Invoke URL / Settings (disabled) |
+| `apigateway-http-apis.html` | API name linked to detail; row aligned to demo-http / ab12cd34ef |
 
 ### Dead controls
-- `title="To implement"`: Asymmetric / HMAC key types, Disable, Edit policy/rotation, Create alias, table settings, detail Schedule key deletion
-- `title="Select a row"`: Schedule key deletion on list when none selected
-- Working (mock hrefs / wizard): Create key, alias links, Finish → detail, Cancel → list
-
-
-## Issue #631 — EventBridge event bus detail
-
-- Hand mocks (OD agents unavailable: cursor-agent `GLIBC_2.36` fail; opencode SIGTERM on daemon restart; OD workspace is parent `awsbox-console` — mocks land in worktree `stackwrangler-console`)
-- Screens: `eventbridge-bus-detail.html`; bus names on `eventbridge-buses.html` link to detail
-- Delete / Permissions / Archives / Schema discovery / Tags stay `disabled` + `title="To implement"`
-
-### Wired in React
-- Bus name → detail via LocalEmu `DescribeEventBus`
-- Rules tab via `ListRules` for that bus; Create rule link; Delete stub
-| `eventbridge-scheduler-schedules.html` | Name / Group / State / Target / Creation · 3 sample rows |
-| `eventbridge-scheduler-schedules-empty.html` | Empty twin · Create schedule disabled |
-| `eventbridge-scheduler-schedule-groups.html` | Name / State / Arn / Creation · `default` + custom groups |
-| `eventbridge-scheduler-schedule-groups-empty.html` | Empty twin · Create schedule group disabled |
-
-- `title="To implement"`: Create schedule / Create schedule group, Refresh (mock), table settings, column filters
-- `title="Select a row"`: Delete
-- Working: find field, pager chrome, EventBridge nav → Schedules / Schedule groups
-
-## Issue #634 — Step Functions execution detail
-
-### Mode
-- Hand mocks (`./bin/od-design-run.sh --issue 634` → conversation messages 404 on default OD project; same as #552/#631)
-- Screens: `sfn-execution-detail.html`; execution names on `sfn-state-machine-detail.html` link to detail
-- Stop / Actions / Definition / Graph stay `disabled` + `title="To implement"`
-
-### Wired in React
-- Execution name → detail via LocalEmu `DescribeExecution` (input / output / status)
-- Events tab via `GetExecutionHistory` when LocalEmu returns events (empty-ok)
-- Route: `/stepfunctions/state-machines/:name/executions/:executionName`
-
-## Issue #564 — CFN drift detection + stack notifications
-
-- OD web-clone (`./bin/od-design-run.sh --issue 564`, worktree project `stackwrangler-console-564-wt`) extended existing CFN mocks
-- Detect drift / View drift results / Add ARNs / create SNS ARN stay `disabled` + `title="To implement"` (LocalEmu lacks DetectStackDrift; NotificationARNs empty)
-
-| Screen | Notes |
-|--------|--------|
-| `cloudformation-stack-detail.html` | Stack actions ▾ · Drift status / Last drift check · Notification options table + Add ARNs |
-| `cloudformation-create-stack.html` | Configure stack options → Notification options (SNS ARN stub) |
-
-Honesty: [docs/cfn-drift-notifications.md](../../docs/cfn-drift-notifications.md)
-
-| `rds-parameter-groups.html` | List Name / Description / Family / Type · sample DB + cluster + default rows |
-| `rds-parameter-group-detail.html` | Summary + parameters table (Source=user) · Edit link |
-| `rds-parameter-group-edit.html` | Editable values + apply method · Save / Cancel |
-| `rds-parameter-group-create.html` | Type / Name / Description / Family |
-| `assets/console.js` + `index.html` | RDS Parameter groups nav + launcher links |
-
-### Dead controls
-- `title="To implement"`: Refresh, Copy, Actions, table settings, column filters
-- `title="Select a row"`: Delete (list)
-- Working: Create / Edit / Save / Cancel hrefs between mocks, find + pager chrome
+- `title="To implement"`: Refresh, Delete, Actions, Create route, Probe GET, Settings tab
+- Working: back link, tab switching, HTTP APIs list → detail link

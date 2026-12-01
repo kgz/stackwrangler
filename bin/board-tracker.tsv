@@ -246,7 +246,7 @@
 351	done	Debt: Lambda Create + detail + Monaco code
 352	in-review	Debt: Logs create + stream/detail
 353	backlog	Debt: IAM Create user + user detail
-354	backlog	Debt: HTTP API detail routes/stages
+354	in-review	Debt: HTTP API detail routes/stages
 355	backlog	Debt: S3 console disabled controls (from #347)
 357	backlog	Debt: service console disabled controls (from #349)
 360	done	ECS awsvpc detach bridge staticmethod
@@ -373,6 +373,7 @@
 687	in-review	ECS https AWS_ENDPOINT_URL + CA for SecureTransport
 696	in-review	Debt: Lambda/EC2 http AWS_ENDPOINT_URL (from #687)
 771	in-review	ECS/Lambda PHP+Java trust injected https AWS_ENDPOINT_URL CA
+778	in-review	Debt: Lambda PHP custom-runtime GetItem via injected https CA (from #771)
 684	in-review	ecr: restart catalog resync when registry keeps blobs
 709	in-review	IAM ECR repository actions use repository ARN
 714	in-review	sls: do not recreate LocalEmu via aws-redirect (#714)
@@ -400,3 +401,6 @@
 844	in-review	RDS: delete-db-instance/cluster leaves localemu-rds-*-data volumes in --test mode
 845	backlog	Debt: Aurora MySQL reader endpoint reaches readers (from #827)
 846	in-review	Debt: RDS Endpoint.Address resolvable (#846)
+690	in-review	Lambda REPORT Init Duration on cold starts
+482	in-review	Lambda Monaco Format
+894	backlog	Doc: Lambda Monaco Format screenshot (from #482)
