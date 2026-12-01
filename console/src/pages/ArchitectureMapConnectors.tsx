@@ -19,7 +19,8 @@ const NODE_PAD = 4
 const ICON = 48
 const ICON_CX = NODE_W / 2
 const ICON_CY = NODE_PAD + ICON / 2
-const ICON_HALF = ICON / 2
+/** Card grows past NODE_H when status/label show — match nodeRect. */
+const CARD_H = NODE_H + 28
 const ARROW_PAD = 3
 const STUB = 18
 const PORT_GAP = 14
@@ -44,6 +45,23 @@ function facingSide(from: Pt, to: Pt): Side {
   return dy >= 0 ? 'b' : 't'
 }
 
+/**
+ * Distance from icon-center to the card outline (not the 48px icon).
+ * Icon-edge ports left trunks running through the label box.
+ */
+function portRadius(side: Side, arrow = false): number {
+  const pad = arrow ? ARROW_PAD : 0
+  switch (side) {
+    case 'l':
+    case 'r':
+      return NODE_W / 2 + pad
+    case 't':
+      return ICON_CY + pad
+    case 'b':
+      return CARD_H - ICON_CY + pad
+  }
+}
+
 function portOnSide(
   center: Pt,
   side: Side,
@@ -51,7 +69,9 @@ function portOnSide(
   slot: number,
   slots: number,
 ): Pt {
-  const span = Math.min(ICON - 10, Math.max(0, slots - 1) * PORT_GAP)
+  const along =
+    side === 'l' || side === 'r' ? ICON - 10 : NODE_W - 24
+  const span = Math.min(along, Math.max(0, slots - 1) * PORT_GAP)
   const origin = slots <= 1 ? 0 : -span / 2
   const offset = slots <= 1 ? 0 : origin + slot * (span / Math.max(1, slots - 1))
   switch (side) {
@@ -120,8 +140,8 @@ function orthoPorts(
   verticalFirst: boolean,
   obstacles: readonly Rect[],
 ): string {
-  const fromB = portOnSide(fromC, fromSide, ICON_HALF, fromSlot, fromSlots)
-  const toB = portOnSide(toC, toSide, ICON_HALF + ARROW_PAD, toSlot, toSlots)
+  const fromB = portOnSide(fromC, fromSide, portRadius(fromSide), fromSlot, fromSlots)
+  const toB = portOnSide(toC, toSide, portRadius(toSide, true), toSlot, toSlots)
   const fromS = stubFrom(fromB, fromSide, STUB)
   const toS = stubFrom(toB, toSide, STUB)
 
@@ -167,7 +187,7 @@ function orthoLocal(
  * status text is shown; pad so horizontals don't clip "Active" (#950).
  */
 function nodeRect(pos: NodePos): Rect {
-  return { x: pos.x, y: pos.y, w: NODE_W, h: NODE_H + 28 }
+  return { x: pos.x, y: pos.y, w: NODE_W, h: CARD_H }
 }
 
 export function ArchitectureMapConnectors({
@@ -320,14 +340,14 @@ export function ArchitectureMapConnectors({
     for (const [fk, members] of byFrom) {
       if (members.length < 2) continue
       const p0 = members[0]
-      const fromB = portOnSide(p0.fromC, p0.fromSide, ICON_HALF, 0, 1)
+      const fromB = portOnSide(p0.fromC, p0.fromSide, portRadius(p0.fromSide), 0, 1)
       const fromS = stubFrom(fromB, p0.fromSide, STUB)
       const toStubs: Pt[] = []
       for (const p of members) {
         const toB = portOnSide(
           p.toC,
           p.toSide,
-          ICON_HALF + ARROW_PAD,
+          portRadius(p.toSide, true),
           0,
           1,
         )
@@ -354,13 +374,13 @@ export function ArchitectureMapConnectors({
       const stubs: Pt[] = []
       let toS: Pt | null = null
       for (const p of members) {
-        const fromB = portOnSide(p.fromC, p.fromSide, ICON_HALF, 0, 1)
+        const fromB = portOnSide(p.fromC, p.fromSide, portRadius(p.fromSide), 0, 1)
         stubs.push(stubFrom(fromB, p.fromSide, STUB))
         if (!toS) {
           const toB = portOnSide(
             p.toC,
             p.toSide,
-            ICON_HALF + ARROW_PAD,
+            portRadius(p.toSide, true),
             0,
             1,
           )
@@ -404,11 +424,11 @@ export function ArchitectureMapConnectors({
 
     let d: string
     if (useFanOut && fanOut) {
-      const fromB = portOnSide(p.fromC, p.fromSide, ICON_HALF, 0, 1)
+      const fromB = portOnSide(p.fromC, p.fromSide, portRadius(p.fromSide), 0, 1)
       const toB = portOnSide(
         p.toC,
         p.toSide,
-        ICON_HALF + ARROW_PAD,
+        portRadius(p.toSide, true),
         toSlot,
         1,
       )
@@ -423,11 +443,11 @@ export function ArchitectureMapConnectors({
       )
       d = poly([fromB, ...mid, toB])
     } else if (useFanIn && fanIn) {
-      const fromB = portOnSide(p.fromC, p.fromSide, ICON_HALF, fromSlot, 1)
+      const fromB = portOnSide(p.fromC, p.fromSide, portRadius(p.fromSide), fromSlot, 1)
       const toB = portOnSide(
         p.toC,
         p.toSide,
-        ICON_HALF + ARROW_PAD,
+        portRadius(p.toSide, true),
         0,
         1,
       )
