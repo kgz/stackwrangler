@@ -647,6 +647,18 @@ button {
   background: var(--aws-page);
 }
 
+/* Architecture map: fill shell; canvas + sheet scroll independently (not the page). */
+.aws-main:has(.arch-page) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+
+.aws-main:has(.arch-page) .aws-affiliation {
+  display: none;
+}
+
 .aws-about-blurb {
   max-width: 280px;
   margin: 0 12px 8px;
