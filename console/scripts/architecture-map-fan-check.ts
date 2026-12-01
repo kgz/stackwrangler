@@ -320,7 +320,7 @@ function member(
     ok('highlight hub: trunk on, all stubs on, no runs')
   }
 
-  // leaf (rds) focused — only that edge gets a private :run
+  // leaf (rds) focused — whole path: rail lit + that tip, not tip-only
   {
     const focused = edges.map((e) => ({
       ...e,
@@ -332,20 +332,17 @@ function member(
       focused,
       new Set(['rds']),
     )
-    if (s.hubActive) fail('leaf focus: shared trunk/bus must stay idle')
-    if (s.runs.length !== 1 || s.runs[0] !== 'a-rds') {
-      fail(`leaf focus: expected one :run for a-rds, got ${JSON.stringify(s.runs)}`)
-    }
-    if (s.stubs.some((t) => t.id === 'a-rds')) {
-      fail('leaf focus: a-rds must be :run not stub')
-    }
-    if (s.stubs.some((t) => t.active)) {
+    if (!s.hubActive) fail('leaf focus: shared trunk/bus must light (whole path)')
+    if (s.runs.length) fail('leaf focus: no private :run overlay')
+    const tip = s.stubs.find((t) => t.id === 'a-rds')
+    if (!tip?.active) fail('leaf focus: a-rds tip must be active')
+    if (s.stubs.some((t) => t.id !== 'a-rds' && t.active)) {
       fail('leaf focus: other stubs stay idle')
     }
-    ok('highlight leaf: private :run only, trunk off')
+    ok('highlight leaf: rail + tip lit (whole path)')
   }
 
-  // fan-in leaf (one ECS service) focused
+  // fan-in leaf (one ECS service) focused — rail + that spur
   {
     const svcs = [
       { id: 's-api', active: true },
@@ -357,9 +354,10 @@ function member(
       svcs,
       new Set(['svc-api']),
     )
-    if (s.hubActive) fail('fan-in leaf: cluster trunk must stay idle')
-    if (s.runs[0] !== 's-api') fail('fan-in leaf: expected :run for s-api')
-    ok('highlight fan-in leaf: private :run, hub off')
+    if (!s.hubActive) fail('fan-in leaf: cluster trunk must light')
+    const tip = s.stubs.find((t) => t.id === 's-api')
+    if (!tip?.active) fail('fan-in leaf: s-api spur must be active')
+    ok('highlight fan-in leaf: rail + spur lit')
   }
 }
 

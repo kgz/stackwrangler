@@ -442,6 +442,7 @@ export function ArchitectureMapConnectors({
       : preferredSplit
     const preferredTrunk = railXForSide(fromS.x, plan.fromSide)
     const tipYs = toStubs.map((s) => s.y)
+    // Rail ends at extreme tips/exit — not past them (dead overhang).
     const railY0 = Math.min(fromS.y, ...tipYs)
     const railY1 = Math.max(fromS.y, ...tipYs)
     const trunkX = pickVerticalHighway(
@@ -508,8 +509,9 @@ export function ArchitectureMapConnectors({
       : preferredJoin
     const preferredTrunk = railXForSide(toS.x, plan.toSide)
     const stubYs = fromStubs.map((s) => s.y)
-    const railY0 = Math.min(toS.y, ...stubYs)
-    const railY1 = Math.max(toS.y, ...stubYs)
+    // Stubs only — port Y is a separate stub so the rail doesn’t overhang a T.
+    const railY0 = Math.min(...stubYs)
+    const railY1 = Math.max(...stubYs)
     const trunkX = pickVerticalHighway(
       longAllowFan ? joinY : railY0,
       longAllowFan ? toS.y : railY1,
@@ -616,6 +618,12 @@ export function ArchitectureMapConnectors({
           const exit = claimRailExit(p.edge.from, fanOut.trunkX)
             ? ([fromB, fromS, { x: fanOut.trunkX, y: fromS.y }] as Pt[])
             : ([{ x: fanOut.trunkX, y: fromS.y }] as Pt[])
+          const siblings = prepped.filter(
+            (m) => fanOutKey(ribbonKind(m), m.edge.from) === foKey,
+          )
+          const trunkLit =
+            hi.hubActive || siblings.some((m) => m.active)
+          // Rail only spans tip/exit Ys — no spur past the last T (dead line).
           paths.push({
             key: `trunk-out:${foKey}`,
             edge: p.edge,
@@ -624,44 +632,18 @@ export function ArchitectureMapConnectors({
               { x: fanOut.trunkX, y: fanOut.railY0 },
               { x: fanOut.trunkX, y: fanOut.railY1 },
             ],
-            active: hi.hubActive,
+            active: trunkLit,
             marker: false,
           })
         }
-        if (hi.leaf === 'run') {
-          const runPts = claimRailExit(p.edge.from, fanOut.trunkX)
-            ? [
-                fromB,
-                fromS,
-                { x: fanOut.trunkX, y: fromS.y },
-                { x: fanOut.trunkX, y: toS.y },
-                toS,
-                toB,
-              ]
-            : [
-                { x: fanOut.trunkX, y: fromS.y },
-                { x: fanOut.trunkX, y: toS.y },
-                toS,
-                toB,
-              ]
-          paths.push({
-            key: `${p.edge.id}:run`,
-            edge: p.edge,
-            pts: runPts,
-            active: hi.leafActive,
-            trace,
-            marker: true,
-          })
-        } else {
-          paths.push({
-            key: p.edge.id,
-            edge: p.edge,
-            pts: tipFromVerticalRail(fanOut.trunkX, toS, toB),
-            active: hi.leafActive,
-            trace,
-            marker: true,
-          })
-        }
+        paths.push({
+          key: p.edge.id,
+          edge: p.edge,
+          pts: tipFromVerticalRail(fanOut.trunkX, toS, toB),
+          active: hi.leafActive,
+          trace,
+          marker: true,
+        })
         continue
       }
       const mid = routeAllowFanOut(
@@ -741,46 +723,43 @@ export function ArchitectureMapConnectors({
         allowFocus,
       )
       if (fanIn.style === 'rail') {
-        // Join early at stub Y → one vertical rail → one port. No squared U.
+        // Rail spans source stubs only; port stub is separate (no dead overhang
+        // past the last T when toS.y sits mid-rail).
         if (!drawnTrunk.has(fiKey)) {
           drawnTrunk.add(fiKey)
+          const siblings = prepped.filter(
+            (m) => fanInKey(ribbonKind(m), m.edge.to) === fiKey,
+          )
+          const trunkLit =
+            hi.hubActive || siblings.some((m) => m.active)
           paths.push({
             key: `trunk-in:${fiKey}`,
             edge: p.edge,
             pts: [
               { x: fanIn.trunkX, y: fanIn.railY0 },
               { x: fanIn.trunkX, y: fanIn.railY1 },
+            ],
+            active: trunkLit,
+            marker: false,
+          })
+          paths.push({
+            key: `port-in:${fiKey}`,
+            edge: p.edge,
+            pts: [
               { x: fanIn.trunkX, y: toS.y },
               toS,
               toB,
             ],
-            active: hi.hubActive,
-            // Only the shared trunk enters the card (one arrow).
+            active: trunkLit,
             marker: true,
           })
         }
         // One stub per source node onto this rail — never two exits to the 1 line.
-        const tipPts = claimRailExit(p.edge.from, fanIn.trunkX)
-          ? tipIntoVerticalRail(fromB, fromS, fanIn.trunkX)
-          : null
-        if (tipPts) {
+        if (claimRailExit(p.edge.from, fanIn.trunkX)) {
           paths.push({
-            key: hi.leaf === 'run' ? `${p.edge.id}:run` : p.edge.id,
+            key: p.edge.id,
             edge: p.edge,
-            pts: tipPts,
-            active: hi.leafActive,
-            trace: hi.leaf === 'run' ? trace : undefined,
-            marker: false,
-          })
-        } else if (hi.leaf === 'run') {
-          // Already joined this rail — light the shared trunk via hub, no 2nd stub.
-          paths.push({
-            key: `${p.edge.id}:run`,
-            edge: p.edge,
-            pts: [
-              { x: fanIn.trunkX, y: fromS.y },
-              { x: fanIn.trunkX, y: toS.y },
-            ],
+            pts: tipIntoVerticalRail(fromB, fromS, fanIn.trunkX),
             active: hi.leafActive,
             trace,
             marker: false,

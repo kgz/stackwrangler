@@ -3,8 +3,7 @@
  *
  * Idle: shared trunk/bus once + per-edge tip/spur at 80%.
  * Hub focus (fan-out source / fan-in target): trunk/bus + all tips/spurs active.
- * Leaf focus (the other end only): one private `:run` origin→leaf — not the
- * whole bus, and not tip-only.
+ * Leaf focus: light shared trunk/bus + that one tip (whole path). Not tip-only.
  */
 
 export type FanMode = 'out' | 'in'
@@ -35,18 +34,19 @@ export function planFanEdgeHighlight(
   edgeActive: boolean,
   focusIds: ReadonlySet<string>,
 ): FanEdgeHighlight {
-  const hubActive = focusIds.has(hubId)
-  if (edgeActive && !hubActive) {
+  const hubFocused = focusIds.has(hubId)
+  // Leaf focus still lights the shared rail — otherwise hover only paints the tip.
+  if (edgeActive && !hubFocused) {
     return {
       edgeId,
-      hubActive: false,
-      leaf: 'run',
+      hubActive: true,
+      leaf: 'stub',
       leafActive: true,
     }
   }
   return {
     edgeId,
-    hubActive,
+    hubActive: hubFocused,
     leaf: 'stub',
     leafActive: edgeActive,
   }
@@ -67,7 +67,7 @@ export function summarizeFanHighlights(
     planFanEdgeHighlight(mode, hubId, e.id, e.active, focusIds),
   )
   return {
-    hubActive: focusIds.has(hubId),
+    hubActive: plans.some((p) => p.hubActive),
     runs: plans.filter((p) => p.leaf === 'run').map((p) => p.edgeId),
     stubs: plans
       .filter((p) => p.leaf === 'stub')
