@@ -55,11 +55,14 @@ SigV4Auth(
     os.environ["REGION"],
 ).add_auth(req)
 prepared = req.prepare()
+body = prepared.body
+if isinstance(body, str):
+    body = body.encode("utf-8")
 try:
     with urllib.request.urlopen(
         urllib.request.Request(
             prepared.url,
-            data=prepared.body,
+            data=body,
             headers=dict(prepared.headers),
             method="POST",
         ),
