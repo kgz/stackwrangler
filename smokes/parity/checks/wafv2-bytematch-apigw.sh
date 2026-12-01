@@ -75,9 +75,21 @@ ACL_ARN="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["Summary"]["A
 ACL_ID="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["Summary"]["Id"])' <<<"$CREATE")"
 LOCK="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["Summary"]["LockToken"])' <<<"$CREATE")"
 
-aws wafv2 associate-web-acl --web-acl-arn "$ACL_ARN" --resource-arn "$STAGE_ARN" >/dev/null
+assoc_ok=0
+for _ in $(seq 1 18); do
+	if aws wafv2 associate-web-acl --web-acl-arn "$ACL_ARN" --resource-arn "$STAGE_ARN" >/dev/null 2>"${TMPDIR:-/tmp}/sw-waf-assoc.err"; then
+		assoc_ok=1
+		break
+	fi
+	# WAFUnavailableEntityException while API GW stage propagates
+	sleep 5
+done
+[[ "$assoc_ok" -eq 1 ]] || {
+	cat "${TMPDIR:-/tmp}/sw-waf-assoc.err" >&2
+	parity_die "associate-web-acl failed"
+}
 # Association / stage deploy lag on real.
-[[ "$PARITY_TARGET" == "real" ]] && sleep 15 || sleep 2
+[[ "$PARITY_TARGET" == "real" ]] && sleep 20 || sleep 2
 
 if [[ "$PARITY_TARGET" == "local" ]]; then
 	BASE="${PARITY_EP}/restapis/${API_ID}/${STAGE}/_user_request_"
