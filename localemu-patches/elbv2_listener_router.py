@@ -315,7 +315,12 @@ def apply_host_header_rewrite(host: str, transform: dict) -> str:
 def apply_rule_transforms(
     path: str, host: str, transforms: list[dict],
 ) -> tuple[str, str]:
-    """Apply rule transforms after match, before forward (#766)."""
+    """Apply rule transforms after match, before the action (#766, #816).
+
+    AWS applies Transforms before forward, redirect, and fixed-response so
+    ``#{path}`` / ``#{host}`` in redirect Location (and any action that reads
+    the request URI/Host) see the rewritten values.
+    """
     out_path, out_host = path, host
     for transform in transforms or []:
         typ = (transform.get("Type") or "").lower()
@@ -428,7 +433,8 @@ class _ProxyHandler(http.server.BaseHTTPRequestHandler):
         """Walk rules in priority order; return the chosen target-group
         ARN, the matched terminal action dict (or None for forward), and
         any transforms from the matched rule. Conditions see the original
-        request; transforms are applied by the caller before forward (#766).
+        request; transforms are applied by the caller before the action
+        (forward / redirect / fixed-response; #766, #816).
         Non-forward actions short-circuit with an empty TG ARN."""
         host = self.headers.get("Host", "")
         rules = self._router.rules.get(self._listener_arn) or []
@@ -482,8 +488,18 @@ class _ProxyHandler(http.server.BaseHTTPRequestHandler):
         # Back-compat for listeners started before default_actions was stored.
         return listener.target_group_arn, None, []
 
-    def _render_action(self, action: dict, listener: Listener) -> None:
+    def _render_action(
+        self,
+        action: dict,
+        listener: Listener,
+        *,
+        path: Optional[str] = None,
+        host: Optional[str] = None,
+    ) -> None:
+        """Render fixed-response / redirect using post-transform path/Host (#816)."""
         a_type = (action.get("Type") or "").lower()
+        req_uri = path if path is not None else self.path
+        req_host = host if host is not None else self.headers.get("Host", "")
         if a_type == "fixed-response":
             cfg = action.get("FixedResponseConfig") or {}
             status = int(cfg.get("StatusCode") or 200)
@@ -502,17 +518,21 @@ class _ProxyHandler(http.server.BaseHTTPRequestHandler):
             scheme = (cfg.get("Protocol") or "#{protocol}").replace(
                 "#{protocol}", listener.protocol.lower()
             ).lower()
-            host = (cfg.get("Host") or "#{host}").replace(
-                "#{host}", self.headers.get("Host", "").split(":", 1)[0]
+            redirect_host = (cfg.get("Host") or "#{host}").replace(
+                "#{host}", req_host.split(":", 1)[0]
             )
             port = (cfg.get("Port") or "#{port}").replace(
                 "#{port}", str(listener.port)
             )
-            req_path = self.path.split("?", 1)[0]
-            req_query = self.path.split("?", 1)[1] if "?" in self.path else ""
-            path = (cfg.get("Path") or "#{path}").replace("#{path}", req_path)
-            query = (cfg.get("Query") or "#{query}").replace("#{query}", req_query)
-            url = f"{scheme}://{host}:{port}{path}"
+            req_path = req_uri.split("?", 1)[0]
+            req_query = req_uri.split("?", 1)[1] if "?" in req_uri else ""
+            redirect_path = (cfg.get("Path") or "#{path}").replace(
+                "#{path}", req_path
+            )
+            query = (cfg.get("Query") or "#{query}").replace(
+                "#{query}", req_query
+            )
+            url = f"{scheme}://{redirect_host}:{port}{redirect_path}"
             if query:
                 url += "?" + query
             self.send_response(status)
@@ -532,13 +552,17 @@ class _ProxyHandler(http.server.BaseHTTPRequestHandler):
         chosen_tg_arn, terminal_action, transforms = self._select_target_group_arn(
             listener,
         )
-        if terminal_action is not None:
-            self._render_action(terminal_action, listener)
-            return
-
         forward_path, forward_host = apply_rule_transforms(
             self.path, self.headers.get("Host", ""), transforms,
         )
+        if terminal_action is not None:
+            self._render_action(
+                terminal_action,
+                listener,
+                path=forward_path,
+                host=forward_host,
+            )
+            return
 
         tg = self._router.target_groups.get(chosen_tg_arn)
         if not tg:

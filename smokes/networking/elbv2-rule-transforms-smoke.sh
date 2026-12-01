@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# #766: ALB listener-rule url-rewrite / host-header-rewrite Transforms
-# round-trip on DescribeRules, apply before forward, ResetTransforms clears.
+# #766 / #816: ALB listener-rule url-rewrite / host-header-rewrite Transforms
+# round-trip on DescribeRules, apply before forward/redirect/fixed-response,
+# ResetTransforms clears.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -74,6 +75,22 @@ http_req() {
 	body="$(echo "$out" | sed '$d')"
 	echo "$status"
 	echo "$body"
+}
+
+# Status + Location (no follow). Used for redirect + transform (#816).
+http_req_location() {
+	local path="$1"
+	local host="${2:-$DNS}"
+	local ip headers status location
+	ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"${NET}\").IPAddress}}" "$LS")"
+	[[ -n "$ip" ]] || fail "no LocalEmu IP on ${NET}"
+	headers="$(docker run --rm --network "$NET" curlimages/curl:8.5.0 \
+		-sS --max-time 10 -D - -o /dev/null -H "Host: ${host}" \
+		"http://${ip}:${ALB_PORT}${path}" || true)"
+	status="$(echo "$headers" | tr -d '\r' | awk 'NR==1 {print $2; exit}')"
+	location="$(echo "$headers" | tr -d '\r' | awk 'BEGIN{IGNORECASE=1} /^Location:/{sub(/^Location:[ \t]*/,""); print; exit}')"
+	echo "$status"
+	echo "$location"
 }
 
 # AWS CLI packages often lag botocore on Transforms (Oct 2025). Use boto3.
@@ -305,6 +322,90 @@ BODY="$(echo "$OUT" | sed -n '2,$p')"
 [[ "$BODY" == *"host=app.internal"* ]] || fail "host rewrite Host: ${BODY}"
 echo "ok  Host rewritten to app.internal"
 
+echo "==> url-rewrite + redirect: Location uses rewritten path/Host (#816)"
+elbv2_py create_rule "$(python3 - "$LIS" <<'PY'
+import json, sys
+lis = sys.argv[1]
+print(json.dumps({
+    "ListenerArn": lis,
+    "Priority": 30,
+    "Conditions": [{
+        "Field": "path-pattern",
+        "PathPatternConfig": {"Values": ["/go", "/go/*"]},
+    }],
+    "Actions": [{
+        "Type": "redirect",
+        "RedirectConfig": {
+            "Protocol": "#{protocol}",
+            "Port": "#{port}",
+            "Host": "#{host}",
+            "Path": "#{path}",
+            "Query": "#{query}",
+            "StatusCode": "HTTP_302",
+        },
+    }],
+    "Transforms": [
+        {
+            "Type": "url-rewrite",
+            "UrlRewriteConfig": {
+                "Rewrites": [{"Regex": "^/go(/.*)?$", "Replace": "$1"}],
+            },
+        },
+        {
+            "Type": "host-header-rewrite",
+            "HostHeaderRewriteConfig": {
+                "Rewrites": [{"Regex": ".*", "Replace": "gone.internal"}],
+            },
+        },
+    ],
+}))
+PY
+)" >/dev/null
+
+OUT="$(http_req_location '/go/items?x=1')"
+STATUS="$(echo "$OUT" | sed -n '1p')"
+LOC="$(echo "$OUT" | sed -n '2p')"
+[[ "$STATUS" == "302" ]] || fail "redirect+transform status=${STATUS} loc=${LOC}"
+[[ "$LOC" == *"://gone.internal:"*"/items?x=1" ]] || fail "redirect+transform Location=${LOC}"
+[[ "$LOC" != *"/go/items"* ]] || fail "redirect+transform still has /go: ${LOC}"
+echo "ok  redirect Location uses rewritten /items + gone.internal"
+
+echo "==> url-rewrite + fixed-response still serves configured body (#816)"
+elbv2_py create_rule "$(python3 - "$LIS" <<'PY'
+import json, sys
+lis = sys.argv[1]
+print(json.dumps({
+    "ListenerArn": lis,
+    "Priority": 40,
+    "Conditions": [{
+        "Field": "path-pattern",
+        "PathPatternConfig": {"Values": ["/fixed", "/fixed/*"]},
+    }],
+    "Actions": [{
+        "Type": "fixed-response",
+        "FixedResponseConfig": {
+            "StatusCode": "418",
+            "ContentType": "text/plain",
+            "MessageBody": "teapot-after-transform",
+        },
+    }],
+    "Transforms": [{
+        "Type": "url-rewrite",
+        "UrlRewriteConfig": {
+            "Rewrites": [{"Regex": "^/fixed(/.*)?$", "Replace": "$1"}],
+        },
+    }],
+}))
+PY
+)" >/dev/null
+
+OUT="$(http_req /fixed/x)"
+STATUS="$(echo "$OUT" | sed -n '1p')"
+BODY="$(echo "$OUT" | sed -n '2,$p')"
+[[ "$STATUS" == "418" ]] || fail "fixed+transform status=${STATUS} body=${BODY}"
+[[ "$BODY" == *"teapot-after-transform"* ]] || fail "fixed+transform body=${BODY}"
+echo "ok  fixed-response after url-rewrite still returns configured body"
+
 echo "==> ResetTransforms clears transform on describe + forward uses original path"
 elbv2_py modify_rule "$(python3 - "$RULE" <<'PY'
 import json, sys
@@ -327,4 +428,4 @@ BODY="$(echo "$OUT" | sed -n '2,$p')"
 [[ "$BODY" == *"echo path=/svc/items"* ]] || fail "after reset still rewriting: ${BODY}"
 echo "ok  after ResetTransforms target sees /svc/items"
 
-echo "PASS elbv2-rule-transforms-smoke (#766)"
+echo "PASS elbv2-rule-transforms-smoke (#766, #816)"
