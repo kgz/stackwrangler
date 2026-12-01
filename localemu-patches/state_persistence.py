@@ -212,6 +212,22 @@ def _invoke_hook(name: str, lifecycle_hook, hook_name: str) -> None:
         LOG.warning("Hook %s.%s failed", name, hook_name, exc_info=True)
 
 
+def _forced_persist_fail(store_name: str) -> None:
+    """Raise when a smoke asks one store to fail saving (#843).
+
+    ``LOCALEMU_PERSIST_FAIL_STORE`` (or ``STACKWRANGLER_PERSIST_FAIL_STORE``)
+    names a native store (``sns``) or moto dump key (``ssm.moto``). Empty /
+    unset is a no-op so production and normal smokes are untouched.
+    """
+    target = (
+        os.environ.get("LOCALEMU_PERSIST_FAIL_STORE")
+        or os.environ.get("STACKWRANGLER_PERSIST_FAIL_STORE")
+        or ""
+    ).strip()
+    if target and target == store_name:
+        raise RuntimeError(f"forced persist fail for smoke ({store_name})")
+
+
 # Single-writer guard: scheduled save + on-shutdown save must not overlap,
 # and neither may overlap a manual ``/_localemu/state/save`` POST. dill
 # serializing the same object graph twice concurrently is undefined.
@@ -259,6 +275,7 @@ class SaveOrchestrator:
         # 3. Native stores (AccountRegionBundle per service).
         for name, (mod_path, var_name) in NATIVE_STORES.items():
             try:
+                _forced_persist_fail(name)
                 mod = __import__(mod_path, fromlist=[var_name])
                 store = getattr(mod, var_name)
                 self._atomic_dump(api_dir, name, store, lock=getattr(store, "lock", None))
@@ -270,6 +287,7 @@ class SaveOrchestrator:
         # 4. Moto backends — only those that have been instantiated.
         import moto.backends as mb
         for svc in MOTO_SERVICES:
+            moto_name = f"{svc}.moto"
             try:
                 bd = mb.get_backend(svc)
                 backends = {}
@@ -279,11 +297,12 @@ class SaveOrchestrator:
                     for region, backend in list(region_map.items()):
                         backends[(acct, region)] = backend
                 if backends:
-                    self._atomic_dump(api_dir, f"{svc}.moto", backends)
-                    saved.append(f"{svc}.moto")
+                    _forced_persist_fail(moto_name)
+                    self._atomic_dump(api_dir, moto_name, backends)
+                    saved.append(moto_name)
             except Exception as e:
                 LOG.error("Failed to save moto backend %s: %s", svc, e, exc_info=True)
-                errors.append((f"{svc}.moto", str(e)))
+                errors.append((moto_name, str(e)))
 
         # 5. Non-bundle stores.
         self._save_cloudtrail_event_store()
