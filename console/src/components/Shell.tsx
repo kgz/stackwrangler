@@ -3,11 +3,14 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 import { config } from '../lib/config'
 import { LabelsProvider } from '../lib/labelsContext'
 import {
+  FAVORITE_FOLDERS,
   SEARCH_INDEX,
   SERVICES,
   crumbFor,
   currentApp,
+  folderForApp,
   formatAccountId,
+  servicesInFolder,
   type AppId,
   type SearchItem,
 } from '../lib/services'
@@ -609,6 +612,22 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       },
     ],
   },
+  architecture: {
+    title: 'Architecture',
+    sections: [
+      {
+        id: 'arch-explore',
+        label: 'Explore',
+        items: [
+          {
+            label: 'Architecture map',
+            to: '/architecture',
+            active: exactly('/architecture'),
+          },
+        ],
+      },
+    ],
+  },
 }
 
 const MARKETPLACE_NAV = [
@@ -835,14 +854,82 @@ function ServicesPanel({ onClose }: { onClose: () => void }) {
   )
 }
 
+
+function FavoritesFolders({
+  app,
+  openId,
+  onToggle,
+  onNavigate,
+}: {
+  app: AppId
+  openId: string | null
+  onToggle: (id: string) => void
+  onNavigate: () => void
+}) {
+  const activeFolder = folderForApp(app)
+  return (
+    <nav className="aws-favorites" aria-label="Favorite service folders">
+      {FAVORITE_FOLDERS.map((folder) => {
+        const open = openId === folder.id
+        const containsActive = activeFolder?.id === folder.id
+        const items = servicesInFolder(folder)
+        return (
+          <div
+            key={folder.id}
+            className={`aws-fav-folder${open ? ' open' : ''}`}
+            data-pop="fav-folder"
+          >
+            <button
+              type="button"
+              className={`aws-fav-folder-btn${containsActive ? ' active' : ''}`}
+              aria-expanded={open}
+              aria-controls={`fav-folder-${folder.id}`}
+              onClick={() => onToggle(folder.id)}
+            >
+              <span>{folder.label}</span>
+              <span className="aws-fav-folder-chev" aria-hidden="true">
+                ▾
+              </span>
+            </button>
+            {open ? (
+              <div
+                className="aws-fav-folder-menu"
+                id={`fav-folder-${folder.id}`}
+                role="menu"
+              >
+                {items.map((svc) => (
+                  <Link
+                    key={svc.id}
+                    to={svc.to}
+                    role="menuitem"
+                    className={`aws-fav-folder-item${svc.id === app ? ' active' : ''}`}
+                    aria-current={svc.id === app ? 'page' : undefined}
+                    onClick={onNavigate}
+                  >
+                    <span className="aws-fav-icon">{svc.abbr}</span>
+                    <span>{svc.name}</span>
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
+    </nav>
+  )
+}
+
 export function Shell() {
   const location = useLocation()
   const app = currentApp(location.pathname)
   const [menu, setMenu] = useState<MenuId | null>(null)
+  const [favFolder, setFavFolder] = useState<string | null>(null)
+  const [favCompact, setFavCompact] = useState(false)
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
+  const mainRef = useRef<HTMLElement>(null)
 
   const hits = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -854,17 +941,28 @@ export function Shell() {
 
   useEffect(() => {
     setMenu(null)
+    setFavFolder(null)
     setMobileOpen(false)
+    setFavCompact(false)
+    if (mainRef.current) mainRef.current.scrollTop = 0
   }, [location.pathname])
+
+  useEffect(() => {
+    if (favCompact) setFavFolder(null)
+  }, [favCompact])
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
       if (!(e.target instanceof Element) || !e.target.closest('[data-pop]')) {
         setMenu(null)
+        setFavFolder(null)
       }
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setMenu(null)
+      if (e.key === 'Escape') {
+        setMenu(null)
+        setFavFolder(null)
+      }
       if (e.altKey && (e.key === 's' || e.key === 'S')) {
         e.preventDefault()
         searchRef.current?.focus()
@@ -900,9 +998,14 @@ export function Shell() {
     .filter(Boolean)
     .join(' ')
   const group = (type: string) => hits.filter((h) => h.type === type)
+  const appClass = ['aws-app', favCompact ? 'fav-compact' : undefined]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <LabelsProvider>
+      <div className={appClass}>
+      <div className="aws-chrome">
       <header className="aws-topnav" role="banner">
         <Link className="aws-logo" to="/" title="StackWrangler">
           <LogoMark />
@@ -1215,19 +1318,14 @@ export function Shell() {
       {menu === 'services' ? (
         <ServicesPanel onClose={() => setMenu(null)} />
       ) : null}
-      <nav className="aws-favorites" aria-label="Favorites">
-        {SERVICES.map((svc) => (
-          <Link
-            key={svc.id}
-            to={svc.to}
-            className={`aws-fav${svc.id === app ? ' active' : ''}`}
-            aria-current={svc.id === app ? 'page' : undefined}
-          >
-            <span className="aws-fav-icon">{svc.abbr}</span>
-            {svc.name}
-          </Link>
-        ))}
-      </nav>
+      <FavoritesFolders
+        app={app}
+        openId={favFolder}
+        onToggle={(id) =>
+          setFavFolder((cur) => (cur === id ? null : id))
+        }
+        onNavigate={() => setFavFolder(null)}
+      />
       <div className="aws-service-bar">
         <button
           type="button"
@@ -1255,6 +1353,7 @@ export function Shell() {
           <InfoIcon />
         </button>
       </div>
+      </div>
       <div className={shellClass}>
         <Sidebar
           app={app}
@@ -1262,13 +1361,27 @@ export function Shell() {
           hash={location.hash}
           onCollapse={() => setCollapsed(true)}
         />
-        <main className="aws-main" id="content">
+        <main
+          className="aws-main"
+          id="content"
+          ref={mainRef}
+          onScroll={(e) => {
+            const top = e.currentTarget.scrollTop
+            // Hysteresis — collapsing frees height and would otherwise bounce.
+            setFavCompact((was) => {
+              if (!was && top > 48) return true
+              if (was && top < 8) return false
+              return was
+            })
+          }}
+        >
           <Outlet />
           <p className="aws-affiliation">
             Not affiliated with Amazon Web Services. Independent local tooling
             for AWS-shaped stacks — see repository LICENSE and THIRD_PARTY.md.
           </p>
         </main>
+      </div>
       </div>
     </LabelsProvider>
   )
