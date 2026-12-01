@@ -160,6 +160,13 @@ const lists: Array<{
     disabled: ['Actions ▾'],
   },
   {
+    path: '/rds/parameter-groups',
+    heading: 'Parameter groups',
+    columns: ['Name', 'Description', 'Family', 'Type'],
+    disabled: ['Actions ▾'],
+    enabledLinks: ['Create parameter group'],
+  },
+  {
     path: '/ecs',
     heading: 'Clusters',
     columns: ['Cluster name', 'Registered container instances', 'Tasks running'],

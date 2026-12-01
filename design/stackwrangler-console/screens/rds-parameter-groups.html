@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Parameter groups — RDS</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="rds-parameter-groups" data-nav="rds-parameter-groups" data-service="rds" data-title="Parameter groups" data-crumb="Parameter groups">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Parameter groups</h1>
+      <p class="aws-desc">
+        Parameter groups define engine configuration for DB instances and Aurora clusters.
+        LocalEmu lists custom groups created via API; default groups appear when the backend seeds them.
+      </p>
+      <section class="aws-card" data-od-id="content-card">
+        <div class="aws-card-body">
+          <div class="aws-toolbar" data-od-id="action-toolbar">
+            <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+            <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-delete" title="Select a row">Delete</button>
+            <div class="spacer"></div>
+            <a class="btn btn-primary" href="rds-parameter-group-create.html" data-od-id="btn-create-pg">Create parameter group</a>
+          </div>
+          <div class="aws-table-tools">
+            <label class="aws-find"><span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Filter parameter groups" data-find-table="#data-table" aria-label="Filter parameter groups" data-od-id="find-pgs" />
+            </label>
+            <div class="aws-pager" data-od-id="pagination">
+              <button type="button" disabled aria-label="Previous">‹</button>
+              <span class="page">1</span>
+              <button type="button" disabled aria-label="Next">›</button>
+              <button type="button" class="btn-icon" aria-label="Table settings" title="To implement" disabled aria-disabled="true">⚙</button>
+            </div>
+          </div>
+          <div class="aws-table-wrap">
+            <table class="aws-table" id="data-table" data-od-id="rds-parameter-groups-table">
+              <thead>
+                <tr>
+                  <th class="check" scope="col"><input type="checkbox" aria-label="Select all" /></th>
+                  <th scope="col"><span class="th-inner">Name <span aria-hidden="true">↑</span></span></th>
+                  <th scope="col"><span class="th-inner">Description</span></th>
+                  <th scope="col"><span class="th-inner">Family <button type="button" class="filter" aria-label="Filter Family" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">Type <button type="button" class="filter" aria-label="Filter Type" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-name="awsbox-mysql80">
+                  <td class="check"><input type="checkbox" aria-label="Select awsbox-mysql80" /></td>
+                  <td><a href="rds-parameter-group-detail.html" data-od-id="pg-awsbox-mysql80">awsbox-mysql80</a></td>
+                  <td>Custom MySQL 8.0 parameters for LocalEmu</td>
+                  <td>mysql8.0</td>
+                  <td>DB parameter group</td>
+                </tr>
+                <tr data-name="awsbox-pg16">
+                  <td class="check"><input type="checkbox" aria-label="Select awsbox-pg16" /></td>
+                  <td><a href="rds-parameter-group-detail.html" data-od-id="pg-awsbox-pg16">awsbox-pg16</a></td>
+                  <td>Postgres 16 work_mem overrides</td>
+                  <td>postgres16</td>
+                  <td>DB parameter group</td>
+                </tr>
+                <tr data-name="awsbox-aurora-mysql80">
+                  <td class="check"><input type="checkbox" aria-label="Select awsbox-aurora-mysql80" /></td>
+                  <td><a href="rds-parameter-group-detail.html" data-od-id="pg-awsbox-aurora">awsbox-aurora-mysql80</a></td>
+                  <td>Aurora MySQL cluster parameter group</td>
+                  <td>aurora-mysql8.0</td>
+                  <td>DB cluster parameter group</td>
+                </tr>
+                <tr data-name="default.mysql8.0">
+                  <td class="check"><input type="checkbox" aria-label="Select default.mysql8.0" /></td>
+                  <td><a href="rds-parameter-group-detail.html" data-od-id="pg-default-mysql">default.mysql8.0</a></td>
+                  <td>Default parameter group for mysql8.0</td>
+                  <td>mysql8.0</td>
+                  <td>DB parameter group</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

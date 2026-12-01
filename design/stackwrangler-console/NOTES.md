@@ -419,3 +419,22 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create rule (pattern + schedule) → LocalEmu `PutRule`
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
+
+## Issue #733 — RDS parameter groups console
+
+### Mode
+- Open Design `web-clone` attempted (`./bin/od-design-run.sh --issue 733` on worktree project `stackwrangler-console-733-wt`). cursor-agent failed (`GLIBC_2.36`); opencode run lost on daemon recreate. Hand mocks match existing RDS grey-rose screens (`rds-databases.html` / create form patterns).
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `rds-parameter-groups.html` | List Name / Description / Family / Type · sample DB + cluster + default rows |
+| `rds-parameter-group-detail.html` | Summary + parameters table (Source=user) · Edit link |
+| `rds-parameter-group-edit.html` | Editable values + apply method · Save / Cancel |
+| `rds-parameter-group-create.html` | Type / Name / Description / Family |
+| `assets/console.js` + `index.html` | RDS Parameter groups nav + launcher links |
+
+### Dead controls
+- `title="To implement"`: Refresh, Copy, Actions, table settings, column filters
+- `title="Select a row"`: Delete (list)
+- Working: Create / Edit / Save / Cancel hrefs between mocks, find + pager chrome

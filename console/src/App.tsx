@@ -54,6 +54,10 @@ import { TransferServersPage } from './pages/TransferServersPage'
 import { TransferUserDetailPage } from './pages/TransferUserDetailPage'
 import { RdsCreateDatabasePage } from './pages/RdsCreateDatabasePage'
 import { RdsInstancesPage } from './pages/RdsInstancesPage'
+import { RdsParameterGroupCreatePage } from './pages/RdsParameterGroupCreatePage'
+import { RdsParameterGroupDetailPage } from './pages/RdsParameterGroupDetailPage'
+import { RdsParameterGroupEditPage } from './pages/RdsParameterGroupEditPage'
+import { RdsParameterGroupsPage } from './pages/RdsParameterGroupsPage'
 import {
   EcsClustersPage,
   EcsCreateClusterPage,
@@ -192,6 +196,22 @@ export default function App() {
           <Route path="rds" element={<RdsInstancesPage />} />
           <Route path="rds/create" element={<RdsCreateDatabasePage />} />
           <Route path="rds/databases/:id" element={<RdsInstancesPage />} />
+          <Route
+            path="rds/parameter-groups"
+            element={<RdsParameterGroupsPage />}
+          />
+          <Route
+            path="rds/parameter-groups/create"
+            element={<RdsParameterGroupCreatePage />}
+          />
+          <Route
+            path="rds/parameter-groups/:kind/:name/edit"
+            element={<RdsParameterGroupEditPage />}
+          />
+          <Route
+            path="rds/parameter-groups/:kind/:name"
+            element={<RdsParameterGroupDetailPage />}
+          />
           <Route path="ecs" element={<EcsClustersPage />} />
           <Route path="ecs/create" element={<EcsCreateClusterPage />} />
           <Route
