@@ -332,59 +332,63 @@ export function sharedSplitY(
   return y
 }
 
+const HIGHWAY_STEP = 12
+const HIGHWAY_MAX_SCAN = 240
+
+function highwayCandidates(preferred: number): number[] {
+  const out: number[] = [preferred]
+  for (let step = HIGHWAY_STEP; step <= HIGHWAY_MAX_SCAN; step += HIGHWAY_STEP) {
+    out.push(preferred - step, preferred + step)
+  }
+  return out
+}
+
 /**
- * Split a horizontal bus into runs that do not pierce inflated cards.
- * A single min→max stroke through ALB/TG/RDS is the #950 “line through everything”.
+ * Circuit-board horizontal highway: one Y where [x0,x1] misses every
+ * inflated card. Prefer preferredY, then scan gutters ±12px.
  */
-export function clearHorizontalBus(
+export function pickHorizontalHighway(
   x0: number,
   x1: number,
-  y: number,
+  preferredY: number,
   obstacles: readonly Rect[],
-): Pt[][] {
+): number {
   const lo = Math.min(x0, x1)
   const hi = Math.max(x0, x1)
-  if (hi - lo < 1) return []
-
+  if (hi - lo < 1) return preferredY
   const inflated = obstacles.map((o) => inflate(o))
-  type Span = { a: number; b: number }
-  const blocked: Span[] = []
-  for (const o of inflated) {
-    if (y < o.y || y > o.y + o.h) continue
-    const a = Math.max(lo, o.x)
-    const b = Math.min(hi, o.x + o.w)
-    if (b - a > 1) blocked.push({ a, b })
-  }
-  blocked.sort((p, q) => p.a - q.a)
-
-  const merged: Span[] = []
-  for (const s of blocked) {
-    const last = merged[merged.length - 1]
-    if (last && s.a <= last.b + 1) last.b = Math.max(last.b, s.b)
-    else merged.push({ a: s.a, b: s.b })
-  }
-
-  // Leave 1px off inclusive obstacle edges so segmentHitsRect doesn’t
-  // treat the butt joint as a pierce.
-  const runs: Pt[][] = []
-  let cursor = lo
-  for (const s of merged) {
-    const end = s.a - 1
-    if (end - cursor > 1) {
-      runs.push([
-        { x: cursor, y },
-        { x: end, y },
-      ])
-    }
-    cursor = Math.max(cursor, s.b + 1)
-  }
-  if (hi - cursor > 1) {
-    runs.push([
-      { x: cursor, y },
+  for (const y of highwayCandidates(preferredY)) {
+    const seg: Pt[] = [
+      { x: lo, y },
       { x: hi, y },
-    ])
+    ]
+    if (!polyHitsObstacles(seg, inflated)) return y
   }
-  return runs
+  return preferredY
+}
+
+/**
+ * Circuit-board vertical highway: one X where [y0,y1] misses every
+ * inflated card.
+ */
+export function pickVerticalHighway(
+  y0: number,
+  y1: number,
+  preferredX: number,
+  obstacles: readonly Rect[],
+): number {
+  const lo = Math.min(y0, y1)
+  const hi = Math.max(y0, y1)
+  if (hi - lo < 1) return preferredX
+  const inflated = obstacles.map((o) => inflate(o))
+  for (const x of highwayCandidates(preferredX)) {
+    const seg: Pt[] = [
+      { x, y: lo },
+      { x, y: hi },
+    ]
+    if (!polyHitsObstacles(seg, inflated)) return x
+  }
+  return preferredX
 }
 
 /**

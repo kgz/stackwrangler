@@ -32,8 +32,9 @@ import {
   SIBLING_GUTTER,
 } from '../src/lib/architectureMapLayout.ts'
 import {
-  clearHorizontalBus,
   inflate,
+  pickHorizontalHighway,
+  pickVerticalHighway,
   polyHitsObstacles,
   routeAllowFanIn,
   routeAllowFanOut,
@@ -183,22 +184,56 @@ function member(
   ok('8 no piercing fallback when a skirt exists')
 }
 
-// --- 8b: fan bus must gap around mid-band cards (no min→max through ALB/TG/RDS) ---
+// --- 8b: highway — move the bus into a clear corridor (continuous, no gaps) ---
 {
   const alb: Rect = { x: 200, y: 200, w: 120, h: 119 }
   const tg: Rect = { x: 360, y: 200, w: 120, h: 119 }
   const rds: Rect = { x: 520, y: 200, w: 120, h: 119 }
-  const busY = 240 // through the top third of those cards
-  const runs = clearHorizontalBus(100, 800, busY, [alb, tg, rds])
-  for (const run of runs) {
-    if (polyHitsObstacles(run, [inflate(alb), inflate(tg), inflate(rds)])) {
-      fail('8b: bus run still pierces a mid-band card')
-    }
+  const preferredY = 240 // through the top third of those cards
+  const hwyY = pickHorizontalHighway(100, 800, preferredY, [alb, tg, rds])
+  const bus: Pt[] = [
+    { x: 100, y: hwyY },
+    { x: 800, y: hwyY },
+  ]
+  if (polyHitsObstacles(bus, [inflate(alb), inflate(tg), inflate(rds)])) {
+    fail(`8b: highway Y=${hwyY} still pierces mid-band cards`)
   }
-  if (runs.length < 2) {
-    fail('8b: expected gapped bus runs around 3 cards, got ' + runs.length)
+  if (hwyY === preferredY) {
+    fail('8b: preferred mid-card Y must be rejected for a gutter highway')
   }
-  ok(`8b fan bus gaps around cards (${runs.length} runs)`)
+  // One continuous segment — not punched gaps
+  if (bus.length !== 2) fail('8b: bus must be one continuous segment')
+  ok(`8b horizontal highway at Y=${hwyY} (clear continuous bus)`)
+}
+
+{
+  const card: Rect = { x: 400, y: 100, w: 120, h: 200 }
+  const preferredX = 460 // through card body
+  const hwyX = pickVerticalHighway(80, 360, preferredX, [card])
+  const trunk: Pt[] = [
+    { x: hwyX, y: 80 },
+    { x: hwyX, y: 360 },
+  ]
+  if (polyHitsObstacles(trunk, [inflate(card)])) {
+    fail(`8b: vertical highway X=${hwyX} still pierces card`)
+  }
+  if (hwyX === preferredX) {
+    fail('8b: preferred through-card X must be rejected')
+  }
+  ok(`8b vertical highway at X=${hwyX}`)
+}
+
+{
+  // Fan members share the same highway Y
+  const obstacles: Rect[] = [
+    { x: 200, y: 200, w: 120, h: 119 },
+    { x: 400, y: 200, w: 120, h: 119 },
+  ]
+  const preferred = 240
+  const a = pickHorizontalHighway(50, 700, preferred, obstacles)
+  const b = pickHorizontalHighway(50, 700, preferred, obstacles)
+  if (a !== b) fail(`8b: fan members diverged highway Y ${a} vs ${b}`)
+  ok('8b fan members share one highway Y')
 }
 
 // --- tip arrow: top entry must not U-turn from mid-card horizontal ---
