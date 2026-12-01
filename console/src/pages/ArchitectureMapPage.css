@@ -373,14 +373,15 @@
   fill: none;
   stroke: var(--awsbox-quiet);
   stroke-width: 1.35;
-  opacity: 0.45;
-  /* avoid semi-transparent stacks looking like a grey halo on pink */
+  /* Always-on guides; hover/click bumps to full */
+  opacity: 0.8;
   stroke-linecap: square;
   stroke-linejoin: miter;
 }
 
 .arch-conn.is-dim {
-  opacity: 0;
+  /* Trace Path: unrelated hops fade hard */
+  opacity: 0.12;
 }
 
 .arch-conn.is-active {

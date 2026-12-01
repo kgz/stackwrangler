@@ -1,5 +1,8 @@
 import type { ArchEdge } from '../lib/topology'
-import { isAllowEdge } from '../lib/architectureMapAllowEdges'
+import {
+  isAllowEdge,
+  isAllowEdgeEmphasized,
+} from '../lib/architectureMapAllowEdges'
 import { type NodePos } from '../lib/architectureMapLayout'
 
 /** Must match .arch-node width + icon geometry in ArchitectureMapPage.css */
@@ -167,6 +170,8 @@ export function ArchitectureMapConnectors({
   positions,
   selectedId,
   activeEdgeIds,
+  allowFocusIds,
+  showAllAllowEdges = false,
   traceEdgeStatus,
 }: {
   width: number
@@ -175,10 +180,15 @@ export function ArchitectureMapConnectors({
   positions: Map<string, NodePos>
   selectedId: string | null
   activeEdgeIds: Set<string>
+  /** Hover/selection ids — yellow Allows go full opacity when touched. */
+  allowFocusIds?: ReadonlySet<string>
+  showAllAllowEdges?: boolean
   /** When set, light path edges green/red and dim the rest (#921). */
   traceEdgeStatus?: Map<string, 'ok' | 'blocked'>
 }) {
   if (width === 0 || height === 0) return null
+
+  const allowFocus = allowFocusIds ?? new Set<string>()
 
   type Prep = {
     edge: ArchEdge
@@ -196,13 +206,20 @@ export function ArchitectureMapConnectors({
     if (!fromC || !toC) continue
 
     const traceStatus = traceEdgeStatus?.get(edge.id)
-    const active = traceEdgeStatus
-      ? Boolean(traceStatus)
-      : !selectedId || activeEdgeIds.has(edge.id)
-    // Page already focus-/show-all-filters Allows into `edges`. Keep those
-    // (dim via !active) when selection flow would otherwise drop hover focus.
-    if (!traceEdgeStatus && selectedId && !active && !isAllowEdge(edge)) {
-      continue
+    let active: boolean
+    if (traceEdgeStatus) {
+      active = Boolean(traceStatus)
+    } else if (isAllowEdge(edge)) {
+      active = isAllowEdgeEmphasized(edge, {
+        showAllAllowEdges,
+        focusIds: allowFocus,
+      })
+    } else {
+      // Idle guides stay drawn at 80%; hover/selection flow bumps to full.
+      active =
+        allowFocus.has(edge.from) ||
+        allowFocus.has(edge.to) ||
+        (Boolean(selectedId) && activeEdgeIds.has(edge.id))
     }
 
     if (isAllowEdge(edge) && dist(fromC, toC) > SHORT_ALLOW_PX) {
