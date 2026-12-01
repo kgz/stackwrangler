@@ -34,22 +34,15 @@ const SHORT_ALLOW_PX = NODE_W * 2.5
 type Side = 'l' | 'r' | 't' | 'b'
 type AllowRoute = 'local' | 'outside'
 
-/** Match measured .arch-node heights (label wrap + optional status). */
+/** Match measured .arch-node heights (status + rare label wrap). */
 export function estimateArchNodeHeight(node: {
   label: string
   status?: string
 }): number {
-  const labelLines = node.label.length > 16 ? 2 : 1
-  let h =
-    NODE_PAD +
-    ICON +
-    3 +
-    14 +
-    3 +
-    Math.round(12 * 1.3 * labelLines) +
-    NODE_PAD
-  if (node.status) h += 3 + 22
-  return Math.max(NODE_H, h)
+  // Live DOM: no status → 96; status → ~119; long wrap → ~135.
+  let h = node.status ? 119 : NODE_H
+  if (node.label.length > 22) h += 16
+  return h
 }
 
 function centerOf(pos: NodePos | undefined): Pt | null {
