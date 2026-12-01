@@ -42,12 +42,12 @@ checks:
     targets: [local, real]
 
   - id: ec2-vpc-condition-keys
-    title: EC2 SG ec2:Vpc / ResourceTag / RequestTag / CreateAction
-    issues: [664, 669]
+    title: EC2 SG multi-resource CreateSecurityGroup + Vpc/ResourceTag/CreateAction
+    issues: [664, 669, 813]
     covers:
-      - "happy: CreateSecurityGroup + CreateTags/DeleteTags + egress + delete in allowed VPC"
+      - "happy: CreateSecurityGroup with VPC ARN + security-group/* + CreateTags/DeleteTags + egress + delete"
       - "happy: CreateAction-only CreateTags on tag-on-create"
-      - "sad: other VPC; mismatched RequestTag; CreateTags on untagged SG; standalone CreateTags without CreateAction; wrong CreateAction=CreateVpc"
+      - "sad: other VPC; SG-only Resource (no VPC ARN); mismatched RequestTag; CreateTags on untagged SG; standalone CreateTags without CreateAction; wrong CreateAction=CreateVpc"
     cost_tier: free
     est_cost: "~$0 (empty VPCs + SGs; no NAT/EIP)"
     residual: none

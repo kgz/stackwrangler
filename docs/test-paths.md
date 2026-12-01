@@ -85,7 +85,9 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | `sns:Unsubscribe` / `GetSubscriptionAttributes` / `SetSubscriptionAttributes` on subscription ARN (`<topicArn>:*`) | happy | covered | `./smokes/security/iam-alarm-sns-sub-arn-smoke.sh` · [#651](https://github.com/kgz/stackwrangler/issues/651) |
 | Alarm / SNS subscription manage actions allowed only on a different alarm or topic → AccessDenied cites concrete ARN (not `:*`) | sad/authz | covered | `./smokes/security/iam-alarm-sns-sub-arn-smoke.sh` |
 | `ec2:CreateSecurityGroup` with TagSpecifications → implicit `ec2:CreateTags` + `ec2:CreateAction` + `aws:RequestTag` | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` · [iam-request-condition-keys.md](iam-request-condition-keys.md) · [#669](https://github.com/kgz/stackwrangler/issues/669) |
+| `ec2:CreateSecurityGroup` multi-resource (VPC ARN + `security-group/*`, no Resource `*`) | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` · [#813](https://github.com/kgz/stackwrangler/issues/813) |
 | `ec2:CreateSecurityGroup` in other VPC / mismatched RequestTag denied | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
+| `ec2:CreateSecurityGroup` denied when Resource is only `security-group/*` (omits VPC ARN) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` · [#813](https://github.com/kgz/stackwrangler/issues/813) |
 | Standalone `ec2:CreateTags` with matching RequestTag denied (no `ec2:CreateAction`) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | Tag-on-create denied when Allow requires wrong `ec2:CreateAction` (e.g. CreateVpc vs CreateSecurityGroup) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:AuthorizeSecurityGroupEgress` / `DeleteSecurityGroup` with `ec2:Vpc` + `ec2:ResourceTag` | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |

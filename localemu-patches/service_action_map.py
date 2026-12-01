@@ -312,6 +312,21 @@ def expand_permission_checks(
             if checks:
                 return checks
 
+    # CreateSecurityGroup is multi-resource on AWS: VPC ARN + security-group/*
+    # must both Allow. A single account:* ARN forced Resource "*" + ec2:Vpc
+    # workarounds (#669); expand so deploy-role policies that name both ARNs
+    # match without "*" (#813).
+    if service == "ec2" and operation_name == "CreateSecurityGroup":
+        sg_arn = f"arn:aws:ec2:{region}:{account_id}:security-group/*"
+        vpc_id = params.get("VpcId") or params.get("vpcId")
+        if isinstance(vpc_id, str) and vpc_id:
+            vpc_arn = f"arn:aws:ec2:{region}:{account_id}:vpc/{vpc_id}"
+            return [
+                ("ec2:CreateSecurityGroup", vpc_arn),
+                ("ec2:CreateSecurityGroup", sg_arn),
+            ]
+        return [("ec2:CreateSecurityGroup", sg_arn)]
+
     actions = map_action(service, operation_name)
     arn = build_resource_arn(
         service, operation_name, params, region, account_id
