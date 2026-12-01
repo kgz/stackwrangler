@@ -11,8 +11,10 @@ import {
 } from '@aws-sdk/client-elastic-load-balancing-v2'
 import { emuCreds } from './emu'
 
+let cached: ElasticLoadBalancingV2Client | undefined
 function client() {
-  return new ElasticLoadBalancingV2Client(emuCreds())
+  if (!cached) cached = new ElasticLoadBalancingV2Client(emuCreds())
+  return cached
 }
 
 export async function listLoadBalancers(): Promise<LoadBalancer[]> {
@@ -37,10 +39,12 @@ export async function listListeners(loadBalancerArn: string): Promise<Listener[]
 }
 
 export async function listTargetGroups(
-  loadBalancerArn: string,
+  loadBalancerArn?: string,
 ): Promise<TargetGroup[]> {
   const out = await client().send(
-    new DescribeTargetGroupsCommand({ LoadBalancerArn: loadBalancerArn }),
+    new DescribeTargetGroupsCommand(
+      loadBalancerArn ? { LoadBalancerArn: loadBalancerArn } : {},
+    ),
   )
   return out.TargetGroups ?? []
 }
@@ -52,6 +56,27 @@ export async function describeTargetHealth(
     new DescribeTargetHealthCommand({ TargetGroupArn: targetGroupArn }),
   )
   return out.TargetHealthDescriptions ?? []
+}
+
+/**
+ * Architecture-map only (#913): LocalEmu DescribeTargetHealth can sit 4–6s even
+ * on empty TGs. Cap so server snapshot stays ≤250ms; omit TG→instance edges on
+ * abort. Do not use from Load Balancers UI — that needs the full wait.
+ */
+const MAP_TG_HEALTH_TIMEOUT_MS = 100
+
+export async function describeTargetHealthForMap(
+  targetGroupArn: string,
+): Promise<TargetHealthDescription[]> {
+  try {
+    const out = await client().send(
+      new DescribeTargetHealthCommand({ TargetGroupArn: targetGroupArn }),
+      { abortSignal: AbortSignal.timeout(MAP_TG_HEALTH_TIMEOUT_MS) },
+    )
+    return out.TargetHealthDescriptions ?? []
+  } catch {
+    return []
+  }
 }
 
 export type HealthByTargetGroup = ReadonlyArray<{

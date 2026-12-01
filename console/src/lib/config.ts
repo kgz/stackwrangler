@@ -1,3 +1,11 @@
+function resolveDirectLocalEmu(): string {
+  return (
+    import.meta.env.VITE_IAM_PROXY_TARGET ||
+    import.meta.env.VITE_S3_PROXY_TARGET ||
+    'http://127.0.0.1:4566'
+  )
+}
+
 function resolveLocalEndpoint(raw: string): string {
   if (/^https?:\/\//i.test(raw)) {
     return raw
@@ -6,7 +14,8 @@ function resolveLocalEndpoint(raw: string): string {
   if (typeof window !== 'undefined' && window.location?.origin) {
     return `${window.location.origin}${path}`
   }
-  return `http://127.0.0.1:3000${path}`
+  // SSR / topology snapshot: talk to LocalEmu directly (no :3000 proxy hop).
+  return resolveDirectLocalEmu()
 }
 
 function resolveIamEndpoint(): string {
