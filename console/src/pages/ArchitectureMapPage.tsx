@@ -26,7 +26,9 @@ import {
   layoutArchitectureMap,
   type MapLayout,
 } from '../lib/architectureMapLayout'
+import { idInVisibleNodes } from '../lib/architectureMapNodeTree'
 import { ArchitectureMapConnectors } from './ArchitectureMapConnectors'
+import { ArchitectureMapNodeTree } from './ArchitectureMapNodeTree'
 import './ArchitectureMapPage.css'
 
 const LAYERS: Array<{ id: ArchLayer; label: string }> = [
@@ -373,6 +375,17 @@ export function ArchitectureMapPage() {
     })
   }, [nodes, layers, tenantFilter, showStaff, findingsOnly])
 
+  // Layer / findings / staff / tenant filters can hide the current node —
+  // clear so highlight + Allow focus links do not stick to a ghost selection.
+  useEffect(() => {
+    if (!idInVisibleNodes(selectedId, visible)) {
+      setSelectedId(null)
+    }
+    if (!idInVisibleNodes(hoverId, visible)) {
+      setHoverId(null)
+    }
+  }, [visible, selectedId, hoverId])
+
   const mindEdges = useMemo(
     () => edgesForMindMap(edges, nodes),
     [edges, nodes],
@@ -669,6 +682,12 @@ export function ArchitectureMapPage() {
       ) : null}
 
       <div className={`arch-stage${sheetOpen ? ' is-open' : ''}`}>
+        <ArchitectureMapNodeTree
+          visible={visible}
+          topo={topo}
+          selectedId={selectedId}
+          onSelect={(id) => setSelectedId(id)}
+        />
         <div className="arch-canvas-wrap">
           <TransformWrapper
             key={tenantFilter}
