@@ -35,7 +35,8 @@ import {
 } from '../lib/architectureMapCollapse'
 import { idInVisibleNodes } from '../lib/architectureMapNodeTree'
 import {
-  detectHairpinLabHook,
+  detectHairpinRisks,
+  pickHairpinRisk,
   traceArchitecturePath,
   type TraceHop,
   type TraceProtocol,
@@ -683,9 +684,14 @@ export function ArchitectureMapPage() {
     setLayers((cur) => ({ ...cur, [id]: !cur[id] }))
   }
 
-  const hairpinHook = useMemo(
-    () => detectHairpinLabHook(nodes, edges),
+  const hairpinRisks = useMemo(
+    () => detectHairpinRisks(nodes, edges),
     [nodes, edges],
+  )
+
+  const hairpinHook = useMemo(
+    () => pickHairpinRisk(hairpinRisks, traceSourceId, traceDestId),
+    [hairpinRisks, traceSourceId, traceDestId],
   )
 
   const tracePortNum = useMemo(() => {
@@ -701,7 +707,7 @@ export function ArchitectureMapPage() {
       destId: traceDestId,
       protocol: traceProtocol,
       port: tracePortNum,
-      hairpin: hairpinHook ?? undefined,
+      hairpin: hairpinHook,
     })
   }, [
     tracePathMode,
@@ -1011,8 +1017,8 @@ export function ArchitectureMapPage() {
               ? traceResult.reachable
                 ? `Reachable · ${traceResult.hops.length} hops`
                 : `Blocked · ${traceResult.blockedHop?.reason ?? 'path failed'}`
-              : hairpinHook
-                ? 'Hairpin lab tagged — pick A then B'
+              : hairpinRisks.length > 0
+                ? `Hairpin risk ×${hairpinRisks.length} — pick A then B`
                 : 'Local graph only — not Network Insights'}
           </span>
         </div>

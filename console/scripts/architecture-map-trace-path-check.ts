@@ -1,10 +1,16 @@
 /**
  * Pure unit for bin/architecture-map-trace-path-smoke.sh — Trace Path hop walk
- * + hairpin lab fixture (#921). Bundled with esbuild (no LocalEmu).
+ * + ALB/NLB hairpin labs (#921 / #922). Bundled with esbuild (no LocalEmu).
  */
 import {
+  ALB_HAIRPIN_REASON,
+  NLB_LOOPBACK_REASON,
+  applyHairpinAlerts,
   detectHairpinLabHook,
+  detectHairpinRisks,
   hairpinLabFixture,
+  nlbPreserveClientIpFixture,
+  pickHairpinRisk,
   traceArchitecturePath,
 } from '../src/lib/architectureMapTracePath'
 import type { ArchEdge, ArchNode } from '../src/lib/topology'
@@ -101,9 +107,12 @@ ok('no-route blocks with topology message')
 const lab = hairpinLabFixture()
 const hook = detectHairpinLabHook(lab.nodes, lab.edges)
 if (!hook || hook.clientId !== lab.hairpin.clientId) {
-  fail('detectHairpinLabHook should see fixture Lab tags')
+  fail('detectHairpinLabHook should see fixture Lab tags / graph')
 }
-ok('hairpin lab hook detected from meta')
+if (hook.kind !== 'alb-same-host') {
+  fail(`expected alb-same-host, got ${hook.kind}`)
+}
+ok('ALB hairpin lab hook detected from meta + graph')
 
 const hairpin = traceArchitecturePath(lab.nodes, lab.edges, {
   sourceId: lab.hairpin.clientId,
@@ -113,14 +122,53 @@ const hairpin = traceArchitecturePath(lab.nodes, lab.edges, {
   hairpin: lab.hairpin,
 })
 if (hairpin.reachable) fail('client→ALB→same client should not be reachable')
-if (hairpin.blockedHop?.reason !== 'BLOCKED: ALB hairpin') {
-  fail(`expected ALB hairpin badge, got ${hairpin.blockedHop?.reason}`)
+if (hairpin.blockedHop?.reason !== ALB_HAIRPIN_REASON) {
+  fail(`expected ${ALB_HAIRPIN_REASON}, got ${hairpin.blockedHop?.reason}`)
 }
 if (!hairpin.pathNodeIds.has(lab.hairpin.loadBalancerId)) {
   fail('hairpin path should include the ALB')
 }
 ok(
-  `hairpin lab blocks at hop ${hairpin.blockedHop?.index} (${hairpin.hops.length} hops)`,
+  `ALB hairpin blocks at hop ${hairpin.blockedHop?.index} (${hairpin.hops.length} hops)`,
 )
 
-console.log('OK: architecture map Trace Path hop walk + hairpin stub')
+const nlb = nlbPreserveClientIpFixture()
+const nlbRisks = detectHairpinRisks(nlb.nodes, nlb.edges)
+const nlbRisk = pickHairpinRisk(
+  nlbRisks,
+  'ec2:i-nlb-loop-client',
+  'ec2:i-nlb-loop-peer',
+)
+if (!nlbRisk || nlbRisk.kind !== 'nlb-preserve-client-ip') {
+  fail('NLB fixture should detect preserve_client_ip loopback risk')
+}
+ok('NLB preserve_client_ip risk detected from Type + meta')
+
+const nlbTrace = traceArchitecturePath(nlb.nodes, nlb.edges, {
+  sourceId: 'ec2:i-nlb-loop-client',
+  destId: 'ec2:i-nlb-loop-peer',
+  protocol: 'TCP',
+  port: 80,
+  hairpin: nlbRisk,
+})
+if (nlbTrace.reachable) {
+  fail('peer→NLB→same-host peer should block under preserve_client_ip')
+}
+if (nlbTrace.blockedHop?.reason !== NLB_LOOPBACK_REASON) {
+  fail(
+    `expected ${NLB_LOOPBACK_REASON}, got ${nlbTrace.blockedHop?.reason}`,
+  )
+}
+ok(
+  `NLB loopback blocks at hop ${nlbTrace.blockedHop?.index} (${nlbTrace.hops.length} hops)`,
+)
+
+const withBadges = applyHairpinAlerts(lab.nodes, lab.edges)
+const clientAlerts =
+  withBadges.find((n) => n.id === lab.hairpin.clientId)?.alerts ?? []
+if (!clientAlerts.some((a) => a.checkId === 'reachability.alb_hairpin')) {
+  fail('static badge should stamp reachability.alb_hairpin on client')
+}
+ok(`static hairpin badge on client (${clientAlerts.length} finding(s))`)
+
+console.log('OK: architecture map Trace Path hop walk + ALB/NLB hairpin')

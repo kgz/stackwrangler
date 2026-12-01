@@ -1,22 +1,47 @@
 {
   "lab": "trace-path-hairpin",
-  "issue": 921,
-  "related": [922],
-  "description": "Minimal ALB same-host hairpin shape for Trace Path mode. Deep DNAT fidelity is #922.",
-  "source": "ec2:i-hairpin-client",
-  "destination": "ec2:i-hairpin-client",
-  "protocol": "TCP",
-  "port": 80,
-  "expectedBlockReason": "BLOCKED: ALB hairpin",
-  "nodes": [
-    { "id": "ec2:i-hairpin-client", "kind": "ec2", "label": "hairpin-client" },
-    { "id": "alb:hairpin-alb", "kind": "alb", "label": "hairpin-alb" },
-    { "id": "tg:hairpin-tg", "kind": "target-group", "label": "hairpin-tg" }
-  ],
-  "path": [
-    "ec2:i-hairpin-client",
-    "alb:hairpin-alb",
-    "tg:hairpin-tg",
-    "ec2:i-hairpin-client"
+  "issue": 922,
+  "related": [921],
+  "description": "ALB same-host / same-ENI hairpin + NLB preserve_client_ip loopback for Trace Path mode.",
+  "cases": [
+    {
+      "id": "alb-same-host",
+      "source": "ec2:i-hairpin-client",
+      "destination": "ec2:i-hairpin-client",
+      "protocol": "TCP",
+      "port": 80,
+      "expectedBlockReason": "BLOCKED: ALB hairpin",
+      "nodes": [
+        { "id": "ec2:i-hairpin-client", "kind": "ec2", "label": "hairpin-client" },
+        { "id": "alb:hairpin-alb", "kind": "alb", "label": "hairpin-alb" },
+        { "id": "tg:hairpin-tg", "kind": "target-group", "label": "hairpin-tg" }
+      ],
+      "path": [
+        "ec2:i-hairpin-client",
+        "alb:hairpin-alb",
+        "tg:hairpin-tg",
+        "ec2:i-hairpin-client"
+      ]
+    },
+    {
+      "id": "nlb-preserve-client-ip",
+      "source": "ec2:i-nlb-loop-client",
+      "destination": "ec2:i-nlb-loop-peer",
+      "protocol": "TCP",
+      "port": 80,
+      "expectedBlockReason": "BLOCKED: NLB preserve_client_ip loopback",
+      "nodes": [
+        { "id": "ec2:i-nlb-loop-client", "kind": "ec2", "label": "nlb-loop-client" },
+        { "id": "ec2:i-nlb-loop-peer", "kind": "ec2", "label": "nlb-loop-peer" },
+        { "id": "alb:sw-trace-nlb", "kind": "alb", "label": "sw-trace-nlb" },
+        { "id": "tg:sw-trace-nlb-tg", "kind": "target-group", "label": "sw-trace-nlb-tg" }
+      ],
+      "path": [
+        "ec2:i-nlb-loop-client",
+        "alb:sw-trace-nlb",
+        "tg:sw-trace-nlb-tg",
+        "ec2:i-nlb-loop-peer"
+      ]
+    }
   ]
 }

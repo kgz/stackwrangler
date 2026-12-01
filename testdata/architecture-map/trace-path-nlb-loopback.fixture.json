@@ -1,0 +1,24 @@
+{
+  "lab": "nlb-preserve-client-ip",
+  "issue": 922,
+  "related": [921, 181],
+  "description": "NLB preserve_client_ip same-host / same-ENI loopback for Trace Path mode.",
+  "source": "ec2:i-nlb-loop-client",
+  "destination": "ec2:i-nlb-loop-peer",
+  "protocol": "TCP",
+  "port": 80,
+  "expectedBlockReason": "BLOCKED: NLB preserve_client_ip loopback",
+  "colocation": { "host": "host-nlb-1", "eni": "eni-nlb-shared" },
+  "nodes": [
+    { "id": "ec2:i-nlb-loop-client", "kind": "ec2", "label": "nlb-loop-client" },
+    { "id": "ec2:i-nlb-loop-peer", "kind": "ec2", "label": "nlb-loop-peer" },
+    { "id": "alb:sw-trace-nlb", "kind": "alb", "label": "sw-trace-nlb" },
+    { "id": "tg:sw-trace-nlb-tg", "kind": "target-group", "label": "sw-trace-nlb-tg" }
+  ],
+  "path": [
+    "ec2:i-nlb-loop-client",
+    "alb:sw-trace-nlb",
+    "tg:sw-trace-nlb-tg",
+    "ec2:i-nlb-loop-peer"
+  ]
+}

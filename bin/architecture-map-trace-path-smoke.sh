@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pure check: Architecture map Trace Path hop walk + hairpin stub (#921).
+# Pure check: Architecture map Trace Path hop walk + ALB/NLB hairpin (#921 / #922).
 # Does not need LocalEmu — live soak uses architecture-map-trace-path-seed.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

@@ -1,11 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
+import { applyHairpinAlerts } from './architectureMapTracePath'
 import { attachNodeAlerts } from './nodeAlerts'
 import { fetchAccountTopology, type AccountTopology } from './topology'
 
 export const ACCOUNT_TOPOLOGY_KEY = ['account-topology'] as const
 
 export async function loadAccountTopology(): Promise<AccountTopology> {
-  return attachNodeAlerts(await fetchAccountTopology({ force: true }))
+  const withAlerts = attachNodeAlerts(
+    await fetchAccountTopology({ force: true }),
+  )
+  return {
+    ...withAlerts,
+    nodes: applyHairpinAlerts(withAlerts.nodes, withAlerts.edges),
+  }
 }
 
 /**

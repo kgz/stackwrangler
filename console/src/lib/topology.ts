@@ -619,11 +619,21 @@ function buildNodes(
         { label: 'Scheme', value: lb.Scheme ?? '—' },
         { label: 'State', value: lb.State?.Code ?? '—' },
         { label: 'VPC', value: lb.VpcId ?? '—' },
-        // Name prefix from seed hook when Tags aren't on DescribeLoadBalancers
-        ...(lb.LoadBalancerName?.includes('hairpin') ||
-        lb.LoadBalancerName?.includes('sw-trace-hairpin')
-          ? [{ label: 'Lab', value: 'trace-path-hairpin' }]
-          : []),
+        // Name / Lab prefixes from Trace Path hairpin seed (#921 / #922)
+        ...(lb.LoadBalancerName?.includes('nlb') &&
+        (lb.LoadBalancerName?.includes('hairpin') ||
+          lb.LoadBalancerName?.includes('sw-trace-nlb') ||
+          lb.LoadBalancerName?.includes('preserve'))
+          ? [
+              { label: 'Lab', value: 'nlb-preserve-client-ip' },
+              { label: 'Preserve client IP', value: 'true' },
+            ]
+          : lb.LoadBalancerName?.includes('hairpin') ||
+              lb.LoadBalancerName?.includes('sw-trace-hairpin')
+            ? [{ label: 'Lab', value: 'trace-path-hairpin' }]
+            : lb.Type === 'network'
+              ? [{ label: 'Preserve client IP', value: 'true' }]
+              : []),
       ],
     })
   }
@@ -719,6 +729,16 @@ function buildNodes(
         { label: 'Subnet', value: inst.SubnetId ?? '—' },
         { label: 'VPC', value: inst.VpcId ?? '—' },
         ...labMeta(inst.Tags),
+        ...(() => {
+          const sameHost = inst.Tags?.find(
+            (t) => t.Key === 'awsbox:same-host',
+          )?.Value
+          const eni = inst.Tags?.find((t) => t.Key === 'awsbox:eni')?.Value
+          const extra: Array<{ label: string; value: string }> = []
+          if (sameHost) extra.push({ label: 'Same host', value: sameHost })
+          if (eni) extra.push({ label: 'ENI', value: eni })
+          return extra
+        })(),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
       ],
     })
