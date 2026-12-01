@@ -14,7 +14,9 @@ import { LogsPage } from './pages/LogsPage'
 import { StepFunctionsCreatePage } from './pages/StepFunctionsCreatePage'
 import { StepFunctionsDetailPage } from './pages/StepFunctionsDetailPage'
 import { StepFunctionsPage } from './pages/StepFunctionsPage'
+import { SecretsDetailPage } from './pages/SecretsDetailPage'
 import { SecretsPage } from './pages/SecretsPage'
+import { SecretsStorePage } from './pages/SecretsStorePage'
 import { KinesisCreatePage } from './pages/KinesisCreatePage'
 import { KinesisStreamDetailPage } from './pages/KinesisStreamDetailPage'
 import { KinesisStreamsPage } from './pages/KinesisStreamsPage'
@@ -95,6 +97,14 @@ export default function App() {
             element={<StepFunctionsDetailPage />}
           />
           <Route path="secretsmanager" element={<SecretsPage />} />
+          <Route
+            path="secretsmanager/store"
+            element={<SecretsStorePage />}
+          />
+          <Route
+            path="secretsmanager/secrets/*"
+            element={<SecretsDetailPage />}
+          />
           <Route path="kinesis" element={<KinesisStreamsPage />} />
           <Route path="kinesis/create" element={<KinesisCreatePage />} />
           <Route

@@ -434,6 +434,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Step Functions console Start execution | happy | covered | console e2e `sfn-state-machines.spec.ts` (modal + invalid JSON) · [#610](https://github.com/kgz/awsl/issues/610) |
 | Secrets create/get | happy | covered | `./smokes/security/secrets-smoke.sh` |
 | Secrets deny GetSecretValue | sad/authz | covered | `./smokes/security/secrets-authz-smoke.sh` |
+| Secrets console list + store + detail (gated retrieve) | ui | covered | console e2e `secrets-list.spec.ts` · [#535](https://github.com/kgz/awsl/issues/535) |
+| Secrets console Delete (force without recovery) | ui | covered | console e2e `secrets-list.spec.ts` (list + detail) · [#606](https://github.com/kgz/awsl/issues/606) |
 | Secret resource policy explicit deny beats Lambda-role IAM Allow (`GetSecretValue`, `DescribeSecret`) | sad/authz | covered | `./smokes/security/resource-policy-smoke.sh` |
 | KMS encrypt/decrypt | happy | covered | `./smokes/security/kms-smoke.sh` |
 | KMS deny Decrypt | sad/authz | covered | `./smokes/security/kms-authz-smoke.sh` |

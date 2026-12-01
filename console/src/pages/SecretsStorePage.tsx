@@ -30,7 +30,9 @@ export function SecretsStorePage() {
         secretString,
         description: description.trim() || undefined,
       })
-      navigate(`/secretsmanager/secrets/${created.name}`)
+      navigate(
+        `/secretsmanager/secrets/${encodeURIComponent(created.name)}`,
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
