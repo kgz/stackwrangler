@@ -142,6 +142,8 @@ export default function App() {
           <Route
             path="events/buses/:name"
             element={<EventBridgeBusDetailPage />}
+          />
+          <Route
             path="events/schedules"
             element={<EventBridgeSchedulerSchedulesPage />}
           />
