@@ -224,6 +224,7 @@ const CRUMBS: Record<string, string> = {
   '/events': 'Rules',
   '/events/buses': 'Event buses',
   '/kms': 'Customer managed keys',
+  '/kms/create': 'Create key',
   '/sns': 'Topics',
   '/sns/create': 'Create topic',
   '/dynamodb': 'Tables',

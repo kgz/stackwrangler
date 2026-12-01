@@ -18,10 +18,9 @@
         <div class="aws-card-body">
           <div class="aws-toolbar" data-od-id="action-toolbar">
             <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
-            <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-delete-key" title="Select a row">Delete</button>
             <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-schedule-key-deletion" title="Select a row">Schedule key deletion</button>
             <div class="spacer"></div>
-            <button type="button" class="btn btn-primary" disabled aria-disabled="true" data-od-id="btn-create-key" title="To implement">Create key</button>
+            <a class="btn btn-primary" href="kms-create-key.html" data-od-id="btn-create-key">Create key</a>
           </div>
           <div class="aws-table-tools">
             <label class="aws-find" style="max-width: 520px"><span aria-hidden="true">⌕</span>
@@ -40,17 +39,17 @@
                 <tr>
                   <th class="check" scope="col"><input type="checkbox" aria-label="Select all" /></th>
                   <th scope="col"><span class="th-inner">Alias <span aria-hidden="true">↑</span></span></th>
-                  <th scope="col"><span class="th-inner">Key ID <button type="button" class="filter" aria-label="Filter Key ID" title="To implement" disabled aria-disabled="true">▾</button></span></th>
-                  <th scope="col"><span class="th-inner">Status <button type="button" class="filter" aria-label="Filter Status" title="To implement" disabled aria-disabled="true">▾</button></span></th>
-                  <th scope="col"><span class="th-inner">Key spec <button type="button" class="filter" aria-label="Filter Key spec" title="To implement" disabled aria-disabled="true">▾</button></span></th>
-                  <th scope="col"><span class="th-inner">Key usage <button type="button" class="filter" aria-label="Filter Key usage" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">Key ID</span></th>
+                  <th scope="col"><span class="th-inner">Status</span></th>
+                  <th scope="col"><span class="th-inner">Key spec</span></th>
+                  <th scope="col"><span class="th-inner">Key usage</span></th>
                   <th scope="col"><span class="th-inner">Creation date <span aria-hidden="true">↑</span></span></th>
                 </tr>
               </thead>
               <tbody>
                 <tr data-name="alias/app-data">
                   <td class="check"><input type="checkbox" aria-label="Select alias/app-data" /></td>
-                  <td><button type="button" class="aws-dead-link" disabled aria-disabled="true" title="To implement" data-od-id="key-app-data">alias/app-data</button></td>
+                  <td><a href="kms-key-detail.html" data-od-id="key-app-data">alias/app-data</a></td>
                   <td><span class="aws-mono">a1b2c3d4-e5f6-7890-ab12-cd34ef567890</span></td>
                   <td>Enabled</td>
                   <td>SYMMETRIC_DEFAULT</td>
@@ -59,7 +58,7 @@
                 </tr>
                 <tr data-name="alias/local-dev">
                   <td class="check"><input type="checkbox" aria-label="Select alias/local-dev" /></td>
-                  <td><button type="button" class="aws-dead-link" disabled aria-disabled="true" title="To implement" data-od-id="key-local-dev">alias/local-dev</button></td>
+                  <td><a href="kms-key-detail.html" data-od-id="key-local-dev">alias/local-dev</a></td>
                   <td><span class="aws-mono">f0e1d2c3-b4a5-9687-0f1e-2d3c4b5a6978</span></td>
                   <td>Enabled</td>
                   <td>SYMMETRIC_DEFAULT</td>
@@ -68,7 +67,7 @@
                 </tr>
                 <tr data-name="alias/secrets-envelope">
                   <td class="check"><input type="checkbox" aria-label="Select alias/secrets-envelope" /></td>
-                  <td><button type="button" class="aws-dead-link" disabled aria-disabled="true" title="To implement" data-od-id="key-secrets-envelope">alias/secrets-envelope</button></td>
+                  <td><a href="kms-key-detail.html" data-od-id="key-secrets-envelope">alias/secrets-envelope</a></td>
                   <td><span class="aws-mono">9c8b7a65-4321-0fed-cba9-876543210abc</span></td>
                   <td>Enabled</td>
                   <td>SYMMETRIC_DEFAULT</td>
