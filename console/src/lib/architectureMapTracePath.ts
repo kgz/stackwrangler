@@ -587,25 +587,29 @@ export function detectHairpinRisks(
       }
     }
 
-    // Lab-tagged LB with no client→LB edge yet: pair tagged compute targets.
+    // Lab-tagged LB: pair any Lab-tagged compute (seed may lack TG edges yet).
     if (tagged) {
       const taggedClients = nodes.filter(
         (n) => isCompute(n.kind) && isHairpinLabMeta(n),
       )
       for (const c of taggedClients) {
-        if (targets.includes(c.id) || targets.length === 0) {
-          push(classifyLbRisk(lb, c.id, 'lab'))
-        }
+        push(classifyLbRisk(lb, c.id, 'lab'))
       }
     }
   }
 
-  // Seed tags the instance; pair with any ALB that has a proven traffic join.
+  // Seed tags the instance; pair with lab-tagged LB or a proven traffic join.
   const taggedCompute = nodes.filter(
     (n) => isCompute(n.kind) && isHairpinLabMeta(n),
   )
+  const taggedLbs = nodes.filter(
+    (n) => isLoadBalancer(n.kind) && isHairpinLabMeta(n),
+  )
   for (const client of taggedCompute) {
     if (risks.some((r) => r.clientId === client.id)) continue
+    for (const lb of taggedLbs) {
+      push(classifyLbRisk(lb, client.id, 'lab'))
+    }
     for (const e of edges) {
       if (e.kind !== 'traffic') continue
       let lb: ArchNode | undefined

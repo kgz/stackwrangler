@@ -438,6 +438,43 @@
   pointer-events: none;
 }
 
+.arch-hairpin-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--awsbox-danger, #c45c5c) 45%, var(--awsbox-border));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--awsbox-danger, #c45c5c) 12%, var(--awsbox-chrome));
+  color: var(--awsbox-fg);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.arch-hairpin-banner strong {
+  color: var(--awsbox-danger, #c45c5c);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.arch-hairpin-banner-btn {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--awsbox-danger, #c45c5c) 40%, var(--awsbox-border));
+  border-radius: 2px;
+  background: var(--awsbox-panel);
+  color: var(--awsbox-link);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.arch-hairpin-banner-btn:hover {
+  background: var(--awsbox-raised);
+}
+
 .arch-legend {
   display: flex;
   flex-wrap: wrap;

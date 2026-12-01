@@ -317,9 +317,11 @@ function ArchNodeButton({
       title={
         traceBlocked
           ? 'BLOCKED hop'
-          : stacked
-            ? `×${stackSize} siblings — click to expand`
-            : undefined
+          : alerts[0]
+            ? `${alerts[0].title}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ''}`
+            : stacked
+              ? `×${stackSize} siblings — click to expand`
+              : undefined
       }
     >
       {traceRole === 'source' || traceRole === 'dest' ? (
@@ -948,6 +950,34 @@ export function ArchitectureMapPage() {
           }}
         />
       </div>
+
+      {hairpinRisks.length > 0 ? (
+        <div
+          className="arch-hairpin-banner"
+          data-testid="arch-hairpin-banner"
+          role="status"
+        >
+          <strong>
+            Hairpin risk ×{hairpinRisks.length}
+          </strong>
+          <span>
+            {hairpinRisks[0]?.kind === 'nlb-preserve-client-ip'
+              ? 'NLB preserve_client_ip loopback'
+              : 'ALB same-host / same-ENI hairpin'}{' '}
+            — red badges on the nodes; turn on Trace Path and pick A→B for{' '}
+            {hairpinRisks[0]?.blockReason ?? 'BLOCKED: ALB hairpin'}.
+          </span>
+          {!tracePathMode ? (
+            <button
+              type="button"
+              className="arch-hairpin-banner-btn"
+              onClick={() => setTracePathMode(true)}
+            >
+              Trace Path
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="arch-legend" aria-label="Link legend">
         <span>
