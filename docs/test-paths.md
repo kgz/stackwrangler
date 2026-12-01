@@ -89,7 +89,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | `ec2:CreateSecurityGroup` in other VPC / mismatched RequestTag denied | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:CreateSecurityGroup` denied when Resource is only `security-group/*` (omits VPC ARN) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` · [#813](https://github.com/kgz/stackwrangler/issues/813) |
 | Standalone `ec2:CreateTags` with matching RequestTag denied (no `ec2:CreateAction`) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
-| Tag-on-create denied when Allow requires wrong `ec2:CreateAction` (e.g. CreateVpc vs CreateSecurityGroup) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
+| Tag-on-create denied when Allow requires wrong `ec2:CreateAction` (e.g. CreateVpc vs CreateSecurityGroup) | sad/authz | covered (local-only) | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` — **local stricter**: real AWS allowed CreateSecurityGroup under CreateAction=CreateVpc (2026-12-01); do not treat as AWS-identical · [parity-cut-suites.md](parity-cut-suites.md) |
 | `ec2:AuthorizeSecurityGroupEgress` / `DeleteSecurityGroup` with `ec2:Vpc` + `ec2:ResourceTag` | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:CreateTags` / `DeleteTags` with `ec2:Vpc` + `ec2:ResourceTag` + `aws:ResourceTag` on SG | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:CreateTags` on untagged SG denied by ResourceTag conditions | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |

@@ -19,6 +19,8 @@ Service-origin keys (`kms:ViaService`, calling-service `aws:SourceArn` / `aws:So
 
 `ec2:CreateSecurityGroup` evaluates **two** resource ARNs (VPC + `security-group/*`); both must Allow — same as AWS ([#813](https://github.com/kgz/stackwrangler/issues/813)).
 
+**Local vs real:** a sad path that Allows only when `ec2:CreateAction=CreateVpc` on `CreateSecurityGroup` is **denied locally** but **succeeded on real AWS** (2026-12-01). Keep the local assertion; do not weaken without request-context analysis. See [parity-cut-suites.md](parity-cut-suites.md).
+
 ## Gaps (documented request keys the enforcer does not set yet)
 
 Focus: services on the local serverless / authz path. Not an exhaustive SAR dump.
