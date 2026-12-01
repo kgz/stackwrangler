@@ -5,15 +5,16 @@
  * Run: ../bin/architecture-map-layout-matrix.sh
  */
 import {
+  boxesOverlap,
   edgesForMindMap,
+  inVpc,
   layoutArchitectureMap,
+  NODE_H,
+  NODE_W,
   type MapLayout,
 } from '../src/lib/architectureMapLayout.ts'
 import type { ArchEdge, ArchLayer, ArchNode, ArchNodeKind } from '../src/lib/topology.ts'
 
-/** Must match architectureMapLayout.ts NODE_W / NODE_H. */
-const NODE_W = 120
-const NODE_H = 96
 /** Geometric overlap tolerance (px) — boxes may share an edge. */
 const OVERLAP_TOL = 1
 /** Hull containment slack (px) after ELK padding / pin pass. */
@@ -253,32 +254,6 @@ function orgFixture(): Fixture {
   return { name: 'org', vpcLabel: 'crm-platform-vpc', nodes, edges }
 }
 
-function inVpcKind(kind: ArchNodeKind): boolean {
-  return (
-    kind === 'igw' ||
-    kind === 'nat' ||
-    kind === 'alb' ||
-    kind === 'ec2' ||
-    kind === 'asg' ||
-    kind === 'ecs-cluster' ||
-    kind === 'lambda' ||
-    kind === 'rds'
-  )
-}
-
-function boxesOverlap(
-  a: { x: number; y: number },
-  b: { x: number; y: number },
-  gap = OVERLAP_TOL,
-): boolean {
-  return !(
-    a.x + NODE_W + gap <= b.x ||
-    b.x + NODE_W + gap <= a.x ||
-    a.y + NODE_H + gap <= b.y ||
-    b.y + NODE_H + gap <= a.y
-  )
-}
-
 function positionFingerprint(layout: MapLayout): string {
   return [...layout.positions.entries()]
     .map(([id, p]) => `${id}:${Math.round(p.x)},${Math.round(p.y)}`)
@@ -309,7 +284,7 @@ function assertNoOverlap(layout: MapLayout, seed: SeedName): void {
       const a = list[i]
       const b = list[j]
       if (!a || !b) continue
-      if (boxesOverlap(a, b)) {
+      if (boxesOverlap(a, b, OVERLAP_TOL)) {
         throw new Error(
           `${seed}: overlap ${a.id}@(${a.x},${a.y}) vs ${b.id}@(${b.x},${b.y})`,
         )
@@ -324,7 +299,7 @@ function assertHullContainsVpcKids(
   seed: SeedName,
 ): void {
   const vpcKids = nodes.filter(
-    (node) => node.kind !== 'vpc' && node.kind !== 'iam-allows' && inVpcKind(node.kind),
+    (node) => node.kind !== 'vpc' && node.kind !== 'iam-allows' && inVpc(node),
   )
   if (vpcKids.length === 0) {
     if (layout.hull) {
