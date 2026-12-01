@@ -50,7 +50,3 @@ React (grey-rose): `/network-firewall/firewalls`, `/network-firewall/policies`, 
 | Firewall Manager console | List + detail (Create/Delete/Edit stubbed) → [#439](https://github.com/kgz/stackwrangler/issues/439) |
 | Authz (deny-user) | Smoked → `./smokes/networking/network-firewall-fms-authz-smoke.sh` ([#440](https://github.com/kgz/stackwrangler/issues/440)) |
 
-| FMS org enforcement / account fan-out | **Not implemented** → [#442](https://github.com/kgz/stackwrangler/issues/442) |
-| Network Firewall console | List/detail for firewalls, policies, rule groups → `/network-firewall/*` ([#438](https://github.com/kgz/stackwrangler/issues/438)); Create still stubbed |
-| Firewall Manager console | None → [#439](https://github.com/kgz/stackwrangler/issues/439) |
-| Authz (deny-user) | **Smoked** — deny CreateRuleGroup / PutPolicy via `./smokes/networking/network-firewall-fms-authz-smoke.sh` ([#440](https://github.com/kgz/stackwrangler/issues/440) closed) |
