@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { FunctionConfiguration } from '@aws-sdk/client-lambda'
-import { MonacoEditor } from '../components/MonacoEditor'
+import {
+  MonacoEditor,
+  type MonacoEditorHandle,
+} from '../components/MonacoEditor'
 import { ResourceLabel } from '../components/ResourceLabel'
 import { DeadButton, RefreshButton } from '../components/S3Ui'
 import { Kv, Mono, Notices, StatusBadge } from '../components/ServiceUi'
@@ -16,6 +19,10 @@ import {
 } from '../lib/lambda'
 
 type DetailTab = 'overview' | 'code'
+
+function errMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
 
 export function LambdaFunctionDetailPage() {
   const { name: rawName } = useParams()
@@ -32,6 +39,7 @@ export function LambdaFunctionDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [invokeOut, setInvokeOut] = useState<InvokeResult | null>(null)
+  const editorRef = useRef<MonacoEditorHandle | null>(null)
 
   const refreshMeta = useCallback(async () => {
     if (!name) return
@@ -41,7 +49,7 @@ export function LambdaFunctionDetailPage() {
       const cfg = await getFunction(name)
       setFn(cfg)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errMessage(err))
     } finally {
       setLoading(false)
     }
@@ -59,7 +67,7 @@ export function LambdaFunctionDetailPage() {
       setDirty(false)
       setSourceLoaded(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errMessage(err))
     } finally {
       setBusy(false)
     }
@@ -75,18 +83,60 @@ export function LambdaFunctionDetailPage() {
     }
   }, [tab, sourceLoaded, loadSource])
 
+  async function tryFormat(): Promise<{
+    ok: boolean
+    value?: string
+    detail?: string
+  }> {
+    try {
+      const handle = editorRef.current
+      if (!handle) {
+        return { ok: false, detail: 'Editor is not ready' }
+      }
+      const value = await handle.formatDocument()
+      setSource(value)
+      setDirty(true)
+      return { ok: true, value }
+    } catch (err) {
+      return { ok: false, detail: errMessage(err) }
+    }
+  }
+
+  async function onFormat() {
+    setBusy(true)
+    setError(null)
+    setToast(null)
+    const result = await tryFormat()
+    setBusy(false)
+    if (result.ok) {
+      setToast('Formatted source')
+      return
+    }
+    setToast(
+      `Format skipped: ${result.detail ?? 'unavailable'} (source unchanged)`,
+    )
+  }
+
   async function onDeploy() {
     if (!name) return
     setBusy(true)
     setError(null)
     setToast(null)
+    const fmt = await tryFormat()
+    const body = fmt.value ?? source
     try {
-      const cfg = await updateFunctionSource(name, filename, source)
+      const cfg = await updateFunctionSource(name, filename, body)
       setFn(cfg)
       setDirty(false)
-      setToast(`Deployed ${filename} to ${name}`)
+      if (fmt.ok) {
+        setToast(`Deployed ${filename} to ${name}`)
+      } else {
+        setToast(
+          `Deployed ${filename} to ${name} (format skipped: ${fmt.detail ?? 'unavailable'})`,
+        )
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errMessage(err))
     } finally {
       setBusy(false)
     }
@@ -106,7 +156,7 @@ export function LambdaFunctionDetailPage() {
         setError(`Invoke status ${result.statusCode}: ${result.payloadText}`)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errMessage(err))
     } finally {
       setBusy(false)
     }
@@ -242,6 +292,16 @@ export function LambdaFunctionDetailPage() {
                 <button
                   type="button"
                   className="btn btn-normal"
+                  disabled={busy || !sourceLoaded}
+                  onClick={() => void onFormat()}
+                  data-testid="lambda-format-code"
+                  title="Format source (also runs before Deploy)"
+                >
+                  Format
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-normal"
                   disabled={busy || !sourceLoaded || !dirty}
                   onClick={() => void onDeploy()}
                 >
@@ -267,6 +327,7 @@ export function LambdaFunctionDetailPage() {
               </div>
               {sourceLoaded ? (
                 <MonacoEditor
+                  ref={editorRef}
                   path={filename}
                   language={language}
                   value={source}
@@ -283,6 +344,7 @@ export function LambdaFunctionDetailPage() {
               <p className="aws-hint" style={{ marginTop: 10 }}>
                 Runtime settings · Handler{' '}
                 <Mono>{fn?.Handler ?? 'index.handler'}</Mono>
+                {' · Format before Deploy'}
                 {dirty ? ' · Unsaved edits' : null}
               </p>
             </>

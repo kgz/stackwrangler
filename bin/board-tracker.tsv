@@ -399,3 +399,5 @@
 845	backlog	Debt: Aurora MySQL reader endpoint reaches readers (from #827)
 846	in-review	Debt: RDS Endpoint.Address resolvable (#846)
 690	in-review	Lambda REPORT Init Duration on cold starts
+482	in-review	Lambda Monaco Format
+894	backlog	Doc: Lambda Monaco Format screenshot (from #482)

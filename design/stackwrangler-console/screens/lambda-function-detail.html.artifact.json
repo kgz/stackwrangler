@@ -11,9 +11,11 @@
     "zip"
   ],
   "createdAt": "2026-10-26T12:22:35.710Z",
-  "updatedAt": "2026-10-26T12:22:35.710Z",
+  "updatedAt": "2026-12-01T10:17:57Z",
   "metadata": {
     "inferred": true,
-    "reconciled": true
+    "reconciled": true,
+    "issue": 482,
+    "note": "Format button on Code toolbar"
   }
 }
