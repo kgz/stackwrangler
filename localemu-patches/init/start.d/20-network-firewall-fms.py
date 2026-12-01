@@ -1,4 +1,4 @@
-"""Network Firewall policy/rule-group + Firewall Manager stubs (#109 / #441).
+"""Network Firewall policy/rule-group + Firewall Manager stubs (#109 / #441 / #442).
 
 moto's networkfirewall covers Create/Describe/List firewall + logging but not
 policy/rule-group APIs. Those are stubbed via stub_providers (moto fallthrough
@@ -12,8 +12,12 @@ policy store.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import ipaddress
+import json
 import logging
+import os
 import re
 import threading
 import uuid
@@ -24,6 +28,7 @@ _LOCK = threading.RLock()
 _RULE_GROUPS: dict[tuple[str, str], dict[str, dict]] = {}
 _FW_POLICIES: dict[tuple[str, str], dict[str, dict]] = {}
 _FMS_POLICIES: dict[tuple[str, str], dict[str, dict]] = {}
+_ACCOUNT_RE = re.compile(r"\d{12}")
 
 _PROTO_NAME_TO_NUM = {
     "ip": None,
