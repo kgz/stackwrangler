@@ -129,7 +129,7 @@ export function TransferConnectorCreatePage() {
                 name="userSecretId"
                 type="text"
                 autoComplete="off"
-                placeholder="awsbox/transfer-out/demo/sftp"
+                placeholder="stackwrangler/transfer-out/demo/sftp"
                 value={userSecretId}
                 onChange={(e) => setUserSecretId(e.target.value)}
                 data-testid="transfer-connector-secret"

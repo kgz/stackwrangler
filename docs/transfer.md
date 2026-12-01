@@ -109,10 +109,10 @@ Sad paths: access role without `s3:GetObject`, without the secret, without `kms:
 | Retrieve / AS2 | `RetrieveFilePaths` and `As2Config` connectors are not supported |
 | State | Connectors and transfer results live in LocalEmu memory (lost on restart) |
 | SFTP client | `paramiko` wheels under `localemu-patches/wheels/` (no PyPI at boot; #315) |
-| Console | No connectors UI |
+| Console | Connectors list / create / delete / test-connection (`/transfer/connectors`; e2e `transfer-connectors.spec.ts`) |
 | Real AWS | `StartFileTransfer` is asynchronous there too; failure detail comes from results and logs |
 
-Debt: console [#313](https://github.com/kgz/awsl/issues/313) · retrieve / AS2 [#314](https://github.com/kgz/awsl/issues/314) · offline SFTP client [#315](https://github.com/kgz/awsl/issues/315).
+Debt: retrieve / AS2 [#314](https://github.com/kgz/awsl/issues/314) · offline SFTP client [#315](https://github.com/kgz/awsl/issues/315).
 
 ## Slice
 
