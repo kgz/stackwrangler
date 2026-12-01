@@ -569,10 +569,14 @@ export function ArchitectureMapConnectors({
   }
   const paths: PathDraw[] = []
   const drawnTrunk = new Set<string>()
-  /** One stub per source onto a given rail — never two exits to the same line. */
+  /** One stub per source onto a given fan rail — never two exits on the same fan. */
   const drawnRailExit = new Set<string>()
-  const claimRailExit = (nodeId: string, trunkX: number): boolean => {
-    const k = `${nodeId}|${Math.round(trunkX)}`
+  const claimRailExit = (
+    fanKey: string,
+    nodeId: string,
+    trunkX: number,
+  ): boolean => {
+    const k = `${fanKey}|${nodeId}|${Math.round(trunkX)}`
     if (drawnRailExit.has(k)) return false
     drawnRailExit.add(k)
     return true
@@ -655,7 +659,7 @@ export function ArchitectureMapConnectors({
         // Join early: exit stub + vertical rail (no fold past last T).
         if (!drawnTrunk.has(foKey)) {
           drawnTrunk.add(foKey)
-          if (claimRailExit(p.edge.from, fanOut.trunkX)) {
+          if (claimRailExit(foKey, p.edge.from, fanOut.trunkX)) {
             paths.push({
               key: `exit-out:${foKey}`,
               edge: p.edge,
@@ -808,8 +812,9 @@ export function ArchitectureMapConnectors({
             marker: true,
           })
         }
-        // One stub per source node onto this rail — never two exits to the 1 line.
-        if (claimRailExit(p.edge.from, fanIn.trunkX)) {
+        // One stub per source onto this fan’s rail — keyed by fan so one
+        // service can still tip into each subnet hub that shares trunkX.
+        if (claimRailExit(fiKey, p.edge.from, fanIn.trunkX)) {
           const tipOn = railHi.activeTipEdgeIds.includes(p.edge.id)
           if (tipOn && !railHi.hubFocused) {
             const run = leafRailRunYs(toS.y, fromS.y)
