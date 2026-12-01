@@ -355,7 +355,10 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
           {
             label: 'HTTP APIs',
             to: '/apigateway',
-            active: (p) => p === '/apigateway' || p === '/apigateway/',
+            active: (p) =>
+              p === '/apigateway' ||
+              p === '/apigateway/' ||
+              p.startsWith('/apigateway/apis/'),
           },
           {
             label: 'REST APIs',

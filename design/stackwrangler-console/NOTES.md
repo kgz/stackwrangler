@@ -426,6 +426,13 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Hand mock (OD `./bin/od-design-run.sh --issue 482` failed: conversation/messages HTTP 404)
 - Extend existing `lambda-function-detail.html` Code toolbar — grey-rose theme unchanged
 
+## Issue #354 — API Gateway HTTP API detail
+
+### Mode
+- Web-clone of AWS API Gateway **HTTP API detail** into grey-rose console chrome
+- Designs only — LocalEmu-shaped sample (demo-http / ab12cd34ef); no real AWS resources / API writes
+- Structure follows `apigateway-rest-api-detail.html`: back link + header toolbar + tabbed card
+
 ### Deliverables
 | File | Covers |
 |---|---|
@@ -438,3 +445,10 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 
 ### Dead controls (unchanged)
 - `title="To implement"`: Actions ▾, Permissions, Monitor, Refresh
+
+| `apigateway-http-api-detail.html` | Overview / Routes / Integrations / Stages / Invoke URL / Settings (disabled) |
+| `apigateway-http-apis.html` | API name linked to detail; row aligned to demo-http / ab12cd34ef |
+
+### Dead controls
+- `title="To implement"`: Refresh, Delete, Actions, Create route, Probe GET, Settings tab
+- Working: back link, tab switching, HTTP APIs list → detail link

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>demo-http — API Gateway</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="apigateway-http-api-detail" data-nav="apigateway-http-apis" data-service="apigateway" data-title="demo-http" data-crumb="demo-http">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div style="margin-bottom:8px" data-od-id="back-nav">
+        <a href="apigateway-http-apis.html" data-od-id="back-link">← HTTP APIs</a>
+      </div>
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <div style="flex:1;min-width:0">
+          <h1 class="aws-h1" data-od-id="page-title" style="margin:0">demo-http</h1>
+          <div class="aws-subtitle-row">
+            <span>HTTP</span>
+          </div>
+        </div>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true" data-od-id="btn-refresh">↻</button>
+        <button type="button" class="btn btn-normal" data-od-id="btn-delete" disabled aria-disabled="true" title="To implement">Delete</button>
+        <button type="button" class="btn btn-normal" data-od-id="btn-actions" disabled aria-disabled="true" title="To implement">Actions ▾</button>
+      </div>
+
+      <section class="aws-card" data-od-id="content-card" data-tabs>
+        <div class="aws-tabs" role="tablist" data-od-id="http-api-detail-tabs">
+          <button type="button" class="aws-tab active" data-tab="overview" aria-current="page" data-od-id="tab-overview">Overview</button>
+          <button type="button" class="aws-tab" data-tab="routes" data-od-id="tab-routes">Routes</button>
+          <button type="button" class="aws-tab" data-tab="integrations" data-od-id="tab-integrations">Integrations</button>
+          <button type="button" class="aws-tab" data-tab="stages" data-od-id="tab-stages">Stages</button>
+          <button type="button" class="aws-tab" data-tab="invoke" data-od-id="tab-invoke">Invoke URL</button>
+          <button type="button" class="aws-tab" disabled aria-disabled="true" title="To implement" data-od-id="tab-settings">Settings</button>
+        </div>
+        <div class="aws-card-body aws-tab-panels">
+
+          <div data-tab-panel="overview" data-od-id="panel-overview">
+            <h2 class="aws-section-title">API details</h2>
+            <dl class="aws-kv" data-od-id="api-overview">
+              <div>
+                <dt>Name</dt>
+                <dd>demo-http</dd>
+              </div>
+              <div>
+                <dt>API ID</dt>
+                <dd><code class="aws-mono">ab12cd34ef</code></dd>
+              </div>
+              <div>
+                <dt>Protocol</dt>
+                <dd>HTTP</dd>
+              </div>
+              <div>
+                <dt>API endpoint</dt>
+                <dd><code class="aws-mono">https://ab12cd34ef.execute-api.ap-southeast-2.amazonaws.com</code></dd>
+              </div>
+              <div>
+                <dt>Created</dt>
+                <dd>2026-10-19 11:22:08</dd>
+              </div>
+              <div>
+                <dt>Description</dt>
+                <dd>HTTP API demo</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div data-tab-panel="routes" hidden data-od-id="panel-routes">
+            <div class="aws-toolbar" data-od-id="routes-toolbar">
+              <h2 class="aws-section-title" style="margin:0;flex:1">Routes</h2>
+              <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-create-route">Create route</button>
+            </div>
+            <div class="aws-table-wrap">
+              <table class="aws-table" data-od-id="routes-table">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="th-inner">Route key</span></th>
+                    <th scope="col"><span class="th-inner">Target</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-od-id="route-get-root">
+                    <td><code class="aws-mono">GET /</code></td>
+                    <td><code class="aws-mono">integrations/demo-http-lambda</code></td>
+                  </tr>
+                  <tr data-od-id="route-any-proxy">
+                    <td><code class="aws-mono">ANY /{proxy+}</code></td>
+                    <td><code class="aws-mono">integrations/demo-http-lambda</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div data-tab-panel="integrations" hidden data-od-id="panel-integrations">
+            <h2 class="aws-section-title">Integrations</h2>
+            <div class="aws-table-wrap">
+              <table class="aws-table" data-od-id="integrations-table">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="th-inner">Integration ID</span></th>
+                    <th scope="col"><span class="th-inner">Type</span></th>
+                    <th scope="col"><span class="th-inner">URI</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-od-id="integration-lambda">
+                    <td><code class="aws-mono">demo-http-lambda</code></td>
+                    <td>Lambda proxy</td>
+                    <td><code class="aws-mono">arn:aws:lambda:ap-southeast-2:445772506418:function:demo-http-handler</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div data-tab-panel="stages" hidden data-od-id="panel-stages">
+            <h2 class="aws-section-title">Stages</h2>
+            <div class="aws-table-wrap">
+              <table class="aws-table" data-od-id="stages-table">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="th-inner">Stage</span></th>
+                    <th scope="col"><span class="th-inner">Auto-deploy</span></th>
+                    <th scope="col"><span class="th-inner">Invoke URL</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-od-id="stage-default">
+                    <td><code class="aws-mono">$default</code></td>
+                    <td>On</td>
+                    <td><code class="aws-mono">https://ab12cd34ef.execute-api.ap-southeast-2.amazonaws.com</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div data-tab-panel="invoke" hidden data-od-id="panel-invoke">
+            <h2 class="aws-section-title">Invoke URL</h2>
+            <p class="aws-desc">Use the LocalEmu edge URL to invoke this HTTP API locally.</p>
+            <dl class="aws-kv" data-od-id="invoke-urls">
+              <div>
+                <dt>LocalEmu edge URL</dt>
+                <dd><code class="aws-mono">http://127.0.0.1:4566/httpapis/ab12cd34ef/$default/</code></dd>
+              </div>
+            </dl>
+            <div class="aws-toolbar" style="margin-top:16px" data-od-id="invoke-toolbar">
+              <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-probe-get">Probe GET</button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>
