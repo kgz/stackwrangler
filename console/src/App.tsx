@@ -33,6 +33,7 @@ import { SnsCreateTopicPage } from './pages/SnsCreateTopicPage'
 import { SnsTopicDetailPage } from './pages/SnsTopicDetailPage'
 import { SnsTopicsPage } from './pages/SnsTopicsPage'
 import { DynamoDBTablesPage } from './pages/DynamoDBTablesPage'
+import { EcrCreateRepositoryPage } from './pages/EcrCreateRepositoryPage'
 import { EcrRepositoriesPage } from './pages/EcrRepositoriesPage'
 import { EcrRepositoryDetailPage } from './pages/EcrRepositoryDetailPage'
 import { AccessAnalyzerPage } from './pages/AccessAnalyzerPage'
@@ -130,6 +131,7 @@ export default function App() {
           />
           <Route path="dynamodb" element={<DynamoDBTablesPage />} />
           <Route path="ecr" element={<EcrRepositoriesPage />} />
+          <Route path="ecr/create" element={<EcrCreateRepositoryPage />} />
           <Route
             path="ecr/repositories/:name"
             element={<EcrRepositoryDetailPage />}

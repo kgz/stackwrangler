@@ -215,15 +215,42 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 | Shared `assets/console.js` + CSS | `ecr` service definition / sidebar (Private repositories + detail); search index (ECR, Elastic Container Registry, Private repositories, `awsbox-api`); Services panel tile |
 | `index.html` | ECR launcher section (#217) |
 
-### Dead controls
-- `title="To implement"`: Create repository, Refresh, table settings, column filters, Delete/Delete repository on detail, View push commands, disabled detail tabs (Permissions / Lifecycle policy / Scan settings)
+### Dead controls (superseded by #822)
+- `title="To implement"` at #217: Create repository, Refresh, table settings, column filters, Delete/Delete repository on detail, View push commands, disabled detail tabs (Permissions / Lifecycle policy / Scan settings)
 - `title="Select a row"`: Delete on populated list when no row selected
 - Working: find field (`data-find-table`), images/detail tab panels, breadcrumb + back link, name cells → detail, Services/search/favorites → ECR list
+- #822 wired Create repository, Delete, and View push commands; only Permissions / Lifecycle policy / Scan settings plus Refresh and table chrome stay disabled.
 
 ### Gaps
-1. No Create repository form / push-commands flow — controls intentionally disabled.
+1. Create repository form, force-delete confirmation, and push-commands flow were intentionally disabled in #217 — delivered in #822.
 2. Permissions / Lifecycle / Scan-settings detail tabs stubbed (disabled), matching the design-only scope.
 3. No real AWS writes; all ARNs/URIs are LocalEmu-shaped placeholders.
+
+## Issue #822 — ECR create / delete / push commands
+
+### Mode
+- Completes the #217 ECR private-repository depth in the same grey-rose console chrome
+- Web-clone of AWS ECR **Create repository**, **Delete repository** (force images), and **View push commands**
+- Structure follows `sqs-create-queue.html` (form + Cancel/Create) and `sns-delete-topic.html` (detail behind modal)
+- Designs only — LocalEmu-shaped rows; no AWS writes
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `screens/ecr-create-repository.html` | Repository name + live URI preview · Mutable / Immutable · Scan on push · AES-256 / AWS KMS + key · disabled Tags / pull-through cache |
+| `screens/ecr-delete-repository.html` | `awsbox-api` details + 2 images · delete modal · Force delete checkbox gates **Delete repository** |
+| `screens/ecr-push-commands.html` | Four push steps (login, build, tag, push) in a modal · working Copy buttons |
+| `screens/ecr-repositories.html` / `-empty` / `ecr-repository-detail.html` | Create / Delete / View push commands now navigate |
+| `index.html` | ECR launcher links for #822 |
+
+### Dead controls
+- `title="To implement"`: Tags, pull-through cache, Refresh, table settings, column filters on the ECR list; Permissions / Lifecycle policy / Scan settings tabs stay disabled
+- Working: form name → URI preview, AES/KMS key reveal, force-delete gate, command copy, tab panels, find, breadcrumbs
+
+### Gaps
+1. KMS key list is sample data; no real KMS lookup.
+2. Push commands are static strings for `ap-southeast-2` / `awsbox-api`; copy is client-side only.
+3. Create navigates straight to the sample detail; no persistence or API validation.
 
 ## Issue #172 — SNS Topics list
 

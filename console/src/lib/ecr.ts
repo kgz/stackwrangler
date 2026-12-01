@@ -1,10 +1,13 @@
 import {
+  CreateRepositoryCommand,
+  DeleteRepositoryCommand,
   DescribeImagesCommand,
   DescribeRepositoriesCommand,
   ECRClient,
   type ImageDetail,
   type Repository,
 } from '@aws-sdk/client-ecr'
+import { config } from './config'
 import { emuCreds } from './emu'
 
 export type EcrRepositoryRow = {
@@ -22,6 +25,20 @@ export type EcrImageRow = {
   tag: string
   digest: string
   pushedAt: Date | undefined
+}
+
+export type CreateRepositoryInput = {
+  name: string
+  imageTagMutability: 'MUTABLE' | 'IMMUTABLE'
+  scanOnPush: boolean
+}
+
+export type EcrPushCommands = {
+  login: string
+  build: string
+  tag: string
+  push: string
+  registryHost: string
 }
 
 function ecrClient(): ECRClient {
@@ -138,4 +155,66 @@ export async function listRepositoryImages(
     return bt - at
   })
   return rows
+}
+
+export async function createRepository(
+  input: CreateRepositoryInput,
+): Promise<EcrRepositoryRow> {
+  const name = input.name.trim()
+  if (!name) throw new Error('Repository name is required')
+  const out = await ecrClient().send(
+    new CreateRepositoryCommand({
+      repositoryName: name,
+      imageTagMutability: input.imageTagMutability,
+      imageScanningConfiguration: {
+        scanOnPush: input.scanOnPush,
+      },
+      encryptionConfiguration: {
+        encryptionType: 'AES256',
+      },
+    }),
+  )
+  const row = toRow(out.repository ?? {})
+  if (!row) throw new Error(`CreateRepository returned no repository for ${name}`)
+  return row
+}
+
+export async function deleteRepository(
+  repositoryName: string,
+  force: boolean,
+): Promise<void> {
+  await ecrClient().send(
+    new DeleteRepositoryCommand({
+      repositoryName,
+      force,
+    }),
+  )
+}
+
+function registryHostFromUri(uri: string): string {
+  const slash = uri.indexOf('/')
+  if (slash <= 0) {
+    return `${config.accountId}.dkr.ecr.${config.region}.amazonaws.com`
+  }
+  return uri.slice(0, slash)
+}
+
+export function buildPushCommands(
+  repositoryName: string,
+  repositoryUri: string,
+): EcrPushCommands {
+  const registryHost = registryHostFromUri(repositoryUri)
+  const tagged = `${repositoryUri}:latest`
+  return {
+    registryHost,
+    login: `aws ecr get-login-password --region ${config.region} | docker login --username AWS --password-stdin ${registryHost}`,
+    build: `docker build -t ${repositoryName} .`,
+    tag: `docker tag ${repositoryName}:latest ${tagged}`,
+    push: `docker push ${tagged}`,
+  }
+}
+
+export function previewRepositoryUri(repositoryName: string): string {
+  const name = repositoryName.trim().toLowerCase() || 'my-repository'
+  return `${config.accountId}.dkr.ecr.${config.region}.amazonaws.com/${name}`
 }

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "screens/ecr-delete-repository.html",
+  "entry": "screens/ecr-delete-repository.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": ["html", "pdf", "zip"],
+  "createdAt": "2026-12-01T09:36:00.000Z",
+  "updatedAt": "2026-12-01T09:36:00.000Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true,
+    "issue": 822,
+    "note": "OD opencode web-clone for #822; artifact sidecar completed in worktree"
+  }
+}

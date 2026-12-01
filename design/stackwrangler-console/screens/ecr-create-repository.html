@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Create repository — Amazon ECR</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+  <style>
+    .aws-form-stack input[type="radio"],
+    .aws-form-stack input[type="checkbox"] {
+      accent-color: var(--awsbox-link);
+    }
+    #repository-uri {
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body data-page="ecr-create-repository" data-nav="ecr-repositories" data-service="ecr" data-title="Create repository" data-crumb="Create repository">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Create repository</h1>
+      <p class="aws-desc">
+        Create a private repository to store, manage, and deploy container images.
+        LocalEmu maps this form to <code>CreateRepository</code>; tag mutability,
+        scan-on-push, and encryption settings apply at creation.
+      </p>
+
+      <section class="aws-card" data-od-id="details-card">
+        <div class="aws-card-body aws-form-stack">
+          <div class="aws-form-section">
+            <h2 class="aws-section-title">Repository details</h2>
+            <div class="aws-field">
+              <label class="aws-label" for="repository-name">Repository name <span class="req" aria-hidden="true">*</span></label>
+              <input class="aws-input" id="repository-name" name="repositoryName" type="text" autocomplete="off" placeholder="my-repository" value="awsbox-api" data-od-id="field-name" />
+              <p class="aws-hint">2–256 characters. Lowercase letters, numbers, hyphens, underscores, and forward slashes. Must start with a letter or number.</p>
+            </div>
+            <div class="aws-field">
+              <label class="aws-label">Repository URI preview</label>
+              <p class="aws-desc" style="margin:0"><code class="aws-mono" id="repository-uri" data-od-id="repository-uri-preview">000000000000.dkr.ecr.ap-southeast-2.amazonaws.com/awsbox-api</code></p>
+              <p class="aws-hint">Derived from the repository name and the current region.</p>
+            </div>
+          </div>
+
+          <div class="aws-form-section" data-od-id="tag-mutability-section">
+            <h2 class="aws-section-title">Image tag mutability</h2>
+            <ul class="aws-radio-list" data-od-id="tag-mutability-options">
+              <li>
+                <label>
+                  <input type="radio" name="tagMutability" value="MUTABLE" checked data-od-id="mutability-mutable" />
+                  <span>
+                    <strong>Mutable</strong>
+                    <span class="sub">Tags can be overwritten. Push the same tag again to update the image.</span>
+                  </span>
+                </label>
+              </li>
+              <li>
+                <label>
+                  <input type="radio" name="tagMutability" value="IMMUTABLE" data-od-id="mutability-immutable" />
+                  <span>
+                    <strong>Immutable</strong>
+                    <span class="sub">Tags cannot be overwritten. Prevents accidental image replacement.</span>
+                  </span>
+                </label>
+              </li>
+            </ul>
+          </div>
+
+          <div class="aws-form-section" data-od-id="scanning-section">
+            <h2 class="aws-section-title">Image scanning</h2>
+            <div class="aws-field">
+              <label>
+                <input type="checkbox" name="scanOnPush" checked data-od-id="field-scan-on-push" />
+                Scan on push
+              </label>
+              <p class="aws-hint">Scan images for known vulnerabilities when they are pushed. Findings appear on the Images tab.</p>
+            </div>
+          </div>
+
+          <div class="aws-form-section" data-od-id="encryption-section">
+            <h2 class="aws-section-title">Encryption settings</h2>
+            <ul class="aws-radio-list" data-od-id="encryption-options">
+              <li>
+                <label>
+                  <input type="radio" name="encryption" value="AES256" checked data-od-id="encryption-aes256" />
+                  <span>
+                    <strong>AES-256</strong>
+                    <span class="sub">Server-side encryption with Amazon S3-managed keys. No key configuration required.</span>
+                  </span>
+                </label>
+              </li>
+              <li>
+                <label>
+                  <input type="radio" name="encryption" value="KMS" data-od-id="encryption-kms" />
+                  <span>
+                    <strong>AWS KMS</strong>
+                    <span class="sub">Encrypt with a customer managed KMS key in this region.</span>
+                  </span>
+                </label>
+              </li>
+            </ul>
+            <div class="aws-field" id="kms-key-field" hidden style="margin-top:12px" data-od-id="kms-key-section">
+              <label class="aws-label" for="kms-key">KMS key</label>
+              <select class="aws-select" id="kms-key" name="kmsKey" style="width:320px;max-width:100%" data-od-id="field-kms-key">
+                <option value="aws/ecr">aws/ecr (AWS managed)</option>
+                <option value="alias/local-dev">alias/local-dev (customer managed)</option>
+              </select>
+              <p class="aws-hint">LocalEmu selects from KMS keys in ap-southeast-2.</p>
+            </div>
+          </div>
+
+          <div class="aws-form-section">
+            <h2 class="aws-section-title">Additional settings</h2>
+            <div class="aws-field">
+              <label class="aws-label">Tags</label>
+              <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-tags">Add tags…</button>
+              <p class="aws-hint">Key/value tags for cost allocation and automation.</p>
+            </div>
+            <div class="aws-field">
+              <label class="aws-label">Pull through cache</label>
+              <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-pull-through-cache">Configure pull through cache…</button>
+              <p class="aws-hint">Cache upstream images in this private registry.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="aws-toolbar" style="margin-top:16px" data-od-id="create-actions">
+        <a class="btn btn-normal" href="ecr-repositories.html" data-od-id="btn-cancel">Cancel</a>
+        <div class="spacer"></div>
+        <a class="btn btn-primary" href="ecr-repository-detail.html" data-od-id="btn-create">Create repository</a>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const name = document.getElementById("repository-name");
+      const uri = document.getElementById("repository-uri");
+      const syncUri = () => {
+        const value = (name.value || "").trim().toLowerCase() || "my-repository";
+        uri.textContent = `000000000000.dkr.ecr.ap-southeast-2.amazonaws.com/${value}`;
+      };
+      name.addEventListener("input", syncUri);
+      syncUri();
+
+      const aes = document.querySelector('input[name="encryption"][value="AES256"]');
+      const kms = document.querySelector('input[name="encryption"][value="KMS"]');
+      const keyField = document.getElementById("kms-key-field");
+      const syncEncryption = () => {
+        keyField.hidden = !kms.checked;
+      };
+      [aes, kms].forEach((radio) => radio.addEventListener("change", syncEncryption));
+      syncEncryption();
+    });
+  </script>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

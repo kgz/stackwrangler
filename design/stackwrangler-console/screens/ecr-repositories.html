@@ -18,9 +18,9 @@
         <div class="aws-card-body">
           <div class="aws-toolbar" data-od-id="action-toolbar">
             <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
-            <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-delete-repository" title="Select a row">Delete</button>
+            <a class="btn btn-normal" href="ecr-delete-repository.html" data-od-id="btn-delete-repository" title="Delete selected repository">Delete</a>
             <div class="spacer"></div>
-            <button type="button" class="btn btn-primary" disabled aria-disabled="true" data-od-id="btn-create-repository" title="To implement">Create repository</button>
+            <a class="btn btn-primary" href="ecr-create-repository.html" data-od-id="btn-create-repository">Create repository</a>
           </div>
           <div class="aws-table-tools">
             <label class="aws-find" style="max-width: 520px"><span aria-hidden="true">⌕</span>
@@ -46,8 +46,8 @@
                 </tr>
               </thead>
               <tbody>
-                <tr data-name="awsbox-api">
-                  <td class="check"><input type="checkbox" aria-label="Select awsbox-api" /></td>
+                <tr data-name="awsbox-api" class="selected">
+                  <td class="check"><input type="checkbox" aria-label="Select awsbox-api" checked /></td>
                   <td><a href="ecr-repository-detail.html" data-od-id="repo-awsbox-api">awsbox-api</a></td>
                   <td><span class="aws-mono">000000000000.dkr.ecr.ap-southeast-2.amazonaws.com/awsbox-api</span></td>
                   <td>Mutable</td>
