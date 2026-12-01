@@ -37,12 +37,15 @@ sw_usage() {
 	cat <<'EOF'
 stackwrangler (image) — local AWS-shaped stack via published images
 
-Usage:
+Usage (Full Mode — needs docker.sock):
   stackwrangler up [--force]
   stackwrangler down [--remove-profile] [-v]
   stackwrangler status
   stackwrangler console
   stackwrangler version
+  stackwrangler init-profile   # opt-in write of AWS profile local
+
+Core Mode (default image CMD) needs no sock — see docs/docker-install.md
 
 Config: $STACKWRANGLER_DATA (default /data → host ~/.stackwrangler)
 Compose: release images only — no git checkout required.
@@ -259,6 +262,14 @@ cmd_console() {
 	echo "Console: $(console_url)"
 }
 
+cmd_init_profile() {
+	# Opt-in only — Core Mode never calls this. Needs ~/.aws mounted if writing host profile.
+	ensure_env
+	load_data_env
+	write_profile "$@"
+	echo "wrote AWS profile local (opt-in init-profile)"
+}
+
 cmd_version() {
 	if [[ -f "$OPT_ROOT/IMAGE_VERSION" ]]; then
 		cat "$OPT_ROOT/IMAGE_VERSION"
@@ -277,6 +288,7 @@ main() {
 	status) cmd_status "$@" ;;
 	console) cmd_console "$@" ;;
 	version | --version) cmd_version "$@" ;;
+	init-profile) cmd_init_profile "$@" ;;
 	help | -h | --help | "") sw_usage ;;
 	*)
 		echo "unknown command: $cmd" >&2

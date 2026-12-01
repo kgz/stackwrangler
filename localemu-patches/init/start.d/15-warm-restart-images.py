@@ -10,9 +10,18 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
+from pathlib import Path
 
 LOG = logging.getLogger("localemu.awsbox.warm_restart_images")
+
+
+def _core_mode_no_docker() -> bool:
+    # Core Mode (#831): single-container first-run without host docker.sock.
+    if os.environ.get("STACKWRANGLER_CORE_MODE", "").strip() in ("1", "true", "yes"):
+        return True
+    return not Path("/var/run/docker.sock").exists()
 
 
 def _patch_ensure_iptables_probe_only() -> None:
@@ -60,8 +69,14 @@ try:
     _ensure_ec2_base()
     _ensure_rt_sidecar()
 except Exception:
-    LOG.exception(
-        "Warm-restart prebuilt images required (#289); refusing to continue "
-        "without localemu/ec2-base:v4 and localemu/awsbox-rt:latest"
-    )
-    sys.exit(1)
+    if _core_mode_no_docker():
+        LOG.warning(
+            "Warm-restart prebuilts skipped — no docker.sock "
+            "(Core Mode / no Docker backends; #831)"
+        )
+    else:
+        LOG.exception(
+            "Warm-restart prebuilt images required (#289); refusing to continue "
+            "without localemu/ec2-base:v4 and localemu/awsbox-rt:latest"
+        )
+        sys.exit(1)

@@ -12,6 +12,7 @@ Scripts live in `smokes/<area>/` ([smokes.md](smokes.md)). Call them as `./smoke
 | Surface | Happy | Sad (authz / deny) | Sad (other) | Console e2e | Script |
 |---------|-------|--------------------|-------------|-------------|--------|
 | Public Docker image install (#487) | yes (alt ports via `install/stackwrangler`) | — | up without docker.sock refused | baked console HTTP | `docker-image-install-smoke.sh` |
+| Core Mode single-container (#831) | yes (`docker run -p` + `AWS_ENDPOINT_URL` sts + s3 ls; no sock/host-net/`~/.aws`) | yes (deny-policy user AccessDenied on s3 ls) | — | console HTTP on published `:3000` | `docker-core-mode-smoke.sh` |
 | Docker install host ownership (#746) | yes (bind-mount files owned by mount user, not root; credentials `0600`; host can append) | yes (pre-existing user credentials stay non-root after rewrite) | — | — | `docker-host-owned-smoke.sh` |
 | Prove coverage report (#676) | yes (`--self-test`: status `no`/`debt`/`thin`/`missing` = gap) | — | prose starting with `no`/`missing` stays covered; freeish cost-line denom | — | `coverage-report-smoke.sh` |
 | Test/dev mode CLI (#288) | yes (usage, `status` mode, wipe-path markers, compose test/dev; leftover `.awsbox/dev` ignored in test) | — | — | — | `mode-cli-smoke.sh` · [dev-mode.md](dev-mode.md) |

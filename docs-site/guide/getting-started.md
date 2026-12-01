@@ -6,28 +6,27 @@ Bring up a local AWS-shaped account, open the console, and talk to it with the A
 
 ## Prerequisites
 
-- Docker Engine on Linux (Compose v2). Published ports bind to `127.0.0.1` on that host. Windows users: run Linux via WSL with Docker Desktop WSL integration or an engine inside WSL.
+- Docker Engine
 - AWS CLI v2
 
 No git clone for the public path. Full reference: [docker-install.md](https://github.com/kgz/stackwrangler/blob/main/docs/docker-install.md) in the repo.
 
-## 1. Start the stack (Docker image)
+## 1. Start Core Mode (Docker image)
+
+No `--network host`, no docker.sock, no `~/.aws` mutation:
 
 ```bash
-mkdir -p ~/.stackwrangler ~/.aws
 docker pull ghcr.io/kgz/stackwrangler:latest
-docker run --rm --network host \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -v "$HOME/.stackwrangler:/data" \
-  -v "$HOME/.aws:/root/.aws" \
-  ghcr.io/kgz/stackwrangler:latest up
+docker run -d --name stackwrangler \
+  -p 4566:4566 -p 3000:3000 \
+  ghcr.io/kgz/stackwrangler:latest
 ```
 
-Pin a cut with `:v0.1.1` (or a digest) instead of `:latest` — see [Changelog](./changelog) and [docker-install.md](https://github.com/kgz/stackwrangler/blob/main/docs/docker-install.md). GHCR already publishes `:latest` and `:vX.Y.Z` on each product tag — no clone required to run.
+Pin a cut with `:vX.Y.Z` (or a digest) instead of `:latest` — see [Changelog](./changelog) and [docker-install.md](https://github.com/kgz/stackwrangler/blob/main/docs/docker-install.md).
 
-That pulls sibling images (LocalEmu with patches, SeaweedFS, **console web app**, ECR registry), starts them on the **host** Docker engine, and writes AWS profile `local`. Config lives in `~/.stackwrangler`. One `up` = APIs + CLI profile + web console — no extra step for the UI.
+`IAM_ENFORCEMENT=1` is on. Core Mode runs LocalEmu + the baked console in one container. It does **not** start RDS/SFTP/ECR/Lambda-Docker sidecars — use [Full Mode](https://github.com/kgz/stackwrangler/blob/main/docs/docker-install.md#full-mode-sidecars) for those.
 
-Tear down with the same image and `down` (thin CLI: `stackwrangler down`; optional `--remove-profile` drops profile `local`).
+Tear down: `docker rm -f stackwrangler`.
 
 ::: tip Naming
 **stackwrangler** is the product CLI and docs brand. **LocalEmu** is the emulator behind `:4566`. This is unrelated to Cloudflare’s Wrangler CLI.
@@ -35,7 +34,7 @@ Tear down with the same image and `down` (thin CLI: `stackwrangler down`; option
 
 ## 2. Open the console
 
-Browse <http://127.0.0.1:3000> — already running after `up` (baked static console on the release nginx image; no Vite).
+Browse <http://localhost:3000> — already running (baked static console; no Vite).
 
 Grey-rose chrome, same account as the CLI. Home opens on **S3 general purpose buckets** (LocalEmu):
 
@@ -43,29 +42,25 @@ Grey-rose chrome, same account as the CLI. Home opens on **S3 general purpose bu
 
 ## 3. Use the AWS CLI
 
-::: code-group
+```bash
+export AWS_ENDPOINT_URL=http://localhost:4566
+export AWS_ACCESS_KEY_ID=stackwrangler
+export AWS_SECRET_ACCESS_KEY=stackwranglerstackwrangler
+export AWS_DEFAULT_REGION=us-east-1
 
-```bash [S3 (LocalEmu)]
-aws --profile local s3 ls
+aws sts get-caller-identity
+aws s3 ls
 ```
 
-```bash [Lambda (LocalEmu)]
-aws --profile local lambda list-functions
-```
+Or: `eval "$(docker run --rm ghcr.io/kgz/stackwrangler:latest env)"`. See [Concepts](./concepts).
 
-:::
+## 4. Full Mode (sidecars) / teardown
 
-Profile `local` points S3 and other services at LocalEmu (`:4566`). SeaweedFS (`:8333`) is optional parity only. See [Concepts](./concepts).
-
-## 4. Upgrade / teardown
+Need Transfer SFTP, ECR, RDS Docker, or Lambda Docker? Use Full Mode (`up` + docker.sock) — [docker-install.md](https://github.com/kgz/stackwrangler/blob/main/docs/docker-install.md).
 
 ```bash
-docker pull ghcr.io/kgz/stackwrangler:latest   # and sibling :latest tags — see docker-install
-docker run --rm --network host \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -v "$HOME/.stackwrangler:/data" \
-  -v "$HOME/.aws:/root/.aws" \
-  ghcr.io/kgz/stackwrangler:latest down -v
+docker pull ghcr.io/kgz/stackwrangler:latest
+docker rm -f stackwrangler
 ```
 
 ## Contributors only

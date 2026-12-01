@@ -59,6 +59,10 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Public path: console HTTP on release nginx image | happy | covered | `./smokes/platform/docker-image-install-smoke.sh` |
 | Public path: `aws --profile local` sts + s3 ls after image up | happy | covered | `./smokes/platform/docker-image-install-smoke.sh` |
 | Public path: orchestrator `up` without `/var/run/docker.sock` | sad/other | covered | `./smokes/platform/docker-image-install-smoke.sh` |
+| Core Mode: `docker run -p` + env-only sts/s3 (no sock / host-net / `~/.aws`) | happy | covered | `./smokes/platform/docker-core-mode-smoke.sh` · [docker-install.md](docker-install.md) · [#831](https://github.com/kgz/stackwrangler/issues/831) |
+| Core Mode: IAM deny-policy user AccessDenied on s3 ls | sad | covered | `./smokes/platform/docker-core-mode-smoke.sh` |
+| Core Mode: console HTTP 200 on published port | happy | covered | `./smokes/platform/docker-core-mode-smoke.sh` |
+| Core Mode: no write under probe AWS home | sad/other | covered | `./smokes/platform/docker-core-mode-smoke.sh` |
 | Public path: after image `ensure_env` + profile write, `~/.stackwrangler` / `~/.aws` files match mount owner (not root) + credentials `0600` | happy | covered | `./smokes/platform/docker-host-owned-smoke.sh` · [docker-install.md](docker-install.md) · [#746](https://github.com/kgz/stackwrangler/issues/746) |
 | `aws s3` mb/ls/cp/rm (SeaweedFS profile) | happy | covered | `./smokes/s3/s3-parity.sh` |
 | LocalEmu S3 `PERSISTENCE=1` recreate: GetObject + PutObject on restored bucket | happy | covered | `./smokes/s3/s3-persist-recreate-smoke.sh` · [#712](https://github.com/kgz/stackwrangler/issues/712) · [s3-backends.md](s3-backends.md) |
