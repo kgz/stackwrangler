@@ -261,6 +261,46 @@ export function routeAllowFanOut(
   )
 }
 
+/**
+ * Split a fan-out polyline so the shared trunk is drawn once.
+ * mid is stub→stub from routeAllowFanOut; ports are prepended/appended by caller.
+ */
+export function splitFanOutPath(
+  fromB: Pt,
+  mid: readonly Pt[],
+  toB: Pt,
+  trunkX: number,
+): { trunk: Pt[]; branch: Pt[] } {
+  let lastTrunk = 0
+  for (let i = 0; i < mid.length; i++) {
+    if (Math.abs(mid[i].x - trunkX) < 0.5) lastTrunk = i
+  }
+  const trunk = [fromB, ...mid.slice(0, lastTrunk + 1)]
+  const branch = [...mid.slice(lastTrunk), toB]
+  return { trunk, branch }
+}
+
+/**
+ * Split a fan-in polyline so the shared trunk into the target is drawn once.
+ */
+export function splitFanInPath(
+  fromB: Pt,
+  mid: readonly Pt[],
+  toB: Pt,
+  trunkX: number,
+): { spur: Pt[]; trunk: Pt[] } {
+  let firstTrunk = Math.max(0, mid.length - 1)
+  for (let i = 0; i < mid.length; i++) {
+    if (Math.abs(mid[i].x - trunkX) < 0.5) {
+      firstTrunk = i
+      break
+    }
+  }
+  const spur = [fromB, ...mid.slice(0, firstTrunk + 1)]
+  const trunk = [...mid.slice(firstTrunk), toB]
+  return { spur, trunk }
+}
+
 /** Pick a shared collector Y for sources fanning into one target. */
 export function sharedJoinY(
   fromStubs: readonly Pt[],

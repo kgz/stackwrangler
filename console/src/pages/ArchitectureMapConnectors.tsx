@@ -16,6 +16,8 @@ import {
   routeOrthoClear,
   sharedJoinY,
   sharedSplitY,
+  splitFanInPath,
+  splitFanOutPath,
   type Pt,
   type Rect,
 } from '../lib/architectureMapOrtho'
@@ -445,18 +447,28 @@ export function ArchitectureMapConnectors({
     })
   }
 
-  const paths: Array<{
+  /**
+   * Fan trunks drawn once so stacked 80% paths don’t composite to ~100%.
+   * Branches/spurs keep per-edge tips + arrows.
+   */
+  type PathDraw = {
+    key: string
     edge: ArchEdge
     d: string
     active: boolean
     trace?: 'ok' | 'blocked'
-  }> = []
+    /** Trunk has no arrow; fan-in trunk keeps the tip arrow. */
+    marker: boolean
+  }
+  const paths: PathDraw[] = []
+  const drawnTrunk = new Set<string>()
+
   for (const p of prepped) {
     const kind = ribbonKind(p)
-    const fanOut = fanOutGeom.get(fanOutKey(kind, p.edge.from))
-    const fanIn = !fanOut
-      ? fanInGeom.get(fanInKey(kind, p.edge.to))
-      : undefined
+    const foKey = fanOutKey(kind, p.edge.from)
+    const fiKey = fanInKey(kind, p.edge.to)
+    const fanOut = fanOutGeom.get(foKey)
+    const fanIn = !fanOut ? fanInGeom.get(fiKey) : undefined
 
     const fromSide = fanOut?.fromSide ?? p.fromSide
     const toSide = fanIn?.toSide ?? p.toSide
@@ -474,7 +486,8 @@ export function ArchitectureMapConnectors({
       ? fanFacingSide(p.toC, p.fromC)
       : toSide
 
-    let d: string
+    const trace = traceEdgeStatus?.get(p.edge.id)
+
     if (useFanOut && fanOut) {
       const fromB = portOnSide(
         p.fromC,
@@ -499,8 +512,38 @@ export function ArchitectureMapConnectors({
         fanOut.trunkX,
         p.obstacles,
       )
-      d = poly([fromB, ...mid, toB])
-    } else if (useFanIn && fanIn) {
+      const { trunk, branch } = splitFanOutPath(
+        fromB,
+        mid,
+        toB,
+        fanOut.trunkX,
+      )
+      if (!drawnTrunk.has(foKey)) {
+        drawnTrunk.add(foKey)
+        const groupActive = prepped.some(
+          (q) =>
+            fanOutKey(ribbonKind(q), q.edge.from) === foKey && q.active,
+        )
+        paths.push({
+          key: `trunk-out:${foKey}`,
+          edge: p.edge,
+          d: poly(trunk),
+          active: groupActive,
+          marker: false,
+        })
+      }
+      paths.push({
+        key: p.edge.id,
+        edge: p.edge,
+        d: poly(branch),
+        active: p.active,
+        trace,
+        marker: true,
+      })
+      continue
+    }
+
+    if (useFanIn && fanIn) {
       const fromB = portOnSide(
         p.fromC,
         fromSide,
@@ -524,41 +567,66 @@ export function ArchitectureMapConnectors({
         fanIn.trunkX,
         p.obstacles,
       )
-      d = poly([fromB, ...mid, toB])
-    } else if (p.route === 'outside') {
-      d = orthoPorts(
-        p.fromC,
-        p.toC,
-        fromSide,
-        toSide,
-        fromSlot,
-        outCount.get(ok) ?? 1,
-        toSlot,
-        inCount.get(ik) ?? 1,
-        true,
-        p.obstacles,
-        p.fromH,
-        p.toH,
-      )
-    } else {
-      d = orthoLocal(
-        p.fromC,
-        p.toC,
-        fromSlot,
-        outCount.get(ok) ?? 1,
-        toSlot,
-        inCount.get(ik) ?? 1,
-        p.obstacles,
-        p.fromH,
-        p.toH,
-      )
+      const { spur, trunk } = splitFanInPath(fromB, mid, toB, fanIn.trunkX)
+      paths.push({
+        key: p.edge.id,
+        edge: p.edge,
+        d: poly(spur),
+        active: p.active,
+        trace,
+        marker: false,
+      })
+      if (!drawnTrunk.has(fiKey)) {
+        drawnTrunk.add(fiKey)
+        const groupActive = prepped.some(
+          (q) => fanInKey(ribbonKind(q), q.edge.to) === fiKey && q.active,
+        )
+        paths.push({
+          key: `trunk-in:${fiKey}`,
+          edge: p.edge,
+          d: poly(trunk),
+          active: groupActive,
+          marker: true,
+        })
+      }
+      continue
     }
 
+    const d =
+      p.route === 'outside'
+        ? orthoPorts(
+            p.fromC,
+            p.toC,
+            fromSide,
+            toSide,
+            fromSlot,
+            outCount.get(ok) ?? 1,
+            toSlot,
+            inCount.get(ik) ?? 1,
+            true,
+            p.obstacles,
+            p.fromH,
+            p.toH,
+          )
+        : orthoLocal(
+            p.fromC,
+            p.toC,
+            fromSlot,
+            outCount.get(ok) ?? 1,
+            toSlot,
+            inCount.get(ik) ?? 1,
+            p.obstacles,
+            p.fromH,
+            p.toH,
+          )
+
     paths.push({
+      key: p.edge.id,
       edge: p.edge,
       d,
       active: p.active,
-      trace: traceEdgeStatus?.get(p.edge.id),
+      trace,
+      marker: true,
     })
   }
 
@@ -617,7 +685,7 @@ export function ArchitectureMapConnectors({
           <path d="M0 0 L10 5 L0 10 z" fill="var(--awsbox-danger, #c45c5c)" />
         </marker>
       </defs>
-      {paths.map(({ edge, d, active, trace }) => {
+      {paths.map(({ key, edge, d, active, trace, marker: wantMarker }) => {
         const traceClass =
           trace === 'ok'
             ? ' is-trace-ok'
@@ -628,8 +696,9 @@ export function ArchitectureMapConnectors({
                 : active
                   ? ' is-active'
                   : ''
-        const marker =
-          trace === 'ok'
+        const marker = !wantMarker
+          ? undefined
+          : trace === 'ok'
             ? 'url(#arch-arrow-trace-ok)'
             : trace === 'blocked'
               ? 'url(#arch-arrow-trace-blocked)'
@@ -638,7 +707,7 @@ export function ArchitectureMapConnectors({
                 : 'url(#arch-arrow)'
         return (
           <path
-            key={edge.id}
+            key={key}
             d={d}
             className={`arch-conn arch-conn-${edge.kind}${traceClass}`}
             markerEnd={marker}

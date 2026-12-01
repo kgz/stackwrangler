@@ -19,6 +19,8 @@ import {
 import {
   routeAllowFanIn,
   routeAllowFanOut,
+  splitFanInPath,
+  splitFanOutPath,
 } from '../src/lib/architectureMapOrtho.ts'
 
 function fail(msg: string): never {
@@ -182,6 +184,42 @@ function member(
   if (!plans.out.has(outKey('allow', 'role'))) fail('missing allow fan')
   if (!plans.out.has(outKey('route', 'role'))) fail('missing route fan')
   ok('different kinds keep separate fan keys')
+}
+
+// 8) Split paths: trunk drawn once — branches don’t repeat trunkX run
+{
+  const fromB: Pt = { x: 400, y: 220 }
+  const fromS: Pt = { x: 400, y: 200 }
+  const toB: Pt = { x: 40, y: 20 }
+  const toS: Pt = { x: 40, y: 30 }
+  const trunkX = 400
+  const mid = routeAllowFanOut(fromS, toS, 176, trunkX)
+  const { trunk, branch } = splitFanOutPath(fromB, mid, toB, trunkX)
+  const trunkOnX = trunk.filter((p) => Math.abs(p.x - trunkX) < 0.5).length
+  const branchOnX = branch.filter((p) => Math.abs(p.x - trunkX) < 0.5).length
+  if (trunkOnX < 2) fail('fan-out trunk should own the vertical run')
+  // Junction point only on branch — not the whole vertical
+  if (branchOnX > 1) {
+    fail(`fan-out branch re-drew trunk (${branchOnX} pts on trunkX)`)
+  }
+  ok('fan-out split keeps trunk off branches')
+}
+
+{
+  const fromB: Pt = { x: 40, y: 20 }
+  const fromS: Pt = { x: 40, y: 30 }
+  const toB: Pt = { x: 400, y: 220 }
+  const toS: Pt = { x: 400, y: 200 }
+  const trunkX = 400
+  const mid = routeAllowFanIn(fromS, toS, 54, trunkX)
+  const { spur, trunk } = splitFanInPath(fromB, mid, toB, trunkX)
+  const spurOnX = spur.filter((p) => Math.abs(p.x - trunkX) < 0.5).length
+  const trunkOnX = trunk.filter((p) => Math.abs(p.x - trunkX) < 0.5).length
+  if (trunkOnX < 2) fail('fan-in trunk should own the vertical run')
+  if (spurOnX > 1) {
+    fail(`fan-in spur re-drew trunk (${spurOnX} pts on trunkX)`)
+  }
+  ok('fan-in split keeps trunk off spurs')
 }
 
 console.log('OK: architecture-map fan contracts (#950)')
