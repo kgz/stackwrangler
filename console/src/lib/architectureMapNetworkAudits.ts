@@ -121,12 +121,16 @@ export function collectNetworkAuditAlerts(
   nodes: readonly ArchNode[],
   edges: readonly ArchEdge[],
 ): ArchNodeAlert[] {
-  return [
+  const raw = [
     ...hairpinAlertsFromRisks(detectHairpinRisks(nodes, edges)),
     ...lbPathAlertsFromRisks(detectLbPathRisks(nodes, edges)),
     ...subnetEgressAlertsFromRisks(detectSubnetEgressRisks(nodes, edges)),
     ...metaDrivenNetworkAuditAlerts(nodes),
   ]
+  // Pack drawer / Findings only treat these as `reachability` (not gap).
+  return raw.map((a) =>
+    a.source === 'reachability' ? a : { ...a, source: 'reachability' },
+  )
 }
 
 /** Collector shape for `DEFAULT_ALERT_COLLECTORS` (#930). */
