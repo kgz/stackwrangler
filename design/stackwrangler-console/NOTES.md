@@ -431,11 +431,12 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 | File | Covers |
 |---|---|
 | `kms-create-key.html` | Wizard steps Configure → Labels → Policy → Review · rotation checkbox · Finish |
-| `kms-key-detail.html` | Overview / Key policy / Key rotation / Aliases · Schedule key deletion |
+| `kms-key-detail.html` | Overview / Key policy / Key rotation / Aliases |
 | `kms-keys.html` / `kms-keys-empty.html` | Create key link · alias → detail · column filter stubs removed · Schedule selection-gated |
 
 ### Dead controls
-- `title="To implement"`: Asymmetric / HMAC key types, Disable, Edit policy/rotation, Create alias, table settings
+- `title="To implement"`: Asymmetric / HMAC key types, Disable, Edit policy/rotation, Create alias, table settings, detail Schedule key deletion
 - `title="Select a row"`: Schedule key deletion on list when none selected
 - Working (mock hrefs / wizard): Create key, alias links, Finish → detail, Cancel → list
+
 
