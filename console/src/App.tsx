@@ -13,6 +13,7 @@ import { LambdaFunctionsPage } from './pages/LambdaFunctionsPage'
 import { LogsPage } from './pages/LogsPage'
 import { StepFunctionsCreatePage } from './pages/StepFunctionsCreatePage'
 import { StepFunctionsDetailPage } from './pages/StepFunctionsDetailPage'
+import { StepFunctionsExecutionDetailPage } from './pages/StepFunctionsExecutionDetailPage'
 import { StepFunctionsPage } from './pages/StepFunctionsPage'
 import { SecretsPage } from './pages/SecretsPage'
 import { KinesisCreatePage } from './pages/KinesisCreatePage'
@@ -84,6 +85,10 @@ export default function App() {
           <Route
             path="stepfunctions/create"
             element={<StepFunctionsCreatePage />}
+          />
+          <Route
+            path="stepfunctions/state-machines/:name/executions/:executionName"
+            element={<StepFunctionsExecutionDetailPage />}
           />
           <Route
             path="stepfunctions/state-machines/:name"

@@ -7,13 +7,16 @@ import {
 } from '@aws-sdk/client-iam'
 import {
   CreateStateMachineCommand,
+  DescribeExecutionCommand,
   DescribeStateMachineCommand,
+  GetExecutionHistoryCommand,
   ListExecutionsCommand,
   ListStateMachinesCommand,
   SFNClient,
   StartExecutionCommand,
   StateMachineType,
   type ExecutionListItem,
+  type HistoryEvent,
   type StateMachineListItem,
 } from '@aws-sdk/client-sfn'
 import { config } from './config'
@@ -77,6 +80,46 @@ export function stateMachineArnForName(name: string): string {
   return `arn:aws:states:${config.region}:${config.accountId}:stateMachine:${name}`
 }
 
+export function executionArnFor(
+  stateMachineName: string,
+  executionName: string,
+): string {
+  return `arn:aws:states:${config.region}:${config.accountId}:execution:${stateMachineName}:${executionName}`
+}
+
+export function stateMachineNameFromArn(arn: string | undefined): string {
+  if (!arn) return ''
+  const marker = ':stateMachine:'
+  const idx = arn.indexOf(marker)
+  if (idx < 0) return ''
+  return arn.slice(idx + marker.length)
+}
+
+export function executionNameFromArn(arn: string | undefined): string {
+  if (!arn) return ''
+  const marker = ':execution:'
+  const idx = arn.indexOf(marker)
+  if (idx < 0) return arn.split(':').pop() ?? ''
+  const rest = arn.slice(idx + marker.length)
+  const colon = rest.indexOf(':')
+  if (colon < 0) return rest
+  return rest.slice(colon + 1)
+}
+
+export type ExecutionDetail = {
+  name: string
+  executionArn: string
+  stateMachineArn: string
+  stateMachineName: string
+  status: string | undefined
+  input: string
+  output: string
+  error: string | undefined
+  cause: string | undefined
+  startDate: Date | undefined
+  stopDate: Date | undefined
+}
+
 export function typeLabel(type: string | undefined): string {
   if (!type) return '—'
   if (type === 'STANDARD') return 'Standard'
@@ -131,6 +174,55 @@ export async function listExecutions(
     }),
   )
   return out.executions ?? []
+}
+
+export async function describeExecution(
+  executionArnOrParts:
+    | string
+    | { stateMachineName: string; executionName: string },
+): Promise<ExecutionDetail> {
+  const arn =
+    typeof executionArnOrParts === 'string'
+      ? executionArnOrParts
+      : executionArnFor(
+          executionArnOrParts.stateMachineName,
+          executionArnOrParts.executionName,
+        )
+  const fallbackName =
+    typeof executionArnOrParts === 'string'
+      ? executionNameFromArn(executionArnOrParts)
+      : executionArnOrParts.executionName
+  const out = await sfnClient().send(
+    new DescribeExecutionCommand({ executionArn: arn }),
+  )
+  const executionArn = out.executionArn ?? arn
+  const stateMachineArn = out.stateMachineArn ?? ''
+  return {
+    name: out.name || executionNameFromArn(executionArn) || fallbackName,
+    executionArn,
+    stateMachineArn,
+    stateMachineName: stateMachineNameFromArn(stateMachineArn),
+    status: out.status,
+    input: out.input ?? '',
+    output: out.output ?? '',
+    error: out.error,
+    cause: out.cause,
+    startDate: out.startDate,
+    stopDate: out.stopDate,
+  }
+}
+
+export async function getExecutionHistory(
+  executionArn: string,
+): Promise<HistoryEvent[]> {
+  const out = await sfnClient().send(
+    new GetExecutionHistoryCommand({
+      executionArn,
+      maxResults: 100,
+      includeExecutionData: false,
+    }),
+  )
+  return out.events ?? []
 }
 
 export async function listExecutionRoles(): Promise<RoleOption[]> {
