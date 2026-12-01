@@ -18,6 +18,7 @@ export type AppId =
   | 'sns'
   | 'dynamodb'
   | 'ecr'
+  | 'fms'
   | 'cloudtrail'
 
 export type ServiceDef = {
@@ -103,6 +104,13 @@ export const SERVICES: ServiceDef[] = [
     to: '/ecr',
   },
   {
+    id: 'fms',
+    abbr: 'FMS',
+    name: 'Firewall Manager',
+    desc: 'Security policies across accounts',
+    to: '/fms',
+  },
+  {
     id: 'cloudtrail',
     abbr: 'CT',
     name: 'CloudTrail',
@@ -130,6 +138,7 @@ export function currentApp(pathname: string): AppId {
   if (pathname.startsWith('/sns')) return 'sns'
   if (pathname.startsWith('/dynamodb')) return 'dynamodb'
   if (pathname.startsWith('/ecr')) return 'ecr'
+  if (pathname.startsWith('/fms')) return 'fms'
   if (pathname.startsWith('/cloudtrail')) return 'cloudtrail'
   return 's3'
 }
@@ -178,6 +187,9 @@ export const SEARCH_INDEX: SearchItem[] = [
   { type: 'Feature', label: 'Tables', to: '/dynamodb' },
   { type: 'Service', label: 'Elastic Container Registry', to: '/ecr' },
   { type: 'Feature', label: 'Private repositories', to: '/ecr' },
+  { type: 'Service', label: 'Firewall Manager', to: '/fms' },
+  { type: 'Service', label: 'AWS Firewall Manager', to: '/fms' },
+  { type: 'Feature', label: 'Security policies', to: '/fms' },
   { type: 'Feature', label: 'Log groups', to: '/logs' },
   { type: 'Feature', label: 'API call log', to: '/cloudtrail' },
   { type: 'Service', label: 'CloudTrail', to: '/cloudtrail' },
@@ -228,6 +240,7 @@ const CRUMBS: Record<string, string> = {
   '/sns/create': 'Create topic',
   '/dynamodb': 'Tables',
   '/ecr': 'Private repositories',
+  '/fms': 'Security policies',
   '/apigateway': 'HTTP APIs',
   '/apigateway/rest-apis': 'REST APIs',
   '/cloudformation': 'Stacks',

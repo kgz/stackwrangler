@@ -29,5 +29,5 @@ LocalEmu `network-firewall` (stub_providers for policy/rule-group; moto fallthro
 | FMS Put/Get/List/Delete policy | Working (in-memory stub) |
 | FMS org enforcement / account fan-out | **Not implemented** → [#442](https://github.com/kgz/stackwrangler/issues/442) |
 | Network Firewall console | None → [#438](https://github.com/kgz/stackwrangler/issues/438) |
-| Firewall Manager console | None → [#439](https://github.com/kgz/stackwrangler/issues/439) |
+| Firewall Manager console | List + detail (Create/Delete/Edit stubbed) → [#439](https://github.com/kgz/stackwrangler/issues/439) |
 | Authz (deny-user) | **Not smoked** → [#440](https://github.com/kgz/stackwrangler/issues/440) |

@@ -282,7 +282,7 @@
 433	done	Debt: scope stackwrangler-board.mdc (not alwaysApply global)
 435	done	Debt: execute public flip + secret scanning (from #413)
 438	backlog	Debt: Network Firewall console (from #109)
-439	backlog	Debt: Firewall Manager console (from #109)
+439	in-progress	Debt: Firewall Manager console (from #109)
 440	backlog	Debt: Network Firewall / FMS authz smoke (from #109)
 441	backlog	Debt: Network Firewall packet filtering (from #109)
 442	backlog	Debt: Firewall Manager org enforcement (from #109)
@@ -398,3 +398,4 @@
 844	in-review	RDS: delete-db-instance/cluster leaves localemu-rds-*-data volumes in --test mode
 845	backlog	Debt: Aurora MySQL reader endpoint reaches readers (from #827)
 846	in-review	Debt: RDS Endpoint.Address resolvable (#846)
+905	backlog	Doc: Firewall Manager console screenshots (from #439)

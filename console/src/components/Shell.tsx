@@ -345,6 +345,22 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       },
     ],
   },
+  fms: {
+    title: 'AWS Firewall Manager',
+    sections: [
+      {
+        id: 'fms-main',
+        label: 'Firewall Manager',
+        items: [
+          {
+            label: 'Security policies',
+            to: '/fms',
+            active: under('/fms'),
+          },
+        ],
+      },
+    ],
+  },
   apigw: {
     title: 'API Gateway',
     sections: [

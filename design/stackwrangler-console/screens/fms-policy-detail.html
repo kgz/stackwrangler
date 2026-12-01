@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>awsbox-fms-waf — AWS Firewall Manager</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="fms-policy-detail" data-nav="fms-policies" data-service="fms" data-title="awsbox-fms-waf" data-crumb="awsbox-fms-waf">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <div style="flex:1;min-width:0">
+          <h1 class="aws-h1" data-od-id="page-title" style="margin:0">awsbox-fms-waf</h1>
+          <div class="aws-subtitle-row">
+            <span class="aws-status aws-status-success">ACTIVE</span>
+            <span><code class="aws-mono">arn:aws:fms:us-east-1:000000000000:policy/a1b2c3d4-e5f6-7890-abcd-ef1234567890</code></span>
+          </div>
+        </div>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-edit-policy" title="To implement">Edit</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-delete-policy" title="To implement">Delete</button>
+      </div>
+
+      <p class="aws-desc"><a href="fms-policies.html" data-od-id="back-list">← Security policies</a></p>
+
+      <section class="aws-card" data-od-id="content-card" data-tabs>
+        <div class="aws-tabs" role="tablist" data-od-id="fms-policy-detail-tabs">
+          <button type="button" class="aws-tab active" data-tab="overview" aria-current="page" data-od-id="tab-overview">Overview</button>
+          <button type="button" class="aws-tab" data-tab="settings" data-od-id="tab-settings">Policy settings</button>
+          <button type="button" class="aws-tab" data-tab="accounts" disabled aria-disabled="true" title="To implement" data-od-id="tab-accounts">Accounts</button>
+          <button type="button" class="aws-tab" data-tab="tags" disabled aria-disabled="true" title="To implement" data-od-id="tab-tags">Tags</button>
+        </div>
+        <div class="aws-card-body aws-tab-panels">
+          <div data-tab-panel="overview" data-od-id="panel-overview">
+            <h2 class="aws-section-title">Policy details</h2>
+            <dl class="aws-kv" data-od-id="policy-overview">
+              <div>
+                <dt>Policy name</dt>
+                <dd>awsbox-fms-waf</dd>
+              </div>
+              <div>
+                <dt>Policy ID</dt>
+                <dd><code class="aws-mono">a1b2c3d4-e5f6-7890-abcd-ef1234567890</code></dd>
+              </div>
+              <div>
+                <dt>Policy ARN</dt>
+                <dd><code class="aws-mono">arn:aws:fms:us-east-1:000000000000:policy/a1b2c3d4-e5f6-7890-abcd-ef1234567890</code></dd>
+              </div>
+              <div>
+                <dt>Policy type</dt>
+                <dd>WAFV2</dd>
+              </div>
+              <div>
+                <dt>Resource type</dt>
+                <dd>AWS::EC2::Instance</dd>
+              </div>
+              <div>
+                <dt>Remediation</dt>
+                <dd>Disabled</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>ACTIVE</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div data-tab-panel="settings" hidden data-od-id="panel-settings">
+            <h2 class="aws-section-title">Policy settings</h2>
+            <p class="aws-desc">Security service policy data as stored by LocalEmu <code class="aws-mono">PutPolicy</code>. Org push to member accounts is not implemented.</p>
+            <dl class="aws-kv" data-od-id="policy-settings">
+              <div>
+                <dt>Security service type</dt>
+                <dd>WAFV2</dd>
+              </div>
+              <div>
+                <dt>Managed service data</dt>
+                <dd><code class="aws-mono">{"type":"WAFV2"}</code></dd>
+              </div>
+              <div>
+                <dt>Exclude resource tags</dt>
+                <dd>false</dd>
+              </div>
+              <div>
+                <dt>Policy update token</dt>
+                <dd><code class="aws-mono">f0e1d2c3-b4a5-9687-fedc-ba0987654321</code></dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>
