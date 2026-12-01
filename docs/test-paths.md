@@ -285,7 +285,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ELBv2 TLS listener presents its ACM certificate | happy | missing | [#242](https://github.com/kgz/awsl/issues/242) |
 | ELBv2 RemoveListenerCertificates secondary no-flip; clear-default → LocalEmu PEM | happy | covered | `./smokes/networking/elbv2-smoke.sh` · [#628](https://github.com/kgz/awsl/issues/628) |
 | ELBv2 HTTPS ALB ModifyListener / Add first-default ACM reload | happy | covered | `./smokes/networking/elbv2-smoke.sh` · [#629](https://github.com/kgz/awsl/issues/629) |
-| ACM request DNS-validated cert + describe/list | happy | covered | `./smokes/security/acm-smoke.sh` · [acm.md](acm.md) |
+| ACM request DNS-validated cert → PendingValidation + DomainValidationOptions CNAME | happy | covered | `./smokes/security/acm-smoke.sh` · [acm.md](acm.md) · [#339](https://github.com/kgz/stackwrangler/issues/339) |
+| ACM DNS validation via `stackwrangler:acm-hosted-zone-id` → R53 CNAME + Issued | happy | covered | `./smokes/security/acm-smoke.sh` · [#339](https://github.com/kgz/stackwrangler/issues/339) |
 | ACM import-certificate | happy | covered | `./smokes/security/acm-smoke.sh` |
 | ACM ARN on API GW custom domain | happy | covered | `./smokes/security/acm-smoke.sh` |
 | ACM ARN stored on ALB HTTPS listener | happy | covered | `./smokes/security/acm-smoke.sh` |
