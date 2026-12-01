@@ -296,7 +296,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Network Firewall create rule group + firewall policy; describe/list | happy | covered | `./smokes/networking/network-firewall-fms-smoke.sh` · [network-firewall.md](network-firewall.md) |
 | Firewall Manager put/get/list policy stub | happy | covered | `./smokes/networking/network-firewall-fms-smoke.sh` · [network-firewall.md](network-firewall.md) |
 | Network Firewall packet filtering | happy | missing | [#441](https://github.com/kgz/stackwrangler/issues/441) · [network-firewall.md](network-firewall.md) |
-| Firewall Manager org policy enforcement | happy | missing | [#442](https://github.com/kgz/stackwrangler/issues/442) · [network-firewall.md](network-firewall.md) |
+| Firewall Manager org policy enforcement (SECURITY_GROUPS_COMMON → member SG) | happy | covered | `./smokes/networking/fms-org-enforcement-smoke.sh` · [network-firewall.md](network-firewall.md) · [#442](https://github.com/kgz/stackwrangler/issues/442) |
 | **WAFv2 deny-user CreateWebACL → AccessDenied** | sad/authz | covered | `./smokes/networking/waf-authz-smoke.sh` |
 | **Network Firewall deny-user CreateRuleGroup → AccessDenied** | sad/authz | covered | `./smokes/networking/network-firewall-fms-authz-smoke.sh` · [#440](https://github.com/kgz/stackwrangler/issues/440) |
 | **Firewall Manager deny-user PutPolicy → AccessDenied** | sad/authz | covered | `./smokes/networking/network-firewall-fms-authz-smoke.sh` · [#440](https://github.com/kgz/stackwrangler/issues/440) |

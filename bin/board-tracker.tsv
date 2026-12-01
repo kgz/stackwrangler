@@ -285,7 +285,7 @@
 439	backlog	Debt: Firewall Manager console (from #109)
 440	backlog	Debt: Network Firewall / FMS authz smoke (from #109)
 441	backlog	Debt: Network Firewall packet filtering (from #109)
-442	backlog	Debt: Firewall Manager org enforcement (from #109)
+442	in-progress	Debt: Firewall Manager org enforcement (from #109)
 445	done	SQS→Lambda ReportBatchItemFailures smoke
 446	done	Smoke: ESM enable/disable stops polling; re-enable drains
 447	done	ReservedConcurrentExecutions smoke (direct + ESM)
