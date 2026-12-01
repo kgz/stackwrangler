@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { RefreshButton } from '../components/S3Ui'
 import {
@@ -38,6 +38,10 @@ export function LogsLogStreamEventsPage() {
     startTail,
     stopTail,
   } = useLogsEventQuery(target)
+
+  useEffect(() => {
+    void search()
+  }, [search])
 
   if (!name || !stream) {
     return <p className="aws-desc">Missing log group or stream name.</p>

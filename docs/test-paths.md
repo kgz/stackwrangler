@@ -513,6 +513,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Aurora MySQL failover + PERSISTENCE recreate: IsClusterWriter + cluster endpoint write; demoted writer stays stopped | happy | covered | `./smokes/data/rds-aurora-mysql-failover-persist-smoke.sh` · [#839](https://github.com/kgz/stackwrangler/issues/839) |
 | Aurora MySQL multi-reader failover (sibling SELECT new writer rows) | happy | covered | `./smokes/data/rds-aurora-mysql-multi-reader-failover-smoke.sh` · [#820](https://github.com/kgz/stackwrangler/issues/820) |
 | Logs create/put/get | happy | covered | `./smokes/logs/logs-smoke.sh` |
+| Logs console create/detail + Tail (Search one-shot vs continuous FilterLogEvents poll) | ui | covered | `console/e2e/logs-create-detail.spec.ts` · [#609](https://github.com/kgz/stackwrangler/issues/609) |
 | API GW HTTP create/invoke | happy | covered | `./smokes/apigw/apigw-smoke.sh` |
 | **Org-path S3 = LocalEmu; profile local sees put; Seaweed does not** | happy + sad | covered | `./smokes/s3/s3-org-path-brain-smoke.sh` · [s3-backends.md](s3-backends.md) |
 | `awsl apply` synthetic VPC/subnet/SG ids + CIDRs | happy | covered | `./smokes/account/mirror-smoke.sh` · [mirror.md](mirror.md) |
