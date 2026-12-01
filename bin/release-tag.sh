@@ -72,15 +72,15 @@ fi
 COLOR="0E8A16"
 DESC="Product release bucket"
 
-if ! gh api "repos/kgz/StackWrangler/labels/${VER}" >/dev/null 2>&1; then
-	gh api repos/kgz/StackWrangler/labels -f name="$VER" -f color="$COLOR" -f description="$DESC" >/dev/null
+if ! gh api "repos/kgz/stackwrangler/labels/${VER}" >/dev/null 2>&1; then
+	gh api repos/kgz/stackwrangler/labels -f name="$VER" -f color="$COLOR" -f description="$DESC" >/dev/null
 	echo "created label $VER"
 else
 	echo "label $VER already exists"
 fi
 
-if ! gh api "repos/kgz/StackWrangler/labels/${NEXT}" >/dev/null 2>&1; then
-	gh api repos/kgz/StackWrangler/labels -f name="$NEXT" -f color="$COLOR" -f description="$DESC" >/dev/null
+if ! gh api "repos/kgz/stackwrangler/labels/${NEXT}" >/dev/null 2>&1; then
+	gh api repos/kgz/stackwrangler/labels -f name="$NEXT" -f color="$COLOR" -f description="$DESC" >/dev/null
 	echo "created label $NEXT"
 else
 	echo "label $NEXT already exists"

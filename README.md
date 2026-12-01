@@ -1,7 +1,7 @@
 # StackWrangler
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/kgz/StackWrangler)](https://github.com/kgz/stackwrangler/releases/latest)
+[![Release](https://img.shields.io/github/v/release/kgz/stackwrangler)](https://github.com/kgz/stackwrangler/releases/latest)
 [![parity-free](https://github.com/kgz/stackwrangler/actions/workflows/parity-free.yml/badge.svg)](https://github.com/kgz/stackwrangler/actions/workflows/parity-free.yml)
 [![Docs](https://img.shields.io/badge/docs-stackwrangler.dev-0B6E4F)](https://stackwrangler.dev/)
 [![GHCR](https://img.shields.io/badge/GHCR-stackwrangler-blue?logo=github)](https://github.com/kgz/stackwrangler/pkgs/container/stackwrangler)
@@ -60,7 +60,7 @@ aws --profile local --endpoint-url http://127.0.0.1:4566 sts get-caller-identity
 
 Upgrade / teardown / ports / known limits (host Docker, sock mounts): [docs/docker-install.md](docs/docker-install.md).
 
-Optional thin CLI (GitHub Release asset `StackWrangler`): same `up` / `down` / `status` commands without typing `docker run`.
+Optional thin CLI (GitHub Release asset `stackwrangler`): same `up` / `down` / `status` commands without typing `docker run`.
 
 Contributor clone path: `./bin/stackwrangler up` copies `.env.example` → `.env` on first run. Defaults: access key `stackwrangler`, secret `stackwranglerstackwrangler`, profile `local`. Tear down with `./bin/stackwrangler down` (add `--remove-profile` to drop the profile). Modes: `up --test` (default, ephemeral) or `up --dev` (persistent); `reset` wipes deliberately — [docs/dev-mode.md](docs/dev-mode.md).
 
@@ -88,7 +88,7 @@ cd stackwrangler
 ./bin/stackwrangler console   # Vite dev server on :3000
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Coming from older checkouts named `awsbox`: `./bin/awsbox` still shims to `StackWrangler`.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Coming from older checkouts named `awsbox`: `./bin/awsbox` still shims to `stackwrangler`.
 
 ## Built for
 
