@@ -532,8 +532,9 @@ export function ArchitectureMapConnectors({
       : preferredJoin
     const preferredTrunk = railXForSide(toS.x, plan.toSide)
     const stubYs = fromStubs.map((s) => s.y)
-    // Stubs only — port Y is a separate stub so the rail doesn’t overhang a T.
-    const { y0: railY0, y1: railY1 } = railYSpan(stubYs)
+    // Include hub port Y — excluding it left the rail floating below/above the
+    // port T (looked like a dead spur + tip-only highlight into the card).
+    const { y0: railY0, y1: railY1 } = railYSpan([...stubYs, toS.y])
     const trunkX = pickVerticalHighway(
       longAllowFan ? joinY : railY0,
       longAllowFan ? toS.y : railY1,

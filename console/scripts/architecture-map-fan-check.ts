@@ -441,6 +441,32 @@ function member(
     }
     ok('11 replicate: dead overhang from fan-in sibling tip Y')
   }
+
+  // Fan-in rail must reach the hub port Y (not float below the port T).
+  {
+    const stubYs = [1150, 1297, 1444, 1591]
+    const hubPortY = 907
+    const disconnected = railYSpan(stubYs)
+    if (
+      !railHasDeadOverhang(
+        [disconnected.y0, disconnected.y1],
+        [...stubYs, hubPortY],
+      )
+    ) {
+      // rail is a subset of junctions — check the inverse: port not on rail
+      if (hubPortY >= disconnected.y0 - 1 && hubPortY <= disconnected.y1 + 1) {
+        fail('11 fan-in: expected hub port outside stub-only span')
+      }
+    }
+    const fixed = railYSpan([...stubYs, hubPortY])
+    if (fixed.y0 > hubPortY + 1) {
+      fail('11 fan-in: rail must extend up to hub port Y')
+    }
+    if (railHasDeadOverhang([fixed.y0, fixed.y1], [...stubYs, hubPortY])) {
+      fail('11 fan-in: rail with port Y must not overhang junctions')
+    }
+    ok('11 fan-in: rail spans stubs + hub port (connected T)')
+  }
 }
 
 console.log('OK: architecture-map fan contracts (#950)')
