@@ -6,8 +6,10 @@ import {
 import { NODE_H, NODE_W, type NodePos } from '../lib/architectureMapLayout'
 import {
   routeAllowFanIn,
+  routeAllowFanOut,
   routeOrthoClear,
   sharedJoinY,
+  sharedSplitY,
   type Pt,
   type Rect,
 } from '../lib/architectureMapOrtho'
@@ -284,33 +286,44 @@ export function ArchitectureMapConnectors({
     return a.toC.y - b.toC.y || a.toC.x - b.toC.x
   })
 
-  /** Long Allows into the same target share one trunk (no parallel ribbon). */
-  const allowFanTargets = new Set<string>()
+  /**
+   * Same-kind ribbons only. Fan-out = one exit port from a shared source;
+   * fan-in = one entry port into a shared target. Never mix kinds.
+   */
+  const ribbonKind = (p: Prep): string =>
+    isAllowEdge(p.edge) ? 'allow' : p.edge.kind
+
+  const canFan = (p: Prep): boolean =>
+    p.route === 'outside' || p.edge.kind === 'identity'
+
+  type FanOutPlan = { splitY: number; trunkX: number }
+  type FanInPlan = { joinY: number; trunkX: number }
+  const fanOutBySource = new Map<string, FanOutPlan>()
+  const fanInByTarget = new Map<string, FanInPlan>()
+
   {
+    const byFrom = new Map<string, Prep[]>()
     const byTo = new Map<string, Prep[]>()
     for (const p of prepped) {
-      if (p.route !== 'outside') continue
-      const list = byTo.get(p.edge.to) ?? []
-      list.push(p)
-      byTo.set(p.edge.to, list)
+      if (!canFan(p)) continue
+      const kind = ribbonKind(p)
+      const fk = `${kind}|${p.edge.from}|${p.fromSide}`
+      const tk = `${kind}|${p.edge.to}|${p.toSide}`
+      const fl = byFrom.get(fk) ?? []
+      fl.push(p)
+      byFrom.set(fk, fl)
+      const tl = byTo.get(tk) ?? []
+      tl.push(p)
+      byTo.set(tk, tl)
     }
-    for (const [to, list] of byTo) {
-      if (list.length >= 2) allowFanTargets.add(to)
-    }
-  }
 
-  type FanPlan = { joinY: number; trunkX: number }
-  const fanByTarget = new Map<string, FanPlan>()
-  for (const to of allowFanTargets) {
-    const members = prepped.filter(
-      (p) => p.route === 'outside' && p.edge.to === to,
-    )
-    const stubs: Pt[] = []
-    let toS: Pt | null = null
-    for (const p of members) {
-      const fromB = portOnSide(p.fromC, p.fromSide, ICON_HALF, 0, 1)
-      stubs.push(stubFrom(fromB, p.fromSide, STUB))
-      if (!toS) {
+    for (const [fk, members] of byFrom) {
+      if (members.length < 2) continue
+      const p0 = members[0]
+      const fromB = portOnSide(p0.fromC, p0.fromSide, ICON_HALF, 0, 1)
+      const fromS = stubFrom(fromB, p0.fromSide, STUB)
+      const toStubs: Pt[] = []
+      for (const p of members) {
         const toB = portOnSide(
           p.toC,
           p.toSide,
@@ -318,14 +331,48 @@ export function ArchitectureMapConnectors({
           0,
           1,
         )
-        toS = stubFrom(toB, p.toSide, STUB)
+        toStubs.push(stubFrom(toB, p.toSide, STUB))
       }
+      fanOutBySource.set(fk, {
+        splitY: sharedSplitY(fromS, toStubs),
+        trunkX: fromS.x,
+      })
     }
-    if (!toS || stubs.length === 0) continue
-    fanByTarget.set(to, {
-      joinY: sharedJoinY(stubs, toS),
-      trunkX: toS.x,
-    })
+
+    for (const [tk, members] of byTo) {
+      if (members.length < 2) continue
+      // Prefer fan-out when this group already leaves a shared source side.
+      if (
+        members.every((p) =>
+          fanOutBySource.has(
+            `${ribbonKind(p)}|${p.edge.from}|${p.fromSide}`,
+          ),
+        )
+      ) {
+        continue
+      }
+      const stubs: Pt[] = []
+      let toS: Pt | null = null
+      for (const p of members) {
+        const fromB = portOnSide(p.fromC, p.fromSide, ICON_HALF, 0, 1)
+        stubs.push(stubFrom(fromB, p.fromSide, STUB))
+        if (!toS) {
+          const toB = portOnSide(
+            p.toC,
+            p.toSide,
+            ICON_HALF + ARROW_PAD,
+            0,
+            1,
+          )
+          toS = stubFrom(toB, p.toSide, STUB)
+        }
+      }
+      if (!toS || stubs.length === 0) continue
+      fanInByTarget.set(tk, {
+        joinY: sharedJoinY(stubs, toS),
+        trunkX: toS.x,
+      })
+    }
   }
 
   const paths: Array<{
@@ -337,15 +384,45 @@ export function ArchitectureMapConnectors({
   for (const p of prepped) {
     const ok = outKey(p.edge.from, p.fromSide)
     const ik = inKey(p.edge.to, p.toSide)
-    const fromSlot = outIndex.get(ok) ?? 0
-    outIndex.set(ok, fromSlot + 1)
-    const fan = fanByTarget.get(p.edge.to)
-    const useFan = p.route === 'outside' && fan !== undefined
-    const toSlot = useFan ? 0 : (inIndex.get(ik) ?? 0)
-    if (!useFan) inIndex.set(ik, toSlot + 1)
+    const kind = ribbonKind(p)
+    const fanOut = canFan(p)
+      ? fanOutBySource.get(`${kind}|${p.edge.from}|${p.fromSide}`)
+      : undefined
+    const fanIn =
+      !fanOut && canFan(p)
+        ? fanInByTarget.get(`${kind}|${p.edge.to}|${p.toSide}`)
+        : undefined
+
+    const useFanOut = fanOut !== undefined
+    const useFanIn = fanIn !== undefined
+    const fromSlot = useFanOut
+      ? 0
+      : (outIndex.get(ok) ?? 0)
+    if (!useFanOut) outIndex.set(ok, fromSlot + 1)
+    const toSlot = useFanOut || useFanIn ? 0 : (inIndex.get(ik) ?? 0)
+    if (!useFanOut && !useFanIn) inIndex.set(ik, toSlot + 1)
 
     let d: string
-    if (useFan && fan) {
+    if (useFanOut && fanOut) {
+      const fromB = portOnSide(p.fromC, p.fromSide, ICON_HALF, 0, 1)
+      const toB = portOnSide(
+        p.toC,
+        p.toSide,
+        ICON_HALF + ARROW_PAD,
+        toSlot,
+        1,
+      )
+      const fromS = stubFrom(fromB, p.fromSide, STUB)
+      const toS = stubFrom(toB, p.toSide, STUB)
+      const mid = routeAllowFanOut(
+        fromS,
+        toS,
+        fanOut.splitY,
+        fanOut.trunkX,
+        p.obstacles,
+      )
+      d = poly([fromB, ...mid, toB])
+    } else if (useFanIn && fanIn) {
       const fromB = portOnSide(p.fromC, p.fromSide, ICON_HALF, fromSlot, 1)
       const toB = portOnSide(
         p.toC,
@@ -359,8 +436,8 @@ export function ArchitectureMapConnectors({
       const mid = routeAllowFanIn(
         fromS,
         toS,
-        fan.joinY,
-        fan.trunkX,
+        fanIn.joinY,
+        fanIn.trunkX,
         p.obstacles,
       )
       d = poly([fromB, ...mid, toB])

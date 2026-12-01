@@ -172,9 +172,20 @@ export function routeOrthoClear(
   return best ?? pathMidX(fromS, toS, defaultMidX)
 }
 
+function pickClearFan(
+  candidates: Pt[][],
+  obstacles: readonly Rect[],
+): Pt[] {
+  const inflated = obstacles.map((o) => inflate(o))
+  for (const c of candidates) {
+    if (!polyHitsObstacles(c, inflated)) return c
+  }
+  return candidates[0]
+}
+
 /**
- * Fan-in: each source drops to a shared collector Y, merges onto trunkX,
- * then one vertical into the target (#950 look-see).
+ * Fan-in: same-kind sources drop to a shared collector Y, merge onto trunkX,
+ * then one vertical into a single target port (#950).
  */
 export function routeAllowFanIn(
   fromS: Pt,
@@ -183,35 +194,71 @@ export function routeAllowFanIn(
   trunkX: number,
   obstacles: readonly Rect[] = [],
 ): Pt[] {
-  const inflated = obstacles.map((o) => inflate(o))
-  const candidates: Pt[][] = [
+  return pickClearFan(
     [
-      fromS,
-      { x: fromS.x, y: joinY },
-      { x: trunkX, y: joinY },
-      { x: trunkX, y: toS.y },
-      toS,
+      [
+        fromS,
+        { x: fromS.x, y: joinY },
+        { x: trunkX, y: joinY },
+        { x: trunkX, y: toS.y },
+        toS,
+      ],
+      [
+        fromS,
+        { x: fromS.x, y: joinY + 28 },
+        { x: trunkX, y: joinY + 28 },
+        { x: trunkX, y: toS.y },
+        toS,
+      ],
+      [
+        fromS,
+        { x: fromS.x, y: joinY - 28 },
+        { x: trunkX, y: joinY - 28 },
+        { x: trunkX, y: toS.y },
+        toS,
+      ],
     ],
-    // Nudge collector below/above if the default clips a label box
+    obstacles,
+  )
+}
+
+/**
+ * Fan-out: leave one shared trunk from a single source port, split at splitY,
+ * then branch to each target (same-kind only).
+ */
+export function routeAllowFanOut(
+  fromS: Pt,
+  toS: Pt,
+  splitY: number,
+  trunkX: number,
+  obstacles: readonly Rect[] = [],
+): Pt[] {
+  return pickClearFan(
     [
-      fromS,
-      { x: fromS.x, y: joinY + 28 },
-      { x: trunkX, y: joinY + 28 },
-      { x: trunkX, y: toS.y },
-      toS,
+      [
+        fromS,
+        { x: trunkX, y: fromS.y },
+        { x: trunkX, y: splitY },
+        { x: toS.x, y: splitY },
+        toS,
+      ],
+      [
+        fromS,
+        { x: trunkX, y: fromS.y },
+        { x: trunkX, y: splitY + 28 },
+        { x: toS.x, y: splitY + 28 },
+        toS,
+      ],
+      [
+        fromS,
+        { x: trunkX, y: fromS.y },
+        { x: trunkX, y: splitY - 28 },
+        { x: toS.x, y: splitY - 28 },
+        toS,
+      ],
     ],
-    [
-      fromS,
-      { x: fromS.x, y: joinY - 28 },
-      { x: trunkX, y: joinY - 28 },
-      { x: trunkX, y: toS.y },
-      toS,
-    ],
-  ]
-  for (const c of candidates) {
-    if (!polyHitsObstacles(c, inflated)) return c
-  }
-  return candidates[0]
+    obstacles,
+  )
 }
 
 /** Pick a shared collector Y for sources fanning into one target. */
@@ -227,4 +274,19 @@ export function sharedJoinY(
   // Sources below target → join just above the highest source
   if (above > toStub.y + 8) return above - 24
   return (below + toStub.y) / 2
+}
+
+/** Pick a shared split Y for one source fanning out to many targets. */
+export function sharedSplitY(
+  fromStub: Pt,
+  toStubs: readonly Pt[],
+): number {
+  if (toStubs.length === 0) return fromStub.y
+  const below = Math.max(...toStubs.map((p) => p.y))
+  const above = Math.min(...toStubs.map((p) => p.y))
+  // Targets above source → split just above the source
+  if (below < fromStub.y - 8) return fromStub.y - 24
+  // Targets below source → split just under the source
+  if (above > fromStub.y + 8) return fromStub.y + 24
+  return (fromStub.y + above) / 2
 }

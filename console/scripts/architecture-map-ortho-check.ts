@@ -5,8 +5,10 @@
 import {
   polyHitsObstacles,
   routeAllowFanIn,
+  routeAllowFanOut,
   routeOrthoClear,
   sharedJoinY,
+  sharedSplitY,
   segmentHitsRect,
   type Pt,
   type Rect,
@@ -87,6 +89,28 @@ function ok(msg: string) {
   }
   void pc
   ok('routeAllowFanIn shares trunk')
+}
+
+// Fan-out: one trunk from source, then branch to targets
+{
+  const from: Pt = { x: 400, y: 200 }
+  const a: Pt = { x: 40, y: 30 }
+  const b: Pt = { x: 160, y: 30 }
+  const c: Pt = { x: 280, y: 30 }
+  const splitY = sharedSplitY(from, [a, b, c])
+  const trunkX = from.x
+  const pa = routeAllowFanOut(from, a, splitY, trunkX)
+  const pb = routeAllowFanOut(from, b, splitY, trunkX)
+  const trunkA = pa.filter((p) => Math.abs(p.x - trunkX) < 0.5)
+  const trunkB = pb.filter((p) => Math.abs(p.x - trunkX) < 0.5)
+  if (trunkA.length < 2 || trunkB.length < 2) {
+    fail('fan-out should place segments on the shared trunk')
+  }
+  if (Math.abs(splitY - 176) > 1) {
+    fail(`expected splitY≈176 above source, got ${splitY}`)
+  }
+  void c
+  ok('routeAllowFanOut shares trunk')
 }
 
 console.log('OK: architecture-map ortho clearance (#950)')
