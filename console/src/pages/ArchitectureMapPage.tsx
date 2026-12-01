@@ -22,6 +22,7 @@ import {
   EMPTY_LAYOUT,
   edgesForMindMap,
   layoutArchitectureMap,
+  preferDetailedHops,
   type MapLayout,
 } from '../lib/architectureMapLayout'
 import {
@@ -64,6 +65,12 @@ function kindCaption(kind: ArchNode['kind']): string {
       return 'EC2'
     case 'ecs-cluster':
       return 'ECS'
+    case 'ecs-service':
+      return 'ECS svc'
+    case 'target-group':
+      return 'TG'
+    case 'subnet':
+      return 'Subnet'
     case 'rds':
       return 'RDS'
     case 'sqs':
@@ -145,6 +152,28 @@ function NodeIcon({ kind }: { kind: ArchNode['kind'] }) {
         <svg {...common}>
           <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
           <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+        </svg>
+      )
+    case 'ecs-service':
+      return (
+        <svg {...common}>
+          <rect x="4" y="6" width="16" height="12" rx="2" />
+          <path d="M8 10h8M8 14h5" />
+        </svg>
+      )
+    case 'target-group':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 5v2M12 17v2M5 12h2M17 12h2" />
+          <path d="M7.5 7.5l1.5 1.5M15 15l1.5 1.5M7.5 16.5L9 15M15 9l1.5-1.5" />
+        </svg>
+      )
+    case 'subnet':
+      return (
+        <svg {...common}>
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="M3 10h18M9 10v9M15 10v9" />
         </svg>
       )
     case 'rds':
@@ -336,6 +365,10 @@ export function ArchitectureMapPage() {
   const [expandedStackKeys, setExpandedStackKeys] = useState<Set<string>>(
     () => new Set(),
   )
+  /** Optional StackMap detail layers — off by default (#914). */
+  const [showEcsServices, setShowEcsServices] = useState(false)
+  const [showTargetGroups, setShowTargetGroups] = useState(false)
+  const [showSubnets, setShowSubnets] = useState(false)
   const [tenantFilter, setTenantFilter] = useState<string>('all')
   const [layers, setLayers] = useState<Record<ArchLayer, boolean>>({
     edge: true,
@@ -384,6 +417,9 @@ export function ArchitectureMapPage() {
       // Hubs are collapsed onto roles — IAM sits mid-edge on the canvas
       if (n.kind === 'iam-allows') return false
       if (n.kind === 'vpc') return false
+      if (n.kind === 'ecs-service' && !showEcsServices) return false
+      if (n.kind === 'target-group' && !showTargetGroups) return false
+      if (n.kind === 'subnet' && !showSubnets) return false
       if (n.kind === 'iam-user' && !showStaff) return false
       if (findingsOnly && !(n.alerts && n.alerts.length > 0)) return false
       if (tenantFilter !== 'all' && n.kind !== 'users') {
@@ -392,7 +428,16 @@ export function ArchitectureMapPage() {
       }
       return layers[n.layer]
     })
-  }, [nodes, layers, tenantFilter, showStaff, findingsOnly])
+  }, [
+    nodes,
+    layers,
+    tenantFilter,
+    showStaff,
+    findingsOnly,
+    showEcsServices,
+    showTargetGroups,
+    showSubnets,
+  ])
 
   // Layer / findings / staff / tenant filters can hide the current node —
   // clear so highlight + Allow focus links do not stick to a ghost selection.
@@ -413,7 +458,8 @@ export function ArchitectureMapPage() {
   const filteredEdges = useMemo(() => {
     const ids = new Set(filteredNodes.map((n) => n.id))
     ids.add('users')
-    return mindEdges.filter((e) => ids.has(e.from) && ids.has(e.to))
+    const scoped = mindEdges.filter((e) => ids.has(e.from) && ids.has(e.to))
+    return preferDetailedHops(scoped, filteredNodes)
   }, [mindEdges, filteredNodes])
 
   const collapsed = useMemo(
@@ -624,6 +670,45 @@ export function ArchitectureMapPage() {
               onChange={() => setShowLinks((v) => !v)}
             />
             Links
+          </label>
+          <label
+            className="arch-toggle"
+            aria-pressed={showEcsServices}
+            data-testid="arch-show-ecs-services"
+            title="Draw ECS services as nodes (ALB→TG→service→cluster)"
+          >
+            <input
+              type="checkbox"
+              checked={showEcsServices}
+              onChange={() => setShowEcsServices((v) => !v)}
+            />
+            ECS services
+          </label>
+          <label
+            className="arch-toggle"
+            aria-pressed={showTargetGroups}
+            data-testid="arch-show-target-groups"
+            title="Draw target groups between load balancers and targets"
+          >
+            <input
+              type="checkbox"
+              checked={showTargetGroups}
+              onChange={() => setShowTargetGroups((v) => !v)}
+            />
+            Target groups
+          </label>
+          <label
+            className="arch-toggle"
+            aria-pressed={showSubnets}
+            data-testid="arch-show-subnets"
+            title="Draw subnets inside the VPC hull"
+          >
+            <input
+              type="checkbox"
+              checked={showSubnets}
+              onChange={() => setShowSubnets((v) => !v)}
+            />
+            Subnets
           </label>
           <label className="arch-toggle" aria-pressed={showStaff}>
             <input

@@ -72,6 +72,7 @@ Map kinds added for this shape: `route53`, `asg`, plus ALB→EC2 via `DescribeTa
 - All proven joins drawn; select a node to highlight its flow.  
 - Pan / zoom the canvas.  
 - Tenant filter remains for leftovers from the old CRM seed — ignore for the platform seed.
+- Optional detail layers (off by default): **ECS services**, **Target groups**, **Subnets** — when on, prefer ALB→TG→service/cluster hops over short-circuit edges ([#914](https://github.com/kgz/stackwrangler/issues/914)).
 
 ## Findings overlays (lab)
 
@@ -120,10 +121,11 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 1. **Seed honesty** — `./bin/architecture-map-seed.sh` then open `/architecture-map`; expect lambdas, S3 (LocalEmu + Seaweed), finding badges on ALB / task role / queues.
 2. **Alert unit shape** — `summarizeAlerts()` in `nodeAlerts.ts` (pure; fixture + IAM heuristics). Run: `./bin/architecture-map-alerts-smoke.sh`.
 3. **Allow hide-until-focus** — `./bin/architecture-map-allow-edges-smoke.sh` (#916); visual soak with stress seed + toggle off.
-4. **Layout matrix** — headless ELK over synthetic platform / classic / org graphs (no LocalEmu). Asserts no node-box overlap beyond 1px, VPC hull contains in-VPC kids, position fingerprint stable across two polls (guards zoom flicker from re-layout). Wide AZ counts on platform (3) + classic (2). Applies sibling ×N collapse before ELK (org CRM twins). Run: `./bin/architecture-map-layout-matrix.sh` · [#912](https://github.com/kgz/stackwrangler/issues/912).
-5. **Sidebar node tree** — VPC → layer grouping over the filtered visible set; expand-to-selection; `idInVisibleNodes` clears select/hover when a layer/tenant/findings filter hides the node. Run: `./bin/architecture-map-node-tree-smoke.sh` · [#920](https://github.com/kgz/stackwrangler/issues/920).
-6. **Sibling ×N collapse** — pure heuristic (`architectureMapCollapse.ts`): same kind + VPC/tenant parent + edge pattern (stable name prefix in the key). IAM roles never stack; divergent Allow topology refuses collapse; findings roll up onto the card. Prove: `./bin/architecture-map-collapse-smoke.sh` · [#917](https://github.com/kgz/stackwrangler/issues/917). Visual soak: `./bin/architecture-map-stress-seed.sh` (`…-bkt-N`, `…-q-N`, `…-proxy-N`).
-7. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
+4. **ECS / TG / subnet layers** — optional toggles on Architecture map (`ECS services` / `Target groups` / `Subnets`). Pure hop preference: `./bin/architecture-map-ecs-tg-subnet-smoke.sh` (#914). Visual soak: seed + flip toggles on.
+5. **Layout matrix** — headless ELK over synthetic platform / classic / org graphs (no LocalEmu). Asserts no node-box overlap beyond 1px, VPC hull contains in-VPC kids, position fingerprint stable across two polls (guards zoom flicker from re-layout). Wide AZ counts on platform (3) + classic (2). Applies sibling ×N collapse before ELK (org CRM twins). Run: `./bin/architecture-map-layout-matrix.sh` · [#912](https://github.com/kgz/stackwrangler/issues/912).
+6. **Sidebar node tree** — VPC → layer grouping over the filtered visible set; expand-to-selection; `idInVisibleNodes` clears select/hover when a layer/tenant/findings filter hides the node. Run: `./bin/architecture-map-node-tree-smoke.sh` · [#920](https://github.com/kgz/stackwrangler/issues/920).
+7. **Sibling ×N collapse** — pure heuristic (`architectureMapCollapse.ts`): same kind + VPC/tenant parent + edge pattern (stable name prefix in the key). IAM roles never stack; divergent Allow topology refuses collapse; findings roll up onto the card. Prove: `./bin/architecture-map-collapse-smoke.sh` · [#917](https://github.com/kgz/stackwrangler/issues/917). Visual soak: `./bin/architecture-map-stress-seed.sh` (`…-bkt-N`, `…-q-N`, `…-proxy-N`).
+8. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
 
 ## Gap board (where we are)
 
@@ -133,7 +135,7 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 | Lambda trust / Action:* seed / dual S3 buckets | Fixed in seed |
 | Prowler lab scenarios | Fixture shipped (`./bin/architecture-map-alerts-smoke.sh`) |
 | Console API ≤250ms / ≤500ms budget | Server snapshot `GET /_awsl/topology` + client fan-out fallback ([#913](https://github.com/kgz/stackwrangler/issues/913)); budget smoke asserts p50/p95 |
-| ECS service / TG / subnet as first-class nodes | [#914](https://github.com/kgz/stackwrangler/issues/914) |
+| ECS service / TG / subnet as first-class nodes | **Shipped** [#914](https://github.com/kgz/stackwrangler/issues/914) — optional toggles (off by default); `preferDetailedHops`; layout matrix denser platform fixture; `./bin/architecture-map-ecs-tg-subnet-smoke.sh` |
 | Live Prowler/Parliament ingest | [#915](https://github.com/kgz/stackwrangler/issues/915) |
 | StackMap parity harness | [#911](https://github.com/kgz/stackwrangler/issues/911) |
 | Layout matrix (platform / classic / org) | Shipped — `./bin/architecture-map-layout-matrix.sh` ([#912](https://github.com/kgz/stackwrangler/issues/912)) |

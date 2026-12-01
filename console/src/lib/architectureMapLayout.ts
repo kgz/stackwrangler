@@ -32,9 +32,12 @@ export function inVpc(n: ArchNode): boolean {
     n.kind === 'igw' ||
     n.kind === 'nat' ||
     n.kind === 'alb' ||
+    n.kind === 'target-group' ||
+    n.kind === 'subnet' ||
     n.kind === 'ec2' ||
     n.kind === 'asg' ||
     n.kind === 'ecs-cluster' ||
+    n.kind === 'ecs-service' ||
     n.kind === 'lambda' ||
     n.kind === 'rds'
   )
@@ -166,10 +169,13 @@ function layerHint(kind: ArchNode['kind']): string {
     case 'igw':
     case 'nat':
     case 'alb':
+    case 'target-group':
+    case 'subnet':
       return '3'
     case 'asg':
       return '4'
     case 'ec2':
+    case 'ecs-service':
       return '5'
     case 'ecs-cluster':
     case 'lambda':
@@ -391,6 +397,67 @@ export function edgesForMindMap(
     }
     for (const asgId of albToAsg.get(e.from) ?? []) {
       if (asgMembers.get(asgId)?.has(e.to)) return false
+    }
+    return true
+  })
+}
+
+/**
+ * When optional TG / ECS-service nodes are visible, prefer ALB→TG→… hops
+ * over short-circuit ALB→target edges kept for toggles-off density (#914).
+ */
+export function preferDetailedHops(
+  edges: ArchEdge[],
+  nodes: ArchNode[],
+): ArchEdge[] {
+  const kindById = new Map(nodes.map((n) => [n.id, n.kind]))
+  const visible = new Set(nodes.map((n) => n.id))
+
+  const albToTg = new Map<string, Set<string>>()
+  const tgToEc2 = new Map<string, Set<string>>()
+  const tgToAsg = new Map<string, Set<string>>()
+  const tgToSvc = new Map<string, Set<string>>()
+  const svcToCluster = new Map<string, Set<string>>()
+
+  for (const e of edges) {
+    if (!visible.has(e.from) || !visible.has(e.to)) continue
+    const fk = kindById.get(e.from)
+    const tk = kindById.get(e.to)
+    const add = (m: Map<string, Set<string>>, a: string, b: string) => {
+      const set = m.get(a) ?? new Set<string>()
+      set.add(b)
+      m.set(a, set)
+    }
+    if (fk === 'alb' && tk === 'target-group') add(albToTg, e.from, e.to)
+    if (fk === 'target-group' && tk === 'ec2') add(tgToEc2, e.from, e.to)
+    if (fk === 'target-group' && tk === 'asg') add(tgToAsg, e.from, e.to)
+    if (fk === 'target-group' && tk === 'ecs-service') add(tgToSvc, e.from, e.to)
+    if (fk === 'ecs-service' && tk === 'ecs-cluster') {
+      add(svcToCluster, e.from, e.to)
+    }
+  }
+
+  return edges.filter((e) => {
+    const fk = kindById.get(e.from)
+    const tk = kindById.get(e.to)
+    if (fk !== 'alb') return true
+
+    if (tk === 'ec2') {
+      for (const tgId of albToTg.get(e.from) ?? []) {
+        if (tgToEc2.get(tgId)?.has(e.to)) return false
+      }
+    }
+    if (tk === 'asg') {
+      for (const tgId of albToTg.get(e.from) ?? []) {
+        if (tgToAsg.get(tgId)?.has(e.to)) return false
+      }
+    }
+    if (tk === 'ecs-cluster') {
+      for (const tgId of albToTg.get(e.from) ?? []) {
+        for (const svcId of tgToSvc.get(tgId) ?? []) {
+          if (svcToCluster.get(svcId)?.has(e.to)) return false
+        }
+      }
     }
     return true
   })

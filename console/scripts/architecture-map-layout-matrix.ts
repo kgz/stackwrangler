@@ -9,6 +9,7 @@ import {
   edgesForMindMap,
   inVpc,
   layoutArchitectureMap,
+  preferDetailedHops,
   NODE_H,
   NODE_W,
   type MapLayout,
@@ -69,6 +70,24 @@ function platformFixture(): Fixture {
       vpcId: vpc,
       band: 'public',
     }),
+    n('tg:arch-map-tg', 'target-group', 'networking', 'arch-map-tg', {
+      vpcId: vpc,
+      band: 'public',
+    }),
+    n('tg:arch-map-nlb-tg', 'target-group', 'networking', 'arch-map-nlb-tg', {
+      vpcId: vpc,
+      band: 'public',
+    }),
+    n('subnet:public-a', 'subnet', 'networking', 'arch-map-public-a', {
+      vpcId: vpc,
+      az: 'us-east-1a',
+      band: 'public',
+    }),
+    n('subnet:app-a', 'subnet', 'networking', 'arch-map-app-a', {
+      vpcId: vpc,
+      az: 'us-east-1a',
+      band: 'app',
+    }),
     n('ec2:edge-a', 'ec2', 'compute', 'arch-map-edge-a', {
       vpcId: vpc,
       az: 'us-east-1a',
@@ -87,6 +106,7 @@ function platformFixture(): Fixture {
     n('ecs:api', 'ecs-cluster', 'compute', 'arch-map-ecs-api', { vpcId: vpc }),
     n('ecs:worker', 'ecs-cluster', 'compute', 'arch-map-ecs-worker', { vpcId: vpc }),
     n('ecs:jobs', 'ecs-cluster', 'compute', 'arch-map-ecs-jobs', { vpcId: vpc }),
+    n('ecs-svc:api/web', 'ecs-service', 'compute', 'arch-map-svc', { vpcId: vpc }),
     n('lambda:webhook', 'lambda', 'compute', 'arch-map-webhook', { vpcId: vpc }),
     n('lambda:glue', 'lambda', 'compute', 'arch-map-glue', { vpcId: vpc }),
     n('rds:app', 'rds', 'data', 'arch-map-app-db', { vpcId: vpc, az: 'us-east-1a' }),
@@ -103,9 +123,16 @@ function platformFixture(): Fixture {
     e('t1', 'users', 'alb:arch-map-alb', 'traffic', 'internet-facing ALB'),
     e('t2', 'users', 'alb:arch-map-nlb', 'traffic', 'internet-facing NLB'),
     e('a1', 'igw:igw-platform', 'alb:arch-map-alb', 'attach', 'IGW attachment'),
+    e('tg1', 'alb:arch-map-alb', 'tg:arch-map-tg', 'traffic', 'listener → TG'),
+    e('tg2', 'alb:arch-map-nlb', 'tg:arch-map-nlb-tg', 'traffic', 'listener → NLB TG'),
+    e('tg3', 'tg:arch-map-tg', 'ecs-svc:api/web', 'traffic', 'TG → ECS service'),
+    e('svc1', 'ecs-svc:api/web', 'ecs:api', 'attach', 'service on cluster'),
+    e('svc2', 'ecs-svc:api/web', 'subnet:app-a', 'attach', 'awsvpc subnet'),
+    e('sn1', 'ec2:edge-a', 'subnet:public-a', 'attach', 'instance subnet'),
     e('t3', 'alb:arch-map-alb', 'ec2:edge-a', 'traffic', 'TG health'),
     e('t4', 'alb:arch-map-alb', 'ec2:edge-b', 'traffic', 'TG health'),
     e('t5', 'alb:arch-map-nlb', 'ec2:edge-c', 'traffic', 'TG health'),
+    e('t5b', 'tg:arch-map-nlb-tg', 'ec2:edge-c', 'traffic', 'NLB TG registers edge'),
     e('t6', 'ec2:edge-a', 'ecs:api', 'traffic', 'edge → api'),
     e('t7', 'ec2:edge-b', 'ecs:worker', 'traffic', 'edge → worker'),
     e('t8', 'ecs:api', 'rds:app', 'traffic', 'SG → RDS'),
@@ -337,9 +364,10 @@ async function runSeed(fixture: Fixture): Promise<void> {
   )
   const rawIds = new Set(rawDrawable.map((node) => node.id))
   rawIds.add('users')
-  const rawEdges = mind.filter((edge) => rawIds.has(edge.from) && rawIds.has(edge.to))
+  const scoped = mind.filter((edge) => rawIds.has(edge.from) && rawIds.has(edge.to))
+  const preferred = preferDetailedHops(scoped, rawDrawable)
   // ×N sibling collapse before ELK — org CRM twins densify without matrix (#917).
-  const collapsed = collapseSiblingStacks(rawDrawable, rawEdges)
+  const collapsed = collapseSiblingStacks(rawDrawable, preferred)
   const drawable = collapsed.nodes
   const layoutEdges = collapsed.edges
   if (fixture.name === 'org' && collapsed.stacksByCardId.size < 1) {
@@ -360,6 +388,14 @@ async function runSeed(fixture: Fixture): Promise<void> {
 
   assertNoOverlap(first, fixture.name)
   assertHullContainsVpcKids(first, drawable, fixture.name)
+
+  if (fixture.name === 'platform') {
+    for (const kind of ['ecs-service', 'target-group', 'subnet'] as const) {
+      if (!drawable.some((node) => node.kind === kind)) {
+        throw new Error(`${fixture.name}: missing optional kind ${kind}`)
+      }
+    }
+  }
 
   const fp1 = positionFingerprint(first)
   const fp2 = positionFingerprint(second)

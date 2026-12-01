@@ -112,6 +112,9 @@ export type ArchNodeKind =
   | 'alb'
   | 'ec2'
   | 'ecs-cluster'
+  | 'ecs-service'
+  | 'target-group'
+  | 'subnet'
   | 'rds'
   | 'sqs'
   | 'iam-role'
@@ -121,6 +124,21 @@ export type ArchNodeKind =
   | 'asg'
   /** Aggregated IAM Allow fan-out — one box per role, not N yellow lines */
   | 'iam-allows'
+
+/** Optional detail nodes — hidden until layer toggles (#914). */
+export const OPTIONAL_ARCH_KINDS = [
+  'ecs-service',
+  'target-group',
+  'subnet',
+] as const satisfies ReadonlyArray<ArchNodeKind>
+
+export type OptionalArchKind = (typeof OPTIONAL_ARCH_KINDS)[number]
+
+export function isOptionalArchKind(
+  kind: ArchNodeKind,
+): kind is OptionalArchKind {
+  return (OPTIONAL_ARCH_KINDS as ReadonlyArray<ArchNodeKind>).includes(kind)
+}
 
 export type ArchAllowTarget = {
   targetId: string
@@ -597,6 +615,69 @@ function buildNodes(
     })
   }
 
+  for (const tg of topo.targetGroups) {
+    const arn = tg.TargetGroupArn
+    if (!arn) continue
+    const label = tg.TargetGroupName ?? arn
+    const tenant = tenantFromTags(undefined, label)
+    nodes.push({
+      id: `tg:${arn}`,
+      kind: 'target-group',
+      layer: 'networking',
+      label,
+      arn,
+      href: '/ec2/load-balancers',
+      vpcId: tg.VpcId,
+      band: 'public',
+      tenant,
+      meta: [
+        { label: 'Type', value: 'Target group' },
+        { label: 'Name', value: label },
+        { label: 'Protocol', value: tg.Protocol ?? '—' },
+        { label: 'Port', value: String(tg.Port ?? '—') },
+        { label: 'Target type', value: tg.TargetType ?? '—' },
+        { label: 'VPC', value: tg.VpcId ?? '—' },
+        {
+          label: 'Load balancers',
+          value: String(tg.LoadBalancerArns?.length ?? 0),
+        },
+        ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
+      ],
+    })
+  }
+
+  for (const subnet of topo.subnets) {
+    const id = subnet.SubnetId
+    if (!id) continue
+    const label = nameTag(subnet.Tags) !== '—' ? nameTag(subnet.Tags) : id
+    const tenant = tenantFromTags(subnet.Tags, label)
+    const isPublic = subnet.MapPublicIpOnLaunch === true
+    nodes.push({
+      id: `subnet:${id}`,
+      kind: 'subnet',
+      layer: 'networking',
+      label,
+      status: subnet.State,
+      href: subnet.VpcId
+        ? `/ec2/vpcs/${encodeURIComponent(subnet.VpcId)}`
+        : '/ec2/vpcs',
+      vpcId: subnet.VpcId,
+      az: subnet.AvailabilityZone,
+      band: isPublic ? 'public' : 'app',
+      tenant,
+      meta: [
+        { label: 'Type', value: 'Subnet' },
+        { label: 'Subnet ID', value: id },
+        { label: 'CIDR', value: subnet.CidrBlock ?? '—' },
+        { label: 'AZ', value: subnet.AvailabilityZone ?? '—' },
+        { label: 'VPC', value: subnet.VpcId ?? '—' },
+        { label: 'Map public IP', value: isPublic ? 'yes' : 'no' },
+        { label: 'State', value: subnet.State ?? '—' },
+        ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
+      ],
+    })
+  }
+
   for (const inst of topo.instances) {
     const id = inst.InstanceId
     if (!id) continue
@@ -668,6 +749,63 @@ function buildNodes(
           label: 'Services',
           value: String(svcCount),
         },
+      ],
+    })
+  }
+
+  for (const svc of topo.services) {
+    const name = svc.serviceName
+    if (!name) continue
+    const clusterName =
+      svc.clusterArn?.split('/').pop() ??
+      topo.clusters.find((c) => c.clusterArn === svc.clusterArn)?.clusterName
+    if (!clusterName) continue
+    // Skip services whose cluster was filtered as inactive orphan
+    if (!nodes.some((n) => n.id === `ecs:${clusterName}`)) continue
+    const tenant = tenantFromTags(undefined, name)
+    const subnetIds =
+      svc.networkConfiguration?.awsvpcConfiguration?.subnets ?? []
+    let serviceVpcId: string | undefined
+    for (const sid of subnetIds) {
+      const hit = topo.subnets.find((s) => s.SubnetId === sid)?.VpcId
+      if (hit) {
+        serviceVpcId = hit
+        break
+      }
+    }
+    const launch =
+      svc.launchType ??
+      svc.capacityProviderStrategy?.[0]?.capacityProvider ??
+      '—'
+    nodes.push({
+      id: `ecs-svc:${clusterName}/${name}`,
+      kind: 'ecs-service',
+      layer: 'compute',
+      label: name,
+      status: svc.status,
+      arn: svc.serviceArn,
+      href: `/ecs/clusters/${encodeURIComponent(clusterName)}`,
+      band: 'app',
+      tenant,
+      vpcId: serviceVpcId,
+      meta: [
+        { label: 'Type', value: 'ECS service' },
+        { label: 'Name', value: name },
+        { label: 'Cluster', value: clusterName },
+        { label: 'Status', value: svc.status ?? '—' },
+        {
+          label: 'Desired / running',
+          value: `${svc.desiredCount ?? '—'} / ${svc.runningCount ?? '—'}`,
+        },
+        {
+          label: 'Launch type',
+          value: launch,
+        },
+        {
+          label: 'Subnets',
+          value: subnetIds.length > 0 ? subnetIds.join(', ') : '—',
+        },
+        ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
       ],
     })
   }
@@ -897,7 +1035,7 @@ function buildEdges(
     }
   }
 
-  // NAT → VPC
+  // NAT → VPC / subnet
   for (const nat of topo.nats) {
     if (!nat.NatGatewayId || !nat.VpcId) continue
     const from = `nat:${nat.NatGatewayId}`
@@ -910,6 +1048,54 @@ function buildEdges(
         to,
         'attach',
         `NAT Gateway in VPC ${nat.VpcId} (subnet ${nat.SubnetId ?? '—'})`,
+      )
+    }
+    if (nat.SubnetId) {
+      const sn = `subnet:${nat.SubnetId}`
+      if (has(from) && has(sn)) {
+        pushEdge(
+          edges,
+          seen,
+          from,
+          sn,
+          'attach',
+          `NAT Gateway SubnetId=${nat.SubnetId}`,
+        )
+      }
+    }
+  }
+
+  // Subnet → VPC
+  for (const subnet of topo.subnets) {
+    if (!subnet.SubnetId || !subnet.VpcId) continue
+    const from = `subnet:${subnet.SubnetId}`
+    const to = `vpc:${subnet.VpcId}`
+    if (has(from) && has(to)) {
+      pushEdge(
+        edges,
+        seen,
+        from,
+        to,
+        'attach',
+        `Subnet ${subnet.SubnetId} in VPC ${subnet.VpcId}`,
+      )
+    }
+  }
+
+  // EC2 → subnet
+  for (const inst of topo.instances) {
+    const iid = inst.InstanceId
+    if (!iid || !inst.SubnetId) continue
+    const from = `ec2:${iid}`
+    const to = `subnet:${inst.SubnetId}`
+    if (has(from) && has(to)) {
+      pushEdge(
+        edges,
+        seen,
+        from,
+        to,
+        'attach',
+        `EC2 instance SubnetId=${inst.SubnetId}`,
       )
     }
   }
@@ -1004,12 +1190,34 @@ function buildEdges(
     }
   }
 
-  // ALB → ECS via target group + service.loadBalancers
+  // ALB → TG → ECS service → cluster (keep ALB→cluster short-circuit for toggles off)
   const tgByArn = new Map(
     topo.targetGroups
       .filter((t) => t.TargetGroupArn)
       .map((t) => [t.TargetGroupArn!, t]),
   )
+
+  // LB → TG whenever DescribeTargetGroups lists the attachment
+  for (const tg of topo.targetGroups) {
+    const tgArn = tg.TargetGroupArn
+    if (!tgArn) continue
+    const tgId = `tg:${tgArn}`
+    if (!has(tgId)) continue
+    for (const lbArn of tg.LoadBalancerArns ?? []) {
+      const albId = `alb:${lbArn}`
+      if (has(albId)) {
+        pushEdge(
+          edges,
+          seen,
+          albId,
+          tgId,
+          'traffic',
+          `Listener forward → target group ${tg.TargetGroupName ?? tgArn}`,
+        )
+      }
+    }
+  }
+
   for (const svc of topo.services) {
     const clusterName =
       svc.clusterArn?.split('/').pop() ??
@@ -1021,22 +1229,61 @@ function buildEdges(
     if (!clusterName) continue
     const ecsId = `ecs:${clusterName}`
     if (!has(ecsId)) continue
+    const svcName = svc.serviceName ?? 'service'
+    const svcId = `ecs-svc:${clusterName}/${svcName}`
+
+    if (has(svcId)) {
+      pushEdge(
+        edges,
+        seen,
+        svcId,
+        ecsId,
+        'attach',
+        `ECS service ${svcName} on cluster ${clusterName}`,
+      )
+      for (const subnetId of svc.networkConfiguration?.awsvpcConfiguration
+        ?.subnets ?? []) {
+        const sn = `subnet:${subnetId}`
+        if (has(sn)) {
+          pushEdge(
+            edges,
+            seen,
+            svcId,
+            sn,
+            'attach',
+            `ECS service ${svcName} awsvpc subnet ${subnetId}`,
+          )
+        }
+      }
+    }
 
     for (const lbRef of svc.loadBalancers ?? []) {
       const tgArn = lbRef.targetGroupArn
       if (!tgArn) continue
       const tg = tgByArn.get(tgArn)
+      const tgId = `tg:${tgArn}`
       const lbArns = tg?.LoadBalancerArns ?? []
+      if (has(tgId) && has(svcId)) {
+        pushEdge(
+          edges,
+          seen,
+          tgId,
+          svcId,
+          'traffic',
+          `ECS service ${svcName} → target group ${tg?.TargetGroupName ?? tgArn}`,
+        )
+      }
       for (const lbArn of lbArns) {
         const albId = `alb:${lbArn}`
         if (has(albId)) {
+          // Short-circuit when TG / service layers are hidden (#914)
           pushEdge(
             edges,
             seen,
             albId,
             ecsId,
             'traffic',
-            `ECS service ${svc.serviceName} → target group ${tg?.TargetGroupName ?? tgArn}`,
+            `ECS service ${svcName} → target group ${tg?.TargetGroupName ?? tgArn}`,
           )
         }
       }
@@ -1044,36 +1291,46 @@ function buildEdges(
         gaps.push({
           id: `tg-unattached:${tgArn}`,
           label: 'Target group not on a load balancer',
-          detail: `Service ${svc.serviceName} references ${tgArn}, but DescribeTargetGroups listed no LoadBalancerArns`,
+          detail: `Service ${svcName} references ${tgArn}, but DescribeTargetGroups listed no LoadBalancerArns`,
         })
       }
     }
   }
 
-  // ALB → EC2 via DescribeTargetHealth (classic ASG / instance targets)
+  // ALB → EC2 via DescribeTargetHealth (+ TG hop when toggled)
   for (const [tgArn, instanceIds] of Object.entries(topo.tgTargets)) {
     const tg = tgByArn.get(tgArn)
+    const tgId = `tg:${tgArn}`
     const lbArns = tg?.LoadBalancerArns ?? []
     for (const lbArn of lbArns) {
       const albId = `alb:${lbArn}`
       if (!has(albId)) continue
       for (const iid of instanceIds) {
         const ec2Id = `ec2:${iid}`
-        if (has(ec2Id)) {
+        if (!has(ec2Id)) continue
+        if (has(tgId)) {
           pushEdge(
             edges,
             seen,
-            albId,
+            tgId,
             ec2Id,
             'traffic',
             `Target group ${tg?.TargetGroupName ?? tgArn} registers ${iid}`,
           )
         }
+        pushEdge(
+          edges,
+          seen,
+          albId,
+          ec2Id,
+          'traffic',
+          `Target group ${tg?.TargetGroupName ?? tgArn} registers ${iid}`,
+        )
       }
     }
   }
 
-  // ASG → EC2 members; ASG → TG → ALB
+  // ASG → EC2 members; ASG ↔ TG ↔ ALB
   for (const asg of topo.autoScalingGroups) {
     const name = asg.AutoScalingGroupName
     if (!name) continue
@@ -1094,8 +1351,36 @@ function buildEdges(
         )
       }
     }
+    const subnetIds = (asg.VPCZoneIdentifier ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    for (const subnetId of subnetIds) {
+      const sn = `subnet:${subnetId}`
+      if (has(sn)) {
+        pushEdge(
+          edges,
+          seen,
+          asgId,
+          sn,
+          'attach',
+          `ASG ${name} VPCZoneIdentifier includes ${subnetId}`,
+        )
+      }
+    }
     for (const tgArn of asg.TargetGroupARNs ?? []) {
       const tg = tgByArn.get(tgArn)
+      const tgId = `tg:${tgArn}`
+      if (has(tgId)) {
+        pushEdge(
+          edges,
+          seen,
+          tgId,
+          asgId,
+          'traffic',
+          `ASG ${name} TargetGroupARNs → ${tg?.TargetGroupName ?? tgArn}`,
+        )
+      }
       for (const lbArn of tg?.LoadBalancerArns ?? []) {
         const albId = `alb:${lbArn}`
         if (has(albId)) {
