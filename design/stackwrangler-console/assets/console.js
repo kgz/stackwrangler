@@ -99,6 +99,9 @@
     { type: "Feature", label: "Queues", href: "sqs-queues.html" },
     { type: "Feature", label: "Rules", href: "eventbridge-rules.html" },
     { type: "Feature", label: "Event buses", href: "eventbridge-buses.html" },
+    { type: "Feature", label: "Schedules", href: "eventbridge-scheduler-schedules.html" },
+    { type: "Feature", label: "Schedule groups", href: "eventbridge-scheduler-schedule-groups.html" },
+    { type: "Service", label: "EventBridge Scheduler", href: "eventbridge-scheduler-schedules.html" },
     { type: "Feature", label: "Tables", href: "dynamodb-tables.html" },
     { type: "Feature", label: "HTTP APIs", href: "apigateway-http-apis.html" },
     { type: "Feature", label: "REST APIs", href: "apigateway-rest-apis.html" },
@@ -319,6 +322,8 @@
           items: [
             { id: "eventbridge-rules", label: "Rules", href: "eventbridge-rules.html" },
             { id: "eventbridge-buses", label: "Event buses", href: "eventbridge-buses.html" },
+            { id: "eventbridge-scheduler-schedules", label: "Schedules", href: "eventbridge-scheduler-schedules.html" },
+            { id: "eventbridge-scheduler-schedule-groups", label: "Schedule groups", href: "eventbridge-scheduler-schedule-groups.html" },
           ],
         },
       ],

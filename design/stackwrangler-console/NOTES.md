@@ -476,6 +476,11 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Web-clone of AWS KMS **Create key** wizard + **key detail** into grey-rose console chrome
 - `./bin/od-design-run.sh --issue 540` started (conversation `#540 KMS create/detail`); mocks landed in worktree to match `kms-keys.html` / SQS create / secrets detail (OD agents historically slow/fail on GLIBC)
 - Designs under `screens/`; React wires CreateKey / CreateAlias / PutKeyPolicy / EnableKeyRotation / DescribeKey / GetKeyPolicy / GetKeyRotationStatus / ListAliases / ScheduleKeyDeletion
+## Issue #670 — EventBridge Scheduler schedules + schedule groups
+
+- Web-clone of AWS EventBridge **Schedules** / **Schedule groups** into grey-rose console chrome
+- `./bin/od-design-run.sh --issue 670` attempted; cursor-agent failed (`GLIBC_2.36`); OD project `baseDir` still points at empty `design/awsbox-console`. Mocks landed to match `eventbridge-buses.html` / KMS list patterns.
+- Designs under `screens/`; React lists via LocalEmu `ListSchedules` / `ListScheduleGroups`
 
 ### Deliverables
 | File | Covers |
@@ -515,3 +520,11 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 ### Wired in React
 - Bus name → detail via LocalEmu `DescribeEventBus`
 - Rules tab via `ListRules` for that bus; Create rule link; Delete stub
+| `eventbridge-scheduler-schedules.html` | Name / Group / State / Target / Creation · 3 sample rows |
+| `eventbridge-scheduler-schedules-empty.html` | Empty twin · Create schedule disabled |
+| `eventbridge-scheduler-schedule-groups.html` | Name / State / Arn / Creation · `default` + custom groups |
+| `eventbridge-scheduler-schedule-groups-empty.html` | Empty twin · Create schedule group disabled |
+
+- `title="To implement"`: Create schedule / Create schedule group, Refresh (mock), table settings, column filters
+- `title="Select a row"`: Delete
+- Working: find field, pager chrome, EventBridge nav → Schedules / Schedule groups
