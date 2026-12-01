@@ -127,11 +127,11 @@ if (!connectors.includes('isAllowEdgeEmphasized')) {
   console.error('ArchitectureMapConnectors must use isAllowEdgeEmphasized')
   process.exit(1)
 }
-if (!/!isAllowEdge\(edge\)/.test(connectors)) {
+if (!connectors.includes('allowFocus.has(edge.from)')) {
   console.error(
-    'ArchitectureMapConnectors.tsx must keep inactive Allow edges (!isAllowEdge skip)',
+    'ArchitectureMapConnectors must emphasize non-allow edges on focus',
   )
   process.exit(1)
 }
 
-console.log('ok architecture-map allow-edge always-on 80% (#916)')
+console.log('ok architecture-map connectors idle 80% / focus full')
