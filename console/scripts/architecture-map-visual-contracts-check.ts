@@ -45,6 +45,7 @@ import {
   sharedJoinY,
   sharedSplitY,
   svgPathWithHumps,
+  tipIntoVerticalRail,
   tipPathIntoPort,
   type Rect,
 } from '../src/lib/architectureMapOrtho.ts'
@@ -500,12 +501,20 @@ function member(
   }
   const hit = hvCrossing(h, v)
   if (!hit || Math.abs(hit.x - 40) > 0.5) fail('hump: expected H×V crossing at x=40')
-  // T-junction (endpoint on line) is not a crossover
+  // T-junction: vertical ENDS on the horizontal — no bump
   const tee = hvCrossing(h, {
-    a: { x: 0, y: 0 },
-    b: { x: 0, y: 100 },
+    a: { x: 40, y: 0 },
+    b: { x: 40, y: 50 },
   })
   if (tee) fail('hump: T-junction must not get a bridge')
+  const teeD = svgPathWithHumps(
+    [
+      { x: 0, y: 50 },
+      { x: 100, y: 50 },
+    ],
+    [{ a: { x: 40, y: 0 }, b: { x: 40, y: 50 } }],
+  )
+  if (/A5/.test(teeD)) fail(`hump: T-junction path must not arc, got ${teeD}`)
   const d = svgPathWithHumps(
     [
       { x: 0, y: 50 },
@@ -514,7 +523,23 @@ function member(
     [v],
   )
   if (!/A5/.test(d)) fail(`hump: expected arc in path, got ${d}`)
-  ok('electronics crossover hump on H over V')
+  ok('electronics crossover hump on H over V; none on T-junction')
+}
+
+// --- join early into vertical rail (no squared U) ---
+{
+  const fromB = { x: 100, y: 200 }
+  const fromS = { x: 108, y: 200 }
+  const trunkX = 160
+  const tip = tipIntoVerticalRail(fromB, fromS, trunkX)
+  const ys = new Set(tip.map((p) => Math.round(p.y)))
+  if (ys.size !== 1) {
+    fail(`rail tip must stay on stub Y (no square drop), ys=${[...ys]}`)
+  }
+  if (Math.abs(tip[tip.length - 1]!.x - trunkX) > 0.5) {
+    fail('rail tip must end on the vertical rail')
+  }
+  ok('join-early rail tip: one Y into the trunk')
 }
 
 console.log('OK: architecture-map visual contracts (#950)')

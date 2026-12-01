@@ -29,6 +29,8 @@ import {
   splitFanInPath,
   splitFanOutPath,
   svgPathWithHumps,
+  tipFromVerticalRail,
+  tipIntoVerticalRail,
   tipPathIntoPort,
   type Pt,
   type Rect,
@@ -367,18 +369,25 @@ export function ArchitectureMapConnectors({
   )
 
   type GeomFanOut = {
+    /** rail = join early on vertical; bus = long-allow outside highway */
+    style: 'rail' | 'bus'
     fromSide: Side
     splitY: number
     trunkX: number
     busMinX: number
     busMaxX: number
+    railY0: number
+    railY1: number
   }
   type GeomFanIn = {
+    style: 'rail' | 'bus'
     toSide: Side
     joinY: number
     trunkX: number
     busMinX: number
     busMaxX: number
+    railY0: number
+    railY1: number
   }
   const fanOutGeom = new Map<string, GeomFanOut>()
   const fanInGeom = new Map<string, GeomFanIn>()
@@ -431,20 +440,25 @@ export function ArchitectureMapConnectors({
     const splitY = longAllowFan
       ? pickHorizontalHighway(busMinX, busMaxX, preferredSplit, foreign)
       : preferredSplit
-    // Rail sits in a channel off the card edge (not under the stub).
     const preferredTrunk = railXForSide(fromS.x, plan.fromSide)
+    const tipYs = toStubs.map((s) => s.y)
+    const railY0 = Math.min(fromS.y, ...tipYs)
+    const railY1 = Math.max(fromS.y, ...tipYs)
     const trunkX = pickVerticalHighway(
-      fromS.y,
-      splitY,
+      longAllowFan ? fromS.y : railY0,
+      longAllowFan ? splitY : railY1,
       preferredTrunk,
       foreign,
     )
     fanOutGeom.set(fk, {
+      style: longAllowFan ? 'bus' : 'rail',
       fromSide: plan.fromSide,
       splitY,
       trunkX,
       busMinX: Math.min(busMinX, trunkX),
       busMaxX: Math.max(busMaxX, trunkX),
+      railY0,
+      railY1,
     })
   }
 
@@ -492,20 +506,25 @@ export function ArchitectureMapConnectors({
     const joinY = longAllowFan
       ? pickHorizontalHighway(busMinX, busMaxX, preferredJoin, foreign)
       : preferredJoin
-    // Rail in channel left/right of the column — nodes sit clear of the line.
     const preferredTrunk = railXForSide(toS.x, plan.toSide)
+    const stubYs = fromStubs.map((s) => s.y)
+    const railY0 = Math.min(toS.y, ...stubYs)
+    const railY1 = Math.max(toS.y, ...stubYs)
     const trunkX = pickVerticalHighway(
-      joinY,
-      toS.y,
+      longAllowFan ? joinY : railY0,
+      longAllowFan ? toS.y : railY1,
       preferredTrunk,
       foreign,
     )
     fanInGeom.set(tk, {
+      style: longAllowFan ? 'bus' : 'rail',
       toSide: plan.toSide,
       joinY,
       trunkX,
       busMinX: Math.min(busMinX, trunkX),
       busMaxX: Math.max(busMaxX, trunkX),
+      railY0,
+      railY1,
     })
   }
 
@@ -567,19 +586,6 @@ export function ArchitectureMapConnectors({
       )
       const fromS = stubFrom(fromB, fromSide, STUB)
       const toS = stubFrom(toB, branchToSide, STUB)
-      const mid = routeAllowFanOut(
-        fromS,
-        toS,
-        fanOut.splitY,
-        fanOut.trunkX,
-        p.obstacles,
-      )
-      const { trunk } = splitFanOutPath(
-        fromB,
-        mid,
-        toB,
-        fanOut.trunkX,
-      )
       const hi = planFanEdgeHighlight(
         'out',
         p.edge.from,
@@ -587,6 +593,60 @@ export function ArchitectureMapConnectors({
         p.active,
         allowFocus,
       )
+      if (fanOut.style === 'rail') {
+        // Join early: one vertical rail, tips leave at each target Y.
+        if (!drawnTrunk.has(foKey)) {
+          drawnTrunk.add(foKey)
+          paths.push({
+            key: `trunk-out:${foKey}`,
+            edge: p.edge,
+            pts: [
+              fromB,
+              fromS,
+              { x: fanOut.trunkX, y: fromS.y },
+              { x: fanOut.trunkX, y: fanOut.railY0 },
+              { x: fanOut.trunkX, y: fanOut.railY1 },
+            ],
+            active: hi.hubActive,
+            marker: false,
+          })
+        }
+        if (hi.leaf === 'run') {
+          paths.push({
+            key: `${p.edge.id}:run`,
+            edge: p.edge,
+            pts: [
+              fromB,
+              fromS,
+              { x: fanOut.trunkX, y: fromS.y },
+              { x: fanOut.trunkX, y: toS.y },
+              toS,
+              toB,
+            ],
+            active: hi.leafActive,
+            trace,
+            marker: true,
+          })
+        } else {
+          paths.push({
+            key: p.edge.id,
+            edge: p.edge,
+            pts: tipFromVerticalRail(fanOut.trunkX, toS, toB),
+            active: hi.leafActive,
+            trace,
+            marker: true,
+          })
+        }
+        continue
+      }
+      const mid = routeAllowFanOut(
+        fromS,
+        toS,
+        fanOut.splitY,
+        fanOut.trunkX,
+        p.obstacles,
+      )
+      const { trunk } = splitFanOutPath(fromB, mid, toB, fanOut.trunkX)
       if (!drawnTrunk.has(foKey)) {
         drawnTrunk.add(foKey)
         paths.push({
@@ -648,6 +708,57 @@ export function ArchitectureMapConnectors({
       )
       const fromS = stubFrom(fromB, fromSide, STUB)
       const toS = stubFrom(toB, toSide, STUB)
+      const hi = planFanEdgeHighlight(
+        'in',
+        p.edge.to,
+        p.edge.id,
+        p.active,
+        allowFocus,
+      )
+      if (fanIn.style === 'rail') {
+        // Join early at stub Y → one vertical rail → target. No squared U.
+        if (!drawnTrunk.has(fiKey)) {
+          drawnTrunk.add(fiKey)
+          paths.push({
+            key: `trunk-in:${fiKey}`,
+            edge: p.edge,
+            pts: [
+              { x: fanIn.trunkX, y: fanIn.railY0 },
+              { x: fanIn.trunkX, y: fanIn.railY1 },
+              { x: fanIn.trunkX, y: toS.y },
+              toS,
+              toB,
+            ],
+            active: hi.hubActive,
+            marker: true,
+          })
+        }
+        if (hi.leaf === 'run') {
+          paths.push({
+            key: `${p.edge.id}:run`,
+            edge: p.edge,
+            pts: [
+              ...tipIntoVerticalRail(fromB, fromS, fanIn.trunkX),
+              { x: fanIn.trunkX, y: toS.y },
+              toS,
+              toB,
+            ],
+            active: hi.leafActive,
+            trace,
+            marker: true,
+          })
+        } else {
+          paths.push({
+            key: p.edge.id,
+            edge: p.edge,
+            pts: tipIntoVerticalRail(fromB, fromS, fanIn.trunkX),
+            active: hi.leafActive,
+            trace,
+            marker: false,
+          })
+        }
+        continue
+      }
       const mid = routeAllowFanIn(
         fromS,
         toS,
@@ -657,13 +768,6 @@ export function ArchitectureMapConnectors({
       )
       const { trunk } = splitFanInPath(fromB, mid, toB, fanIn.trunkX)
       const junctionY = fanIn.joinY
-      const hi = planFanEdgeHighlight(
-        'in',
-        p.edge.to,
-        p.edge.id,
-        p.active,
-        allowFocus,
-      )
       if (!drawnTrunk.has(fiKey)) {
         drawnTrunk.add(fiKey)
         if (fanIn.busMaxX - fanIn.busMinX > 1) {

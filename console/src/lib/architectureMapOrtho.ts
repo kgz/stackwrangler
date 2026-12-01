@@ -484,7 +484,7 @@ export function segmentsOf(pts: readonly Pt[]): Seg[] {
 }
 
 /** True interior H×V crossing (not a T-junction at an endpoint). */
-export function hvCrossing(h: Seg, v: Seg): Pt | null {
+export function hvCrossing(h: Seg, v: Seg, joinEps = 2): Pt | null {
   const hHoriz = Math.abs(h.a.y - h.b.y) < 0.5
   const vVert = Math.abs(v.a.x - v.b.x) < 0.5
   if (!hHoriz || !vVert) return null
@@ -497,7 +497,32 @@ export function hvCrossing(h: Seg, v: Seg): Pt | null {
   // Strict interior — endpoints are joins, not crossovers
   if (x <= hLo + 0.5 || x >= hHi - 0.5) return null
   if (y <= vLo + 0.5 || y >= vHi - 0.5) return null
+  // T-junction: either segment ends on the crossing (bus meets trunk, tip meets rail)
+  for (const e of [h.a, h.b, v.a, v.b]) {
+    if (Math.hypot(e.x - x, e.y - y) <= joinEps) return null
+  }
   return { x, y }
+}
+
+/**
+ * Local fan-in: join each source into the vertical rail at its own stub Y
+ * (no drop to a distant joinY — that squared U is the “multiple paths” grid).
+ */
+export function tipIntoVerticalRail(
+  fromB: Pt,
+  fromS: Pt,
+  trunkX: number,
+): Pt[] {
+  return [fromB, fromS, { x: trunkX, y: fromS.y }]
+}
+
+/** Local fan-out tip: leave the vertical rail at the target’s stub Y. */
+export function tipFromVerticalRail(
+  trunkX: number,
+  toS: Pt,
+  toB: Pt,
+): Pt[] {
+  return [{ x: trunkX, y: toS.y }, toS, toB]
 }
 
 /**
