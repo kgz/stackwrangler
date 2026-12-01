@@ -234,7 +234,7 @@
 334	backlog	Debt: Batch/Beanstalk/App Runner/ASG authz (from #83)
 335	backlog	Debt: Batch/Beanstalk/App Runner dataplane (from #83)
 337	backlog	Debt: Batch/Beanstalk/App Runner/ASG console (from #83)
-339	backlog	Debt: ACM DNS validation automation (from #74)
+339	in-review	Debt: ACM DNS validation automation (from #74)
 340	backlog	Debt: CodeDeploy Lambda canary alias weight (from #98)
 341	backlog	Debt: CodeDeploy authz smoke + console (from #98)
 344	backlog	Debt: Serverless endpoint override without editing serverless.yml (from #185)
