@@ -2,7 +2,18 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-height: calc(100vh - 180px);
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.arch-page > .aws-h1,
+.arch-page > .aws-desc,
+.arch-page > .arch-toolbar-row,
+.arch-page > .arch-meta,
+.arch-page > .arch-legend {
+  flex: 0 0 auto;
 }
 
 .arch-toolbar-row {
@@ -119,8 +130,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 0fr;
   gap: 0;
-  flex: 1;
-  min-height: 520px;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
   transition: grid-template-columns 120ms ease;
 }
 
@@ -137,7 +149,8 @@
   border: 1px solid var(--awsbox-border);
   border-radius: 4px;
   overflow: hidden;
-  min-height: 520px;
+  min-height: 0;
+  height: 100%;
 }
 
 .arch-zoom-controls {
@@ -184,10 +197,10 @@
 }
 
 .arch-pan-wrapper {
-  flex: 1;
+  flex: 1 1 auto;
   width: 100% !important;
   height: 100% !important;
-  min-height: 520px;
+  min-height: 0;
   cursor: grab;
 }
 
@@ -321,6 +334,7 @@
 }
 
 .arch-gaps {
+  flex: 0 1 auto;
   margin: 0;
   padding: 10px 12px;
   border: 1px dashed var(--awsbox-border);
@@ -328,6 +342,9 @@
   background: var(--awsbox-chrome);
   font-size: 12px;
   color: var(--awsbox-body);
+  max-height: 28vh;
+  overflow: auto;
+  min-height: 0;
 }
 
 .arch-gaps summary {
@@ -638,7 +655,8 @@
   border: 1px solid var(--awsbox-border);
   border-radius: 4px;
   min-width: 0;
-  min-height: 520px;
+  min-height: 0;
+  height: 100%;
   overflow: hidden;
 }
 
