@@ -4,8 +4,16 @@ import {
   CreateIntegrationCommand,
   CreateRouteCommand,
   CreateStageCommand,
+  DeleteApiCommand,
+  GetApiCommand,
   GetApisCommand,
+  GetIntegrationsCommand,
+  GetRoutesCommand,
+  GetStagesCommand,
   type Api,
+  type Integration,
+  type Route,
+  type Stage,
 } from '@aws-sdk/client-apigatewayv2'
 import {
   AddPermissionCommand,
@@ -125,9 +133,72 @@ export function localInvokeUrl(apiId: string): string {
   return `${base}/_aws/execute-api-v2/${apiId}/$default/`
 }
 
-export function browserInvokeUrl(apiId: string): string {
+export function browserInvokeUrl(apiId: string, stageName = '$default'): string {
+  const stage = stageName || '$default'
   if (typeof window !== 'undefined' && window.location?.origin) {
-    return `${window.location.origin}/aws-iam/_aws/execute-api-v2/${apiId}/$default/`
+    return `${window.location.origin}/aws-iam/_aws/execute-api-v2/${apiId}/${stage}/`
   }
-  return localInvokeUrl(apiId)
+  const base = config.iamEndpoint.replace(/\/$/, '')
+  return `${base}/_aws/execute-api-v2/${apiId}/${stage}/`
 }
+
+export type HttpApiSummary = {
+  Name?: string
+  Description?: string
+  ApiId?: string
+  ProtocolType?: string
+  ApiEndpoint?: string
+  CreatedDate?: Date
+}
+
+export type HttpApiDetail = {
+  api: HttpApiSummary
+  routes: Route[]
+  integrations: Integration[]
+  stages: Stage[]
+}
+
+export async function getHttpApiDetail(apiId: string): Promise<HttpApiDetail> {
+  const gw = apigwClient()
+  const [apiOut, routesOut, integrationsOut, stagesOut] = await Promise.all([
+    gw.send(new GetApiCommand({ ApiId: apiId })),
+    gw.send(new GetRoutesCommand({ ApiId: apiId })),
+    gw.send(new GetIntegrationsCommand({ ApiId: apiId })),
+    gw.send(new GetStagesCommand({ ApiId: apiId })),
+  ])
+  return {
+    api: {
+      Name: apiOut.Name,
+      Description: apiOut.Description,
+      ApiId: apiOut.ApiId ?? apiId,
+      ProtocolType: apiOut.ProtocolType,
+      ApiEndpoint: apiOut.ApiEndpoint,
+      CreatedDate: apiOut.CreatedDate,
+    },
+    routes: routesOut.Items ?? [],
+    integrations: integrationsOut.Items ?? [],
+    stages: stagesOut.Items ?? [],
+  }
+}
+
+export async function deleteHttpApi(apiId: string): Promise<void> {
+  await apigwClient().send(new DeleteApiCommand({ ApiId: apiId }))
+}
+
+export async function createHttpRoute(input: {
+  apiId: string
+  routeKey: string
+  integrationId: string
+}): Promise<void> {
+  const target = input.integrationId.startsWith('integrations/')
+    ? input.integrationId
+    : `integrations/${input.integrationId}`
+  await apigwClient().send(
+    new CreateRouteCommand({
+      ApiId: input.apiId,
+      RouteKey: input.routeKey,
+      Target: target,
+    }),
+  )
+}
+

@@ -419,3 +419,20 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create rule (pattern + schedule) → LocalEmu `PutRule`
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
+
+## Issue #354 — API Gateway HTTP API detail
+
+### Mode
+- Web-clone of AWS API Gateway **HTTP API detail** into grey-rose console chrome
+- Designs only — LocalEmu-shaped sample (demo-http / ab12cd34ef); no real AWS resources / API writes
+- Structure follows `apigateway-rest-api-detail.html`: back link + header toolbar + tabbed card
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `apigateway-http-api-detail.html` | Overview / Routes / Integrations / Stages / Invoke URL / Settings (disabled) |
+| `apigateway-http-apis.html` | API name linked to detail; row aligned to demo-http / ab12cd34ef |
+
+### Dead controls
+- `title="To implement"`: Refresh, Delete, Actions, Create route, Probe GET, Settings tab
+- Working: back link, tab switching, HTTP APIs list → detail link

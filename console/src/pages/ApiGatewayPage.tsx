@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Api } from '@aws-sdk/client-apigatewayv2'
 import type { FunctionConfiguration } from '@aws-sdk/client-lambda'
+import { Link } from 'react-router-dom'
 import {
   browserInvokeUrl,
   createHttpApiForLambda,
@@ -12,7 +13,6 @@ import { ApiGatewayTypeTabs } from '../components/ApiGatewayTypeTabs'
 import { ResourceLabel } from '../components/ResourceLabel'
 import { DeadButton, RefreshButton, TableTools } from '../components/S3Ui'
 import {
-  DeadLink,
   EmptyRow,
   FilterHeader,
   Mono,
@@ -187,7 +187,13 @@ export function ApiGatewayPage() {
                           onToggle={toggle}
                         />
                         <td>
-                          <DeadLink>{a.Name ?? '—'}</DeadLink>
+                          <Link
+                            to={`/apigateway/apis/${encodeURIComponent(id)}`}
+                            onClick={(e) => e.stopPropagation()}
+                            data-testid={`http-api-link-${id}`}
+                          >
+                            {a.Name ?? '—'}
+                          </Link>
                         </td>
                         <td>
                           <ResourceLabel ids={[id, a.ApiEndpoint]}>
