@@ -10,6 +10,9 @@ import { IamUsersPage } from './pages/IamUsersPage'
 import { LambdaCreateFunctionPage } from './pages/LambdaCreateFunctionPage'
 import { LambdaFunctionDetailPage } from './pages/LambdaFunctionDetailPage'
 import { LambdaFunctionsPage } from './pages/LambdaFunctionsPage'
+import { LogsCreateLogGroupPage } from './pages/LogsCreateLogGroupPage'
+import { LogsLogGroupDetailPage } from './pages/LogsLogGroupDetailPage'
+import { LogsLogStreamEventsPage } from './pages/LogsLogStreamEventsPage'
 import { LogsPage } from './pages/LogsPage'
 import { StepFunctionsCreatePage } from './pages/StepFunctionsCreatePage'
 import { StepFunctionsDetailPage } from './pages/StepFunctionsDetailPage'
@@ -80,6 +83,15 @@ export default function App() {
             element={<LambdaFunctionDetailPage />}
           />
           <Route path="logs" element={<LogsPage />} />
+          <Route path="logs/create" element={<LogsCreateLogGroupPage />} />
+          <Route
+            path="logs/log-groups/:name/log-streams/:stream"
+            element={<LogsLogStreamEventsPage />}
+          />
+          <Route
+            path="logs/log-groups/:name"
+            element={<LogsLogGroupDetailPage />}
+          />
           <Route path="stepfunctions" element={<StepFunctionsPage />} />
           <Route
             path="stepfunctions/create"
