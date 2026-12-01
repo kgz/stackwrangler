@@ -192,12 +192,14 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ECS in-container SDK via 169.254 creds URI (`AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` → DNAT → LocalEmu; empty task role PutObject AccessDenied; no host-side cred fetch) | sad/authz | covered | `./smokes/compute/ecs-authz-smoke.sh` |
 | ECS `bridge` task role on image **without** iptables (sidecar DNAT; no host iptables) | sad/authz | covered | `./smokes/compute/ecs-bridge-no-iptables-authz-smoke.sh` · [#254](https://github.com/kgz/stackwrangler/issues/254) |
 | Public hosted zone + UPSERT A / A-alias / CNAME; `list-resource-record-sets` | happy | covered | `./smokes/networking/route53-smoke.sh` · [r53.md](r53.md) |
+| Public zone A resolves from the host via published DNS port (no `docker exec`) | happy | covered | `./smokes/networking/route53-smoke.sh` · [r53.md](r53.md) · [#300](https://github.com/kgz/stackwrangler/issues/300) |
 | Public zone names resolve via `dig @127.0.0.1` inside LocalEmu | happy | covered | `./smokes/networking/route53-smoke.sh` |
 | Profile `local` `route53 list-hosted-zones` includes the public zone | happy | covered | `./smokes/networking/route53-smoke.sh` |
 | Private zone create without `HostedZoneConfig.Comment` still works alongside public | happy | covered | `./smokes/networking/route53-smoke.sh` · [#681](https://github.com/kgz/stackwrangler/issues/681) |
 | **`route53:ListHostedZones` explicit deny** (public smoke) | sad/authz | covered | `./smokes/networking/route53-smoke.sh` |
 | Private zone CNAME → internal NLB resolves and connects from ECS in the associated VPC | happy | covered | `./smokes/networking/r53-private-smoke.sh` · [r53-private.md](r53-private.md) |
 | Private zone alias to ALB returns the ALB addresses | happy | covered | `./smokes/networking/r53-private-smoke.sh` |
+| Private zone alias to API Gateway custom domain resolves and connects from ECS | happy | covered | `./smokes/networking/r53-private-smoke.sh` · [r53-private.md](r53-private.md) · [#300](https://github.com/kgz/stackwrangler/issues/300) |
 | Private zone A and AAAA from the associated VPC | happy | covered | `./smokes/networking/r53-private-smoke.sh` |
 | EC2 in the associated VPC resolves the private zone | happy | covered | `./smokes/networking/r53-private-smoke.sh` |
 | Private names from an unassociated VPC | sad/other | covered | `./smokes/networking/r53-private-smoke.sh` |
