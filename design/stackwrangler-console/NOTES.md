@@ -419,3 +419,14 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create rule (pattern + schedule) → LocalEmu `PutRule`
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
+
+## Issue #631 — EventBridge event bus detail
+
+### Mode
+- Hand mocks (OD agents unavailable: cursor-agent `GLIBC_2.36` fail; opencode SIGTERM on daemon restart; OD workspace is parent `awsbox-console` — mocks land in worktree `stackwrangler-console`)
+- Screens: `eventbridge-bus-detail.html`; bus names on `eventbridge-buses.html` link to detail
+- Delete / Permissions / Archives / Schema discovery / Tags stay `disabled` + `title="To implement"`
+
+### Wired in React
+- Bus name → detail via LocalEmu `DescribeEventBus`
+- Rules tab via `ListRules` for that bus; Create rule link; Delete stub
