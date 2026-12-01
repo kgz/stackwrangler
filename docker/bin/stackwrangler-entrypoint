@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Public image entrypoint — Core Mode by default; Full Mode / helpers via args.
+set -euo pipefail
+
+OPT_ROOT="${STACKWRANGLER_OPT_ROOT:-/opt/stackwrangler}"
+FULL_CLI="${STACKWRANGLER_FULL_CLI:-/usr/local/bin/stackwrangler-full}"
+CORE_CLI="${STACKWRANGLER_CORE_CLI:-/usr/local/bin/stackwrangler-core}"
+
+print_env() {
+	local key="${STACKWRANGLER_ACCESS_KEY:-stackwrangler}"
+	local secret="${STACKWRANGLER_SECRET_KEY:-stackwranglerstackwrangler}"
+	local region="${STACKWRANGLER_REGION:-us-east-1}"
+	local ep="${STACKWRANGLER_IAM_ENDPOINT:-http://localhost:4566}"
+	cat <<EOF
+export AWS_ENDPOINT_URL=${ep}
+export AWS_ACCESS_KEY_ID=${key}
+export AWS_SECRET_ACCESS_KEY=${secret}
+export AWS_DEFAULT_REGION=${region}
+EOF
+}
+
+usage() {
+	cat <<'EOF'
+stackwrangler — local AWS-shaped account (IAM_ENFORCEMENT=1)
+
+Core Mode (default — no docker.sock / --network host / ~/.aws):
+  docker run -d --name stackwrangler -p 4566:4566 -p 3000:3000 ghcr.io/kgz/stackwrangler:latest
+  eval "$(docker run --rm ghcr.io/kgz/stackwrangler:latest env)"
+  aws s3 ls
+  # console: http://localhost:3000
+
+Full Mode (sidecars: RDS / SFTP / ECR / Lambda-Docker via host Compose):
+  docker run --rm --network host \
+    -v /var/run/docker.sock:/var/run/docker.sock \
+    -v "$HOME/.stackwrangler:/data" \
+    -v "$HOME/.aws:/root/.aws" \
+    ghcr.io/kgz/stackwrangler:latest up
+
+Commands:
+  core                 Start Core Mode (default CMD)
+  up | down | status   Full Mode compose-on-sock
+  console | version    Full Mode helpers
+  env                  Print AWS_* exports for Core Mode (stdout)
+  init-profile         Opt-in write of AWS profile local (needs ~/.aws mount)
+  help                 This text
+
+Docs: https://github.com/kgz/stackwrangler/blob/main/docs/docker-install.md
+EOF
+}
+
+cmd="${1:-core}"
+shift || true
+
+case "$cmd" in
+core | start)
+	exec "$CORE_CLI" "$@"
+	;;
+up | down | status | console | version | --version)
+	exec "$FULL_CLI" "$cmd" "$@"
+	;;
+env)
+	print_env
+	;;
+init-profile)
+	# Explicit opt-in — never called from Core Mode default path.
+	exec "$FULL_CLI" init-profile "$@"
+	;;
+help | -h | --help)
+	usage
+	;;
+*)
+	echo "unknown command: $cmd" >&2
+	usage >&2
+	exit 1
+	;;
+esac

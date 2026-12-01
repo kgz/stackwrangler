@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Public host CLI — no git clone. Wraps the published orchestrator image.
-# Install: copy this file from a GitHub Release asset, or:
-#   docker run --rm ghcr.io/kgz/stackwrangler:latest version
-#   # then use this script, or the docker run one-liner in docs/docker-install.md
+# Public host CLI — Full Mode (compose-on-sock). Wraps the published image `up`/`down`.
+# Core Mode first run (no sock): see docs/docker-install.md
+#   docker run -d -p 4566:4566 -p 3000:3000 ghcr.io/kgz/stackwrangler:latest
+# Install: copy this file from a GitHub Release asset, or the docker run Full Mode one-liner.
 set -euo pipefail
 
 IMAGE="${STACKWRANGLER_IMAGE:-ghcr.io/kgz/stackwrangler:latest}"

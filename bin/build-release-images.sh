@@ -42,9 +42,10 @@ docker build -f docker/Dockerfile.ecr-hostname -t "stackwrangler-ecr-hostname:${
 echo "building stackwrangler-console:${TAG}"
 docker build -f docker/Dockerfile.console -t "stackwrangler-console:${TAG}" .
 
-echo "building stackwrangler:${TAG} (orchestrator)"
+echo "building stackwrangler:${TAG} (Core Mode + Full Mode up)"
 docker build \
 	-f docker/Dockerfile \
+	--build-arg "LOCALEMU_IMAGE=stackwrangler-localemu:${TAG}" \
 	--build-arg "IMAGE_VERSION=${TAG}" \
 	-t "stackwrangler:${TAG}" \
 	.
@@ -52,13 +53,21 @@ docker build \
 cat <<EOF
 
 Built:
-  stackwrangler:${TAG}
+  stackwrangler:${TAG}              # Core Mode default; Full Mode via \`up\`
   stackwrangler-localemu:${TAG}
   stackwrangler-console:${TAG}
   stackwrangler-ecr:${TAG}
   stackwrangler-ecr-hostname:${TAG}
 
-Smoke (example — alternate ECR port if :5000 is busy):
+Core Mode smoke:
+  docker run -d --name sw-core -p 14566:4566 -p 13000:3000 stackwrangler:${TAG}
+  AWS_ENDPOINT_URL=http://127.0.0.1:14566 AWS_ACCESS_KEY_ID=stackwrangler \\
+    AWS_SECRET_ACCESS_KEY=stackwranglerstackwrangler AWS_DEFAULT_REGION=us-east-1 \\
+    aws sts get-caller-identity
+  curl -sf -o /dev/null -w '%{http_code}\\n' http://127.0.0.1:13000/
+  docker rm -f sw-core
+
+Full Mode smoke (example — alternate ECR port if :5000 is busy):
   export STACKWRANGLER_IMAGE=stackwrangler:${TAG}
   export STACKWRANGLER_LOCAL_IMAGES=1
   export STACKWRANGLER_LOCALEMU_IMAGE=stackwrangler-localemu:${TAG}

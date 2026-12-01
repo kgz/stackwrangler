@@ -51,18 +51,29 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push localemu
+      - name: Build localemu (load for Core Mode FROM)
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: docker/Dockerfile.localemu
-          push: true
+          load: true
+          push: false
           build-args: |
             LOCALEMU_DIGEST=${{ steps.meta.outputs.localemu_digest }}
           tags: |
-            ${{ env.REGISTRY }}/${{ env.OWNER }}/stackwrangler-localemu:${{ steps.meta.outputs.tag }}
-            ${{ env.REGISTRY }}/${{ env.OWNER }}/stackwrangler-localemu:latest
+            stackwrangler-localemu:${{ steps.meta.outputs.tag }}
           provenance: false
+
+      - name: Push localemu
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.meta.outputs.tag }}"
+          SRC="stackwrangler-localemu:${TAG}"
+          for t in "${{ env.REGISTRY }}/${{ env.OWNER }}/stackwrangler-localemu:${TAG}" \
+            "${{ env.REGISTRY }}/${{ env.OWNER }}/stackwrangler-localemu:latest"; do
+            docker tag "$SRC" "$t"
+            docker push "$t"
+          done
 
       - name: Build and push ecr
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
@@ -97,13 +108,14 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.OWNER }}/stackwrangler-console:latest
           provenance: false
 
-      - name: Build and push orchestrator
+      - name: Build and push stackwrangler (Core Mode)
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: docker/Dockerfile
           push: true
           build-args: |
+            LOCALEMU_IMAGE=stackwrangler-localemu:${{ steps.meta.outputs.tag }}
             IMAGE_VERSION=${{ steps.meta.outputs.tag }}
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER }}/stackwrangler:${{ steps.meta.outputs.tag }}
