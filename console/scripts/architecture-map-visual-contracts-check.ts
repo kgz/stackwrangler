@@ -456,6 +456,25 @@ function member(
   ok('9 status-tall cards clear each other after layout')
 }
 
+// --- local fan must NOT use outside-cloud rail (that made the ECS grid) ---
+{
+  const sources: Pt[] = [
+    { x: 100, y: 200 },
+    { x: 100, y: 320 },
+    { x: 100, y: 440 },
+  ]
+  const toS: Pt = { x: 400, y: 320 }
+  const join = sharedJoinY(sources, toS, 'l')
+  const yMin = Math.min(...sources.map((s) => s.y), toS.y) - 60
+  const yMax = Math.max(...sources.map((s) => s.y), toS.y) + 60
+  if (join < yMin || join > yMax) {
+    fail(
+      `local fan joinY=${join} fled member band [${yMin},${yMax}] — would draw a grid`,
+    )
+  }
+  ok(`local fan joinY=${join} stays next to stubs (no outside rail)`)
+}
+
 // --- rail gutter: vertical highway sits clear of the card column ---
 {
   const stubX = 400

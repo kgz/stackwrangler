@@ -419,8 +419,8 @@ export function ArchitectureMapConnectors({
       if (members.some((m) => m.edge.to === id)) continue
       foreign.push(rect)
     }
-    // Long allow fans must ride the outside PCB rail (above/below cloud),
-    // not hunt a mid-band row that does not exist across the VPC.
+    // Long allows → outside PCB rail. Local fans (ECS attach etc.) keep a
+    // join next to the stubs — outside-cloud highways turn into a massive grid.
     const longAllowFan =
       members.every((m) => isAllowEdge(m.edge)) &&
       members.some((m) => dist(m.fromC, m.toC) > SHORT_ALLOW_PX)
@@ -428,12 +428,9 @@ export function ArchitectureMapConnectors({
       ? fromS.y -
         Math.sign(fromS.y - (toStubs[0]?.y ?? fromS.y) || 1) * 48
       : sharedSplitY(fromS, toStubs, plan.fromSide)
-    const splitY = pickHorizontalHighway(
-      busMinX,
-      busMaxX,
-      preferredSplit,
-      foreign,
-    )
+    const splitY = longAllowFan
+      ? pickHorizontalHighway(busMinX, busMaxX, preferredSplit, foreign)
+      : preferredSplit
     // Rail sits in a channel off the card edge (not under the stub).
     const preferredTrunk = railXForSide(fromS.x, plan.fromSide)
     const trunkX = pickVerticalHighway(
@@ -492,12 +489,9 @@ export function ArchitectureMapConnectors({
     const preferredJoin = longAllowFan
       ? toS.y - 48
       : sharedJoinY(fromStubs, toS, plan.toSide)
-    const joinY = pickHorizontalHighway(
-      busMinX,
-      busMaxX,
-      preferredJoin,
-      foreign,
-    )
+    const joinY = longAllowFan
+      ? pickHorizontalHighway(busMinX, busMaxX, preferredJoin, foreign)
+      : preferredJoin
     // Rail in channel left/right of the column — nodes sit clear of the line.
     const preferredTrunk = railXForSide(toS.x, plan.toSide)
     const trunkX = pickVerticalHighway(
