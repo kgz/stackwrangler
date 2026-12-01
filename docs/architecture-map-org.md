@@ -100,9 +100,9 @@ LocalEmu itself answers in ~5–20ms; the budget is for **browser → `/aws-iam`
 ## Testing approach
 
 1. **Seed honesty** — `./bin/architecture-map-seed.sh` then open `/architecture-map`; expect lambdas, S3 (LocalEmu + Seaweed), finding badges on ALB / task role / queues.
-2. **Alert unit shape** — `summarizeAlerts()` in `nodeAlerts.ts` (pure; fixture + IAM heuristics).
-3. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own).
-4. **Layout matrix** (Debt) — platform + classic + org seeds; assert non-overlap, hull contains VPC kids, no zoom flicker; wide AZ/subnet counts.
+2. **Alert unit shape** — `summarizeAlerts()` in `nodeAlerts.ts` (pure; fixture + IAM heuristics). Run: `./bin/architecture-map-alerts-smoke.sh`.
+3. **Layout matrix** — headless ELK over synthetic platform / classic / org graphs (no LocalEmu). Asserts no node-box overlap beyond 1px, VPC hull contains in-VPC kids, position fingerprint stable across two polls (guards zoom flicker from re-layout). Wide AZ counts on platform (3) + classic (2). Run: `./bin/architecture-map-layout-matrix.sh` · [#912](https://github.com/kgz/stackwrangler/issues/912).
+4. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
 
 ## Gap board (where we are)
 
@@ -115,7 +115,7 @@ LocalEmu itself answers in ~5–20ms; the budget is for **browser → `/aws-iam`
 | ECS service / TG / subnet as first-class nodes | [#914](https://github.com/kgz/stackwrangler/issues/914) |
 | Live Prowler/Parliament ingest | [#915](https://github.com/kgz/stackwrangler/issues/915) |
 | StackMap parity harness | [#911](https://github.com/kgz/stackwrangler/issues/911) |
-| Layout matrix (platform / classic / org) | [#912](https://github.com/kgz/stackwrangler/issues/912) |
+| Layout matrix (platform / classic / org) | Shipped — `./bin/architecture-map-layout-matrix.sh` ([#912](https://github.com/kgz/stackwrangler/issues/912)) |
 | Server-side topology snapshot ≤250ms at scale | [#913](https://github.com/kgz/stackwrangler/issues/913) |
 | Export / AI board IR | Needed by [#918](https://github.com/kgz/stackwrangler/issues/918) |
 | Hide Allow fan-out until select/hover | [#916](https://github.com/kgz/stackwrangler/issues/916) |
