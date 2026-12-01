@@ -64,6 +64,9 @@ import { Ec2InstancesPage } from './pages/Ec2InstancesPage'
 import { LoadBalancersPage } from './pages/LoadBalancersPage'
 import { VpcsPage } from './pages/VpcsPage'
 import { ApiCallLogPage } from './pages/ApiCallLogPage'
+import { NetworkFirewallFirewallsPage } from './pages/NetworkFirewallFirewallsPage'
+import { NetworkFirewallPoliciesPage } from './pages/NetworkFirewallPoliciesPage'
+import { NetworkFirewallRuleGroupsPage } from './pages/NetworkFirewallRuleGroupsPage'
 
 export default function App() {
   return (
@@ -228,6 +231,30 @@ export default function App() {
           <Route path="account-settings" element={<AccountSettingsPage />} />
           <Route path="marketplace" element={<MarketplacePage />} />
           <Route path="cloudtrail" element={<ApiCallLogPage />} />
+          <Route
+            path="network-firewall/firewalls"
+            element={<NetworkFirewallFirewallsPage />}
+          />
+          <Route
+            path="network-firewall/firewalls/:firewallName"
+            element={<NetworkFirewallFirewallsPage />}
+          />
+          <Route
+            path="network-firewall/policies"
+            element={<NetworkFirewallPoliciesPage />}
+          />
+          <Route
+            path="network-firewall/policies/:policyArn"
+            element={<NetworkFirewallPoliciesPage />}
+          />
+          <Route
+            path="network-firewall/rule-groups"
+            element={<NetworkFirewallRuleGroupsPage />}
+          />
+          <Route
+            path="network-firewall/rule-groups/:ruleGroupArn"
+            element={<NetworkFirewallRuleGroupsPage />}
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

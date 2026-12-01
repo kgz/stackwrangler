@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>lab-edge-fw — Network Firewall</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="network-firewall-firewall-detail" data-nav="network-firewall-firewalls" data-service="network-firewall" data-title="lab-edge-fw" data-crumb="lab-edge-fw">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <h1 class="aws-h1" data-od-id="page-title" style="margin:0;flex:1">lab-edge-fw</h1>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-fw-actions" title="To implement">Actions ▾</button>
+      </div>
+      <div class="aws-subtitle-row">
+        <span class="aws-status aws-status-success">READY</span>
+        <span>Firewall</span>
+      </div>
+
+      <p style="margin:0 0 16px"><a href="network-firewall-firewalls.html" data-od-id="back-to-firewalls">← Back to firewalls</a></p>
+
+      <section class="aws-card" data-od-id="overview-card" data-tabs>
+        <div class="aws-tabs" role="tablist" data-od-id="fw-detail-tabs">
+          <button type="button" class="aws-tab active" data-tab="details" aria-current="page" data-od-id="tab-details">Details</button>
+          <button type="button" class="aws-tab" data-tab="subnets" data-od-id="tab-subnets">Subnet mappings</button>
+        </div>
+        <div class="aws-card-body aws-tab-panels">
+          <div data-tab-panel="details" data-od-id="panel-details">
+            <h2 class="aws-section-title">Firewall details</h2>
+            <dl class="aws-kv" data-od-id="fw-overview">
+              <div><dt>Name</dt><dd>lab-edge-fw</dd></div>
+              <div><dt>ARN</dt><dd><code class="aws-mono">arn:aws:network-firewall:ap-southeast-2:445772506418:firewall/lab-edge-fw</code></dd></div>
+              <div><dt>Status</dt><dd><span class="aws-status aws-status-success">READY</span></dd></div>
+              <div><dt>VPC ID</dt><dd><code class="aws-mono">vpc-0a1b2c3d</code></dd></div>
+              <div><dt>Firewall policy</dt><dd><a href="network-firewall-policy-detail.html" data-od-id="fw-detail-policy">lab-edge-policy</a></dd></div>
+              <div><dt>Availability Zones</dt><dd>ap-southeast-2a, ap-southeast-2b</dd></div>
+              <div><dt>Description</dt><dd>Edge egress filtering lab</dd></div>
+              <div><dt>Delete protection</dt><dd>Off</dd></div>
+              <div><dt>Subnet change protection</dt><dd>Off</dd></div>
+            </dl>
+          </div>
+          <div data-tab-panel="subnets" hidden data-od-id="panel-subnets">
+            <h2 class="aws-section-title">Subnet mappings</h2>
+            <p class="aws-desc">Firewall endpoints are placed in these subnets.</p>
+            <div class="aws-table-wrap">
+              <table class="aws-table" data-od-id="nfw-subnet-mappings-table">
+                <thead>
+                  <tr>
+                    <th>Subnet ID</th>
+                    <th>Availability Zone</th>
+                    <th>IP address type</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-od-id="fw-subnet-a">
+                    <td><code class="aws-mono">subnet-0aaa1111</code></td>
+                    <td>ap-southeast-2a</td>
+                    <td>DUALSTACK</td>
+                  </tr>
+                  <tr data-od-id="fw-subnet-b">
+                    <td><code class="aws-mono">subnet-0bbb2222</code></td>
+                    <td>ap-southeast-2b</td>
+                    <td>DUALSTACK</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

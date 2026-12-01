@@ -453,6 +453,44 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       },
     ],
   },
+  networkfirewall: {
+    title: 'Network Firewall',
+    sections: [
+      {
+        id: 'nfw-firewalls',
+        label: 'Firewalls',
+        items: [
+          {
+            label: 'Firewalls',
+            to: '/network-firewall/firewalls',
+            active: under('/network-firewall/firewalls'),
+          },
+        ],
+      },
+      {
+        id: 'nfw-policies',
+        label: 'Firewall policies',
+        items: [
+          {
+            label: 'Firewall policies',
+            to: '/network-firewall/policies',
+            active: under('/network-firewall/policies'),
+          },
+        ],
+      },
+      {
+        id: 'nfw-rule-groups',
+        label: 'Rule groups',
+        items: [
+          {
+            label: 'Network firewall rule groups',
+            to: '/network-firewall/rule-groups',
+            active: under('/network-firewall/rule-groups'),
+          },
+        ],
+      },
+    ],
+  },
 }
 
 const MARKETPLACE_NAV = [

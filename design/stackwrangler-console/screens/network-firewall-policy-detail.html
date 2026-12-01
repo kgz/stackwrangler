@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>lab-edge-policy — Network Firewall</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="network-firewall-policy-detail" data-nav="network-firewall-policies" data-service="network-firewall" data-title="lab-edge-policy" data-crumb="lab-edge-policy">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <h1 class="aws-h1" data-od-id="page-title" style="margin:0;flex:1">lab-edge-policy</h1>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-policy-actions" title="To implement">Actions ▾</button>
+      </div>
+      <div class="aws-subtitle-row">
+        <span class="aws-status aws-status-success">ACTIVE</span>
+        <span>Firewall policy</span>
+      </div>
+
+      <p style="margin:0 0 16px"><a href="network-firewall-policies.html" data-od-id="back-to-policies">← Back to firewall policies</a></p>
+
+      <section class="aws-card" data-od-id="overview-card" data-tabs>
+        <div class="aws-tabs" role="tablist" data-od-id="policy-detail-tabs">
+          <button type="button" class="aws-tab active" data-tab="details" aria-current="page" data-od-id="tab-details">Details</button>
+          <button type="button" class="aws-tab" data-tab="stateless" data-od-id="tab-stateless">Stateless rule groups</button>
+          <button type="button" class="aws-tab" data-tab="stateful" data-od-id="tab-stateful">Stateful rule groups</button>
+        </div>
+        <div class="aws-card-body aws-tab-panels">
+          <div data-tab-panel="details" data-od-id="panel-details">
+            <h2 class="aws-section-title">Policy details</h2>
+            <dl class="aws-kv" data-od-id="policy-overview">
+              <div><dt>Name</dt><dd>lab-edge-policy</dd></div>
+              <div><dt>ARN</dt><dd><code class="aws-mono">arn:aws:network-firewall:ap-southeast-2:445772506418:firewall-policy/lab-edge-policy</code></dd></div>
+              <div><dt>Status</dt><dd><span class="aws-status aws-status-success">ACTIVE</span></dd></div>
+              <div><dt>Description</dt><dd>Edge pass + forward defaults</dd></div>
+              <div><dt>Stateless default actions</dt><dd><code class="aws-mono">aws:forward_to_sfe</code></dd></div>
+              <div><dt>Stateless fragment default actions</dt><dd><code class="aws-mono">aws:forward_to_sfe</code></dd></div>
+              <div><dt>Stateful rule order</dt><dd>Default</dd></div>
+              <div><dt>Used by</dt><dd><a href="network-firewall-firewall-detail.html" data-od-id="policy-detail-firewall">lab-edge-fw</a></dd></div>
+            </dl>
+          </div>
+          <div data-tab-panel="stateless" hidden data-od-id="panel-stateless">
+            <h2 class="aws-section-title">Stateless rule groups</h2>
+            <div class="aws-table-wrap">
+              <table class="aws-table" data-od-id="nfw-policy-stateless-table">
+                <thead>
+                  <tr>
+                    <th>Priority</th>
+                    <th>Rule group</th>
+                    <th>ARN</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-od-id="policy-stateless-lab-edge-pass">
+                    <td>10</td>
+                    <td><a href="network-firewall-rule-group-detail.html" data-od-id="policy-rg-link-lab-edge-pass">lab-edge-pass</a></td>
+                    <td><code class="aws-mono">arn:aws:network-firewall:ap-southeast-2:445772506418:stateless-rulegroup/lab-edge-pass</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div data-tab-panel="stateful" hidden data-od-id="panel-stateful">
+            <h2 class="aws-section-title">Stateful rule groups</h2>
+            <div class="aws-table-wrap">
+              <table class="aws-table" data-od-id="nfw-policy-stateful-table">
+                <thead>
+                  <tr>
+                    <th>Rule group</th>
+                    <th>ARN</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-od-id="policy-stateful-lab-domain-block">
+                    <td>lab-domain-block</td>
+                    <td><code class="aws-mono">arn:aws:network-firewall:ap-southeast-2:445772506418:stateful-rulegroup/lab-domain-block</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

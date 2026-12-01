@@ -25,6 +25,7 @@
     "@aws-sdk/client-kinesis": "^3.758.0",
     "@aws-sdk/client-kms": "^3.758.0",
     "@aws-sdk/client-lambda": "^3.758.0",
+    "@aws-sdk/client-network-firewall": "^3.758.0",
     "@aws-sdk/client-rds": "^3.1152.0",
     "@aws-sdk/client-s3": "^3.758.0",
     "@aws-sdk/client-secrets-manager": "^3.758.0",

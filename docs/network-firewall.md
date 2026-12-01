@@ -18,6 +18,11 @@ LocalEmu `network-firewall` (stub_providers for policy/rule-group; moto fallthro
 
 `./bin/stackwrangler-profile write --force` sends `network-firewall` / `fms` to the LocalEmu endpoint.
 
+
+## Console
+
+React (grey-rose): `/network-firewall/firewalls`, `/network-firewall/policies`, `/network-firewall/rule-groups` (+ detail). Create / Actions remain `disabled` + `title="To implement"`. Designs: `design/stackwrangler-console/screens/network-firewall-*.html`.
+
 ## Limits
 
 | Area | Behaviour |
@@ -28,6 +33,6 @@ LocalEmu `network-firewall` (stub_providers for policy/rule-group; moto fallthro
 | Packet filtering / Suricata eval | **Not implemented** → [#441](https://github.com/kgz/stackwrangler/issues/441) |
 | FMS Put/Get/List/Delete policy | Working (in-memory stub) |
 | FMS org enforcement / account fan-out | **Not implemented** → [#442](https://github.com/kgz/stackwrangler/issues/442) |
-| Network Firewall console | None → [#438](https://github.com/kgz/stackwrangler/issues/438) |
+| Network Firewall console | List/detail for firewalls, policies, rule groups → `/network-firewall/*` ([#438](https://github.com/kgz/stackwrangler/issues/438)); Create still stubbed |
 | Firewall Manager console | None → [#439](https://github.com/kgz/stackwrangler/issues/439) |
 | Authz (deny-user) | **Not smoked** → [#440](https://github.com/kgz/stackwrangler/issues/440) |

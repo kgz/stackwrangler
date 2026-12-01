@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "kind": "html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "metadata": {
+    "inferred": true,
+    "reconciled": true
+  },
+  "title": "screens/network-firewall-firewalls.html",
+  "entry": "screens/network-firewall-firewalls.html"
+}
