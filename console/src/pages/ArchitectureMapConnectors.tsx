@@ -372,11 +372,15 @@ export function ArchitectureMapConnectors({
     fromSide: Side
     splitY: number
     trunkX: number
+    busMinX: number
+    busMaxX: number
   }
   type GeomFanIn = {
     toSide: Side
     joinY: number
     trunkX: number
+    busMinX: number
+    busMaxX: number
   }
   const fanOutGeom = new Map<string, GeomFanOut>()
   const fanInGeom = new Map<string, GeomFanIn>()
@@ -407,10 +411,13 @@ export function ArchitectureMapConnectors({
       )
       toStubs.push(stubFrom(toB, toSide, STUB))
     }
+    const xs = [fromS.x, ...toStubs.map((s) => s.x)]
     fanOutGeom.set(fk, {
       fromSide: plan.fromSide,
       splitY: sharedSplitY(fromS, toStubs),
       trunkX: fromS.x,
+      busMinX: Math.min(...xs),
+      busMaxX: Math.max(...xs),
     })
   }
 
@@ -440,10 +447,13 @@ export function ArchitectureMapConnectors({
       )
       fromStubs.push(stubFrom(fromB, fromSide, STUB))
     }
+    const xs = [toS.x, ...fromStubs.map((s) => s.x)]
     fanInGeom.set(tk, {
       toSide: plan.toSide,
       joinY: sharedJoinY(fromStubs, toS),
       trunkX: toS.x,
+      busMinX: Math.min(...xs),
+      busMaxX: Math.max(...xs),
     })
   }
 
@@ -518,6 +528,8 @@ export function ArchitectureMapConnectors({
         toB,
         fanOut.trunkX,
       )
+      // Actual junction Y (obstacle nudge may shift splitY).
+      const junction = branch[0] ?? { x: fanOut.trunkX, y: fanOut.splitY }
       if (!drawnTrunk.has(foKey)) {
         drawnTrunk.add(foKey)
         const groupActive = prepped.some(
@@ -531,11 +543,25 @@ export function ArchitectureMapConnectors({
           active: groupActive,
           marker: false,
         })
+        // One horizontal bus — tips must not re-stroke this corridor.
+        if (fanOut.busMaxX - fanOut.busMinX > 1) {
+          paths.push({
+            key: `bus-out:${foKey}`,
+            edge: p.edge,
+            d: poly([
+              { x: fanOut.busMinX, y: junction.y },
+              { x: fanOut.busMaxX, y: junction.y },
+            ]),
+            active: groupActive,
+            marker: false,
+          })
+        }
       }
+      // Tip only at this target’s X — shared bus already stroked once.
       paths.push({
         key: p.edge.id,
         edge: p.edge,
-        d: poly(branch),
+        d: poly([{ x: toS.x, y: junction.y }, toS, toB]),
         active: p.active,
         trace,
         marker: true,
@@ -568,10 +594,14 @@ export function ArchitectureMapConnectors({
         p.obstacles,
       )
       const { spur, trunk } = splitFanInPath(fromB, mid, toB, fanIn.trunkX)
+      const junctionY = spur.find(
+        (pt) => Math.abs(pt.x - fromS.x) < 0.5 && pt !== fromS,
+      )?.y ?? fanIn.joinY
+      // Private drop onto the bus — no shared horizontal.
       paths.push({
         key: p.edge.id,
         edge: p.edge,
-        d: poly(spur),
+        d: poly([fromB, fromS, { x: fromS.x, y: junctionY }]),
         active: p.active,
         trace,
         marker: false,
@@ -581,6 +611,18 @@ export function ArchitectureMapConnectors({
         const groupActive = prepped.some(
           (q) => fanInKey(ribbonKind(q), q.edge.to) === fiKey && q.active,
         )
+        if (fanIn.busMaxX - fanIn.busMinX > 1) {
+          paths.push({
+            key: `bus-in:${fiKey}`,
+            edge: p.edge,
+            d: poly([
+              { x: fanIn.busMinX, y: junctionY },
+              { x: fanIn.busMaxX, y: junctionY },
+            ]),
+            active: groupActive,
+            marker: false,
+          })
+        }
         paths.push({
           key: `trunk-in:${fiKey}`,
           edge: p.edge,

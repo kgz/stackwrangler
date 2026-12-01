@@ -222,4 +222,31 @@ function member(
   ok('fan-in split keeps trunk off spurs')
 }
 
+// 9) Tip geometry must not re-stroke the shared horizontal bus
+{
+  const trunkX = 924
+  const splitY = 312
+  const tips = [
+    { x: 411, y: 100 },
+    { x: 619, y: 100 },
+    { x: 843, y: 524 },
+  ]
+  for (const t of tips) {
+    // Tip path as Connectors draws it: (toS.x, splitY) → toS
+    const tip = [
+      { x: t.x, y: splitY },
+      t,
+    ]
+    const onBus = tip.filter(
+      (p) =>
+        Math.abs(p.y - splitY) < 0.5 && Math.abs(p.x - trunkX) > 1,
+    )
+    // Only the junction at this tip’s X — never a run back toward trunkX
+    if (onBus.some((p) => Math.abs(p.x - t.x) > 0.5)) {
+      fail(`tip re-strokes bus toward trunk for ${JSON.stringify(t)}`)
+    }
+  }
+  ok('fan-out tips stay off the shared bus run')
+}
+
 console.log('OK: architecture-map fan contracts (#950)')

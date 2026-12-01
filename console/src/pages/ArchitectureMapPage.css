@@ -413,7 +413,12 @@
 
 .arch-conn-allow {
   stroke-dasharray: 2 3;
-  stroke: var(--awsbox-warning, #e2b15a);
+  /* Idle gold is muted — full warning only when .is-active (hover/focus). */
+  stroke: color-mix(
+    in srgb,
+    var(--awsbox-warning, #e2b15a) 55%,
+    var(--awsbox-quiet)
+  );
 }
 
 .arch-conn-allow.is-active {
