@@ -419,3 +419,30 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create rule (pattern + schedule) → LocalEmu `PutRule`
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
+
+## Issue #549 — DynamoDB create/detail
+
+### Mode
+- Web-clone of the AWS DynamoDB **Create table** form and **table detail** overview into grey-rose console chrome
+- Designs only — LocalEmu-shaped sample table (`orders`); no real AWS resources or API writes
+- Palette unchanged: `brand-spec.md` grey rose `#B48AA0` / link `#E6D0DA` / page `#141414` / chrome `#1C1C1C`; no AWS orange, sky blue, or smile
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `screens/dynamodb-create-table.html` | Table name (required) · partition key name + S/N/B type · optional sort key name + S/N/B type · Default/Customize settings · On-demand/Provisioned (RCU/WCU) · Create → detail, Cancel → tables |
+| `screens/dynamodb-table-detail.html` | `orders` · Active status · Overview KV (partition key, sort key, ARN, capacity mode, Item count —, Size —, Created) · Overview tab active · Delete → confirm overlay → tables · Refresh live in React |
+| `screens/dynamodb-tables.html` | Create table enabled primary link → create; table names link → detail; column filter affordances removed (React PlainHeader); selection-gated Delete |
+| `NOTES.md` | This section |
+
+### Wired
+- Create form: native `required` validation on name + partition key (sort key required only when enabled); Customize reveals table class; Provisioned reveals RCU/WCU; Create submits to the detail mock
+- Detail: overview tab panel, Delete confirm overlay (Cancel returns to detail, Delete table returns to list), back link to Tables
+- List: `data-find-table` filtering, pager chrome, Services/search/nav chrome
+
+### Remaining controls marked `title="To implement"` (disabled)
+- Create table: Secondary indexes, Encryption, Tags (and Streams if present)
+- Table detail: Items tab, Indexes tab, Additional info tab
+- Tables list: table settings gear; Delete while no row is selected (`title="Select a row"`)
+- Column filters: removed from list (not left as dead To implement)
+- Never-ship controls omitted: no auto-scaling editor, no IAM access policy, no backup/restore or point-in-time recovery picker

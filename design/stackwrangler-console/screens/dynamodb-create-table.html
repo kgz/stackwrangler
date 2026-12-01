@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Create table — DynamoDB</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="dynamodb-create-table" data-nav="dynamodb-tables" data-service="dynamodb" data-title="Create table" data-crumb="Create table">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Create table</h1>
+      <p class="aws-desc">
+        Create an Amazon DynamoDB table with a primary key and capacity mode.
+        LocalEmu maps this form to <code>CreateTable</code>.
+      </p>
+
+      <form id="create-table-form" data-od-id="create-table-form">
+        <section class="aws-card" data-od-id="details-card">
+          <div class="aws-card-body aws-form-stack">
+            <div class="aws-form-section">
+              <h2 class="aws-section-title">Table details</h2>
+              <div class="aws-field">
+                <label class="aws-label" for="table-name">Table name <span class="req" aria-hidden="true">*</span></label>
+                <input class="aws-input" id="table-name" name="tableName" type="text" autocomplete="off" placeholder="my-table" value="orders" required data-od-id="field-table-name" />
+                <p class="aws-hint">3–255 characters. Letters, numbers, hyphens, underscores, and periods.</p>
+              </div>
+              <div class="aws-field" style="margin-top:12px" data-od-id="primary-key-section">
+                <label class="aws-label">Partition key <span class="req" aria-hidden="true">*</span></label>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">
+                  <input class="aws-input" id="partition-key-name" name="partitionKeyName" type="text" autocomplete="off" placeholder="Partition key name" aria-label="Partition key name" value="pk" required data-od-id="field-partition-key-name" />
+                  <select class="aws-input" id="partition-key-type" name="partitionKeyType" aria-label="Partition key type" data-od-id="field-partition-key-type">
+                    <option value="S" selected>S — String</option>
+                    <option value="N">N — Number</option>
+                    <option value="B">B — Binary</option>
+                  </select>
+                </div>
+                <p class="aws-hint">The partition key determines how items are distributed across partitions.</p>
+              </div>
+              <div class="aws-field" style="margin-top:12px" data-od-id="sort-key-section">
+                <label>
+                  <input type="checkbox" id="add-sort-key" data-od-id="field-add-sort-key" checked />
+                  Add sort key
+                </label>
+                <div id="sort-key-fields" style="margin-top:8px" data-od-id="sort-key-fields">
+                  <label class="aws-label" for="sort-key-name">Sort key name <span class="req" aria-hidden="true">*</span></label>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">
+                    <input class="aws-input" id="sort-key-name" name="sortKeyName" type="text" autocomplete="off" placeholder="Sort key name" aria-label="Sort key name" value="sk" data-od-id="field-sort-key-name" />
+                    <select class="aws-input" id="sort-key-type" name="sortKeyType" aria-label="Sort key type" data-od-id="field-sort-key-type">
+                      <option value="S" selected>S — String</option>
+                      <option value="N">N — Number</option>
+                      <option value="B">B — Binary</option>
+                    </select>
+                  </div>
+                  <p class="aws-hint">Optional. Together the partition and sort keys form the table's primary key.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="aws-form-section" data-od-id="table-settings-section">
+              <h2 class="aws-section-title">Table settings</h2>
+              <ul class="aws-radio-list" data-od-id="table-settings-options">
+                <li>
+                  <label>
+                    <input type="radio" name="tableSettings" value="default" checked data-od-id="settings-default" />
+                    <span>
+                      <strong>Default settings</strong>
+                      <span class="sub">Use the console defaults. No additional table class selection.</span>
+                    </span>
+                  </label>
+                </li>
+                <li>
+                  <label>
+                    <input type="radio" name="tableSettings" value="customize" id="settings-customize" data-od-id="settings-customize" />
+                    <span>
+                      <strong>Customize settings</strong>
+                      <span class="sub">Choose a table class for your access pattern.</span>
+                    </span>
+                  </label>
+                </li>
+              </ul>
+              <div id="custom-settings-fields" hidden style="margin-top:12px" data-od-id="custom-settings-fields">
+                <div class="aws-field">
+                  <label class="aws-label" for="table-class">Table class</label>
+                  <select class="aws-input" id="table-class" name="tableClass" data-od-id="field-table-class">
+                    <option value="STANDARD" selected>Standard</option>
+                    <option value="STANDARD_INFREQUENT_ACCESS">Standard Infrequent Access</option>
+                  </select>
+                  <p class="aws-hint">Infrequent access suits tables with rare, low-volume access.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="aws-form-section" data-od-id="capacity-section">
+              <h2 class="aws-section-title">Capacity</h2>
+              <ul class="aws-radio-list" data-od-id="capacity-options">
+                <li>
+                  <label>
+                    <input type="radio" name="capacityMode" value="on-demand" checked data-od-id="capacity-on-demand" />
+                    <span>
+                      <strong>On-demand</strong>
+                      <span class="sub">Capacity is billed per request. No capacity planning is required.</span>
+                    </span>
+                  </label>
+                </li>
+                <li>
+                  <label>
+                    <input type="radio" name="capacityMode" value="provisioned" id="capacity-provisioned" data-od-id="capacity-provisioned" />
+                    <span>
+                      <strong>Provisioned</strong>
+                      <span class="sub">Specify read and write capacity units for the table.</span>
+                    </span>
+                  </label>
+                </li>
+              </ul>
+              <div id="provisioned-fields" hidden style="margin-top:12px" data-od-id="provisioned-fields">
+                <div class="aws-field">
+                  <label class="aws-label" for="rcu">Read capacity units (RCU)</label>
+                  <input class="aws-input" id="rcu" name="readCapacityUnits" type="number" min="1" value="5" style="max-width:160px" data-od-id="field-rcu" />
+                </div>
+                <div class="aws-field" style="margin-top:12px">
+                  <label class="aws-label" for="wcu">Write capacity units (WCU)</label>
+                  <input class="aws-input" id="wcu" name="writeCapacityUnits" type="number" min="1" value="5" style="max-width:160px" data-od-id="field-wcu" />
+                </div>
+              </div>
+            </div>
+
+            <div class="aws-form-section" data-od-id="additional-settings-section">
+              <h2 class="aws-section-title">Additional settings</h2>
+              <div class="aws-field">
+                <label class="aws-label">Secondary indexes</label>
+                <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-add-index">Add index…</button>
+              </div>
+              <div class="aws-field" style="margin-top:12px">
+                <label class="aws-label">Encryption</label>
+                <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-encryption">Configure encryption…</button>
+              </div>
+              <div class="aws-field" style="margin-top:12px">
+                <label class="aws-label">DynamoDB Streams</label>
+                <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-streams">Enable streams…</button>
+              </div>
+              <div class="aws-field" style="margin-top:12px">
+                <label class="aws-label">Tags</label>
+                <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-tags">Add tags…</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="aws-toolbar" style="margin-top:16px" data-od-id="create-actions">
+          <a class="btn btn-normal" href="dynamodb-tables.html" data-od-id="btn-cancel">Cancel</a>
+          <div class="spacer"></div>
+          <button type="submit" class="btn btn-primary" data-od-id="btn-create">Create table</button>
+        </div>
+      </form>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+  <script>
+    (function () {
+      var form = document.getElementById("create-table-form");
+      if (!form) return;
+      var sortToggle = document.getElementById("add-sort-key");
+      var sortFields = document.getElementById("sort-key-fields");
+      var sortName = document.getElementById("sort-key-name");
+      var customize = document.getElementById("settings-customize");
+      var customFields = document.getElementById("custom-settings-fields");
+      var provisioned = document.getElementById("capacity-provisioned");
+      var provisionedFields = document.getElementById("provisioned-fields");
+
+      function sync() {
+        sortFields.hidden = !sortToggle.checked;
+        sortName.required = sortToggle.checked;
+        customFields.hidden = !customize.checked;
+        provisionedFields.hidden = !provisioned.checked;
+      }
+      [sortToggle, customize, provisioned].forEach(function (el) {
+        el.addEventListener("change", sync);
+      });
+      sync();
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        window.location.href = "dynamodb-table-detail.html";
+      });
+    })();
+  </script>
+</body>
+</html>

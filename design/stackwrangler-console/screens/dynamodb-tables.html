@@ -17,10 +17,10 @@
       <section class="aws-card" data-od-id="content-card">
         <div class="aws-card-body">
           <div class="aws-toolbar" data-od-id="action-toolbar">
-            <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+            <button type="button" class="btn-icon" aria-label="Refresh" title="Refresh">↻</button>
             <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-delete-table" title="Select a row">Delete</button>
             <div class="spacer"></div>
-            <button type="button" class="btn btn-primary" disabled aria-disabled="true" data-od-id="btn-create-table" title="To implement">Create table</button>
+            <a class="btn btn-primary" href="dynamodb-create-table.html" data-od-id="btn-create-table">Create table</a>
           </div>
           <div class="aws-table-tools">
             <label class="aws-find" style="max-width: 520px"><span aria-hidden="true">⌕</span>
@@ -39,17 +39,17 @@
                 <tr>
                   <th class="check" scope="col"><input type="checkbox" aria-label="Select all" /></th>
                   <th scope="col"><span class="th-inner">Name <span aria-hidden="true">↑</span></span></th>
-                  <th scope="col"><span class="th-inner">Status <button type="button" class="filter" aria-label="Filter Status" title="To implement" disabled aria-disabled="true">▾</button></span></th>
-                  <th scope="col"><span class="th-inner">Partition key <button type="button" class="filter" aria-label="Filter Partition key" title="To implement" disabled aria-disabled="true">▾</button></span></th>
-                  <th scope="col"><span class="th-inner">Sort key <button type="button" class="filter" aria-label="Filter Sort key" title="To implement" disabled aria-disabled="true">▾</button></span></th>
-                  <th scope="col"><span class="th-inner">Indexes <button type="button" class="filter" aria-label="Filter Indexes" title="To implement" disabled aria-disabled="true">▾</button></span></th>
-                  <th scope="col"><span class="th-inner">Capacity mode <button type="button" class="filter" aria-label="Filter Capacity mode" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">Status</span></th>
+                  <th scope="col"><span class="th-inner">Partition key</span></th>
+                  <th scope="col"><span class="th-inner">Sort key</span></th>
+                  <th scope="col"><span class="th-inner">Indexes</span></th>
+                  <th scope="col"><span class="th-inner">Capacity mode</span></th>
                 </tr>
               </thead>
               <tbody>
                 <tr data-name="orders">
                   <td class="check"><input type="checkbox" aria-label="Select orders" /></td>
-                  <td><button type="button" class="aws-dead-link" disabled aria-disabled="true" title="To implement" data-od-id="table-orders">orders</button></td>
+                  <td><a href="dynamodb-table-detail.html" data-od-id="table-orders">orders</a></td>
                   <td><span class="aws-status aws-status-success">Active</span></td>
                   <td><span class="aws-mono">pk (S)</span></td>
                   <td><span class="aws-mono">sk (S)</span></td>
@@ -58,7 +58,7 @@
                 </tr>
                 <tr data-name="awsbox-ddb-demo">
                   <td class="check"><input type="checkbox" aria-label="Select awsbox-ddb-demo" /></td>
-                  <td><button type="button" class="aws-dead-link" disabled aria-disabled="true" title="To implement" data-od-id="table-awsbox-ddb-demo">awsbox-ddb-demo</button></td>
+                  <td><a href="dynamodb-table-detail.html" data-od-id="table-awsbox-ddb-demo">awsbox-ddb-demo</a></td>
                   <td><span class="aws-status aws-status-success">Active</span></td>
                   <td><span class="aws-mono">id (S)</span></td>
                   <td>—</td>
@@ -67,7 +67,7 @@
                 </tr>
                 <tr data-name="sessions">
                   <td class="check"><input type="checkbox" aria-label="Select sessions" /></td>
-                  <td><button type="button" class="aws-dead-link" disabled aria-disabled="true" title="To implement" data-od-id="table-sessions">sessions</button></td>
+                  <td><a href="dynamodb-table-detail.html" data-od-id="table-sessions">sessions</a></td>
                   <td><span class="aws-status aws-status-success">Active</span></td>
                   <td><span class="aws-mono">pk (S)</span></td>
                   <td><span class="aws-mono">sk (S)</span></td>

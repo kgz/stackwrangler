@@ -408,6 +408,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | EventBridge console delete / edit / put-targets | happy | covered | console e2e `eventbridge-rules.spec.ts` ([#630](https://github.com/kgz/awsl/issues/630)) |
 | DynamoDB put/get | happy | covered | `./smokes/data/dynamodb-smoke.sh` |
 | DynamoDB console tables list | ui | covered | `console/e2e/dynamodb-tables.spec.ts` |
+| DynamoDB console create/detail | ui | covered | `console/e2e/dynamodb-tables.spec.ts` |
 | DynamoDB deny PutItem | sad/authz | covered | `./smokes/data/dynamodb-authz-smoke.sh` |
 | DynamoDB table resource policy Deny (no `aws:SourceVpce`) → AccessDeniedException with resource-based deny | sad/authz | covered | `./smokes/data/dynamodb-resource-policy-smoke.sh` |
 | DynamoDB resource policy `NotAction` admin ops still allowed | happy | covered | `./smokes/data/dynamodb-resource-policy-smoke.sh` |

@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "kind": "screen",
+  "title": "dynamodb-create-table.html",
+  "issue": 549
+}
