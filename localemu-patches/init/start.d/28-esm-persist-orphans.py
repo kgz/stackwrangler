@@ -1,15 +1,16 @@
-"""Keep ESMs of failed functions after PERSISTENCE load; drop true orphans (#717, #836).
+"""Keep ESMs of failed functions after PERSISTENCE load; drop true orphans (#717, #836, #842).
 
-ListEventSourceMappings reads the Lambda store. Delete requires a live
+ListEventSourceMappings reads the Lambda store. Get/Update/Delete require a live
 ``esm_workers`` entry bound into the Skeleton dispatch table at provider
 init — class-level monkeypatches never reach that bound method.
 
 After recreate, deferred restore often fails (missing function/poller) but
-leaves the mapping in the store. List still shows it; delete raises
-ResourceNotFoundException; Create hits ResourceConflictException.
+leaves the mapping in the store. List still shows it; stock Get/Update/Delete
+raise ResourceNotFoundException; Create hits ResourceConflictException.
 
-1. Patch the live DeleteEventSourceMapping dispatcher to remove store-only
-   orphans without a poller.
+1. Patch the live Get/Update/DeleteEventSourceMapping dispatchers so a kept
+   workerless mapping answers from the store (Delete removes it; Update
+   persists config for the reconcile loop; Get returns the record).
 2. Wrap the provider's ``_run_deferred_restore`` (instance attr, before the
    deferred thread finishes waiting on S3) to drop unrestored mappings once
    restore finishes.
@@ -90,6 +91,20 @@ def _function_version(function_arn):
         return None
 
 
+_FAILED_FN_LPR = "PROBLEM: Function is in Failed state"
+
+
+def _annotate_failed_function_lpr(mapping: dict, version) -> None:
+    """Surface a Failed target on the stored mapping (AWS keeps Get working)."""
+    from localemu.aws.api.lambda_ import State
+
+    if version is None:
+        return
+    state = getattr(getattr(version, "config", None), "state", None)
+    if state is not None and state.state == State.Failed:
+        mapping["LastProcessingResult"] = _FAILED_FN_LPR
+
+
 def _sweep_orphan_esms(provider) -> int:
     """Drop mappings whose function no longer exists (#717).
 
@@ -111,7 +126,9 @@ def _sweep_orphan_esms(provider) -> int:
                 if uuid in workers:
                     continue
                 function_arn = esm.get("FunctionArn")
-                if _function_version(function_arn) is not None:
+                version = _function_version(function_arn)
+                if version is not None:
+                    _annotate_failed_function_lpr(esm, version)
                     LOG.warning(
                         "ESM %s kept without a poller (function %s not running yet)",
                         uuid,
@@ -231,31 +248,140 @@ def _delete_orphan_or_delegate(provider, original_fn, context, uuid, **kwargs):
     return original_fn(context, uuid=uuid, **kwargs)
 
 
-def _patch_delete_dispatcher(provider) -> bool:
+def _get_workerless_or_delegate(provider, original_fn, context, uuid, **kwargs):
+    """Return a kept store-only mapping; stock Get requires esm_workers (#842)."""
+    from localemu.aws.api.lambda_ import ResourceNotFoundException
+    from localemu.services.lambda_.invocation.models import lambda_stores
+
+    state = lambda_stores[context.account_id][context.region]
+    event_source_mapping = state.event_source_mappings.get(uuid)
+    if not event_source_mapping:
+        raise ResourceNotFoundException(
+            "The resource you requested does not exist.", Type="User"
+        )
+    workers = getattr(provider, "esm_workers", None) or {}
+    if uuid in workers:
+        return original_fn(context, uuid=uuid, **kwargs)
+
+    out = dict(event_source_mapping)
+    _annotate_failed_function_lpr(out, _function_version(out.get("FunctionArn")))
+    if out.get("LastProcessingResult") is not None:
+        event_source_mapping["LastProcessingResult"] = out["LastProcessingResult"]
+    return out
+
+
+def _update_workerless_or_delegate(provider, original_fn, context, request=None, **kwargs):
+    """Persist Update on a kept store-only mapping; poller starts on Active (#842)."""
+    from localemu.aws.api.lambda_ import ResourceNotFoundException, State
+    from localemu.services.lambda_.event_source_mapping.esm_worker import EsmState
+    from localemu.services.lambda_.invocation.models import lambda_stores
+
+    if request is None:
+        request = kwargs.get("request")
+    if not isinstance(request, dict):
+        return original_fn(context, request=request, **kwargs)
+
+    uuid = request.get("UUID")
+    if not uuid:
+        raise ResourceNotFoundException(
+            "The resource you requested does not exist.", Type="User"
+        )
+
+    state = lambda_stores[context.account_id][context.region]
+    old_event_source_mapping = state.event_source_mappings.get(uuid)
+    workers = getattr(provider, "esm_workers", None) or {}
+    if old_event_source_mapping is None:
+        raise ResourceNotFoundException(
+            "The resource you requested does not exist.", Type="User"
+        )
+    if uuid in workers:
+        return original_fn(context, request=request, **kwargs)
+
+    request_data = {**request}
+    request_data.pop("UUID", None)
+    event_source_mapping = {**old_event_source_mapping, **request_data}
+
+    function_arn, _, _, function_version, _function_role = (
+        provider.validate_event_source_mapping(context, event_source_mapping)
+    )
+    event_source_mapping.pop("FunctionName", None)
+    if function_arn:
+        event_source_mapping["FunctionArn"] = function_arn
+
+    enabled = request.get("Enabled")
+    if enabled is not None:
+        # No live worker to finish ENABLING/DISABLING — store the terminal intent.
+        event_source_mapping["State"] = (
+            EsmState.ENABLED if enabled else EsmState.DISABLED
+        )
+    # BatchSize-only (etc.): leave State as-is so we do not stick on UPDATING.
+
+    if function_version.config.state.state == State.Failed:
+        event_source_mapping["LastProcessingResult"] = _FAILED_FN_LPR
+
+    state.event_source_mappings[uuid] = event_source_mapping
+    LOG.info("Updated workerless ESM %s (poller deferred) (#842)", uuid)
+    return dict(event_source_mapping)
+
+
+def _patch_esm_dispatchers(provider) -> dict[str, bool]:
+    """Patch Get/Update/Delete so store-only kept mappings are addressable (#717/#842)."""
     from localemu.services.plugins import SERVICE_PLUGINS
 
+    results = {"Get": False, "Update": False, "Delete": False}
     service = SERVICE_PLUGINS.get_service("lambda")
     if service is None or service.skeleton is None:
-        return False
+        return results
     table = getattr(service.skeleton, "dispatch_table", None) or {}
-    dispatcher = table.get("DeleteEventSourceMapping")
-    if dispatcher is None or getattr(dispatcher, "_awsbox_esm_persist_orphans", False):
-        return dispatcher is not None and getattr(
-            dispatcher, "_awsbox_esm_persist_orphans", False
-        )
 
-    original_fn = dispatcher.fn
+    def _mark(dispatcher, flag_attr: str) -> bool:
+        if dispatcher is None:
+            return False
+        return bool(getattr(dispatcher, flag_attr, False))
 
-    def delete_fn(context, uuid=None, **kwargs):
-        # expand_parameters path uses kwargs; keep both shapes safe.
-        resolved = uuid if uuid is not None else kwargs.get("uuid")
-        return _delete_orphan_or_delegate(
-            provider, original_fn, context, resolved, **kwargs
-        )
+    delete = table.get("DeleteEventSourceMapping")
+    if delete is not None and not getattr(delete, "_awsbox_esm_persist_orphans", False):
+        original_delete = delete.fn
 
-    dispatcher.fn = delete_fn
-    dispatcher._awsbox_esm_persist_orphans = True
-    return True
+        def delete_fn(context, uuid=None, **kwargs):
+            # expand_parameters path uses kwargs; keep both shapes safe.
+            resolved = uuid if uuid is not None else kwargs.get("uuid")
+            return _delete_orphan_or_delegate(
+                provider, original_delete, context, resolved, **kwargs
+            )
+
+        delete.fn = delete_fn
+        delete._awsbox_esm_persist_orphans = True
+    results["Delete"] = _mark(delete, "_awsbox_esm_persist_orphans")
+
+    get = table.get("GetEventSourceMapping")
+    if get is not None and not getattr(get, "_awsbox_esm_get_workerless", False):
+        original_get = get.fn
+
+        def get_fn(context, uuid=None, **kwargs):
+            resolved = uuid if uuid is not None else kwargs.get("uuid")
+            return _get_workerless_or_delegate(
+                provider, original_get, context, resolved, **kwargs
+            )
+
+        get.fn = get_fn
+        get._awsbox_esm_get_workerless = True
+    results["Get"] = _mark(get, "_awsbox_esm_get_workerless")
+
+    update = table.get("UpdateEventSourceMapping")
+    if update is not None and not getattr(update, "_awsbox_esm_update_workerless", False):
+        original_update = update.fn
+
+        def update_fn(context, request=None, **kwargs):
+            return _update_workerless_or_delegate(
+                provider, original_update, context, request=request, **kwargs
+            )
+
+        update.fn = update_fn
+        update._awsbox_esm_update_workerless = True
+    results["Update"] = _mark(update, "_awsbox_esm_update_workerless")
+
+    return results
 
 
 def _patch_deferred_restore(provider) -> bool:
@@ -313,13 +439,16 @@ def _install() -> None:
         LOG.warning("awsbox ESM persist orphans: lambda provider not ready yet")
         return
 
-    deleted = _patch_delete_dispatcher(provider)
+    patched = _patch_esm_dispatchers(provider)
     restored = _patch_deferred_restore(provider)
     _install_ready_sweep()
     _install_reconcile_loop(provider)
     LOG.info(
-        "awsbox ESM persist orphan cleanup applied (#717/#836) delete=%s restore=%s",
-        deleted,
+        "awsbox ESM persist orphan cleanup applied (#717/#836/#842) "
+        "get=%s update=%s delete=%s restore=%s",
+        patched.get("Get"),
+        patched.get("Update"),
+        patched.get("Delete"),
         restored,
     )
 
