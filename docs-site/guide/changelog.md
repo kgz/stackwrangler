@@ -34,6 +34,7 @@ Patch cut for high-impact defects that escaped v0.1.1 on prove/CI, org-path cons
 ### Data / Aurora
 
 - Aurora MySQL `FailoverDBCluster` promotes a reader without `pg_ctl` ([#225](https://github.com/kgz/stackwrangler/issues/225))
+- Aurora MySQL `ReaderEndpoint` uses a second stable forwarder port that round-robins readers ([#845](https://github.com/kgz/stackwrangler/issues/845))
 
 ### Console
 

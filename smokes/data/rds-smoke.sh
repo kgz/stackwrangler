@@ -55,7 +55,7 @@ for _ in $(seq 1 90); do
 	PORT="$(aws rds describe-db-instances --db-instance-identifier "$ID" \
 		--query 'DBInstances[0].Endpoint.Port' --output text 2>/dev/null || true)"
 	if [[ -n "$HOST" && "$HOST" != "None" && -n "$PORT" && "$PORT" != "None" ]]; then
-		if [[ "$HOST" == "localhost" || "$HOST" == "127.0.0.1" ]]; then
+		if rds_endpoint_ready "$HOST"; then
 			break
 		fi
 		# Docker backend should rewrite to localhost; if still fake ARN host, wait.
@@ -71,8 +71,7 @@ if [[ -z "$PORT" || "$PORT" == "None" ]]; then
 	echo "FAIL: no RDS endpoint port (is RDS_DOCKER_BACKEND=1 set?)" >&2
 	exit 1
 fi
-HOST="${HOST:-127.0.0.1}"
-[[ "$HOST" == *rds.amazonaws.com ]] && HOST=127.0.0.1
+HOST="$(rds_host_dial "${HOST:-127.0.0.1}")"
 
 echo "waiting for postgres on ${HOST}:${PORT}…"
 for _ in $(seq 1 60); do

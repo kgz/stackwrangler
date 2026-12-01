@@ -34,6 +34,20 @@ Instances list — **Partial** console depth.
 
 ![EC2 instances](/assets/console/ec2-instances.png)
 
+## SQS
+
+Create queue and queue detail against LocalEmu (`:4566`). List / create / send-receive / purge / delete are wired (#548 / #627).
+
+![SQS create queue](/assets/console/sqs-create-queue.png)
+
+![SQS queue detail](/assets/console/sqs-queue-detail.png)
+
+## Step Functions
+
+State machines list and detail **Start execution** modal (seed `docs-demo-sfn`).
+
+![Step Functions Start execution](/assets/console/sfn-start-execution.png)
+
 ## Honest empty chrome
 
 Specialty bucket types are **console chrome** only — empty states, not a fake data plane.
@@ -42,7 +56,7 @@ Specialty bucket types are **console chrome** only — empty states, not a fake 
 
 ## Architecture map
 
-Experimental live topology map — coming with [#389](https://github.com/kgz/stackwrangler/issues/389) (not on `main` yet). Add a screenshot here once that console page ships; do not substitute AWS recon PNGs from `design/.../refs/`.
+Experimental live topology at `/architecture` — [#389](https://github.com/kgz/stackwrangler/issues/389) (not on `main` yet). Product shot `architecture-map.png` is **deferred** (seed `./bin/architecture-map-seed.sh` on the #389 branch). Catalog: [architecture-map](./interactions/architecture-map). Do not substitute AWS recon PNGs from `design/.../refs/`.
 
 ## Try it
 
