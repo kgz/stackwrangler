@@ -208,7 +208,7 @@
 296	done	DynamoDB depth
 297	done	EventBridge schedule
 299	backlog	Debt: mirror resource-id patch breaks EC2 provider patches (from #203)
-300	in-progress	Debt: Route 53 alias to API Gateway and public zones for the host (from #206)
+300	in-review	Debt: Route 53 alias to API Gateway and public zones for the host (from #206)
 302	backlog	Debt: Real-AWS networking parity deferred (from full-flow)
 304	done	Design: S3 console missing UI via Open Design web-clone
 305	in-review	Rebrand awsbox to stackwrangler
