@@ -466,11 +466,38 @@ export function tipPathIntoPort(
 /** Clear air between a vertical rail and the card stub (PCB channel). */
 export const RAIL_GUTTER = 28
 
-/** Push the vertical highway off the card edge into a dedicated lane. */
-export function railXForSide(stubX: number, side: Side): number {
+/**
+ * Push the vertical highway off the card edge into a dedicated lane.
+ * Top/bottom stubs must NOT use stubX — that parks the spine through the card.
+ */
+export function railXForSide(
+  stubX: number,
+  side: Side,
+  /** For t/b: bias the lane toward this X (member cloud). */
+  towardX?: number,
+): number {
   if (side === 'l') return stubX - RAIL_GUTTER
   if (side === 'r') return stubX + RAIL_GUTTER
-  return stubX
+  if (towardX != null && towardX > stubX) return stubX + RAIL_GUTTER
+  return stubX - RAIL_GUTTER
+}
+
+/** True when a horizontal at y across [x0,x1] clips any card body. */
+export function horizontalPiercesCards(
+  y: number,
+  x0: number,
+  x1: number,
+  cards: readonly Rect[],
+  slack = 0.5,
+): boolean {
+  const lo = Math.min(x0, x1)
+  const hi = Math.max(x0, x1)
+  for (const c of cards) {
+    if (y < c.y - slack || y > c.y + c.h + slack) continue
+    if (hi < c.x - slack || lo > c.x + c.w + slack) continue
+    return true
+  }
+  return false
 }
 
 export type Seg = { a: Pt; b: Pt }
@@ -507,13 +534,35 @@ export function hvCrossing(h: Seg, v: Seg, joinEps = 2): Pt | null {
 /**
  * Local fan-in: join each source into the vertical rail at its own stub Y
  * (no drop to a distant joinY — that squared U is the “multiple paths” grid).
+ * When the stub→rail horizontal would run through card bodies, detour on a
+ * clear highway Y instead (never paint the bus across card faces).
  */
 export function tipIntoVerticalRail(
   fromB: Pt,
   fromS: Pt,
   trunkX: number,
+  obstacles: readonly Rect[] = [],
 ): Pt[] {
-  return [fromB, fromS, { x: trunkX, y: fromS.y }]
+  const direct: Pt[] = [fromB, fromS, { x: trunkX, y: fromS.y }]
+  if (obstacles.length === 0) return direct
+  if (
+    !horizontalPiercesCards(fromS.y, fromS.x, trunkX, obstacles) &&
+    !polyHitsObstacles(direct, obstacles.map((o) => inflate(o)))
+  ) {
+    return direct
+  }
+  const clearY = pickHorizontalHighway(
+    fromS.x,
+    trunkX,
+    fromS.y < (obstacles[0]?.y ?? fromS.y) ? fromS.y - 36 : fromS.y - 36,
+    obstacles,
+  )
+  return [
+    fromB,
+    fromS,
+    { x: fromS.x, y: clearY },
+    { x: trunkX, y: clearY },
+  ]
 }
 
 /** Local fan-out tip: leave the vertical rail at the target’s stub Y. */
@@ -521,8 +570,28 @@ export function tipFromVerticalRail(
   trunkX: number,
   toS: Pt,
   toB: Pt,
+  obstacles: readonly Rect[] = [],
 ): Pt[] {
-  return [{ x: trunkX, y: toS.y }, toS, toB]
+  const direct: Pt[] = [{ x: trunkX, y: toS.y }, toS, toB]
+  if (obstacles.length === 0) return direct
+  if (
+    !horizontalPiercesCards(toS.y, trunkX, toS.x, obstacles) &&
+    !polyHitsObstacles(direct, obstacles.map((o) => inflate(o)))
+  ) {
+    return direct
+  }
+  const clearY = pickHorizontalHighway(
+    trunkX,
+    toS.x,
+    toS.y - 36,
+    obstacles,
+  )
+  return [
+    { x: trunkX, y: clearY },
+    { x: toS.x, y: clearY },
+    toS,
+    toB,
+  ]
 }
 
 /**

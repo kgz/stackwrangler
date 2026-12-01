@@ -38,14 +38,15 @@ import {
   pickVerticalHighway,
   polyHitsObstacles,
   RAIL_GUTTER,
+  horizontalPiercesCards,
   railXForSide,
+  tipIntoVerticalRail,
   routeAllowFanIn,
   routeAllowFanOut,
   routeOrthoClear,
   sharedJoinY,
   sharedSplitY,
   svgPathWithHumps,
-  tipIntoVerticalRail,
   tipPathIntoPort,
   type Rect,
 } from '../src/lib/architectureMapOrtho.ts'
@@ -540,6 +541,61 @@ function member(
     fail('rail tip must end on the vertical rail')
   }
   ok('join-early rail tip: one Y into the trunk')
+}
+
+// --- horizontal bus must not paint across card faces (lambda screenshot) ---
+{
+  const webhook: Rect = { x: 520, y: 312, w: 120, h: 119 }
+  const ingest: Rect = { x: 660, y: 312, w: 120, h: 119 }
+  const cards = [webhook, ingest]
+  // Stub Y at icon mid (≈340) pierces both cards — the old bug.
+  if (!horizontalPiercesCards(340, 640, 1972, cards)) {
+    fail('12: expected Y=340 through lambda row to count as pierce')
+  }
+  const clearY = pickHorizontalHighway(640, 1972, 340, cards)
+  if (horizontalPiercesCards(clearY, 640, 1972, cards)) {
+    fail(`12: clear highway Y=${clearY} still pierces lambda cards`)
+  }
+  if (clearY >= 312 && clearY <= 431) {
+    fail(`12: highway Y=${clearY} landed inside card band`)
+  }
+  ok(`12 horizontal highway clears card faces (Y=${clearY})`)
+}
+
+// --- tip→rail detours instead of drawing through cards ---
+{
+  const cards: Rect[] = [
+    { x: 520, y: 312, w: 120, h: 119 },
+    { x: 660, y: 312, w: 120, h: 119 },
+    { x: 800, y: 312, w: 120, h: 119 },
+  ]
+  const fromB = { x: 640, y: 340 }
+  const fromS = { x: 648, y: 340 }
+  const trunkX = 1972
+  const tip = tipIntoVerticalRail(fromB, fromS, trunkX, cards)
+  const midY = tip.find(
+    (p, i) => i > 0 && Math.abs(p.x - fromS.x) < 0.5 && Math.abs(p.y - fromS.y) > 1,
+  )
+  if (!midY) fail('12: tip must rise/drop to a clear Y before crossing')
+  if (horizontalPiercesCards(midY.y, fromS.x, trunkX, cards)) {
+    fail(`12: detour Y=${midY.y} still pierces cards`)
+  }
+  const last = tip[tip.length - 1]!
+  if (Math.abs(last.x - trunkX) > 0.5) fail('12: tip must still end on the rail')
+  ok('12 tipIntoVerticalRail detours clear of card faces')
+}
+
+// --- t/b rail lane is beside the card, not through it ---
+{
+  const stubX = 1010
+  const rail = railXForSide(stubX, 't', 800)
+  if (Math.abs(rail - stubX) < 1) {
+    fail('12: top-side rail must not sit on stubX (through-card)')
+  }
+  if (stubX - rail < RAIL_GUTTER && rail - stubX < RAIL_GUTTER) {
+    fail('12: top-side rail needs gutter offset')
+  }
+  ok('12 top/bottom rail sits beside the card')
 }
 
 console.log('OK: architecture-map visual contracts (#950)')
