@@ -32,6 +32,7 @@ import {
   SIBLING_GUTTER,
 } from '../src/lib/architectureMapLayout.ts'
 import {
+  clearHorizontalBus,
   inflate,
   polyHitsObstacles,
   routeAllowFanIn,
@@ -39,6 +40,7 @@ import {
   routeOrthoClear,
   sharedJoinY,
   sharedSplitY,
+  tipPathIntoPort,
   type Rect,
 } from '../src/lib/architectureMapOrtho.ts'
 
@@ -179,6 +181,57 @@ function member(
     fail('8: weird line — clear route still hits foreign card')
   }
   ok('8 no piercing fallback when a skirt exists')
+}
+
+// --- 8b: fan bus must gap around mid-band cards (no min→max through ALB/TG/RDS) ---
+{
+  const alb: Rect = { x: 200, y: 200, w: 120, h: 119 }
+  const tg: Rect = { x: 360, y: 200, w: 120, h: 119 }
+  const rds: Rect = { x: 520, y: 200, w: 120, h: 119 }
+  const busY = 240 // through the top third of those cards
+  const runs = clearHorizontalBus(100, 800, busY, [alb, tg, rds])
+  for (const run of runs) {
+    if (polyHitsObstacles(run, [inflate(alb), inflate(tg), inflate(rds)])) {
+      fail('8b: bus run still pierces a mid-band card')
+    }
+  }
+  if (runs.length < 2) {
+    fail('8b: expected gapped bus runs around 3 cards, got ' + runs.length)
+  }
+  ok(`8b fan bus gaps around cards (${runs.length} runs)`)
+}
+
+// --- tip arrow: top entry must not U-turn from mid-card horizontal ---
+{
+  const stub = { x: 900, y: 180 } // above card
+  const port = { x: 900, y: 200 } // top edge
+  const midCardBusY = 260
+  const tip = tipPathIntoPort(midCardBusY, stub, port, 't')
+  // First point must not sit below the stub (inside/through the card)
+  if (tip[0]!.y > stub.y + 0.5) {
+    fail(
+      `tip: top approach starts inside card y=${tip[0]!.y} > stub ${stub.y}`,
+    )
+  }
+  const last = tip[tip.length - 2]!
+  const end = tip[tip.length - 1]!
+  if (Math.abs(last.x - end.x) > 0.5 || last.y >= end.y) {
+    fail('tip: last segment must drop stub→port along top normal')
+  }
+  ok('tip top entry: no mid-card U-turn arrow')
+}
+
+{
+  const sources = [
+    { x: 100, y: 250 },
+    { x: 100, y: 320 },
+  ]
+  const toStub = { x: 900, y: 180 }
+  const join = sharedJoinY(sources, toStub, 't')
+  if (join > toStub.y + 0.5) {
+    fail(`joinY for top entry must sit at/above stub, got ${join} > ${toStub.y}`)
+  }
+  ok('joinY locked outside for top entry')
 }
 
 // --- 6: border visible ---

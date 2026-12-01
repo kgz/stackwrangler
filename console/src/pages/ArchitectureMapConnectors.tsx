@@ -17,6 +17,7 @@ import {
 } from '../lib/architectureMapFan'
 import { planFanEdgeHighlight } from '../lib/architectureMapFanHighlight'
 import {
+  clearHorizontalBus,
   routeAllowFanIn,
   routeAllowFanOut,
   routeOrthoClear,
@@ -24,6 +25,7 @@ import {
   sharedSplitY,
   splitFanInPath,
   splitFanOutPath,
+  tipPathIntoPort,
   type Pt,
   type Rect,
 } from '../lib/architectureMapOrtho'
@@ -411,7 +413,7 @@ export function ArchitectureMapConnectors({
     const xs = [fromS.x, ...toStubs.map((s) => s.x)]
     fanOutGeom.set(fk, {
       fromSide: plan.fromSide,
-      splitY: sharedSplitY(fromS, toStubs),
+      splitY: sharedSplitY(fromS, toStubs, plan.fromSide),
       trunkX: fromS.x,
       busMinX: Math.min(...xs),
       busMaxX: Math.max(...xs),
@@ -447,7 +449,7 @@ export function ArchitectureMapConnectors({
     const xs = [toS.x, ...fromStubs.map((s) => s.x)]
     fanInGeom.set(tk, {
       toSide: plan.toSide,
-      joinY: sharedJoinY(fromStubs, toS),
+      joinY: sharedJoinY(fromStubs, toS, plan.toSide),
       trunkX: toS.x,
       busMinX: Math.min(...xs),
       busMaxX: Math.max(...xs),
@@ -544,15 +546,20 @@ export function ArchitectureMapConnectors({
           marker: false,
         })
         if (fanOut.busMaxX - fanOut.busMinX > 1) {
-          paths.push({
-            key: `bus-out:${foKey}`,
-            edge: p.edge,
-            d: poly([
-              { x: fanOut.busMinX, y: junction.y },
-              { x: fanOut.busMaxX, y: junction.y },
-            ]),
-            active: hi.hubActive,
-            marker: false,
+          const busRuns = clearHorizontalBus(
+            fanOut.busMinX,
+            fanOut.busMaxX,
+            junction.y,
+            p.obstacles,
+          )
+          busRuns.forEach((run, i) => {
+            paths.push({
+              key: `bus-out:${foKey}:${i}`,
+              edge: p.edge,
+              d: poly(run),
+              active: hi.hubActive,
+              marker: false,
+            })
           })
         }
       }
@@ -569,7 +576,7 @@ export function ArchitectureMapConnectors({
         paths.push({
           key: p.edge.id,
           edge: p.edge,
-          d: poly([{ x: toS.x, y: junction.y }, toS, toB]),
+          d: poly(tipPathIntoPort(junction.y, toS, toB, branchToSide)),
           active: hi.leafActive,
           trace,
           marker: true,
@@ -616,15 +623,20 @@ export function ArchitectureMapConnectors({
       if (!drawnTrunk.has(fiKey)) {
         drawnTrunk.add(fiKey)
         if (fanIn.busMaxX - fanIn.busMinX > 1) {
-          paths.push({
-            key: `bus-in:${fiKey}`,
-            edge: p.edge,
-            d: poly([
-              { x: fanIn.busMinX, y: junctionY },
-              { x: fanIn.busMaxX, y: junctionY },
-            ]),
-            active: hi.hubActive,
-            marker: false,
+          const busRuns = clearHorizontalBus(
+            fanIn.busMinX,
+            fanIn.busMaxX,
+            junctionY,
+            p.obstacles,
+          )
+          busRuns.forEach((run, i) => {
+            paths.push({
+              key: `bus-in:${fiKey}:${i}`,
+              edge: p.edge,
+              d: poly(run),
+              active: hi.hubActive,
+              marker: false,
+            })
           })
         }
         paths.push({

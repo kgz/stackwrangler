@@ -288,32 +288,127 @@ export function splitFanInPath(
   return { spur, trunk }
 }
 
+export type Side = 'l' | 'r' | 't' | 'b'
+
 /** Pick a shared collector Y for sources fanning into one target. */
 export function sharedJoinY(
   fromStubs: readonly Pt[],
   toStub: Pt,
+  toSide?: Side,
 ): number {
   if (fromStubs.length === 0) return toStub.y
   const below = Math.max(...fromStubs.map((p) => p.y))
   const above = Math.min(...fromStubs.map((p) => p.y))
+  let y: number
   // Sources above target → join just under the lowest source
-  if (below < toStub.y - 8) return below + 24
+  if (below < toStub.y - 8) y = below + 24
   // Sources below target → join just above the highest source
-  if (above > toStub.y + 8) return above - 24
-  return (below + toStub.y) / 2
+  else if (above > toStub.y + 8) y = above - 24
+  else y = (below + toStub.y) / 2
+  // Top/bottom entry: bus must sit outside the stub or the vertical trunk
+  // pierces the card and the tip arrow U-turns (#950 horizontal-through).
+  if (toSide === 't') return Math.min(y, toStub.y)
+  if (toSide === 'b') return Math.max(y, toStub.y)
+  return y
 }
 
 /** Pick a shared split Y for one source fanning out to many targets. */
 export function sharedSplitY(
   fromStub: Pt,
   toStubs: readonly Pt[],
+  fromSide?: Side,
 ): number {
   if (toStubs.length === 0) return fromStub.y
   const below = Math.max(...toStubs.map((p) => p.y))
   const above = Math.min(...toStubs.map((p) => p.y))
+  let y: number
   // Targets above source → split just above the source
-  if (below < fromStub.y - 8) return fromStub.y - 24
+  if (below < fromStub.y - 8) y = fromStub.y - 24
   // Targets below source → split just under the source
-  if (above > fromStub.y + 8) return fromStub.y + 24
-  return (fromStub.y + above) / 2
+  else if (above > fromStub.y + 8) y = fromStub.y + 24
+  else y = (fromStub.y + above) / 2
+  if (fromSide === 't') return Math.min(y, fromStub.y)
+  if (fromSide === 'b') return Math.max(y, fromStub.y)
+  return y
+}
+
+/**
+ * Split a horizontal bus into runs that do not pierce inflated cards.
+ * A single min→max stroke through ALB/TG/RDS is the #950 “line through everything”.
+ */
+export function clearHorizontalBus(
+  x0: number,
+  x1: number,
+  y: number,
+  obstacles: readonly Rect[],
+): Pt[][] {
+  const lo = Math.min(x0, x1)
+  const hi = Math.max(x0, x1)
+  if (hi - lo < 1) return []
+
+  const inflated = obstacles.map((o) => inflate(o))
+  type Span = { a: number; b: number }
+  const blocked: Span[] = []
+  for (const o of inflated) {
+    if (y < o.y || y > o.y + o.h) continue
+    const a = Math.max(lo, o.x)
+    const b = Math.min(hi, o.x + o.w)
+    if (b - a > 1) blocked.push({ a, b })
+  }
+  blocked.sort((p, q) => p.a - q.a)
+
+  const merged: Span[] = []
+  for (const s of blocked) {
+    const last = merged[merged.length - 1]
+    if (last && s.a <= last.b + 1) last.b = Math.max(last.b, s.b)
+    else merged.push({ a: s.a, b: s.b })
+  }
+
+  // Leave 1px off inclusive obstacle edges so segmentHitsRect doesn’t
+  // treat the butt joint as a pierce.
+  const runs: Pt[][] = []
+  let cursor = lo
+  for (const s of merged) {
+    const end = s.a - 1
+    if (end - cursor > 1) {
+      runs.push([
+        { x: cursor, y },
+        { x: end, y },
+      ])
+    }
+    cursor = Math.max(cursor, s.b + 1)
+  }
+  if (hi - cursor > 1) {
+    runs.push([
+      { x: cursor, y },
+      { x: hi, y },
+    ])
+  }
+  return runs
+}
+
+/**
+ * Tip drop into a port: last segment must be the short stub→port along the
+ * side normal — never a mid-card horizontal ending with a sideways arrow on top.
+ */
+export function tipPathIntoPort(
+  busY: number,
+  stub: Pt,
+  port: Pt,
+  side: Side,
+): Pt[] {
+  // Approach on the stub’s outward axis only; bus delivers to (stub.x, busY).
+  const onBus = { x: stub.x, y: busY }
+  if (side === 't' || side === 'b') {
+    // Vertical drop must not start inside the card — clamp to stub Y first.
+    const outsideY =
+      side === 't' ? Math.min(busY, stub.y) : Math.max(busY, stub.y)
+    return [
+      { x: stub.x, y: outsideY },
+      stub,
+      port,
+    ]
+  }
+  if (Math.abs(busY - stub.y) < 0.5) return [onBus, stub, port]
+  return [onBus, stub, port]
 }
