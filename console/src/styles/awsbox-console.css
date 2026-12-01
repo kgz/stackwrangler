@@ -39,13 +39,38 @@
 html,
 body {
   margin: 0;
-  min-height: 100%;
+  height: 100%;
+  overflow: hidden;
   background: var(--aws-page);
   color: var(--aws-body);
   font-family: var(--font);
   font-size: 14px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  height: 100%;
+}
+
+.aws-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.aws-chrome {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: var(--z-dropdown);
+  background: var(--aws-topnav);
+}
+
+/* Favorites collapse animates height; --fav-h stays for mobile inset math.
+   Compact state uses a matching override so inset tracks after the settle. */
+.aws-app.fav-compact {
+  --fav-h: 0px;
 }
 
 a {
@@ -294,16 +319,107 @@ button {
   letter-spacing: 0.01em;
 }
 
-/* —— Favorites —— */
+/* —— Favorites (folder buckets) —— */
 .aws-favorites {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: var(--fav-h);
+  height: 40px;
+  max-height: 40px;
   padding: 0 12px;
   background: var(--aws-topnav);
   border-bottom: 1px solid var(--aws-border-strong);
   overflow-x: auto;
+  overflow-y: hidden;
+  box-sizing: border-box;
+  transition:
+    max-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease,
+    padding 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-bottom-width 220ms ease;
+}
+.aws-app.fav-compact .aws-favorites {
+  height: 0;
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-bottom-width: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aws-favorites {
+    transition: none;
+  }
+}
+.aws-fav-folder {
+  position: relative;
+  flex-shrink: 0;
+}
+.aws-fav-folder-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  border-radius: 4px;
+  color: var(--aws-link);
+  white-space: nowrap;
+  font: inherit;
+  font-size: 13px;
+}
+.aws-fav-folder-btn:hover,
+.aws-fav-folder-btn[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--aws-fg);
+}
+.aws-fav-folder-btn.active {
+  box-shadow: inset 0 -2px 0 var(--aws-orange);
+  color: var(--aws-fg);
+}
+.aws-fav-folder-chev {
+  font-size: 10px;
+  opacity: 0.75;
+}
+.aws-fav-folder-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 220px;
+  max-height: min(360px, calc(100vh - 120px));
+  overflow: auto;
+  padding: 6px;
+  background: var(--aws-panel);
+  border: 1px solid var(--aws-border);
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  z-index: var(--z-overlay);
+  display: grid;
+  gap: 2px;
+}
+.aws-fav-folder-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  color: var(--aws-link);
+  text-decoration: none;
+  font-size: 13px;
+}
+.aws-fav-folder-item:hover {
+  background: var(--aws-selected-bg);
+  color: var(--aws-fg);
+  text-decoration: none;
+}
+.aws-fav-folder-item.active {
+  background: var(--aws-selected-bg);
+  color: var(--aws-fg);
+  box-shadow: inset 3px 0 0 var(--aws-orange);
 }
 .aws-fav {
   display: inline-flex;
@@ -408,7 +524,9 @@ button {
 .aws-shell {
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;
-  min-height: calc(100vh - var(--topnav-h) - var(--fav-h) - var(--service-h));
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 .aws-shell.sidebar-collapsed {
   grid-template-columns: 0 1fr;
@@ -523,8 +641,22 @@ button {
 
 .aws-main {
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
   padding: 20px 24px 40px;
   background: var(--aws-page);
+}
+
+/* Architecture map: fill shell; canvas + sheet scroll independently (not the page). */
+.aws-main:has(.arch-page) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+
+.aws-main:has(.arch-page) .aws-affiliation {
+  display: none;
 }
 
 .aws-about-blurb {

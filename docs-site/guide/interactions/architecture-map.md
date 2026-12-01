@@ -13,13 +13,23 @@ Live account topology in the local grey-rose console — VPC / compute / data no
 
 ## Prove it
 
-No smoke on `main` yet — this is experimental console UI, not a data-plane edge. After #389 merges:
+Headless (no LocalEmu): alerts fixture + ELK layout matrix + sibling ×N collapse across platform / classic / org shapes.
+
+```bash
+./bin/architecture-map-alerts-smoke.sh
+./bin/architecture-map-layout-matrix.sh
+./bin/architecture-map-collapse-smoke.sh
+```
+
+Live seed + screenshot (needs stack up; after #389 merges to `main`):
 
 ```bash
 ./bin/architecture-map-seed.sh
 ./bin/docs-capture.sh
 # or: yarn playwright test --project=docs-capture e2e/docs/capture.spec.ts
 ```
+
+Layout matrix + ×N collapse: [architecture-map-org.md](https://github.com/kgz/stackwrangler/blob/main/docs/architecture-map-org.md#testing-approach) · [#912](https://github.com/kgz/stackwrangler/issues/912) · [#917](https://github.com/kgz/stackwrangler/issues/917).
 
 ## Console
 
