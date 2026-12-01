@@ -1,10 +1,6 @@
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js'
+import { isAllowEdge } from './architectureMapAllowEdges.ts'
 import type { ArchEdge, ArchNode } from './topology'
-
-/** Keep in sync with architectureMapAllowEdges.isAllowEdge (local copy so Node strip-types layout matrix needs no .ts specifier graph). */
-function isAllowEdge(e: ArchEdge): boolean {
-  return e.kind === 'allow' || e.proof.includes('IAM Allow')
-}
 
 export type NodePos = { id: string; x: number; y: number }
 export type VpcHull = {
