@@ -123,6 +123,13 @@
     { type: "Feature", label: "Instances", href: "ec2-instances.html" },
     { type: "Feature", label: "VPCs", href: "ec2-vpcs.html" },
     { type: "Feature", label: "Load balancers", href: "ec2-load-balancers.html" },
+    { type: "Service", label: "Network Firewall", href: "network-firewall-firewalls.html" },
+    { type: "Feature", label: "Firewalls", href: "network-firewall-firewalls.html" },
+    { type: "Feature", label: "Firewall policies", href: "network-firewall-policies.html" },
+    { type: "Feature", label: "Network firewall rule groups", href: "network-firewall-rule-groups.html" },
+    { type: "Feature", label: "lab-edge-fw", href: "network-firewall-firewall-detail.html" },
+    { type: "Feature", label: "lab-edge-policy", href: "network-firewall-policy-detail.html" },
+    { type: "Feature", label: "lab-edge-pass", href: "network-firewall-rule-group-detail.html" },
     { type: "Feature", label: "Private repositories", href: "ecr-repositories.html" },
     { type: "Feature", label: "awsbox-api", href: "ecr-repository-detail.html" },
     { type: "Feature", label: "Web ACLs", href: "wafv2-web-acls.html" },
@@ -508,6 +515,41 @@
       ],
       foot: [],
     },
+    "network-firewall": {
+      label: "Network Firewall",
+      home: "network-firewall-firewalls.html",
+      tree: [
+        {
+          id: "nfw-firewalls",
+          label: "Firewalls",
+          open: true,
+          items: [
+            { id: "network-firewall-firewalls", label: "Firewalls", href: "network-firewall-firewalls.html" },
+          ],
+        },
+        {
+          id: "nfw-policies",
+          label: "Firewall policies",
+          open: true,
+          items: [
+            { id: "network-firewall-policies", label: "Firewall policies", href: "network-firewall-policies.html" },
+          ],
+        },
+        {
+          id: "nfw-rule-groups",
+          label: "Network firewall rule groups",
+          open: true,
+          items: [
+            {
+              id: "network-firewall-rule-groups",
+              label: "Rule groups",
+              href: "network-firewall-rule-groups.html",
+            },
+          ],
+        },
+      ],
+      foot: [],
+    },
   };
 
   const ACTIVE_SERVICE = SERVICE_DEFS[SERVICE] || SERVICE_DEFS.s3;
@@ -751,6 +793,7 @@
       ["EB", "EventBridge", "Event bus and rules", "eventbridge-rules.html"],
       ["DDB", "DynamoDB", "NoSQL key-value and document store", "dynamodb-tables.html"],
       ["EC2", "EC2", "Virtual servers in the cloud", "ec2-instances.html"],
+      ["NFW", "Network Firewall", "Managed network traffic filtering", "network-firewall-firewalls.html"],
       ["ECR", "ECR", "Container image registry", "ecr-repositories.html"],
       ["WAF", "AWS WAF", "Web ACLs and associations", "wafv2-web-acls.html"],
       ["RDS", "RDS", "Managed relational databases", "rds-databases.html"],

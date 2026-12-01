@@ -31,6 +31,11 @@ FMS still does **not** push protections into member accounts.
 
 `./bin/stackwrangler-profile write --force` sends `network-firewall` / `fms` to the LocalEmu endpoint.
 
+
+## Console
+
+React (grey-rose): `/network-firewall/firewalls`, `/network-firewall/policies`, `/network-firewall/rule-groups` (+ detail). Create / Actions remain `disabled` + `title="To implement"`. Designs: `design/stackwrangler-console/screens/network-firewall-*.html`.
+
 ## Limits
 
 | Area | Behaviour |
@@ -44,3 +49,8 @@ FMS still does **not** push protections into member accounts.
 | Network Firewall console | List/detail (Create stubbed) → [#438](https://github.com/kgz/stackwrangler/issues/438) |
 | Firewall Manager console | List + detail (Create/Delete/Edit stubbed) → [#439](https://github.com/kgz/stackwrangler/issues/439) |
 | Authz (deny-user) | Smoked → `./smokes/networking/network-firewall-fms-authz-smoke.sh` ([#440](https://github.com/kgz/stackwrangler/issues/440)) |
+
+| FMS org enforcement / account fan-out | **Not implemented** → [#442](https://github.com/kgz/stackwrangler/issues/442) |
+| Network Firewall console | List/detail for firewalls, policies, rule groups → `/network-firewall/*` ([#438](https://github.com/kgz/stackwrangler/issues/438)); Create still stubbed |
+| Firewall Manager console | None → [#439](https://github.com/kgz/stackwrangler/issues/439) |
+| Authz (deny-user) | **Smoked** — deny CreateRuleGroup / PutPolicy via `./smokes/networking/network-firewall-fms-authz-smoke.sh` ([#440](https://github.com/kgz/stackwrangler/issues/440) closed) |

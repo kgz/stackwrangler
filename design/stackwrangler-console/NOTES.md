@@ -423,3 +423,32 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 ## Issue #324 — WAFv2 console
 
 See `NOTES-324-wafv2.md`. Hand-landed Web ACL list/empty/detail under `screens/wafv2-*.html` (OD daemon unavailable).
+
+## Issue #438 — Network Firewall lists + detail
+
+### Mode
+- Web-clone of AWS Network Firewall **Firewalls**, **Firewall policies**, and **Network firewall rule groups** into grey-rose console chrome
+- Designs only — LocalEmu-shaped sample rows; no real AWS resources / API writes; packets are not filtered locally
+- Structure follows `ec2-load-balancers.html` for lists and `ec2-vpc-detail.html` for tabbed detail; sample data uses the shared Sydney region and account
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `screens/network-firewall-firewalls.html` | Name / Status / VPC / Firewall policy / AZs · `lab-edge-fw` (READY) + `app-ingress-fw` (PROVISIONING) |
+| `screens/network-firewall-firewall-detail.html` | Tabs: details (ARN, policy, protections) + subnet mappings |
+| `screens/network-firewall-policies.html` | Name / Status / Description / ARN · `lab-edge-policy` + `app-ingress-policy` |
+| `screens/network-firewall-policy-detail.html` | Tabs: details (default actions, used by) + stateless / stateful rule group refs |
+| `screens/network-firewall-rule-groups.html` | Name / Type / Capacity / Used capacity / Description · `lab-edge-pass` (STATELESS) + `lab-domain-block` (STATEFUL) |
+| `screens/network-firewall-rule-group-detail.html` | Tabs: details (capacity, referenced by) + stateless rules |
+| Shared `assets/console.js` | `network-firewall` service definition / sidebar (Firewalls, Firewall policies, Rule groups); search index + Services tile |
+| `index.html` | #438 launcher entries |
+
+### Dead controls
+- `title="To implement"`: every Create, Actions, Refresh, table settings, select-all, pagination, and column-name dead link (rows without a detail mock)
+- `title="Select a row"` is not used — Actions stays globally disabled
+- Working: find field (`data-find-table`), tab panels, row → detail links, firewall ↔ policy ↔ rule-group cross-links, sidebar + search
+
+### Gaps
+1. No Create / edit forms; controls intentionally disabled.
+2. Only `lab-edge-*` resources have detail mocks; secondary rows use dead links.
+3. No logging-configuration UI — not present in the mocked API surface.

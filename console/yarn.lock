@@ -228,6 +228,20 @@
     "@smithy/types" "^4.19.0"
     tslib "^2.6.2"
 
+"@aws-sdk/client-network-firewall@^3.758.0":
+  version "3.1182.0"
+  resolved "https://registry.yarnpkg.com/@aws-sdk/client-network-firewall/-/client-network-firewall-3.1182.0.tgz#bea6ca97ebd6f18d68e7014c2399b5dddb86e9af"
+  integrity sha512-BVJHXzepBpzko2jircHm6IBZcZ/q2XMqFcACKmRI0Ji2YZQs2dC4eWznKUM3kZ/oFd5q9//B86uZQkeYO2sR1w==
+  dependencies:
+    "@aws-sdk/core" "^3.981.2"
+    "@aws-sdk/credential-provider-node" "^3.972.100"
+    "@aws-sdk/types" "^3.975.1"
+    "@smithy/core" "^3.41.1"
+    "@smithy/fetch-http-handler" "^5.8.1"
+    "@smithy/node-http-handler" "^4.14.2"
+    "@smithy/types" "^4.20.0"
+    tslib "^2.6.2"
+
 "@aws-sdk/client-rds@^3.1152.0":
   version "3.1152.0"
   resolved "https://registry.yarnpkg.com/@aws-sdk/client-rds/-/client-rds-3.1152.0.tgz#e5ff2a803ec9999c471256e36a53b114e234a4fc"

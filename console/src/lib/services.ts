@@ -22,6 +22,7 @@ export type AppId =
 
 | 'fms'
   | 'cloudtrail'
+  | 'networkfirewall'
 
 export type ServiceDef = {
   id: AppId
@@ -125,6 +126,13 @@ id: 'fms',
     desc: 'API call log (local CloudTrail-lite)',
     to: '/cloudtrail',
   },
+  {
+    id: 'networkfirewall',
+    abbr: 'NFW',
+    name: 'Network Firewall',
+    desc: 'VPC network traffic filtering (control plane)',
+    to: '/network-firewall/firewalls',
+  },
 ]
 
 export function currentApp(pathname: string): AppId {
@@ -150,6 +158,7 @@ export function currentApp(pathname: string): AppId {
 
 if (pathname.startsWith('/fms')) return 'fms'
   if (pathname.startsWith('/cloudtrail')) return 'cloudtrail'
+  if (pathname.startsWith('/network-firewall')) return 'networkfirewall'
   return 's3'
 }
 
@@ -218,6 +227,9 @@ export const SEARCH_INDEX: SearchItem[] = [
   { type: 'Feature', label: 'Instances', to: '/ec2' },
   { type: 'Feature', label: 'VPCs', to: '/ec2/vpcs' },
   { type: 'Feature', label: 'Load balancers', to: '/ec2/load-balancers' },
+  { type: 'Feature', label: 'Firewalls', to: '/network-firewall/firewalls' },
+  { type: 'Feature', label: 'Firewall policies', to: '/network-firewall/policies' },
+  { type: 'Feature', label: 'Network firewall rule groups', to: '/network-firewall/rule-groups' },
 ]
 
 const CRUMBS: Record<string, string> = {
@@ -269,6 +281,9 @@ const CRUMBS: Record<string, string> = {
   '/ec2': 'Instances',
   '/ec2/vpcs': 'Your VPCs',
   '/ec2/load-balancers': 'Load balancers',
+  '/network-firewall/firewalls': 'Firewalls',
+  '/network-firewall/policies': 'Firewall policies',
+  '/network-firewall/rule-groups': 'Rule groups',
 }
 
 export function crumbFor(pathname: string): string {
