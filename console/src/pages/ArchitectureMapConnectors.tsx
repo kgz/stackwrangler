@@ -1,5 +1,8 @@
 import type { ArchEdge } from '../lib/topology'
-import type { NodePos } from '../lib/architectureMapLayout'
+import {
+  isAllowEdge,
+  type NodePos,
+} from '../lib/architectureMapLayout'
 
 /** Must match .arch-node width + icon geometry in ArchitectureMapPage.css */
 const NODE_W = 120
@@ -76,10 +79,6 @@ function poly(pts: Pt[]): string {
 
 function dist(a: Pt, b: Pt): number {
   return Math.hypot(a.x - b.x, a.y - b.y)
-}
-
-function isAllowEdge(edge: ArchEdge): boolean {
-  return edge.kind === 'allow' || edge.proof.includes('IAM Allow')
 }
 
 function allowOutsideSides(fromC: Pt, toC: Pt): { fromSide: Side; toSide: Side } {
@@ -170,6 +169,7 @@ export function ArchitectureMapConnectors({
   positions,
   selectedId,
   activeEdgeIds,
+  showAllAllowEdges = false,
 }: {
   width: number
   height: number
@@ -177,6 +177,8 @@ export function ArchitectureMapConnectors({
   positions: Map<string, NodePos>
   selectedId: string | null
   activeEdgeIds: Set<string>
+  /** When true, keep Allow edges visible (dimmed) even if outside the selection flow. */
+  showAllAllowEdges?: boolean
 }) {
   if (width === 0 || height === 0) return null
 
@@ -196,7 +198,13 @@ export function ArchitectureMapConnectors({
     if (!fromC || !toC) continue
 
     const active = !selectedId || activeEdgeIds.has(edge.id)
-    if (selectedId && !active) continue
+    if (
+      selectedId &&
+      !active &&
+      !(showAllAllowEdges && isAllowEdge(edge))
+    ) {
+      continue
+    }
 
     if (isAllowEdge(edge) && dist(fromC, toC) > SHORT_ALLOW_PX) {
       const sides = allowOutsideSides(fromC, toC)

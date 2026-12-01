@@ -21,6 +21,8 @@ import { useAccountTopology } from '../lib/useAccountTopology'
 import {
   EMPTY_LAYOUT,
   edgesForMindMap,
+  filterEdgesForAllowDisplay,
+  isAllowEdge,
   layoutArchitectureMap,
   type MapLayout,
 } from '../lib/architectureMapLayout'
@@ -217,6 +219,7 @@ function ArchNodeButton({
   selected,
   related,
   onSelect,
+  onHover,
   allowCount,
   style,
 }: {
@@ -224,6 +227,7 @@ function ArchNodeButton({
   selected: boolean
   related: boolean
   onSelect: (id: string) => void
+  onHover: (id: string | null) => void
   allowCount?: number
   style?: CSSProperties
 }) {
@@ -240,6 +244,10 @@ function ArchNodeButton({
       data-alert-count={alerts.length || undefined}
       style={style}
       onClick={() => onSelect(node.id)}
+      onMouseEnter={() => onHover(node.id)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={() => onHover(node.id)}
+      onBlur={() => onHover(null)}
     >
       <span className="arch-node-icon" aria-hidden="true">
         <NodeIcon kind={node.kind} />
@@ -300,9 +308,12 @@ function edgesForNode(edges: ArchEdge[], id: string): ArchEdge[] {
 
 export function ArchitectureMapPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [hoverId, setHoverId] = useState<string | null>(null)
   const [showLinks, setShowLinks] = useState(true)
   const [showStaff, setShowStaff] = useState(false)
   const [findingsOnly, setFindingsOnly] = useState(false)
+  /** Off by default — mega-org Allow fan-out is ~80% of visual noise (#916). */
+  const [showAllAllowEdges, setShowAllAllowEdges] = useState(false)
   const [tenantFilter, setTenantFilter] = useState<string>('all')
   const [layers, setLayers] = useState<Record<ArchLayer, boolean>>({
     edge: true,
@@ -373,15 +384,27 @@ export function ArchitectureMapPage() {
     return mindEdges.filter((e) => ids.has(e.from) && ids.has(e.to))
   }, [mindEdges, visible])
 
+  const allowFocusIds = useMemo(() => {
+    const s = new Set<string>()
+    if (selectedId) s.add(selectedId)
+    if (hoverId) s.add(hoverId)
+    return s
+  }, [selectedId, hoverId])
+
   const visibleEdges = useMemo(() => {
     if (!showLinks) return []
-    return layoutEdges
-  }, [layoutEdges, showLinks])
+    return filterEdgesForAllowDisplay(layoutEdges, {
+      showAllAllowEdges,
+      focusIds: allowFocusIds,
+    })
+  }, [layoutEdges, showLinks, showAllAllowEdges, allowFocusIds])
 
   /** Incident edges + everything reachable following from→to from the selection. */
   const flowEdgeIds = useMemo(() => {
     const s = new Set<string>()
     if (!selectedId) return s
+    // Walk the full layout graph (incl. hidden Allows) so selection flow
+    // still knows role→resource hops when those lines are later revealed.
     for (const e of layoutEdges) {
       if (e.from === selectedId || e.to === selectedId) s.add(e.id)
     }
@@ -421,19 +444,27 @@ export function ArchitectureMapPage() {
 
   const relatedIds = useMemo(() => {
     const s = new Set<string>()
-    if (!selectedId) return s
+    if (selectedId) {
+      for (const e of layoutEdges) {
+        if (!flowEdgeIds.has(e.id)) continue
+        s.add(e.from)
+        s.add(e.to)
+      }
+      s.delete(selectedId)
+      const hub = allowByRole.get(selectedId)
+      if (hub?.allowBreakdown) {
+        for (const b of hub.allowBreakdown) s.add(b.targetId)
+      }
+    }
+    // Hover/select focus: mark the other end of revealed Allow joins.
     for (const e of layoutEdges) {
-      if (!flowEdgeIds.has(e.id)) continue
-      s.add(e.from)
-      s.add(e.to)
+      if (!isAllowEdge(e)) continue
+      if (allowFocusIds.has(e.from)) s.add(e.to)
+      if (allowFocusIds.has(e.to)) s.add(e.from)
     }
-    s.delete(selectedId)
-    const hub = allowByRole.get(selectedId)
-    if (hub?.allowBreakdown) {
-      for (const b of hub.allowBreakdown) s.add(b.targetId)
-    }
+    for (const id of allowFocusIds) s.delete(id)
     return s
-  }, [layoutEdges, selectedId, flowEdgeIds, allowByRole])
+  }, [layoutEdges, selectedId, flowEdgeIds, allowByRole, allowFocusIds])
 
   const layoutVpc =
     nodes.find(
@@ -555,6 +586,19 @@ export function ArchitectureMapPage() {
             />
             Findings only{alertTotal > 0 ? ` (${alertTotal})` : ''}
           </label>
+          <label
+            className="arch-toggle"
+            aria-pressed={showAllAllowEdges}
+            title="Draw every IAM Allow join (noisy on mega-org). Off by default — hover/click a role or target to reveal its Allows."
+            data-testid="arch-show-all-allows"
+          >
+            <input
+              type="checkbox"
+              checked={showAllAllowEdges}
+              onChange={() => setShowAllAllowEdges((v) => !v)}
+            />
+            Show all IAM edges
+          </label>
         </fieldset>
 
         <label className="arch-tenant-filter">
@@ -603,8 +647,8 @@ export function ArchitectureMapPage() {
           <i className="lg-identity" /> identity (compute → IAM)
         </span>
         <span>
-          <i className="lg-allow" /> IAM Allow — all joins shown; click a node
-          to highlight its flow
+          <i className="lg-allow" /> IAM Allow — hidden until hover/click (or
+          Show all IAM edges)
         </span>
       </div>
 
@@ -723,6 +767,7 @@ export function ArchitectureMapPage() {
                         positions={mapLayout.positions}
                         selectedId={selectedId}
                         activeEdgeIds={flowEdgeIds}
+                        showAllAllowEdges={showAllAllowEdges}
                       />
                     ) : null}
                     {visible.map((n) => {
@@ -736,6 +781,7 @@ export function ArchitectureMapPage() {
                           selected={selectedId === n.id}
                           related={relatedIds.has(n.id)}
                           onSelect={onSelect}
+                          onHover={setHoverId}
                           allowCount={hub?.allowBreakdown?.length}
                           style={{
                             position: 'absolute',

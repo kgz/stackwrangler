@@ -1,5 +1,8 @@
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js'
+import { isAllowEdge } from './architectureMapAllowEdges'
 import type { ArchEdge, ArchNode } from './topology'
+
+export { isAllowEdge, filterEdgesForAllowDisplay } from './architectureMapAllowEdges'
 
 export type NodePos = { id: string; x: number; y: number }
 export type VpcHull = {
@@ -36,10 +39,6 @@ function inVpc(n: ArchNode): boolean {
     n.kind === 'lambda' ||
     n.kind === 'rds'
   )
-}
-
-function isAllowEdge(e: ArchEdge): boolean {
-  return e.kind === 'allow' || e.proof.includes('IAM Allow')
 }
 
 function boxesOverlap(a: NodePos, b: NodePos, gap = 24): boolean {
