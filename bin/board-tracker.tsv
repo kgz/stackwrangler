@@ -344,7 +344,7 @@
 518	in-review	sns:Protocol/Endpoint on Subscribe
 664	in-review	IAM ec2:Vpc/ResourceTag/RequestTag for SGs
 622	in-review	Debt: SNS delete topic + Create subscription (from #546)
-612	in-progress	Debt: API Gateway REST authorizer + Actions controls (from #543)
+612	in-review	Debt: API Gateway REST authorizer + Actions controls (from #543)
 613	backlog	Doc: API Gateway REST create/deploy console screenshot (from #543)
 616	in-review	Debt: APIGW REST method integration picker (from #543)
 615	in-review	Debt: Kinesis put/retention/encryption/tags (from #539)
