@@ -17,6 +17,7 @@ LocalEmu `rds` with **`RDS_DOCKER_BACKEND=1`** starts a real Postgres or MySQL c
 ./smokes/data/rds-tf-create-describe-smoke.sh  # Create→Describe bound (#718)
 ./smokes/data/rds-mysql-tls-smoke.sh # MySQL TLS VERIFY_IDENTITY + rds-ca.pem (#765)
 ./smokes/data/rds-endpoint-resolvable-smoke.sh # Describe Address from container + host ns (#846)
+./smokes/data/rds-mysql-tls-container-smoke.sh # same, from a container by host.docker.internal / container name / alias (#835)
 ```
 
 Keep resources: `STACKWRANGLER_RDS_KEEP=1 ./smokes/data/rds-mysql-smoke.sh`
