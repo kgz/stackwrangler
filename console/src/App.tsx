@@ -68,6 +68,7 @@ import {
 import { Ec2InstancesPage } from './pages/Ec2InstancesPage'
 import { LoadBalancersPage } from './pages/LoadBalancersPage'
 import { VpcsPage } from './pages/VpcsPage'
+import { ArchitectureMapPage } from './pages/ArchitectureMapPage'
 import { ApiCallLogPage } from './pages/ApiCallLogPage'
 import { NetworkFirewallFirewallsPage } from './pages/NetworkFirewallFirewallsPage'
 import { NetworkFirewallPoliciesPage } from './pages/NetworkFirewallPoliciesPage'
@@ -337,6 +338,7 @@ export default function App() {
           />
           <Route path="ec2/vpcs" element={<VpcsPage />} />
           <Route path="ec2/vpcs/:vpcId" element={<VpcsPage />} />
+          <Route path="architecture" element={<ArchitectureMapPage />} />
           <Route path="ec2/load-balancers" element={<LoadBalancersPage />} />
           <Route path="directory-buckets" element={<SpecialtyBucketsPage />} />
           <Route path="table-buckets" element={<SpecialtyBucketsPage />} />
