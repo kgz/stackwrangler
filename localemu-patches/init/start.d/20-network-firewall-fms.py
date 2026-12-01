@@ -1,14 +1,20 @@
-"""Network Firewall policy/rule-group + Firewall Manager stubs (#109).
+"""Network Firewall policy/rule-group + Firewall Manager stubs (#109 / #441).
 
 moto's networkfirewall covers Create/Describe/List firewall + logging but not
 policy/rule-group APIs. Those are stubbed via stub_providers (moto fallthrough
 for the rest). FMS has no moto backend — pure stub_providers Put/Get/List/Delete
-policy store. Control plane only; no packet filtering or org enforcement.
+policy store.
+
+#441 adds a local-only ``EvaluatePacket`` dataplane hook: stateless
+``aws:pass`` / ``aws:drop`` MatchAttributes plus a narrow Suricata
+``pass``/``drop`` RulesString path. Not real inline VPC interception.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import logging
+import re
 import threading
 import uuid
 
@@ -18,6 +24,25 @@ _LOCK = threading.RLock()
 _RULE_GROUPS: dict[tuple[str, str], dict[str, dict]] = {}
 _FW_POLICIES: dict[tuple[str, str], dict[str, dict]] = {}
 _FMS_POLICIES: dict[tuple[str, str], dict[str, dict]] = {}
+
+_PROTO_NAME_TO_NUM = {
+    "ip": None,
+    "any": None,
+    "tcp": 6,
+    "udp": 17,
+    "icmp": 1,
+    "sctp": 132,
+}
+
+# Suricata header: action proto src sport direction dst dport
+_SURICATA_HDR = re.compile(
+    r"^(?P<action>pass|drop|reject|alert)\s+"
+    r"(?P<proto>\S+)\s+"
+    r"(?P<src>\S+)\s+(?P<sport>\S+)\s+"
+    r"(?P<dir>->|<>)\s+"
+    r"(?P<dst>\S+)\s+(?P<dport>\S+)",
+    re.IGNORECASE,
+)
 
 
 def _new_id() -> str:
@@ -36,6 +61,296 @@ def _bucket(store: dict, account: str, region: str) -> dict[str, dict]:
     with _LOCK:
         return store.setdefault((account, region), {})
 
+
+def _host_ip(value: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
+    text = (value or "").strip()
+    if "/" in text:
+        return ipaddress.ip_network(text, strict=False).network_address
+    return ipaddress.ip_address(text)
+
+
+def _cidr_contains(definition: str, ip_text: str) -> bool:
+    try:
+        net = ipaddress.ip_network(definition.strip(), strict=False)
+        return _host_ip(ip_text) in net
+    except ValueError:
+        return False
+
+
+def _port_in_ranges(port: int | None, ranges: list | None) -> bool:
+    if not ranges:
+        return True
+    if port is None:
+        return False
+    for rng in ranges:
+        try:
+            lo = int(rng.get("FromPort"))
+            hi = int(rng.get("ToPort"))
+        except (TypeError, ValueError):
+            continue
+        if lo <= port <= hi:
+            return True
+    return False
+
+
+def _suricata_port_match(token: str, port: int | None) -> bool:
+    token = (token or "").strip().lower()
+    if token in ("any", "[any]"):
+        return True
+    if port is None:
+        return False
+    token = token.strip("[]")
+    if ":" in token:
+        left, _, right = token.partition(":")
+        try:
+            return int(left) <= port <= int(right)
+        except ValueError:
+            return False
+    try:
+        return port == int(token)
+    except ValueError:
+        return False
+
+
+def _suricata_addr_match(token: str, ip_text: str) -> bool:
+    token = (token or "").strip()
+    if token.lower() == "any":
+        return True
+    token = token.strip("[]")
+    if token.startswith("!"):
+        return not _cidr_contains(token[1:], ip_text)
+    return _cidr_contains(token, ip_text)
+
+
+def _normalize_action(action: str) -> str:
+    raw = (action or "").strip().lower()
+    if raw in ("aws:pass", "pass"):
+        return "aws:pass"
+    if raw in ("aws:drop", "drop"):
+        return "aws:drop"
+    if raw in ("aws:forward_to_sfe", "forward_to_sfe"):
+        return "aws:forward_to_sfe"
+    if raw == "reject":
+        return "aws:drop"
+    if raw == "alert":
+        return "aws:pass"
+    return action or "aws:pass"
+
+
+def _match_stateless_rule(rule_def: dict, packet: dict) -> bool:
+    attrs = rule_def.get("MatchAttributes") or {}
+    srcs = attrs.get("Sources") or []
+    dsts = attrs.get("Destinations") or []
+    if srcs and not any(
+        _cidr_contains(s.get("AddressDefinition") or "", packet["SourceIp"]) for s in srcs
+    ):
+        return False
+    if dsts and not any(
+        _cidr_contains(d.get("AddressDefinition") or "", packet["DestinationIp"]) for d in dsts
+    ):
+        return False
+    protos = attrs.get("Protocols") or []
+    if protos:
+        pkt_proto = packet.get("Protocol")
+        if pkt_proto is None or int(pkt_proto) not in {int(p) for p in protos}:
+            return False
+    if not _port_in_ranges(packet.get("SourcePort"), attrs.get("SourcePorts")):
+        return False
+    if not _port_in_ranges(packet.get("DestinationPort"), attrs.get("DestinationPorts")):
+        return False
+    return True
+
+
+def _eval_stateless_rulesource(rulesource: dict, packet: dict) -> tuple[str, str] | None:
+    block = rulesource.get("StatelessRulesAndCustomActions") or {}
+    rules = list(block.get("StatelessRules") or [])
+    rules.sort(key=lambda r: int(r.get("Priority") or 0))
+    for rule in rules:
+        rule_def = rule.get("RuleDefinition") or {}
+        if not _match_stateless_rule(rule_def, packet):
+            continue
+        actions = rule_def.get("Actions") or []
+        if not actions:
+            continue
+        return _normalize_action(str(actions[0])), f"priority={rule.get('Priority')}"
+    return None
+
+
+def _eval_suricata_rulestring(rules_string: str, packet: dict) -> tuple[str, str] | None:
+    """Action-order: pass, then drop (narrow Suricata subset)."""
+    parsed: list[tuple[int, str, str, re.Match[str]]] = []
+    action_rank = {"pass": 0, "drop": 1, "reject": 2, "alert": 3}
+    for idx, line in enumerate((rules_string or "").splitlines()):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = _SURICATA_HDR.match(line)
+        if not m:
+            continue
+        action = m.group("action").lower()
+        parsed.append((action_rank.get(action, 9), idx, action, m))
+    parsed.sort(key=lambda t: (t[0], t[1]))
+    for _rank, _idx, action, m in parsed:
+        proto_tok = m.group("proto").lower()
+        want_proto = _PROTO_NAME_TO_NUM.get(proto_tok, None)
+        if want_proto is not None:
+            pkt_proto = packet.get("Protocol")
+            if pkt_proto is None or int(pkt_proto) != want_proto:
+                continue
+        if not _suricata_addr_match(m.group("src"), packet["SourceIp"]):
+            continue
+        if not _suricata_addr_match(m.group("dst"), packet["DestinationIp"]):
+            continue
+        if not _suricata_port_match(m.group("sport"), packet.get("SourcePort")):
+            continue
+        if not _suricata_port_match(m.group("dport"), packet.get("DestinationPort")):
+            continue
+        matched = m.group(0).strip()[:120]
+        return _normalize_action(action), matched
+    return None
+
+
+def _eval_rule_group_body(body: dict, packet: dict) -> tuple[str, str] | None:
+    rulesource = body.get("RulesSource") or {}
+    if "StatelessRulesAndCustomActions" in rulesource:
+        return _eval_stateless_rulesource(rulesource, packet)
+    rules_string = rulesource.get("RulesString")
+    if rules_string:
+        return _eval_suricata_rulestring(str(rules_string), packet)
+    return None
+
+
+def _packet_from_request(request: dict) -> dict:
+    src = request.get("SourceIp") or ""
+    dst = request.get("DestinationIp") or ""
+    if not src or not dst:
+        _error("InvalidRequestException", "SourceIp and DestinationIp are required")
+    try:
+        _host_ip(str(src))
+        _host_ip(str(dst))
+    except ValueError as exc:
+        _error("InvalidRequestException", f"Invalid IP: {exc}")
+    sport = request.get("SourcePort")
+    dport = request.get("DestinationPort")
+    proto = request.get("Protocol")
+    return {
+        "SourceIp": str(src),
+        "DestinationIp": str(dst),
+        "SourcePort": int(sport) if sport not in (None, "") else None,
+        "DestinationPort": int(dport) if dport not in (None, "") else None,
+        "Protocol": int(proto) if proto not in (None, "") else None,
+    }
+
+
+def _evaluate_packet(context, request):
+    """Local-only dataplane probe (#441) — not an AWS public API."""
+    packet = _packet_from_request(request)
+    rg_bucket = _bucket(_RULE_GROUPS, context.account_id, context.region)
+    pol_bucket = _bucket(_FW_POLICIES, context.account_id, context.region)
+
+    rule_group_arn = request.get("RuleGroupArn") or ""
+    policy_arn = request.get("FirewallPolicyArn") or ""
+
+    if rule_group_arn:
+        entry = rg_bucket.get(rule_group_arn)
+        if entry is None:
+            _error("ResourceNotFoundException", f"Rule group {rule_group_arn} not found", 404)
+        hit = _eval_rule_group_body(entry.get("RuleGroup") or {}, packet)
+        if hit is None:
+            return {"Action": "aws:pass", "MatchedRule": "implicit-pass-no-match"}
+        action, matched = hit
+        return {
+            "Action": action,
+            "MatchedRuleGroupArn": rule_group_arn,
+            "MatchedRule": matched,
+        }
+
+    if not policy_arn:
+        _error(
+            "InvalidRequestException",
+            "FirewallPolicyArn or RuleGroupArn is required",
+        )
+    policy_entry = pol_bucket.get(policy_arn)
+    if policy_entry is None:
+        _error("ResourceNotFoundException", f"Firewall policy {policy_arn} not found", 404)
+    policy = policy_entry.get("FirewallPolicy") or {}
+
+    # Stateless rule groups by Priority, then stateful Suricata groups in list order.
+    stateless_refs = list(policy.get("StatelessRuleGroupReferences") or [])
+    stateless_refs.sort(key=lambda r: int(r.get("Priority") or 0))
+    for ref in stateless_refs:
+        arn = ref.get("ResourceArn") or ""
+        entry = rg_bucket.get(arn)
+        if entry is None:
+            continue
+        hit = _eval_rule_group_body(entry.get("RuleGroup") or {}, packet)
+        if hit is not None:
+            action, matched = hit
+            return {
+                "Action": action,
+                "MatchedRuleGroupArn": arn,
+                "MatchedRule": matched,
+            }
+
+    for ref in policy.get("StatefulRuleGroupReferences") or []:
+        arn = ref.get("ResourceArn") or ""
+        entry = rg_bucket.get(arn)
+        if entry is None:
+            continue
+        hit = _eval_rule_group_body(entry.get("RuleGroup") or {}, packet)
+        if hit is not None:
+            action, matched = hit
+            return {
+                "Action": action,
+                "MatchedRuleGroupArn": arn,
+                "MatchedRule": matched,
+            }
+
+    defaults = policy.get("StatelessDefaultActions") or ["aws:pass"]
+    return {
+        "Action": _normalize_action(str(defaults[0])),
+        "MatchedRule": "StatelessDefaultActions",
+    }
+
+
+def _inject_evaluate_packet_model() -> None:
+    """Register local-only EvaluatePacket on the shared botocore service description."""
+    from localemu.aws.spec import load_service
+
+    model = load_service("network-firewall")
+    desc = model._service_description
+    if "EvaluatePacket" in desc.get("operations", {}):
+        return
+    shapes = desc.setdefault("shapes", {})
+    shapes["EvaluatePacketRequest"] = {
+        "type": "structure",
+        "required": ["SourceIp", "DestinationIp"],
+        "members": {
+            "FirewallPolicyArn": {"shape": "ResourceArn"},
+            "RuleGroupArn": {"shape": "ResourceArn"},
+            "SourceIp": {"shape": "AddressDefinition"},
+            "DestinationIp": {"shape": "AddressDefinition"},
+            "SourcePort": {"shape": "Port"},
+            "DestinationPort": {"shape": "Port"},
+            "Protocol": {"shape": "ProtocolNumber"},
+        },
+    }
+    shapes["EvaluatePacketResponse"] = {
+        "type": "structure",
+        "members": {
+            "Action": {"shape": "CollectionMember_String"},
+            "MatchedRuleGroupArn": {"shape": "ResourceArn"},
+            "MatchedRule": {"shape": "CollectionMember_String"},
+        },
+    }
+    desc.setdefault("operations", {})["EvaluatePacket"] = {
+        "name": "EvaluatePacket",
+        "http": {"method": "POST", "requestUri": "/"},
+        "input": {"shape": "EvaluatePacketRequest"},
+        "output": {"shape": "EvaluatePacketResponse"},
+        "documentation": "stackwrangler local-only packet evaluation (#441)",
+    }
+    LOG.info("injected local EvaluatePacket into network-firewall service model")
 
 # ---- Network Firewall rule group / firewall policy --------------------------
 
@@ -217,6 +532,7 @@ def _delete_firewall_policy(context, request):
 def _install_networkfirewall_ops() -> None:
     from localemu.services import stub_providers
 
+    _inject_evaluate_packet_model()
     ops = stub_providers._OPS.setdefault("network-firewall", {})
     ops.update(
         {
@@ -228,11 +544,50 @@ def _install_networkfirewall_ops() -> None:
             "DescribeFirewallPolicy": _describe_firewall_policy,
             "ListFirewallPolicies": _list_firewall_policies,
             "DeleteFirewallPolicy": _delete_firewall_policy,
+            "EvaluatePacket": _evaluate_packet,
         }
     )
     stub_providers._HAS_MOTO_BACKEND.add("network-firewall")
-    LOG.info("awsbox network-firewall policy/rule-group stub_providers ops registered")
+    LOG.info(
+        "awsbox network-firewall policy/rule-group + EvaluatePacket stub_providers ops registered"
+    )
 
+
+def _ensure_evaluate_packet_on_skeleton() -> None:
+    """If the service was already built, ensure EvaluatePacket is dispatchable."""
+    try:
+        from localemu.services.plugins import SERVICE_PLUGINS
+
+        svc = SERVICE_PLUGINS.require("network-firewall")
+    except Exception as exc:
+        LOG.warning("EvaluatePacket skeleton ensure skipped: %s", exc)
+        return
+    skeleton = getattr(svc, "skeleton", None)
+    if skeleton is None:
+        return
+    table = getattr(skeleton, "dispatch_table", None)
+    if not isinstance(table, dict):
+        return
+    if "EvaluatePacket" in table:
+        return
+
+    def _dispatch(context, request):
+        return _evaluate_packet(context, request)
+
+    table["EvaluatePacket"] = _dispatch
+    # Keep the skeleton's service model aware of the op for JSON parsing.
+    try:
+        model = skeleton.service
+        desc = model._service_description
+        if "EvaluatePacket" not in desc.get("operations", {}):
+            _inject_evaluate_packet_model()
+        # Drop cached operation_names so the new op is visible.
+        cache = getattr(model, "__dict__", None)
+        if isinstance(cache, dict):
+            cache.pop("operation_names", None)
+    except Exception as exc:
+        LOG.warning("EvaluatePacket model refresh failed: %s", exc)
+    LOG.info("EvaluatePacket patched onto existing network-firewall skeleton")
 
 # ---- FMS --------------------------------------------------------------------
 
@@ -384,6 +739,7 @@ def _install() -> None:
                 LOG.warning("eager require %s failed (lazy load ok): %s", api, exc)
     except Exception as exc:
         LOG.warning("service require skipped: %s", exc)
+    _ensure_evaluate_packet_on_skeleton()
 
 
 _install()
