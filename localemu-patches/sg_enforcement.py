@@ -5,7 +5,8 @@ membership. This module registers the other workload ENIs in that index,
 runs the same apply, and refreshes rules when an SG or prefix list changes.
 
 Lambda (and any image without iptables) gets SG_IN / SG_OUT via the alpine
-netns sidecar used for VPC routes — never apt/yum into the workload image.
+netns sidecar used for VPC routes — never apt/yum into the workload image
+(#282 / #369). In-container apply failures fall back to the same sidecar.
 
 ELBv2 load balancers also register LocalEmu's VPC address as a member of
 their security groups (#768) so target rules that reference the LB SG admit
@@ -419,20 +420,29 @@ def _apply(container: str, sg_ids: list[str], account_id: str, region: str) -> b
             _sh_netns,
         )
 
-        # Images that already have iptables (EC2, many ECS/RDS) stay in-container.
-        # Lambda Amazon Linux has none — never ensure_iptables/apt (#369); program
-        # the same SG_IN/SG_OUT script through the privileged alpine netns sidecar.
+        # Prefer in-container apply when iptables is already present (EC2, many
+        # RDS). Images without it (alpine/nginx ECS, Lambda) never apk/apt
+        # (#289/#369) — private awsvpc has no package-mirror egress after #271.
+        # Program the same SG_IN/SG_OUT script via the alpine netns sidecar (#282).
+        in_rules, out_rules = sg_iptables._collect_rules(sg_ids, account_id, region)
+        script = sg_iptables._build_apply_script(in_rules, out_rules)
+        ok = False
         if _container_has_iptables(container):
-            ok = bool(
-                sg_iptables.apply_sg_to_container(
-                    container, sg_ids, account_id, region
+            try:
+                ok = bool(
+                    sg_iptables.apply_sg_to_container(
+                        container, sg_ids, account_id, region
+                    )
                 )
-            )
-        else:
-            in_rules, out_rules = sg_iptables._collect_rules(
-                sg_ids, account_id, region
-            )
-            script = sg_iptables._build_apply_script(in_rules, out_rules)
+            except Exception:
+                LOG.info(
+                    "Container %s: in-container SG apply failed; "
+                    "falling back to netns sidecar (#282)",
+                    container,
+                    exc_info=True,
+                )
+                ok = False
+        if not ok:
             # _sh_netns → False when the sidecar raises (non-zero exit / docker error).
             ok = _sh_netns(container, script)
             if ok:
