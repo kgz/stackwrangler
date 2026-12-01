@@ -1,0 +1,72 @@
+{
+  "lab": "trace-path-sg-crosszone",
+  "issue": 923,
+  "related": [921, 922],
+  "description": "ALB/target SG mismatch (ingress must allow LB SG, not only 0.0.0.0/0 or a stale peer) + cross-zone disabled with an empty AZ blackhole for Trace Path.",
+  "cases": [
+    {
+      "id": "alb-target-sg-mismatch",
+      "source": "ec2:i-sg-client",
+      "destination": "ec2:i-sg-target",
+      "protocol": "TCP",
+      "port": 80,
+      "expectedBlockReason": "BLOCKED: target SG does not allow LB SG",
+      "drawerCopy": "Hop to the target shows BLOCKED: target SG does not allow LB SG — target ingress lists 0.0.0.0/0 / sg-stale-9 while the ALB uses sg-alb-web.",
+      "nodes": [
+        { "id": "ec2:i-sg-client", "kind": "ec2", "label": "sg-client" },
+        { "id": "alb:sw-trace-sg-alb", "kind": "alb", "label": "sw-trace-sg-alb" },
+        { "id": "tg:sw-trace-sg-tg", "kind": "target-group", "label": "sw-trace-sg-tg" },
+        { "id": "ec2:i-sg-target", "kind": "ec2", "label": "sg-target" }
+      ],
+      "path": [
+        "ec2:i-sg-client",
+        "alb:sw-trace-sg-alb",
+        "tg:sw-trace-sg-tg",
+        "ec2:i-sg-target"
+      ],
+      "meta": {
+        "albSecurityGroups": ["sg-alb-web"],
+        "targetSgIngress": ["0.0.0.0/0", "sg-stale-9"]
+      }
+    },
+    {
+      "id": "cross-zone-empty-az",
+      "source": "ec2:i-cz-client-1b",
+      "destination": "ec2:i-cz-target-1a",
+      "protocol": "TCP",
+      "port": 80,
+      "expectedBlockReason": "BLOCKED: cross-zone off · empty AZ blackhole",
+      "drawerCopy": "Hop onto the ALB shows BLOCKED: cross-zone off · empty AZ blackhole — LB spans local-1a+local-1b with cross-zone disabled; only local-1a has a healthy target.",
+      "nodes": [
+        { "id": "ec2:i-cz-client-1b", "kind": "ec2", "label": "cz-client-1b", "az": "local-1b" },
+        { "id": "alb:sw-trace-cz-alb", "kind": "alb", "label": "sw-trace-cz-alb" },
+        { "id": "tg:sw-trace-cz-tg", "kind": "target-group", "label": "sw-trace-cz-tg" },
+        { "id": "ec2:i-cz-target-1a", "kind": "ec2", "label": "cz-target-1a", "az": "local-1a" }
+      ],
+      "path": [
+        "ec2:i-cz-client-1b",
+        "alb:sw-trace-cz-alb",
+        "tg:sw-trace-cz-tg",
+        "ec2:i-cz-target-1a"
+      ],
+      "meta": {
+        "crossZoneLoadBalancing": "disabled",
+        "lbAvailabilityZones": ["local-1a", "local-1b"],
+        "healthyTargetAzs": ["local-1a"]
+      }
+    }
+  ],
+  "seed": {
+    "script": "./bin/architecture-map-trace-path-seed.sh",
+    "pureProve": "./bin/architecture-map-trace-path-smoke.sh",
+    "fixtures": [
+      "sgMismatchFixture()",
+      "crossZoneBlackholeFixture()"
+    ],
+    "notes": [
+      "When LocalEmu is down the seed prints fixture-only mode and exits 0.",
+      "Live seed tags Lab=trace-path-sg-mismatch / Lab=trace-path-cross-zone and awsbox:sg-ingress on targets.",
+      "Topology maps LB SecurityGroups + AvailabilityZones and instance awsbox:sg-ingress → SG ingress meta for detectLbPathRisks."
+    ]
+  }
+}

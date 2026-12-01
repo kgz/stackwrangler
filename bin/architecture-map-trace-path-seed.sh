@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Trace Path hairpin lab seed (#921 / #922).
+# Trace Path reachability lab seed (#921 / #922 / #923).
 # Creates / tags ALB same-host hairpin + NLB preserve_client_ip loopback
-# topology so detectHairpinRisks + Trace Path can stamp blocked hop badges.
+# + ALB/target SG mismatch + cross-zone empty AZ labs so Trace Path can
+# stamp blocked hop badges / passive findings.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -12,6 +13,8 @@ EP="${STACKWRANGLER_IAM_ENDPOINT}"
 REGION="${STACKWRANGLER_REGION}"
 NAME_PREFIX="${AWSBOX_TRACE_HAIRPIN_PREFIX:-sw-trace-hairpin}"
 NLB_PREFIX="${AWSBOX_TRACE_NLB_PREFIX:-sw-trace-nlb}"
+SG_PREFIX="${AWSBOX_TRACE_SG_PREFIX:-sw-trace-sg}"
+CZ_PREFIX="${AWSBOX_TRACE_CZ_PREFIX:-sw-trace-cz}"
 HOST_ID="${AWSBOX_TRACE_HAIRPIN_HOST:-host-hairpin-lab}"
 ENI_ID="${AWSBOX_TRACE_HAIRPIN_ENI:-eni-hairpin-lab}"
 
@@ -20,15 +23,18 @@ export AWS_SECRET_ACCESS_KEY="$STACKWRANGLER_SECRET_KEY"
 export AWS_DEFAULT_REGION="$REGION"
 export AWS_EC2_METADATA_DISABLED=true
 
-echo "==> Trace Path hairpin seed (#922 ALB + NLB preserve_client_ip)"
-echo "    endpoint=$EP alb=$NAME_PREFIX nlb=$NLB_PREFIX"
+echo "==> Trace Path seed (#922 hairpin + #923 SG/cross-zone)"
+echo "    endpoint=$EP alb=$NAME_PREFIX nlb=$NLB_PREFIX sg=$SG_PREFIX cz=$CZ_PREFIX"
 
 if ! curl -sf --max-time 2 "$EP/_localstack/health" >/dev/null 2>&1 \
 	&& ! curl -sf --max-time 2 "$EP" >/dev/null 2>&1; then
 	echo "LocalEmu not reachable at $EP — fixture-only mode"
 	echo "Pure hop walk: ./bin/architecture-map-trace-path-smoke.sh"
-	echo "Fixtures: hairpinLabFixture() / nlbPreserveClientIpFixture()"
+	echo "Fixtures: hairpinLabFixture() / nlbPreserveClientIpFixture() / sgMismatchFixture() / crossZoneBlackholeFixture()"
 	echo "testdata: testdata/architecture-map/trace-path-hairpin.fixture.json"
+	echo "          testdata/architecture-map/trace-path-sg-crosszone.fixture.json"
+	echo "Drawer: BLOCKED: target SG does not allow LB SG"
+	echo "        BLOCKED: cross-zone off · empty AZ blackhole"
 	exit 0
 fi
 
@@ -229,7 +235,164 @@ if [[ -n "$NLB_ARN" && "$NLB_ARN" != "None" && -n "$NLB_TG" && "$NLB_TG" != "Non
 	fi
 fi
 
-echo "OK: Trace Path hairpin seed ready (open /architecture-map → Trace Path)"
+# --- ALB / target SG mismatch (#923) ---
+SG_ALB_SG="$(aws ec2 describe-security-groups \
+	--filters "Name=vpc-id,Values=$VPC" "Name=group-name,Values=${SG_PREFIX}-alb-sg" \
+	--query 'SecurityGroups[0].GroupId' --output text 2>/dev/null || true)"
+if [[ -z "$SG_ALB_SG" || "$SG_ALB_SG" == "None" ]]; then
+	SG_ALB_SG="$(aws ec2 create-security-group --group-name "${SG_PREFIX}-alb-sg" \
+		--description "Trace Path SG mismatch ALB" --vpc-id "$VPC" \
+		--query GroupId --output text 2>/dev/null || true)"
+fi
+SG_TARGET_SG="$(aws ec2 describe-security-groups \
+	--filters "Name=vpc-id,Values=$VPC" "Name=group-name,Values=${SG_PREFIX}-target-sg" \
+	--query 'SecurityGroups[0].GroupId' --output text 2>/dev/null || true)"
+if [[ -z "$SG_TARGET_SG" || "$SG_TARGET_SG" == "None" ]]; then
+	SG_TARGET_SG="$(aws ec2 create-security-group --group-name "${SG_PREFIX}-target-sg" \
+		--description "Trace Path SG mismatch target (stale / open only)" --vpc-id "$VPC" \
+		--query GroupId --output text 2>/dev/null || true)"
+	if [[ -n "$SG_TARGET_SG" && "$SG_TARGET_SG" != "None" ]]; then
+		# Intentionally NOT authorizing the ALB SG — only open CIDR (sad path).
+		aws ec2 authorize-security-group-ingress --group-id "$SG_TARGET_SG" \
+			--protocol tcp --port 80 --cidr 0.0.0.0/0 >/dev/null 2>&1 || true
+	fi
+fi
+
+SG_TARGET="$(ensure_instance "${SG_PREFIX}-target" "trace-path-sg-mismatch" || true)"
+if [[ -n "$SG_TARGET" && "$SG_TARGET" != "None" ]]; then
+	aws ec2 create-tags --resources "$SG_TARGET" \
+		--tags \
+		"Key=Lab,Value=trace-path-sg-mismatch" \
+		"Key=Name,Value=${SG_PREFIX}-target" \
+		"Key=awsbox:sg-ingress,Value=0.0.0.0/0,sg-stale-9" \
+		>/dev/null 2>&1 || true
+fi
+
+SG_ALB_ARN="$(aws elbv2 describe-load-balancers \
+	--names "${SG_PREFIX}-alb" \
+	--query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null || true)"
+if [[ -z "$SG_ALB_ARN" || "$SG_ALB_ARN" == "None" ]]; then
+	SG_ALB_ARN="$(aws elbv2 create-load-balancer \
+		--name "${SG_PREFIX}-alb" \
+		--type application \
+		--scheme internal \
+		--subnets "$SUB" \
+		${SG_ALB_SG:+--security-groups "$SG_ALB_SG"} \
+		--tags "Key=Name,Value=${SG_PREFIX}-alb" "Key=Lab,Value=trace-path-sg-mismatch" \
+		--query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null || true)"
+fi
+if [[ -n "$SG_ALB_ARN" && "$SG_ALB_ARN" != "None" ]]; then
+	aws elbv2 add-tags --resource-arns "$SG_ALB_ARN" \
+		--tags Key=Lab,Value=trace-path-sg-mismatch Key=Name,Value="${SG_PREFIX}-alb" \
+		>/dev/null 2>&1 || true
+	echo "  sg-mismatch alb $SG_ALB_ARN"
+fi
+SG_TG="$(aws elbv2 describe-target-groups \
+	--names "${SG_PREFIX}-tg" \
+	--query 'TargetGroups[0].TargetGroupArn' --output text 2>/dev/null || true)"
+if [[ -z "$SG_TG" || "$SG_TG" == "None" ]]; then
+	SG_TG="$(aws elbv2 create-target-group \
+		--name "${SG_PREFIX}-tg" \
+		--protocol HTTP --port 80 --vpc-id "$VPC" --target-type instance \
+		--tags "Key=Lab,Value=trace-path-sg-mismatch" \
+		--query 'TargetGroups[0].TargetGroupArn' --output text 2>/dev/null || true)"
+fi
+if [[ -n "$SG_ALB_ARN" && "$SG_ALB_ARN" != "None" && -n "$SG_TG" && "$SG_TG" != "None" ]]; then
+	SG_LISTENER="$(aws elbv2 describe-listeners --load-balancer-arn "$SG_ALB_ARN" \
+		--query 'Listeners[0].ListenerArn' --output text 2>/dev/null || true)"
+	if [[ -z "$SG_LISTENER" || "$SG_LISTENER" == "None" ]]; then
+		aws elbv2 create-listener --load-balancer-arn "$SG_ALB_ARN" \
+			--protocol HTTP --port 80 \
+			--default-actions "Type=forward,TargetGroupArn=${SG_TG}" \
+			>/dev/null 2>&1 || true
+	fi
+	if [[ -n "$SG_TARGET" && "$SG_TARGET" != "None" ]]; then
+		aws elbv2 register-targets --target-group-arn "$SG_TG" \
+			--targets "Id=${SG_TARGET},Port=80" >/dev/null 2>&1 || true
+		echo "  sg-mismatch tg registers $SG_TARGET (ingress lacks ALB SG)"
+	fi
+fi
+
+# --- Cross-zone empty AZ blackhole (#923) ---
+# Prefer a second subnet/AZ when present; otherwise tag meta-only for the pure fixture.
+SUB_B="$(aws ec2 describe-subnets \
+	--filters "Name=vpc-id,Values=$VPC" \
+	--query 'Subnets[1].SubnetId' --output text 2>/dev/null || true)"
+CZ_TARGET="$(ensure_instance "${CZ_PREFIX}-target-1a" "trace-path-cross-zone" || true)"
+CZ_CLIENT="$(ensure_instance "${CZ_PREFIX}-client-1b" "trace-path-cross-zone" || true)"
+if [[ -n "$CZ_TARGET" && "$CZ_TARGET" != "None" ]]; then
+	aws ec2 create-tags --resources "$CZ_TARGET" \
+		--tags \
+		"Key=Lab,Value=trace-path-cross-zone" \
+		"Key=Name,Value=${CZ_PREFIX}-target-1a" \
+		>/dev/null 2>&1 || true
+fi
+if [[ -n "$CZ_CLIENT" && "$CZ_CLIENT" != "None" ]]; then
+	aws ec2 create-tags --resources "$CZ_CLIENT" \
+		--tags \
+		"Key=Lab,Value=trace-path-cross-zone" \
+		"Key=Name,Value=${CZ_PREFIX}-client-1b" \
+		>/dev/null 2>&1 || true
+fi
+
+CZ_SUBNETS="$SUB"
+if [[ -n "$SUB_B" && "$SUB_B" != "None" && "$SUB_B" != "$SUB" ]]; then
+	CZ_SUBNETS="$SUB $SUB_B"
+fi
+CZ_ALB_ARN="$(aws elbv2 describe-load-balancers \
+	--names "${CZ_PREFIX}-alb" \
+	--query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null || true)"
+if [[ -z "$CZ_ALB_ARN" || "$CZ_ALB_ARN" == "None" ]]; then
+	# shellcheck disable=SC2086
+	CZ_ALB_ARN="$(aws elbv2 create-load-balancer \
+		--name "${CZ_PREFIX}-alb" \
+		--type application \
+		--scheme internal \
+		--subnets $CZ_SUBNETS \
+		--tags "Key=Name,Value=${CZ_PREFIX}-alb" "Key=Lab,Value=trace-path-cross-zone" \
+		--query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null || true)"
+fi
+if [[ -n "$CZ_ALB_ARN" && "$CZ_ALB_ARN" != "None" ]]; then
+	aws elbv2 add-tags --resource-arns "$CZ_ALB_ARN" \
+		--tags Key=Lab,Value=trace-path-cross-zone Key=Name,Value="${CZ_PREFIX}-alb" \
+		>/dev/null 2>&1 || true
+	# Best-effort: LocalEmu may ignore unknown attributes.
+	aws elbv2 modify-load-balancer-attributes \
+		--load-balancer-arn "$CZ_ALB_ARN" \
+		--attributes Key=load_balancing.cross_zone.enabled,Value=false \
+		>/dev/null 2>&1 || true
+	echo "  cross-zone alb $CZ_ALB_ARN (cross_zone.enabled=false)"
+fi
+CZ_TG="$(aws elbv2 describe-target-groups \
+	--names "${CZ_PREFIX}-tg" \
+	--query 'TargetGroups[0].TargetGroupArn' --output text 2>/dev/null || true)"
+if [[ -z "$CZ_TG" || "$CZ_TG" == "None" ]]; then
+	CZ_TG="$(aws elbv2 create-target-group \
+		--name "${CZ_PREFIX}-tg" \
+		--protocol HTTP --port 80 --vpc-id "$VPC" --target-type instance \
+		--tags "Key=Lab,Value=trace-path-cross-zone" \
+		--query 'TargetGroups[0].TargetGroupArn' --output text 2>/dev/null || true)"
+fi
+if [[ -n "$CZ_ALB_ARN" && "$CZ_ALB_ARN" != "None" && -n "$CZ_TG" && "$CZ_TG" != "None" ]]; then
+	CZ_LISTENER="$(aws elbv2 describe-listeners --load-balancer-arn "$CZ_ALB_ARN" \
+		--query 'Listeners[0].ListenerArn' --output text 2>/dev/null || true)"
+	if [[ -z "$CZ_LISTENER" || "$CZ_LISTENER" == "None" ]]; then
+		aws elbv2 create-listener --load-balancer-arn "$CZ_ALB_ARN" \
+			--protocol HTTP --port 80 \
+			--default-actions "Type=forward,TargetGroupArn=${CZ_TG}" \
+			>/dev/null 2>&1 || true
+	fi
+	if [[ -n "$CZ_TARGET" && "$CZ_TARGET" != "None" ]]; then
+		aws elbv2 register-targets --target-group-arn "$CZ_TG" \
+			--targets "Id=${CZ_TARGET},Port=80" >/dev/null 2>&1 || true
+		echo "  cross-zone tg registers $CZ_TARGET only (empty AZ blackhole lab)"
+	fi
+fi
+
+echo "OK: Trace Path reachability seed ready (open /architecture-map → Trace Path)"
 echo "    ALB badge: BLOCKED: ALB hairpin"
 echo "    NLB badge: BLOCKED: NLB preserve_client_ip loopback"
+echo "    SG badge:  BLOCKED: target SG does not allow LB SG"
+echo "    AZ badge:  BLOCKED: cross-zone off · empty AZ blackhole"
 echo "    prove pure: ./bin/architecture-map-trace-path-smoke.sh"
+echo "    fixtures:   testdata/architecture-map/trace-path-sg-crosszone.fixture.json"

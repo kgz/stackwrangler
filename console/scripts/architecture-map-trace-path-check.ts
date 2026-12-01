@@ -1,16 +1,23 @@
 /**
  * Pure unit for bin/architecture-map-trace-path-smoke.sh — Trace Path hop walk
- * + ALB/NLB hairpin labs (#921 / #922). Bundled with esbuild (no LocalEmu).
+ * + ALB/NLB hairpin (#921 / #922) + SG mismatch / cross-zone empty AZ (#923).
+ * Bundled with esbuild (no LocalEmu).
  */
 import {
   ALB_HAIRPIN_REASON,
+  CROSS_ZONE_BLACKHOLE_REASON,
   NLB_LOOPBACK_REASON,
+  SG_MISMATCH_REASON,
   applyHairpinAlerts,
+  applyLbPathAlerts,
+  crossZoneBlackholeFixture,
   detectHairpinLabHook,
   detectHairpinRisks,
+  detectLbPathRisks,
   hairpinLabFixture,
   nlbPreserveClientIpFixture,
   pickHairpinRisk,
+  sgMismatchFixture,
   traceArchitecturePath,
 } from '../src/lib/architectureMapTracePath'
 import type { ArchEdge, ArchNode } from '../src/lib/topology'
@@ -171,4 +178,80 @@ if (!clientAlerts.some((a) => a.checkId === 'reachability.alb_hairpin')) {
 }
 ok(`static hairpin badge on client (${clientAlerts.length} finding(s))`)
 
-console.log('OK: architecture map Trace Path hop walk + ALB/NLB hairpin')
+const sgLab = sgMismatchFixture()
+const sgRisks = detectLbPathRisks(sgLab.nodes, sgLab.edges)
+if (!sgRisks.some((r) => r.kind === 'sg-mismatch')) {
+  fail('sgMismatchFixture should detect target SG vs LB SG mismatch')
+}
+ok('ALB/target SG mismatch risk detected from meta')
+
+const sgTrace = traceArchitecturePath(sgLab.nodes, sgLab.edges, {
+  sourceId: 'ec2:i-sg-client',
+  destId: 'ec2:i-sg-target',
+  protocol: 'TCP',
+  port: 80,
+})
+if (sgTrace.reachable) {
+  fail('client→ALB→target with mismatched SG should block')
+}
+if (sgTrace.blockedHop?.reason !== SG_MISMATCH_REASON) {
+  fail(`expected ${SG_MISMATCH_REASON}, got ${sgTrace.blockedHop?.reason}`)
+}
+ok(
+  `SG mismatch blocks at hop ${sgTrace.blockedHop?.index} (${sgTrace.hops.length} hops)`,
+)
+
+const sgBadges = applyLbPathAlerts(sgLab.nodes, sgLab.edges)
+const sgTargetAlerts =
+  sgBadges.find((n) => n.id === 'ec2:i-sg-target')?.alerts ?? []
+if (
+  !sgTargetAlerts.some(
+    (a) => a.checkId === 'reachability.alb_target_sg_mismatch',
+  )
+) {
+  fail('static badge should stamp reachability.alb_target_sg_mismatch')
+}
+ok('static SG mismatch badge on target')
+
+const czLab = crossZoneBlackholeFixture()
+const czRisks = detectLbPathRisks(czLab.nodes, czLab.edges)
+if (
+  !czRisks.some(
+    (r) => r.kind === 'cross-zone-empty-az' && r.emptyAz === 'local-1b',
+  )
+) {
+  fail('crossZoneBlackholeFixture should flag empty AZ local-1b')
+}
+ok('cross-zone empty AZ blackhole risk detected')
+
+const czTrace = traceArchitecturePath(czLab.nodes, czLab.edges, {
+  sourceId: 'ec2:i-cz-client-1b',
+  destId: 'ec2:i-cz-target-1a',
+  protocol: 'TCP',
+  port: 80,
+})
+if (czTrace.reachable) {
+  fail('client in empty AZ with cross-zone off should blackhole')
+}
+if (czTrace.blockedHop?.reason !== CROSS_ZONE_BLACKHOLE_REASON) {
+  fail(
+    `expected ${CROSS_ZONE_BLACKHOLE_REASON}, got ${czTrace.blockedHop?.reason}`,
+  )
+}
+ok(
+  `cross-zone blackhole blocks at hop ${czTrace.blockedHop?.index} (${czTrace.hops.length} hops)`,
+)
+
+const czBadges = applyLbPathAlerts(czLab.nodes, czLab.edges)
+const czLbAlerts =
+  czBadges.find((n) => n.id === czLab.risk.loadBalancerId)?.alerts ?? []
+if (
+  !czLbAlerts.some((a) => a.checkId === 'reachability.cross_zone_empty_az')
+) {
+  fail('static badge should stamp reachability.cross_zone_empty_az on LB')
+}
+ok('static cross-zone empty AZ badge on LB')
+
+console.log(
+  'OK: architecture map Trace Path hop walk + hairpin + SG/cross-zone',
+)

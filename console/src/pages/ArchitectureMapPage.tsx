@@ -36,6 +36,7 @@ import {
 import { idInVisibleNodes } from '../lib/architectureMapNodeTree'
 import {
   detectHairpinRisks,
+  detectLbPathRisks,
   pickHairpinRisk,
   traceArchitecturePath,
   type TraceHop,
@@ -691,6 +692,11 @@ export function ArchitectureMapPage() {
     [nodes, edges],
   )
 
+  const lbPathRisks = useMemo(
+    () => detectLbPathRisks(nodes, edges),
+    [nodes, edges],
+  )
+
   const hairpinHook = useMemo(
     () => pickHairpinRisk(hairpinRisks, traceSourceId, traceDestId),
     [hairpinRisks, traceSourceId, traceDestId],
@@ -979,6 +985,36 @@ export function ArchitectureMapPage() {
         </div>
       ) : null}
 
+      {lbPathRisks.length > 0 ? (
+        <div
+          className="arch-hairpin-banner"
+          data-testid="arch-lb-path-banner"
+          role="status"
+        >
+          <strong>
+            LB path risk ×{lbPathRisks.length}
+          </strong>
+          <span>
+            {lbPathRisks[0]?.kind === 'sg-mismatch'
+              ? 'ALB/target SG mismatch'
+              : 'Cross-zone empty AZ blackhole'}{' '}
+            — Trace Path hop cards stamp{' '}
+            {lbPathRisks[0]?.blockReason ??
+              'BLOCKED: target SG does not allow LB SG'}
+            .
+          </span>
+          {!tracePathMode ? (
+            <button
+              type="button"
+              className="arch-hairpin-banner-btn"
+              onClick={() => setTracePathMode(true)}
+            >
+              Trace Path
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="arch-legend" aria-label="Link legend">
         <span>
           <i /> attach / traffic
@@ -1049,7 +1085,9 @@ export function ArchitectureMapPage() {
                 : `Blocked · ${traceResult.blockedHop?.reason ?? 'path failed'}`
               : hairpinRisks.length > 0
                 ? `Hairpin risk ×${hairpinRisks.length} — pick A then B`
-                : 'Local graph only — not Network Insights'}
+                : lbPathRisks.length > 0
+                  ? `LB path risk ×${lbPathRisks.length} (SG / cross-zone) — pick A then B`
+                  : 'Local graph only — not Network Insights'}
           </span>
         </div>
       ) : null}

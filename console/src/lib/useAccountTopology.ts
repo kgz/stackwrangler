@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { applyHairpinAlerts } from './architectureMapTracePath'
+import { applyReachabilityAlerts } from './architectureMapTracePath'
 import { attachNodeAlerts } from './nodeAlerts'
 import { fetchAccountTopology, type AccountTopology } from './topology'
 
@@ -11,7 +11,7 @@ export async function loadAccountTopology(): Promise<AccountTopology> {
   )
   return {
     ...withAlerts,
-    nodes: applyHairpinAlerts(withAlerts.nodes, withAlerts.edges),
+    nodes: applyReachabilityAlerts(withAlerts.nodes, withAlerts.edges),
   }
 }
 

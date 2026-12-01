@@ -619,7 +619,27 @@ function buildNodes(
         { label: 'Scheme', value: lb.Scheme ?? '—' },
         { label: 'State', value: lb.State?.Code ?? '—' },
         { label: 'VPC', value: lb.VpcId ?? '—' },
-        // Name / Lab prefixes from Trace Path hairpin seed (#921 / #922)
+        ...(lb.SecurityGroups && lb.SecurityGroups.length > 0
+          ? [
+              {
+                label: 'Security groups',
+                value: lb.SecurityGroups.join(', '),
+              },
+            ]
+          : []),
+        ...(lb.AvailabilityZones && lb.AvailabilityZones.length > 0
+          ? [
+              {
+                label: 'Availability zones',
+                value: lb.AvailabilityZones.map(
+                  (z) => z.ZoneName ?? z.SubnetId ?? '',
+                )
+                  .filter(Boolean)
+                  .join(', '),
+              },
+            ]
+          : []),
+        // Name / Lab prefixes from Trace Path reachability seeds (#921–#923)
         ...(lb.LoadBalancerName?.includes('nlb') &&
         (lb.LoadBalancerName?.includes('hairpin') ||
           lb.LoadBalancerName?.includes('sw-trace-nlb') ||
@@ -628,12 +648,24 @@ function buildNodes(
               { label: 'Lab', value: 'nlb-preserve-client-ip' },
               { label: 'Preserve client IP', value: 'true' },
             ]
-          : lb.LoadBalancerName?.includes('hairpin') ||
-              lb.LoadBalancerName?.includes('sw-trace-hairpin')
-            ? [{ label: 'Lab', value: 'trace-path-hairpin' }]
-            : lb.Type === 'network'
-              ? [{ label: 'Preserve client IP', value: 'true' }]
-              : []),
+          : lb.LoadBalancerName?.includes('sg-mismatch') ||
+              lb.LoadBalancerName?.includes('sw-trace-sg')
+            ? [{ label: 'Lab', value: 'trace-path-sg-mismatch' }]
+            : lb.LoadBalancerName?.includes('cross-zone') ||
+                lb.LoadBalancerName?.includes('sw-trace-cz')
+              ? [
+                  { label: 'Lab', value: 'trace-path-cross-zone' },
+                  {
+                    label: 'Cross-zone load balancing',
+                    value: 'disabled',
+                  },
+                ]
+              : lb.LoadBalancerName?.includes('hairpin') ||
+                  lb.LoadBalancerName?.includes('sw-trace-hairpin')
+                ? [{ label: 'Lab', value: 'trace-path-hairpin' }]
+                : lb.Type === 'network'
+                  ? [{ label: 'Preserve client IP', value: 'true' }]
+                  : []),
       ],
     })
   }
@@ -728,15 +760,35 @@ function buildNodes(
         { label: 'Private IP', value: inst.PrivateIpAddress ?? '—' },
         { label: 'Subnet', value: inst.SubnetId ?? '—' },
         { label: 'VPC', value: inst.VpcId ?? '—' },
+        ...(inst.Placement?.AvailabilityZone
+          ? [{ label: 'AZ', value: inst.Placement.AvailabilityZone }]
+          : []),
+        ...(inst.SecurityGroups && inst.SecurityGroups.length > 0
+          ? [
+              {
+                label: 'Security groups',
+                value: inst.SecurityGroups.map(
+                  (g) => g.GroupId ?? g.GroupName ?? '',
+                )
+                  .filter(Boolean)
+                  .join(', '),
+              },
+            ]
+          : []),
         ...labMeta(inst.Tags),
         ...(() => {
           const sameHost = inst.Tags?.find(
             (t) => t.Key === 'awsbox:same-host',
           )?.Value
           const eni = inst.Tags?.find((t) => t.Key === 'awsbox:eni')?.Value
+          const sgIngress = inst.Tags?.find(
+            (t) => t.Key === 'awsbox:sg-ingress',
+          )?.Value
           const extra: Array<{ label: string; value: string }> = []
           if (sameHost) extra.push({ label: 'Same host', value: sameHost })
           if (eni) extra.push({ label: 'ENI', value: eni })
+          // Seed publishes intended ingress principals for Trace Path (#923)
+          if (sgIngress) extra.push({ label: 'SG ingress', value: sgIngress })
           return extra
         })(),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),

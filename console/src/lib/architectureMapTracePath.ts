@@ -47,6 +47,24 @@ export type HairpinRisk = {
 
 export const ALB_HAIRPIN_REASON = 'BLOCKED: ALB hairpin'
 export const NLB_LOOPBACK_REASON = 'BLOCKED: NLB preserve_client_ip loopback'
+/** Target SG ingress lacks the LB SG (only 0.0.0.0/0 or a stale peer). */
+export const SG_MISMATCH_REASON = 'BLOCKED: target SG does not allow LB SG'
+/** Cross-zone off and an LB AZ has no healthy targets. */
+export const CROSS_ZONE_BLACKHOLE_REASON =
+  'BLOCKED: cross-zone off · empty AZ blackhole'
+
+export type LbPathRiskKind = 'sg-mismatch' | 'cross-zone-empty-az'
+
+export type LbPathRisk = {
+  kind: LbPathRiskKind
+  loadBalancerId: string
+  /** Registered target with bad ingress (SG mismatch). */
+  targetId?: string
+  /** AZ on the LB with no healthy targets (cross-zone off). */
+  emptyAz?: string
+  blockReason: string
+  detail: string
+}
 
 export type TracePathOpts = {
   sourceId: string
@@ -228,18 +246,144 @@ function realEdgeId(id: string): string {
   return id.endsWith('~rev') ? id.slice(0, -4) : id
 }
 
+function splitMetaList(raw: string | null): string[] {
+  if (!raw) return []
+  return raw
+    .split(/[,;\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+function securityGroupsOf(node: ArchNode | undefined): string[] {
+  if (!node) return []
+  const fromMeta = [
+    ...splitMetaList(metaValue(node, 'Security groups')),
+    ...splitMetaList(metaValue(node, 'Security group')),
+    ...splitMetaList(metaValue(node, 'SG')),
+  ]
+  return [...new Set(fromMeta.map((s) => s.toLowerCase()))]
+}
+
+/** Principals listed on target ingress (sg-… or CIDRs). */
+function sgIngressPrincipals(node: ArchNode | undefined): string[] {
+  if (!node) return []
+  const fromMeta = [
+    ...splitMetaList(metaValue(node, 'SG ingress')),
+    ...splitMetaList(metaValue(node, 'SG ingress allows')),
+    ...splitMetaList(metaValue(node, 'Ingress allows')),
+  ]
+  return [...new Set(fromMeta.map((s) => s.toLowerCase()))]
+}
+
+/**
+ * Target must allow the LB SG explicitly. Open CIDR alone or a stale SG peer
+ * is treated as mismatch when both sides publish SG metadata (#923).
+ */
+function targetAllowsLbSg(
+  target: ArchNode | undefined,
+  lbSgs: readonly string[],
+): 'ok' | 'mismatch' | 'unknown' {
+  if (!target || lbSgs.length === 0) return 'unknown'
+  const ingress = sgIngressPrincipals(target)
+  if (ingress.length === 0) {
+    // Lab seed without ingress row still counts as mismatch.
+    if (
+      metaHas(target, 'Lab', 'trace-path-sg-mismatch') ||
+      metaHas(target, 'Lab', 'alb-sg-mismatch')
+    ) {
+      return 'mismatch'
+    }
+    return 'unknown'
+  }
+  const lbSet = new Set(lbSgs.map((s) => s.toLowerCase()))
+  if (ingress.some((p) => lbSet.has(p))) return 'ok'
+  return 'mismatch'
+}
+
+function crossZoneEnabled(lb: ArchNode | undefined): boolean | null {
+  if (!lb) return null
+  const raw = (
+    metaValue(lb, 'Cross-zone load balancing') ??
+    metaValue(lb, 'Cross zone') ??
+    metaValue(lb, 'cross_zone') ??
+    ''
+  ).toLowerCase()
+  if (
+    raw === 'false' ||
+    raw === 'disabled' ||
+    raw === 'off' ||
+    raw === '0' ||
+    raw === 'no'
+  ) {
+    return false
+  }
+  if (
+    raw === 'true' ||
+    raw === 'enabled' ||
+    raw === 'on' ||
+    raw === '1' ||
+    raw === 'yes'
+  ) {
+    return true
+  }
+  if (
+    metaHas(lb, 'Lab', 'trace-path-cross-zone') ||
+    metaHas(lb, 'Lab', 'cross-zone-empty-az')
+  ) {
+    return false
+  }
+  return null
+}
+
+function lbAvailabilityZones(lb: ArchNode | undefined): string[] {
+  if (!lb) return []
+  return [
+    ...new Set(
+      splitMetaList(
+        metaValue(lb, 'Availability zones') ?? metaValue(lb, 'AZs'),
+      ).map((z) => z.toLowerCase()),
+    ),
+  ]
+}
+
+function nodeAz(node: ArchNode | undefined): string | null {
+  if (!node) return null
+  const fromField = node.az?.trim()
+  if (fromField) return fromField.toLowerCase()
+  const fromMeta = metaValue(node, 'AZ') ?? metaValue(node, 'Availability Zone')
+  return fromMeta ? fromMeta.toLowerCase() : null
+}
+
+function targetIsHealthy(node: ArchNode | undefined): boolean {
+  if (!node) return false
+  const raw = (metaValue(node, 'Target health') ?? 'healthy').toLowerCase()
+  if (
+    raw === 'unhealthy' ||
+    raw === 'unused' ||
+    raw === 'draining' ||
+    raw === 'unavailable' ||
+    raw === 'initial'
+  ) {
+    return false
+  }
+  return true
+}
+
 function evaluateEdgeHop(
   edge: ArchEdge,
   from: ArchNode | undefined,
   to: ArchNode | undefined,
   protocol: TraceProtocol,
   port: number | null,
+  sgNote?: string | null,
 ): { status: TraceHopStatus; reason: string } {
   const proto = portSuffix(protocol, port)
   if (isLoadBalancer(from?.kind) && isCompute(to?.kind)) {
     return {
       status: 'ok',
-      reason: `TG / target registration · ${proto}`,
+      reason: sgNote
+        ? `${sgNote} · ${proto}`
+        : `TG / target registration · ${proto}`,
     }
   }
   if (isCompute(from?.kind) && isLoadBalancer(to?.kind)) {
@@ -256,6 +400,14 @@ function evaluateEdgeHop(
   }
   if (to?.kind === 'target-group') {
     return { status: 'ok', reason: `LB → TG · ${proto}` }
+  }
+  if (from?.kind === 'target-group' && isCompute(to?.kind)) {
+    return {
+      status: 'ok',
+      reason: sgNote
+        ? `${sgNote} · ${proto}`
+        : `TG / target registration · ${proto}`,
+    }
   }
   if (from?.kind === 'target-group') {
     return {
@@ -338,6 +490,163 @@ function hairpinBlockReason(
   return null
 }
 
+function lbFeedingNode(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+  fromId: string,
+): ArchNode | undefined {
+  const from = nodeById(nodes, fromId)
+  if (isLoadBalancer(from?.kind)) return from
+  if (from?.kind !== 'target-group') return undefined
+  for (const e of edges) {
+    if (e.kind !== 'traffic') continue
+    if (e.to !== fromId) continue
+    const lb = nodeById(nodes, e.from)
+    if (isLoadBalancer(lb?.kind)) return lb
+  }
+  return undefined
+}
+
+/**
+ * Graph + meta checks for ALB/target SG mismatch and cross-zone empty AZ (#923).
+ */
+export function detectLbPathRisks(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): LbPathRisk[] {
+  const risks: LbPathRisk[] = []
+  const seen = new Set<string>()
+  const push = (risk: LbPathRisk) => {
+    const key = `${risk.kind}|${risk.loadBalancerId}|${risk.targetId ?? ''}|${risk.emptyAz ?? ''}`
+    if (seen.has(key)) return
+    seen.add(key)
+    risks.push(risk)
+  }
+
+  const lbs = nodes.filter((n) => isLoadBalancer(n.kind))
+  for (const lb of lbs) {
+    const targets = lbTargets(nodes, edges, lb.id)
+    const lbSgs = securityGroupsOf(lb)
+    const labSg =
+      metaHas(lb, 'Lab', 'trace-path-sg-mismatch') ||
+      metaHas(lb, 'Lab', 'alb-sg-mismatch')
+
+    for (const targetId of targets) {
+      const target = nodeById(nodes, targetId)
+      const verdict = targetAllowsLbSg(target, lbSgs)
+      const targetLab =
+        metaHas(target, 'Lab', 'trace-path-sg-mismatch') ||
+        metaHas(target, 'Lab', 'alb-sg-mismatch')
+      if (verdict === 'mismatch' || (labSg && targetLab && verdict !== 'ok')) {
+        const ingress = sgIngressPrincipals(target).join(', ') || 'none'
+        push({
+          kind: 'sg-mismatch',
+          loadBalancerId: lb.id,
+          targetId,
+          blockReason: SG_MISMATCH_REASON,
+          detail: `Target ingress (${ingress}) must allow LB SG (${lbSgs.join(', ') || 'unknown'}) — not only 0.0.0.0/0 or a stale peer.`,
+        })
+      }
+    }
+
+    const cz = crossZoneEnabled(lb)
+    if (cz !== false) continue
+    const azs = lbAvailabilityZones(lb)
+    if (azs.length === 0) continue
+    const healthyByAz = new Set<string>()
+    for (const targetId of targets) {
+      const target = nodeById(nodes, targetId)
+      if (!targetIsHealthy(target)) continue
+      const az = nodeAz(target)
+      if (az) healthyByAz.add(az)
+    }
+    for (const az of azs) {
+      if (healthyByAz.has(az)) continue
+      push({
+        kind: 'cross-zone-empty-az',
+        loadBalancerId: lb.id,
+        emptyAz: az,
+        blockReason: CROSS_ZONE_BLACKHOLE_REASON,
+        detail: `Cross-zone load balancing is off and AZ ${az} has no healthy targets — clients hitting that LB node blackhole.`,
+      })
+    }
+  }
+
+  return risks
+}
+
+function lbPathBlockReason(
+  from: ArchNode | undefined,
+  to: ArchNode | undefined,
+  toId: string,
+  fromId: string,
+  sourceId: string,
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+  risks: readonly LbPathRisk[],
+): string | null {
+  if (risks.length === 0) return null
+
+  const lb =
+    lbFeedingNode(nodes, edges, fromId) ??
+    (isLoadBalancer(to?.kind) ? to : undefined)
+  if (!lb) return null
+
+  // LB/TG → compute: SG mismatch on the registered target.
+  if (
+    (isLoadBalancer(from?.kind) || from?.kind === 'target-group') &&
+    isCompute(to?.kind)
+  ) {
+    const hit = risks.find(
+      (r) =>
+        r.kind === 'sg-mismatch' &&
+        r.loadBalancerId === lb.id &&
+        r.targetId === toId,
+    )
+    if (hit) return hit.blockReason
+  }
+
+  // Traffic into an LB AZ with no healthy targets while cross-zone is off.
+  if (isLoadBalancer(to?.kind) || isLoadBalancer(from?.kind)) {
+    const sourceAz = nodeAz(nodeById(nodes, sourceId))
+    const hit = risks.find(
+      (r) =>
+        r.kind === 'cross-zone-empty-az' &&
+        r.loadBalancerId === lb.id &&
+        (sourceAz === null || r.emptyAz === sourceAz),
+    )
+    if (hit && (isLoadBalancer(to?.kind) || isCompute(to?.kind))) {
+      return hit.blockReason
+    }
+  }
+
+  return null
+}
+
+function sgOkNote(
+  edge: ArchEdge,
+  from: ArchNode | undefined,
+  to: ArchNode | undefined,
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): string | null {
+  if (
+    !(
+      (isLoadBalancer(from?.kind) || from?.kind === 'target-group') &&
+      isCompute(to?.kind)
+    )
+  ) {
+    return null
+  }
+  const lb = lbFeedingNode(nodes, edges, edge.from)
+  if (!lb) return null
+  const lbSgs = securityGroupsOf(lb)
+  if (targetAllowsLbSg(to, lbSgs) === 'ok') {
+    return 'Target SG allows LB SG'
+  }
+  return null
+}
+
 /**
  * Trace Path over LocalEmu graph metadata already on the architecture map.
  * Does not call real-AWS Network Insights.
@@ -350,6 +659,7 @@ export function traceArchitecturePath(
   const protocol = opts.protocol ?? 'TCP'
   const port = opts.port ?? null
   const { sourceId, destId, hairpin } = opts
+  const lbPathRisks = detectLbPathRisks(nodes, edges)
 
   const base = {
     sourceId,
@@ -433,15 +743,33 @@ export function traceArchitecturePath(
   for (const edge of path) {
     const from = nodeById(nodes, edge.from)
     const to = nodeById(nodes, edge.to)
-    const blockedReason = hairpinBlockReason(
+    const blockedReason =
+      hairpinBlockReason(
+        edge,
+        from,
+        edge.to,
+        sourceId,
+        hairpin,
+        nodes,
+      ) ??
+      lbPathBlockReason(
+        from,
+        to,
+        edge.to,
+        edge.from,
+        sourceId,
+        nodes,
+        edges,
+        lbPathRisks,
+      )
+    const evaled = evaluateEdgeHop(
       edge,
       from,
-      edge.to,
-      sourceId,
-      hairpin,
-      nodes,
+      to,
+      protocol,
+      port,
+      blockedReason ? null : sgOkNote(edge, from, to, nodes, edges),
     )
-    const evaled = evaluateEdgeHop(edge, from, to, protocol, port)
     const status: TraceHopStatus = blockedReason ? 'blocked' : evaled.status
     hops.push({
       index: index++,
@@ -729,6 +1057,81 @@ export function applyHairpinAlerts(
   })
 }
 
+/** Optional static badges for SG mismatch + cross-zone empty AZ (#923). */
+export function lbPathAlertsFromRisks(
+  risks: readonly LbPathRisk[],
+): ArchNodeAlert[] {
+  const out: ArchNodeAlert[] = []
+  for (const r of risks) {
+    const title =
+      r.kind === 'sg-mismatch'
+        ? 'ALB/target SG mismatch'
+        : 'Cross-zone empty AZ blackhole'
+    const checkId =
+      r.kind === 'sg-mismatch'
+        ? 'reachability.alb_target_sg_mismatch'
+        : 'reachability.cross_zone_empty_az'
+    out.push({
+      id: `gap:lb-path:${r.kind}:${r.loadBalancerId}:${r.targetId ?? r.emptyAz ?? ''}`,
+      source: 'gap',
+      severity: 'high',
+      title,
+      detail: r.detail,
+      checkId,
+      nodeId: r.loadBalancerId,
+    })
+    if (r.targetId) {
+      out.push({
+        id: `gap:lb-path-tgt:${r.kind}:${r.targetId}:${r.loadBalancerId}`,
+        source: 'gap',
+        severity: 'high',
+        title,
+        detail: r.detail,
+        checkId,
+        nodeId: r.targetId,
+      })
+    }
+  }
+  return out
+}
+
+function mergeNodeAlerts(
+  nodes: readonly ArchNode[],
+  alerts: readonly ArchNodeAlert[],
+): ArchNode[] {
+  if (alerts.length === 0) return [...nodes]
+  const byNode = new Map<string, ArchNodeAlert[]>()
+  for (const a of alerts) {
+    const list = byNode.get(a.nodeId) ?? []
+    list.push(a)
+    byNode.set(a.nodeId, list)
+  }
+  return nodes.map((n) => {
+    const extra = byNode.get(n.id)
+    if (!extra || extra.length === 0) return n
+    return { ...n, alerts: [...(n.alerts ?? []), ...extra] }
+  })
+}
+
+/** Merge SG / cross-zone static badges onto topology nodes. */
+export function applyLbPathAlerts(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): ArchNode[] {
+  return mergeNodeAlerts(
+    nodes,
+    lbPathAlertsFromRisks(detectLbPathRisks(nodes, edges)),
+  )
+}
+
+/** Hairpin + SG mismatch + cross-zone empty AZ badges for the map. */
+export function applyReachabilityAlerts(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): ArchNode[] {
+  return applyLbPathAlerts(applyHairpinAlerts(nodes, edges), edges)
+}
+
 function baseNode(
   partial: Pick<ArchNode, 'id' | 'kind' | 'layer' | 'label'> &
     Partial<ArchNode>,
@@ -914,6 +1317,211 @@ export function nlbPreserveClientIpFixture(): {
       loadBalancerId: lbId,
       blockReason: NLB_LOOPBACK_REASON,
       colocation: 'same-eni',
+    },
+  }
+}
+
+/** Fixture: target SG allows 0.0.0.0/0 (or stale SG) but not the ALB SG (#923). */
+export function sgMismatchFixture(): {
+  nodes: ArchNode[]
+  edges: ArchEdge[]
+  risk: LbPathRisk
+} {
+  const clientId = 'ec2:i-sg-client'
+  const targetId = 'ec2:i-sg-target'
+  const lbId =
+    'alb:arn:aws:elasticloadbalancing:local:1:loadbalancer/app/sw-trace-sg-alb/1'
+  const tgId =
+    'tg:arn:aws:elasticloadbalancing:local:1:targetgroup/sw-trace-sg-tg/1'
+  const lbSg = 'sg-alb-web'
+  const nodes: ArchNode[] = [
+    baseNode({
+      id: clientId,
+      kind: 'ec2',
+      layer: 'compute',
+      label: 'sg-client',
+      az: 'local-1a',
+      meta: [
+        { label: 'Type', value: 'EC2' },
+        { label: 'Lab', value: 'trace-path-sg-mismatch' },
+        { label: 'AZ', value: 'local-1a' },
+      ],
+    }),
+    baseNode({
+      id: targetId,
+      kind: 'ec2',
+      layer: 'compute',
+      label: 'sg-target',
+      az: 'local-1a',
+      meta: [
+        { label: 'Type', value: 'EC2' },
+        { label: 'Lab', value: 'trace-path-sg-mismatch' },
+        { label: 'AZ', value: 'local-1a' },
+        { label: 'Security groups', value: 'sg-target-stale' },
+        // Open CIDR / stale peer — missing sg-alb-web
+        { label: 'SG ingress', value: '0.0.0.0/0, sg-stale-9' },
+        { label: 'Target health', value: 'healthy' },
+      ],
+    }),
+    baseNode({
+      id: lbId,
+      kind: 'alb',
+      layer: 'networking',
+      label: 'sw-trace-sg-alb',
+      band: 'public',
+      meta: [
+        { label: 'Type', value: 'application load balancer' },
+        { label: 'Lab', value: 'trace-path-sg-mismatch' },
+        { label: 'Name', value: 'sw-trace-sg-alb' },
+        { label: 'Security groups', value: lbSg },
+        { label: 'Availability zones', value: 'local-1a' },
+      ],
+    }),
+    baseNode({
+      id: tgId,
+      kind: 'target-group',
+      layer: 'networking',
+      label: 'sw-trace-sg-tg',
+      band: 'public',
+      meta: [{ label: 'Type', value: 'Target group' }],
+    }),
+  ]
+  const edges: ArchEdge[] = [
+    {
+      id: 'traffic:sg-client>alb',
+      from: clientId,
+      to: lbId,
+      kind: 'traffic',
+      proof: 'Client calls ALB (SG mismatch lab)',
+    },
+    {
+      id: 'traffic:sg-alb>tg',
+      from: lbId,
+      to: tgId,
+      kind: 'traffic',
+      proof: 'Listener forward → sw-trace-sg-tg',
+    },
+    {
+      id: 'traffic:sg-tg>target',
+      from: tgId,
+      to: targetId,
+      kind: 'traffic',
+      proof: 'TG registers sg-target (ingress lacks LB SG)',
+    },
+  ]
+  return {
+    nodes,
+    edges,
+    risk: {
+      kind: 'sg-mismatch',
+      loadBalancerId: lbId,
+      targetId,
+      blockReason: SG_MISMATCH_REASON,
+      detail: `Target ingress (0.0.0.0/0, sg-stale-9) must allow LB SG (${lbSg}) — not only 0.0.0.0/0 or a stale peer.`,
+    },
+  }
+}
+
+/**
+ * Fixture: cross-zone disabled, healthy target only in local-1a;
+ * LB also spans local-1b → blackhole for 1b clients (#923).
+ */
+export function crossZoneBlackholeFixture(): {
+  nodes: ArchNode[]
+  edges: ArchEdge[]
+  risk: LbPathRisk
+} {
+  const clientId = 'ec2:i-cz-client-1b'
+  const targetId = 'ec2:i-cz-target-1a'
+  const lbId =
+    'alb:arn:aws:elasticloadbalancing:local:1:loadbalancer/app/sw-trace-cz-alb/1'
+  const tgId =
+    'tg:arn:aws:elasticloadbalancing:local:1:targetgroup/sw-trace-cz-tg/1'
+  const nodes: ArchNode[] = [
+    baseNode({
+      id: clientId,
+      kind: 'ec2',
+      layer: 'compute',
+      label: 'cz-client-1b',
+      az: 'local-1b',
+      meta: [
+        { label: 'Type', value: 'EC2' },
+        { label: 'Lab', value: 'trace-path-cross-zone' },
+        { label: 'AZ', value: 'local-1b' },
+      ],
+    }),
+    baseNode({
+      id: targetId,
+      kind: 'ec2',
+      layer: 'compute',
+      label: 'cz-target-1a',
+      az: 'local-1a',
+      meta: [
+        { label: 'Type', value: 'EC2' },
+        { label: 'Lab', value: 'trace-path-cross-zone' },
+        { label: 'AZ', value: 'local-1a' },
+        { label: 'Target health', value: 'healthy' },
+        { label: 'Security groups', value: 'sg-cz-target' },
+        { label: 'SG ingress', value: 'sg-cz-alb' },
+      ],
+    }),
+    baseNode({
+      id: lbId,
+      kind: 'alb',
+      layer: 'networking',
+      label: 'sw-trace-cz-alb',
+      band: 'public',
+      meta: [
+        { label: 'Type', value: 'application load balancer' },
+        { label: 'Lab', value: 'trace-path-cross-zone' },
+        { label: 'Name', value: 'sw-trace-cz-alb' },
+        { label: 'Cross-zone load balancing', value: 'disabled' },
+        { label: 'Availability zones', value: 'local-1a, local-1b' },
+        { label: 'Security groups', value: 'sg-cz-alb' },
+      ],
+    }),
+    baseNode({
+      id: tgId,
+      kind: 'target-group',
+      layer: 'networking',
+      label: 'sw-trace-cz-tg',
+      band: 'public',
+      meta: [{ label: 'Type', value: 'Target group' }],
+    }),
+  ]
+  const edges: ArchEdge[] = [
+    {
+      id: 'traffic:cz-client>alb',
+      from: clientId,
+      to: lbId,
+      kind: 'traffic',
+      proof: 'Client in empty AZ calls ALB node (cross-zone off)',
+    },
+    {
+      id: 'traffic:cz-alb>tg',
+      from: lbId,
+      to: tgId,
+      kind: 'traffic',
+      proof: 'Listener forward → sw-trace-cz-tg',
+    },
+    {
+      id: 'traffic:cz-tg>target',
+      from: tgId,
+      to: targetId,
+      kind: 'traffic',
+      proof: 'TG registers healthy target only in local-1a',
+    },
+  ]
+  return {
+    nodes,
+    edges,
+    risk: {
+      kind: 'cross-zone-empty-az',
+      loadBalancerId: lbId,
+      emptyAz: 'local-1b',
+      blockReason: CROSS_ZONE_BLACKHOLE_REASON,
+      detail:
+        'Cross-zone load balancing is off and AZ local-1b has no healthy targets — clients hitting that LB node blackhole.',
     },
   }
 }
