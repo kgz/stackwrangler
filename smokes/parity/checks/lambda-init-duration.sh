@@ -39,16 +39,28 @@ with zipfile.ZipFile(d / "fn.zip", "w", compression=zipfile.ZIP_DEFLATED) as z:
 PY
 
 aws iam create-role --role-name "$ROLE_NAME" --assume-role-policy-document "$TRUST" >/dev/null
-parity_wait_iam 8
+parity_wait_iam 15
 
-aws lambda create-function \
-	--function-name "$FN" \
-	--runtime nodejs18.x \
-	--role "$ROLE_ARN" \
-	--handler index.handler \
-	--memory-size 128 \
-	--timeout 10 \
-	--zip-file "fileb://${WORK}/fn.zip" >/dev/null
+created=0
+for _ in $(seq 1 12); do
+	if aws lambda create-function \
+		--function-name "$FN" \
+		--runtime nodejs18.x \
+		--role "$ROLE_ARN" \
+		--handler index.handler \
+		--memory-size 128 \
+		--timeout 10 \
+		--zip-file "fileb://${WORK}/fn.zip" >/dev/null 2>"$WORK/create.err"; then
+		created=1
+		break
+	fi
+	if ! grep -qi 'cannot be assumed' "$WORK/create.err"; then
+		cat "$WORK/create.err" >&2
+		parity_die "create-function failed"
+	fi
+	sleep 5
+done
+[[ "$created" -eq 1 ]] || parity_die "create-function: role never assumable: $(cat "$WORK/create.err")"
 
 state=""
 for _ in $(seq 1 90); do
