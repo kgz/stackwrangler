@@ -49,13 +49,22 @@ export async function listTargetGroups(
   return out.TargetGroups ?? []
 }
 
+/** LocalEmu DescribeTargetHealth can sit 4–6s even on empty TGs — cap for map budget (#913). */
+const TG_HEALTH_TIMEOUT_MS = 100
+
 export async function describeTargetHealth(
   targetGroupArn: string,
 ): Promise<TargetHealthDescription[]> {
-  const out = await client().send(
-    new DescribeTargetHealthCommand({ TargetGroupArn: targetGroupArn }),
-  )
-  return out.TargetHealthDescriptions ?? []
+  try {
+    const out = await client().send(
+      new DescribeTargetHealthCommand({ TargetGroupArn: targetGroupArn }),
+      { abortSignal: AbortSignal.timeout(TG_HEALTH_TIMEOUT_MS) },
+    )
+    return out.TargetHealthDescriptions ?? []
+  } catch {
+    // Timeout / emulator stall — omit TG→instance edges rather than blow ≤250ms.
+    return []
+  }
 }
 
 export type HealthByTargetGroup = ReadonlyArray<{

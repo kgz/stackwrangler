@@ -95,7 +95,7 @@ Interactive surfaces (architecture map topology fan-out and **future** console l
 | Ideal | **≤250ms** wall time |
 | Hard | **≤500ms** — warn in console if exceeded |
 
-LocalEmu itself answers in ~5–20ms; the budget is for **browser → `/aws-iam` proxy → fan-out**. Current mitigations: shared AWS SDK clients, `maxAttempts: 2`, parallel enrich (ECS/IAM/R53/TG), SQS name/URL-only on the map path, skip ELK when the visible graph fingerprint is unchanged. Scale-out (one server snapshot JSON, Layout matrix, StackMap parity) is Debt — do not ship N× serial Get* per poll.
+LocalEmu itself answers in ~5–20ms; the budget is for **browser → topology IR**. Prefer **`GET /_awsl/topology`** (console Vite middleware assembles IR server-side against LocalEmu directly, higher concurrency) — `useAccountTopology` / `fetchAccountTopology` takes that first and falls back to browser `/aws-iam` fan-out. CLI dump: `./bin/architecture-map-topology-snapshot.sh`. Budget smoke: `./bin/architecture-map-topology-budget-smoke.sh` (≤250ms p50 / ≤500ms p95). Other mitigations: shared AWS SDK clients, `maxAttempts: 2`, parallel enrich, SQS name/URL-only on the map path, skip ELK when the visible graph fingerprint is unchanged.
 
 ## Testing approach
 
@@ -111,12 +111,12 @@ LocalEmu itself answers in ~5–20ms; the budget is for **browser → `/aws-iam`
 | Poll race / zoom flicker | Fixed in #389 worktree (refresh generation + no overview zoom loop) |
 | Lambda trust / Action:* seed / dual S3 buckets | Fixed in seed |
 | Prowler lab scenarios | Fixture shipped (`./bin/architecture-map-alerts-smoke.sh`) |
-| Console API ≤250ms / ≤500ms budget | Client parallelization + shared clients shipped; scale → [#913](https://github.com/kgz/stackwrangler/issues/913) |
+| Console API ≤250ms / ≤500ms budget | Server snapshot `GET /_awsl/topology` + client fan-out fallback ([#913](https://github.com/kgz/stackwrangler/issues/913)); budget smoke asserts p50/p95 |
 | ECS service / TG / subnet as first-class nodes | [#914](https://github.com/kgz/stackwrangler/issues/914) |
 | Live Prowler/Parliament ingest | [#915](https://github.com/kgz/stackwrangler/issues/915) |
 | StackMap parity harness | [#911](https://github.com/kgz/stackwrangler/issues/911) |
 | Layout matrix (platform / classic / org) | [#912](https://github.com/kgz/stackwrangler/issues/912) |
-| Server-side topology snapshot ≤250ms at scale | [#913](https://github.com/kgz/stackwrangler/issues/913) |
+| Server-side topology snapshot ≤250ms at scale | Shipped MVP — `GET /_awsl/topology` + CLI dump + budget smoke ([#913](https://github.com/kgz/stackwrangler/issues/913)); larger fixtures still watch p95 |
 | Export / AI board IR | Needed by [#918](https://github.com/kgz/stackwrangler/issues/918) |
 | Hide Allow fan-out until select/hover | [#916](https://github.com/kgz/stackwrangler/issues/916) |
 | Collapse sibling ×N stacks | [#917](https://github.com/kgz/stackwrangler/issues/917) |

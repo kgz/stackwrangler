@@ -10,8 +10,8 @@ export async function loadAccountTopology(): Promise<AccountTopology> {
 
 /**
  * Live LocalEmu topology for the architecture map.
+ * Prefers GET /_awsl/topology (server snapshot, #913); falls back to /aws-iam fan-out.
  * TanStack Query owns dedupe / cache / interval — not hand-rolled useEffect polls.
- * (Redux not used: this is server/emulator state, not client UI state.)
  */
 export function useAccountTopology(opts: { live: boolean }) {
   return useQuery({

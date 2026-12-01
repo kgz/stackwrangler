@@ -188,10 +188,14 @@ export type ArchNode = {
   alerts?: ArchNodeAlert[]
 }
 
+export type TopologySource = 'server-snapshot' | 'client-fanout'
+
 export type AccountTopology = {
   fetchedAt: string
   /** Wall time for LocalEmu fan-out (ms). Budget: ≤250 ideal / ≤500 hard. */
   fetchMs: number
+  /** How the IR was assembled (#913 server snapshot vs browser fan-out). */
+  source?: TopologySource
   vpcs: Vpc[]
   subnets: Subnet[]
   igws: InternetGateway[]
@@ -1404,6 +1408,62 @@ let topologyInflight: Promise<AccountTopology> | null = null
 let topologyCache: { at: number; value: AccountTopology } | null = null
 const TOPOLOGY_CACHE_MS = 5000
 
+function isTopologySource(v: unknown): v is TopologySource {
+  return v === 'server-snapshot' || v === 'client-fanout'
+}
+
+/** Narrow JSON from GET /_awsl/topology — no casts. */
+export function isAccountTopology(v: unknown): v is AccountTopology {
+  if (!v || typeof v !== 'object') return false
+  if (!('nodes' in v) || !Array.isArray(v.nodes)) return false
+  if (!('edges' in v) || !Array.isArray(v.edges)) return false
+  if (!('gaps' in v) || !Array.isArray(v.gaps)) return false
+  if (!('fetchedAt' in v) || typeof v.fetchedAt !== 'string') return false
+  if (!('fetchMs' in v) || typeof v.fetchMs !== 'number') return false
+  if ('source' in v && v.source !== undefined && !isTopologySource(v.source)) {
+    return false
+  }
+  return true
+}
+
+/**
+ * Prefer console host snapshot (#913). Browser-only — SSR must not recurse
+ * into /_awsl/topology while assembling it.
+ */
+async function fetchTopologySnapshot(): Promise<AccountTopology | null> {
+  if (typeof window === 'undefined') return null
+  const t0 = performance.now()
+  try {
+    const res = await fetch('/_awsl/topology', {
+      headers: { accept: 'application/json' },
+    })
+    if (!res.ok) return null
+    const body: unknown = await res.json()
+    if (!isAccountTopology(body)) return null
+    const roundTrip = Math.round(performance.now() - t0)
+    return {
+      ...body,
+      fetchMs: roundTrip,
+      source: 'server-snapshot',
+    }
+  } catch {
+    return null
+  }
+}
+
+function warnTopologyBudget(fetchMs: number, source: TopologySource): void {
+  const tag = `[architecture-map] topology ${source}`
+  if (fetchMs > TOPOLOGY_FETCH_HARD_MS) {
+    console.warn(
+      `${tag} ${fetchMs}ms exceeds hard budget ${TOPOLOGY_FETCH_HARD_MS}ms`,
+    )
+  } else if (fetchMs > TOPOLOGY_FETCH_BUDGET_MS) {
+    console.warn(
+      `${tag} ${fetchMs}ms exceeds ideal budget ${TOPOLOGY_FETCH_BUDGET_MS}ms`,
+    )
+  }
+}
+
 /** Single-flight + short cache — StrictMode/HMR must not stampede /aws-iam. */
 export async function fetchAccountTopology(opts?: {
   force?: boolean
@@ -1429,6 +1489,12 @@ export async function fetchAccountTopology(opts?: {
 }
 
 async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
+  const fromSnapshot = await fetchTopologySnapshot()
+  if (fromSnapshot) {
+    warnTopologyBudget(fromSnapshot.fetchMs, 'server-snapshot')
+    return fromSnapshot
+  }
+
   const t0 =
     typeof performance !== 'undefined' ? performance.now() : Date.now()
 
@@ -1616,20 +1682,13 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   const t1 =
     typeof performance !== 'undefined' ? performance.now() : Date.now()
   const fetchMs = Math.round(t1 - t0)
-  if (fetchMs > TOPOLOGY_FETCH_HARD_MS) {
-    console.warn(
-      `[architecture-map] topology fetch ${fetchMs}ms exceeds hard budget ${TOPOLOGY_FETCH_HARD_MS}ms`,
-    )
-  } else if (fetchMs > TOPOLOGY_FETCH_BUDGET_MS) {
-    console.warn(
-      `[architecture-map] topology fetch ${fetchMs}ms exceeds ideal budget ${TOPOLOGY_FETCH_BUDGET_MS}ms`,
-    )
-  }
+  warnTopologyBudget(fetchMs, 'client-fanout')
 
   return {
     ...base,
     fetchedAt: new Date().toISOString(),
     fetchMs,
+    source: 'client-fanout',
     nodes,
     edges,
     gaps,
