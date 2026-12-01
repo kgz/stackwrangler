@@ -34,3 +34,9 @@ KMS fixtures: reuse `alias/sw-parity-fixture-*` only — do not stack CMKs.
 ## Green room
 
 After suite scripts exist on the cut’s `batch/v0.1.x` tip, a green-room reviewer walks AC + `bin/parity list/run --suite v0xx --target local` (+ free real when approved) before ship.
+
+## Real-run notes (2026-12-01)
+
+- `lambda-init-duration` (real): needs IAM role propagation retries (shipped).
+- `ec2-vpc-condition-keys` (real): **gap** — `CreateSecurityGroup` with Allow conditioned on `ec2:CreateAction=CreateVpc` **succeeded** on AWS (local denies). Likely CreateAction absent/different on CreateSecurityGroup request context; follow up before trusting that sad path as AWS-identical.
+- `wafv2-bytematch-apigw` (real): AssociateWebACL needs retries while REST stage propagates.
