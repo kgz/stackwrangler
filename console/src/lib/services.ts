@@ -24,6 +24,7 @@ export type AppId =
   | 'networkfirewall'
   | 'acm'
   | 'route53'
+  | 'architecture'
 
 export type ServiceDef = {
   id: AppId
@@ -149,7 +150,13 @@ export const SERVICES: ServiceDef[] = [
     desc: 'Scalable DNS and domain name registration',
     to: '/route53/hosted-zones',
   },
-
+  {
+    id: 'architecture',
+    abbr: 'Map',
+    name: 'Architecture',
+    desc: 'Live account topology map',
+    to: '/architecture',
+  },
 ]
 
 export function currentApp(pathname: string): AppId {
@@ -176,6 +183,7 @@ export function currentApp(pathname: string): AppId {
   if (pathname.startsWith('/network-firewall')) return 'networkfirewall'
   if (pathname.startsWith('/acm')) return 'acm'
   if (pathname.startsWith('/route53')) return 'route53'
+  if (pathname.startsWith('/architecture')) return 'architecture'
   if (pathname.startsWith('/cloudtrail')) return 'cloudtrail'
   return 's3'
 }
@@ -317,6 +325,7 @@ const CRUMBS: Record<string, string> = {
   '/ec2': 'Instances',
   '/ec2/vpcs': 'Your VPCs',
   '/ec2/load-balancers': 'Load balancers',
+  '/architecture': 'Architecture map',
 }
 
 export function crumbFor(pathname: string): string {
@@ -341,4 +350,55 @@ export function formatAccountId(id: string): string {
   const digits = id.replace(/\D/g, '')
   if (digits.length !== 12) return id
   return `${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8)}`
+}
+
+/** Favorites rail folders — replaces a flat 20+ chip strip. */
+export type FavoriteFolder = {
+  id: string
+  label: string
+  serviceIds: AppId[]
+}
+
+export const FAVORITE_FOLDERS: FavoriteFolder[] = [
+  { id: 'storage', label: 'Storage', serviceIds: ['s3', 'transfer'] },
+  { id: 'compute', label: 'Compute', serviceIds: ['ec2', 'lambda'] },
+  {
+    id: 'containers',
+    label: 'Containers',
+    serviceIds: ['ecs', 'ecr'],
+  },
+  {
+    id: 'database',
+    label: 'Database',
+    serviceIds: ['rds', 'dynamodb'],
+  },
+  {
+    id: 'security',
+    label: 'Security',
+    serviceIds: ['iam', 'kms', 'secretsmanager'],
+  },
+  {
+    id: 'integration',
+    label: 'App Integration',
+    serviceIds: ['sqs', 'sns', 'eventbridge', 'sfn', 'kinesis', 'apigw'],
+  },
+  {
+    id: 'management',
+    label: 'Management',
+    serviceIds: ['cfn', 'logs', 'cloudtrail', 'architecture'],
+  },
+]
+
+export function servicesInFolder(folder: FavoriteFolder): ServiceDef[] {
+  const byId = new Map(SERVICES.map((s) => [s.id, s]))
+  const out: ServiceDef[] = []
+  for (const id of folder.serviceIds) {
+    const svc = byId.get(id)
+    if (svc) out.push(svc)
+  }
+  return out
+}
+
+export function folderForApp(app: AppId): FavoriteFolder | undefined {
+  return FAVORITE_FOLDERS.find((f) => f.serviceIds.includes(app))
 }
