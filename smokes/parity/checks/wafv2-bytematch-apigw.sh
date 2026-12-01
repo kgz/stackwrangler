@@ -44,18 +44,18 @@ STAGE_ARN="arn:aws:apigateway:${PARITY_REGION}::/restapis/${API_ID}/stages/${STA
 cat >"$RULES_FILE" <<'EOF'
 [
   {
-    "Name": "block-bad-ua",
+    "Name": "BlockHeader",
     "Priority": 0,
     "Action": { "Block": {} },
     "VisibilityConfig": {
       "SampledRequestsEnabled": true,
       "CloudWatchMetricsEnabled": true,
-      "MetricName": "blockBadUa"
+      "MetricName": "BlockHeader"
     },
     "Statement": {
       "ByteMatchStatement": {
-        "SearchString": "sw-parity-block",
-        "FieldToMatch": { "SingleHeader": { "Name": "user-agent" } },
+        "SearchString": "YmxvY2ttZQ==",
+        "FieldToMatch": { "SingleHeader": { "Name": "x-waf-test" } },
         "TextTransformations": [{ "Priority": 0, "Type": "NONE" }],
         "PositionalConstraint": "CONTAINS"
       }
@@ -82,15 +82,15 @@ aws wafv2 associate-web-acl --web-acl-arn "$ACL_ARN" --resource-arn "$STAGE_ARN"
 if [[ "$PARITY_TARGET" == "local" ]]; then
 	BASE="${PARITY_EP}/restapis/${API_ID}/${STAGE}/_user_request_"
 	allow_code="$(curl -sS -o /tmp/sw-waf-allow.body -w '%{http_code}' \
-		-H 'User-Agent: ok-agent' "${BASE}/" || true)"
+		-H 'x-waf-test: allow' "${BASE}/" || true)"
 	block_code="$(curl -sS -o /tmp/sw-waf-block.body -w '%{http_code}' \
-		-H 'User-Agent: sw-parity-block' "${BASE}/" || true)"
+		-H 'x-waf-test: please-blockme-now' "${BASE}/" || true)"
 else
 	BASE="https://${API_ID}.execute-api.${PARITY_REGION}.amazonaws.com/${STAGE}"
 	allow_code="$(curl -sS -o /tmp/sw-waf-allow.body -w '%{http_code}' \
-		-H 'User-Agent: ok-agent' "${BASE}/" || true)"
+		-H 'x-waf-test: allow' "${BASE}/" || true)"
 	block_code="$(curl -sS -o /tmp/sw-waf-block.body -w '%{http_code}' \
-		-H 'User-Agent: sw-parity-block' "${BASE}/" || true)"
+		-H 'x-waf-test: please-blockme-now' "${BASE}/" || true)"
 fi
 
 [[ "$allow_code" == "200" ]] || parity_die "allow path want 200 got ${allow_code}: $(cat /tmp/sw-waf-allow.body 2>/dev/null || true)"
