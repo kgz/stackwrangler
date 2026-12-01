@@ -74,7 +74,7 @@ What you can actually exercise after `./bin/stackwrangler up` (happy path). Cave
 | S3 general purpose (LocalEmu org-path brain) | **Working** |
 | Lambda (Docker invoke, console Create/detail) | **Working** |
 | DynamoDB / SQS / SNS / EventBridge / Step Functions / Kinesis | **Working** (CLI smokes; SFN list+create+detail [#175](https://github.com/kgz/awsl/issues/175)/[#533](https://github.com/kgz/awsl/issues/533); Start [#610](https://github.com/kgz/awsl/issues/610); others often console Debt) |
-| CloudWatch Logs (basic) | **Working** · create/detail [#352](https://github.com/kgz/stackwrangler/issues/352) |
+| CloudWatch Logs (basic) | **Working** · create/detail [#352](https://github.com/kgz/stackwrangler/issues/352) · Tail poll [#609](https://github.com/kgz/stackwrangler/issues/609) |
 | Transfer Family (native SFTP → S3) | **Partial** · **Sidecar** |
 | EC2 / ECS / ECR | **Partial** · ECR registry **sidecar** |
 | RDS Postgres / MySQL (Docker DB) | **Partial** · **Sidecar** |
