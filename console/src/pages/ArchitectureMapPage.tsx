@@ -1041,7 +1041,7 @@ export function ArchitectureMapPage() {
           <i className="lg-identity" /> identity (compute → IAM)
         </span>
         <span>
-          <i className="lg-allow" /> IAM Allow — always on at 80%; full on
+          <i className="lg-allow" /> IAM Allow — all links at 80%; full on
           hover/click (or Full IAM edges)
         </span>
       </div>

@@ -215,11 +215,11 @@ export function ArchitectureMapConnectors({
         focusIds: allowFocus,
       })
     } else {
-      active = !selectedId || activeEdgeIds.has(edge.id)
-    }
-    // Non-allow edges still drop when a selection flow doesn't include them.
-    if (!traceEdgeStatus && selectedId && !active && !isAllowEdge(edge)) {
-      continue
+      // Idle guides stay drawn at 80%; hover/selection flow bumps to full.
+      active =
+        allowFocus.has(edge.from) ||
+        allowFocus.has(edge.to) ||
+        (Boolean(selectedId) && activeEdgeIds.has(edge.id))
     }
 
     if (isAllowEdge(edge) && dist(fromC, toC) > SHORT_ALLOW_PX) {

@@ -114,8 +114,8 @@ for (const need of [
 }
 
 const css = readFileSync('console/src/pages/ArchitectureMapPage.css', 'utf8')
-if (!/\.arch-conn-allow\s*\{[^}]*opacity:\s*0\.8/s.test(css)) {
-  console.error('ArchitectureMapPage.css must set .arch-conn-allow opacity 0.8')
+if (!/\.arch-conn\s*\{[^}]*opacity:\s*0\.8/s.test(css)) {
+  console.error('ArchitectureMapPage.css must set base .arch-conn opacity 0.8')
   process.exit(1)
 }
 

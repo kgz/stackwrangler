@@ -373,14 +373,15 @@
   fill: none;
   stroke: var(--awsbox-quiet);
   stroke-width: 1.35;
-  opacity: 0.45;
-  /* avoid semi-transparent stacks looking like a grey halo on pink */
+  /* Always-on guides; hover/click bumps to full */
+  opacity: 0.8;
   stroke-linecap: square;
   stroke-linejoin: miter;
 }
 
 .arch-conn.is-dim {
-  opacity: 0;
+  /* Trace Path: unrelated hops fade hard */
+  opacity: 0.12;
 }
 
 .arch-conn.is-active {
@@ -408,14 +409,10 @@
 .arch-conn-allow {
   stroke-dasharray: 2 3;
   stroke: var(--awsbox-warning, #e2b15a);
-  /* Always-on guide lines; hover/click (or Show all) bumps to full (#916). */
-  opacity: 0.8;
 }
 
 .arch-conn-allow.is-active {
   stroke: var(--awsbox-warning, #e2b15a);
-  opacity: 1;
-  stroke-width: 2;
 }
 
 .arch-node {
