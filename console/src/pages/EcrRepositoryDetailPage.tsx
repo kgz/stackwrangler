@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { RefreshButton, TO_IMPLEMENT } from '../components/S3Ui'
 import {
   DetailHeader,
@@ -11,6 +11,8 @@ import {
 } from '../components/ServiceUi'
 import { formatServiceDate } from '../lib/format'
 import {
+  buildPushCommands,
+  deleteRepository,
   describeRepository,
   listRepositoryImages,
   type EcrImageRow,
@@ -34,6 +36,7 @@ const DEAD_TABS: string[] = [
 ]
 
 export function EcrRepositoryDetailPage() {
+  const navigate = useNavigate()
   const { name: rawName } = useParams()
   const name = rawName ? decodeURIComponent(rawName) : ''
   const [detail, setDetail] = useState<EcrDetail | null>(null)
@@ -41,6 +44,11 @@ export function EcrRepositoryDetailPage() {
   const [tab, setTab] = useState<DetailTab>('details')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [forceDelete, setForceDelete] = useState(false)
+  const [pushOpen, setPushOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     if (!name) return
@@ -68,6 +76,43 @@ export function EcrRepositoryDetailPage() {
   }, [refresh])
 
   const title = detail?.name ?? name
+  const hasImages = images.length > 0
+  const deleteEnabled = !hasImages || forceDelete
+
+  const pushCommands = useMemo(() => {
+    if (!detail) return null
+    return buildPushCommands(detail.name, detail.uri)
+  }, [detail])
+
+  async function onDelete() {
+    if (!detail) return
+    if (hasImages && !forceDelete) {
+      setError('Select Force delete to delete a repository with images')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      await deleteRepository(detail.name, forceDelete || hasImages)
+      navigate('/ecr')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setConfirmDelete(false)
+      setForceDelete(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function copyCommand(id: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(id)
+      window.setTimeout(() => setCopied(null), 1500)
+    } catch {
+      setError('Could not copy to clipboard')
+    }
+  }
 
   return (
     <>
@@ -89,9 +134,11 @@ export function EcrRepositoryDetailPage() {
             <button
               type="button"
               className="btn btn-normal"
-              disabled
-              aria-disabled="true"
-              title={TO_IMPLEMENT}
+              disabled={busy || !detail}
+              onClick={() => {
+                setForceDelete(false)
+                setConfirmDelete(true)
+              }}
               data-testid="ecr-detail-delete"
             >
               Delete
@@ -99,9 +146,8 @@ export function EcrRepositoryDetailPage() {
             <button
               type="button"
               className="btn btn-normal"
-              disabled
-              aria-disabled="true"
-              title={TO_IMPLEMENT}
+              disabled={!detail}
+              onClick={() => setPushOpen(true)}
               data-testid="ecr-push-commands"
             >
               View push commands
@@ -214,6 +260,169 @@ export function EcrRepositoryDetailPage() {
           ) : null}
         </div>
       </section>
+
+      {confirmDelete && detail ? (
+        <div className="modal-backdrop">
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            data-testid="ecr-delete-modal"
+          >
+            <h3>Delete repository?</h3>
+            <p style={{ color: 'var(--awsbox-quiet)', marginTop: 0 }}>
+              Permanently delete <strong>{detail.name}</strong>? This action
+              cannot be undone.
+            </p>
+            {hasImages ? (
+              <p style={{ color: 'var(--awsbox-quiet)' }}>
+                This repository contains {images.length} image
+                {images.length === 1 ? '' : 's'}. Select Force delete to
+                continue.
+              </p>
+            ) : null}
+            <label
+              style={{
+                display: 'flex',
+                gap: 8,
+                alignItems: 'flex-start',
+                marginTop: 12,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={forceDelete}
+                onChange={(e) => setForceDelete(e.target.checked)}
+                data-testid="ecr-force-delete"
+              />
+              <span>
+                <strong>Force delete</strong>
+                <span
+                  style={{
+                    display: 'block',
+                    color: 'var(--awsbox-quiet)',
+                    fontSize: 12,
+                    marginTop: 2,
+                  }}
+                >
+                  Delete repository <Mono>{detail.name}</Mono> and all of its
+                  images.
+                </span>
+              </span>
+            </label>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-normal"
+                disabled={busy}
+                onClick={() => {
+                  setConfirmDelete(false)
+                  setForceDelete(false)
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy || !deleteEnabled}
+                title={
+                  deleteEnabled
+                    ? undefined
+                    : 'Select Force delete to delete a repository with images'
+                }
+                onClick={() => void onDelete()}
+                data-testid="ecr-confirm-delete"
+              >
+                {busy ? 'Deleting…' : 'Delete repository'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {pushOpen && detail && pushCommands ? (
+        <div className="modal-backdrop">
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            data-testid="ecr-push-modal"
+            style={{ width: 'min(780px, 96vw)', maxWidth: '96vw' }}
+          >
+            <h3>Push commands for {detail.name}</h3>
+            <p style={{ color: 'var(--awsbox-quiet)', marginTop: 0 }}>
+              <Mono>{detail.uri}</Mono>
+            </p>
+            <p className="aws-desc">
+              Run these commands from the directory that contains your
+              Dockerfile. Against LocalEmu, add{' '}
+              <code>--endpoint-url</code> / <code>--profile local</code> to the
+              login step when needed.
+            </p>
+
+            <ol style={{ paddingLeft: 20, marginTop: 16 }}>
+              {(
+                [
+                  ['login', 'Authenticate Docker to the registry', pushCommands.login],
+                  ['build', 'Build your Docker image', pushCommands.build],
+                  ['tag', 'Tag the image for this repository', pushCommands.tag],
+                  ['push', 'Push the image', pushCommands.push],
+                ] as const
+              ).map(([id, heading, cmd]) => (
+                <li key={id} style={{ marginBottom: 14 }}>
+                  <strong>{heading}</strong>
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: 8,
+                      alignItems: 'flex-start',
+                      marginTop: 8,
+                    }}
+                  >
+                    <pre
+                      style={{
+                        flex: 1,
+                        margin: 0,
+                        padding: '10px 12px',
+                        border: '1px solid var(--awsbox-border)',
+                        borderRadius: 8,
+                        background: 'var(--awsbox-chrome)',
+                        whiteSpace: 'pre-wrap',
+                        overflowWrap: 'anywhere',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 12.5,
+                      }}
+                      data-testid={`ecr-push-cmd-${id}`}
+                    >
+                      {cmd}
+                    </pre>
+                    <button
+                      type="button"
+                      className="btn btn-normal"
+                      onClick={() => void copyCommand(id, cmd)}
+                      data-testid={`ecr-copy-${id}`}
+                    >
+                      {copied === id ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setPushOpen(false)}
+                data-testid="ecr-push-close"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   )
 }

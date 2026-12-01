@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { ResourceLabel } from '../components/ResourceLabel'
 import { DeadButton, RefreshButton } from '../components/S3Ui'
 import { Kv, Mono, Notices, StatusBadge } from '../components/ServiceUi'
 import { formatServiceDate } from '../lib/format'
 import {
+  deleteSecret,
   describeSecret,
   getSecretString,
   listSecretVersions,
@@ -15,6 +16,7 @@ import {
 type DetailTab = 'overview' | 'versions'
 
 export function SecretsDetailPage() {
+  const navigate = useNavigate()
   const params = useParams()
   const secretId = params['*'] ? decodeURIComponent(params['*']) : ''
   const [tab, setTab] = useState<DetailTab>('overview')
@@ -25,6 +27,7 @@ export function SecretsDetailPage() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const refreshMeta = useCallback(async () => {
     if (!secretId) return
@@ -79,6 +82,21 @@ export function SecretsDetailPage() {
     }
   }
 
+  async function onDelete() {
+    if (!secretId) return
+    setBusy(true)
+    setError(null)
+    try {
+      await deleteSecret(meta?.arn || secretId)
+      navigate('/secretsmanager')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setConfirmDelete(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (!secretId) {
     return <p className="aws-desc">Missing secret name.</p>
   }
@@ -115,7 +133,15 @@ export function SecretsDetailPage() {
             void refreshMeta()
           }}
         />
-        <DeadButton>Delete</DeadButton>
+        <button
+          type="button"
+          className="btn btn-normal"
+          disabled={busy || loading || !meta}
+          onClick={() => setConfirmDelete(true)}
+          data-testid="secrets-detail-delete"
+        >
+          Delete
+        </button>
         <DeadButton>Rotate</DeadButton>
         <DeadButton>Actions ▾</DeadButton>
       </div>
@@ -292,6 +318,38 @@ export function SecretsDetailPage() {
           ) : null}
         </div>
       </section>
+
+      {confirmDelete ? (
+        <div className="modal-backdrop">
+          <div className="modal" role="dialog" aria-modal="true">
+            <h3>Delete secret?</h3>
+            <p style={{ color: 'var(--awsbox-quiet)', marginTop: 0 }}>
+              Permanently delete <strong>{title}</strong>. LocalEmu force-deletes
+              without a recovery window (
+              <code className="aws-mono">ForceDeleteWithoutRecovery</code>).
+            </p>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-normal"
+                disabled={busy}
+                onClick={() => setConfirmDelete(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => void onDelete()}
+                data-testid="secrets-confirm-delete"
+              >
+                {busy ? 'Deleting…' : 'Delete secret'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   )
 }

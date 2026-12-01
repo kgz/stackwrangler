@@ -135,11 +135,11 @@ Patch lane for high-impact defects that escape v0.1.2 on core runtime, prove/CI,
 
 Single-container first-run (`docker run -p 4566:4566 -p 3000:3000`, no host sock / `--network host` / `~/.aws` mutation) while Full Mode (`up` / sock) stays. Gate: Core Mode path-critical + related persist/prove. Do not dump catalogue width here.
 
-### v0.1.5 — Console create/detail *(active — `CURRENT_RELEASE`)*
+### v0.1.5 — Console create/detail *(shipped)*
 
 Shipped-surface console create/detail Debt (ECR, DynamoDB, KMS, Secrets, EventBridge, SFN, CW Logs, APIGW, RDS params, CFN drift, Transfer connectors, …). Gate: console depth on already-shipped services (Impact ≥ 2 OK for this cut). Soft WIP exceeded on purpose for a joint console-tour batch.
 
-### v0.1.6 — Lambda / ESM / APIGW fidelity *(planned)*
+### v0.1.6 — Lambda / ESM / APIGW fidelity *(active — `CURRENT_RELEASE`)*
 
 Lambda REPORT/Init Duration, custom-runtime CA, ESM NotFound honesty, HTTP API detail, editor polish. Gate: compute + API Gateway fidelity on shipped surfaces.
 

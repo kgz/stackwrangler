@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Connectors — AWS Transfer Family</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="transfer-connectors" data-nav="transfer-connectors" data-service="transfer" data-title="Connectors" data-crumb="Connectors">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Connectors</h1>
+      <p class="aws-desc">
+        Transfer Family connectors send files from Amazon S3 to a remote SFTP server.
+        LocalEmu stores connectors created via the CLI or console; see <code>docs/transfer.md</code>.
+      </p>
+      <section class="aws-card" data-od-id="content-card">
+        <div class="aws-card-body">
+          <div class="aws-toolbar" data-od-id="action-toolbar">
+            <button type="button" class="btn-icon" aria-label="Refresh" title="Refresh" data-od-id="btn-refresh">↻</button>
+            <button type="button" class="btn btn-normal" data-testid="transfer-connector-delete" data-od-id="btn-delete" title="Select a row">Delete</button>
+            <div class="spacer"></div>
+            <a class="btn btn-primary" href="transfer-connector-create.html" data-testid="transfer-connector-create" data-od-id="btn-create">Create connector</a>
+          </div>
+          <div class="aws-table-tools">
+            <label class="aws-find"><span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Search connectors" data-find-table="#data-table" aria-label="Search connectors" data-od-id="find-connectors" />
+            </label>
+            <div class="aws-pager" data-od-id="pagination">
+              <button type="button" disabled aria-label="Previous">‹</button>
+              <span class="page">1</span>
+              <button type="button" disabled aria-label="Next">›</button>
+            </div>
+          </div>
+          <div class="aws-table-wrap">
+            <table class="aws-table" id="data-table" data-testid="transfer-connectors-table" data-od-id="transfer-connectors-table">
+              <thead>
+                <tr>
+                  <th class="check" scope="col"><input type="checkbox" aria-label="Select all" /></th>
+                  <th scope="col"><span class="th-inner">Connector ID <span aria-hidden="true">↑</span></span></th>
+                  <th scope="col"><span class="th-inner">URL</span></th>
+                  <th scope="col"><span class="th-inner">Access role</span></th>
+                  <th scope="col"><span class="th-inner">User secret id</span></th>
+                  <th scope="col"><span class="th-inner">Trusted host keys</span></th>
+                  <th scope="col"><span class="th-inner">Status</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-name="c-a1b2c3d4e5f6a7b8c">
+                  <td class="check"><input type="checkbox" aria-label="Select c-a1b2c3d4e5f6a7b8c" checked /></td>
+                  <td><a href="transfer-connector-detail.html" data-od-id="xfer-c-a1b2c3d4e5f6a7b8c">c-a1b2c3d4e5f6a7b8c</a></td>
+                  <td><code class="aws-mono">sftp://sftp:22</code></td>
+                  <td><code class="aws-mono">arn:aws:iam::000000000000:role/xfer-access</code></td>
+                  <td><code class="aws-mono">stackwrangler/transfer-out/demo/sftp</code></td>
+                  <td>1</td>
+                  <td><span class="aws-status aws-status-success">Active</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

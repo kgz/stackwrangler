@@ -311,3 +311,21 @@ checks:
   targets:
   - real
   legacy: true
+- id: console-surface-apis-local
+  title: v0.1.5 console surface APIs (DDB/Secrets/KMS/ECR)
+  issues:
+  - 549
+  - 606
+  - 540
+  - 822
+  covers:
+  - Create/list paths used by console create/detail still pass local smokes
+  cost_tier: free
+  est_cost: $0
+  residual: none
+  suites:
+  - v015
+  - console
+  script: smokes/parity/checks/console-surface-apis-local.sh
+  targets:
+  - local

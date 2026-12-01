@@ -170,8 +170,11 @@ export const SEARCH_INDEX: SearchItem[] = [
   { type: 'Service', label: 'Simple Queue Service', to: '/sqs' },
   { type: 'Feature', label: 'Queues', to: '/sqs' },
   { type: 'Service', label: 'Amazon EventBridge', to: '/events' },
+  { type: 'Service', label: 'EventBridge Scheduler', to: '/events/schedules' },
   { type: 'Feature', label: 'Rules', to: '/events' },
   { type: 'Feature', label: 'Event buses', to: '/events/buses' },
+  { type: 'Feature', label: 'Schedules', to: '/events/schedules' },
+  { type: 'Feature', label: 'Schedule groups', to: '/events/schedule-groups' },
   { type: 'Feature', label: 'Customer managed keys', to: '/kms' },
   { type: 'Service', label: 'Simple Notification Service', to: '/sns' },
   { type: 'Feature', label: 'Topics', to: '/sns' },
@@ -187,8 +190,15 @@ export const SEARCH_INDEX: SearchItem[] = [
   { type: 'Feature', label: 'Create stack', to: '/cloudformation/create' },
   { type: 'Feature', label: 'StackSets', to: '/cloudformation/stacksets' },
   { type: 'Feature', label: 'Transfer servers', to: '/transfer' },
+  { type: 'Feature', label: 'Transfer connectors', to: '/transfer/connectors' },
   { type: 'Feature', label: 'Databases', to: '/rds' },
   { type: 'Feature', label: 'Create database', to: '/rds/create' },
+  { type: 'Feature', label: 'Parameter groups', to: '/rds/parameter-groups' },
+  {
+    type: 'Feature',
+    label: 'Create parameter group',
+    to: '/rds/parameter-groups/create',
+  },
   { type: 'Feature', label: 'Clusters', to: '/ecs' },
   { type: 'Feature', label: 'Instances', to: '/ec2' },
   { type: 'Feature', label: 'VPCs', to: '/ec2/vpcs' },
@@ -223,7 +233,10 @@ const CRUMBS: Record<string, string> = {
   '/sqs': 'Queues',
   '/events': 'Rules',
   '/events/buses': 'Event buses',
+  '/events/schedules': 'Schedules',
+  '/events/schedule-groups': 'Schedule groups',
   '/kms': 'Customer managed keys',
+  '/kms/create': 'Create key',
   '/sns': 'Topics',
   '/sns/create': 'Create topic',
   '/dynamodb': 'Tables',
@@ -234,8 +247,12 @@ const CRUMBS: Record<string, string> = {
   '/cloudformation/create': 'Create stack',
   '/cloudformation/stacksets': 'StackSets',
   '/transfer': 'Servers',
+  '/transfer/connectors': 'Connectors',
+  '/transfer/connectors/create': 'Create connector',
   '/rds': 'Databases',
   '/rds/create': 'Create database',
+  '/rds/parameter-groups': 'Parameter groups',
+  '/rds/parameter-groups/create': 'Create parameter group',
   '/ecs': 'Clusters',
   '/ecs/create': 'Create cluster',
   '/ec2': 'Instances',
@@ -248,6 +265,14 @@ export function crumbFor(pathname: string): string {
   if (exact) return exact
   const bucket = /^\/buckets\/([^/]+)/.exec(pathname)
   if (bucket?.[1]) return decodeURIComponent(bucket[1])
+  const pgEdit = /^\/rds\/parameter-groups\/(?:db|cluster)\/([^/]+)\/edit$/.exec(
+    pathname,
+  )
+  if (pgEdit?.[1]) return 'Edit parameters'
+  const pgDetail = /^\/rds\/parameter-groups\/(?:db|cluster)\/([^/]+)$/.exec(
+    pathname,
+  )
+  if (pgDetail?.[1]) return decodeURIComponent(pgDetail[1])
   const parts = pathname.split('/').filter(Boolean)
   const last = parts[parts.length - 1]
   return last ? decodeURIComponent(last) : 'Buckets'

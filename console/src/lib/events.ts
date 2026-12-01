@@ -98,16 +98,23 @@ function mapRuleRow(rule: Rule): EventBridgeRuleRow {
   }
 }
 
+export async function listRulesOnBus(
+  eventBusName: string,
+): Promise<EventBridgeRuleRow[]> {
+  const bus = eventBusName.trim() || 'default'
+  const out = await eventsClient().send(
+    new ListRulesCommand({ Limit: 100, EventBusName: bus }),
+  )
+  return (out.Rules ?? [])
+    .map(mapRuleRow)
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
 export async function listRules(): Promise<EventBridgeRuleRow[]> {
   const buses = await listEventBuses()
   const rows: EventBridgeRuleRow[] = []
   for (const bus of buses) {
-    const out = await eventsClient().send(
-      new ListRulesCommand({ Limit: 100, EventBusName: bus.name }),
-    )
-    for (const rule of out.Rules ?? []) {
-      rows.push(mapRuleRow(rule))
-    }
+    rows.push(...(await listRulesOnBus(bus.name)))
   }
   return rows.sort((a, b) => {
     const byBus = a.eventBusName.localeCompare(b.eventBusName)

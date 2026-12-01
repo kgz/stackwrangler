@@ -184,7 +184,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ECS task-def `user` (`1000:1000`) → docker Config.User / process uid | happy | covered | `./smokes/compute/ecs-taskdef-smoke.sh` (#711) |
 | ECS persist reconcile: missing container → STOPPED + resources freed; stopped container resumed | happy | covered | `./smokes/compute/ecs-persist-reconcile-smoke.sh` · [#716](https://github.com/kgz/stackwrangler/issues/716) |
 | ECS ghost stop-task finishes STOPPED (not stuck DEACTIVATING) and new host-mode task places | sad/other | covered | `./smokes/compute/ecs-persist-reconcile-smoke.sh` · [#716](https://github.com/kgz/stackwrangler/issues/716) |
-| ECR console Private repositories list + empty + detail | ui | covered | `console/e2e/ecr-repositories.spec.ts` · [#217](https://github.com/kgz/stackwrangler/issues/217) |
+| ECR console Private repositories list + empty + detail + create/delete/push-commands | ui | covered | `console/e2e/ecr-repositories.spec.ts` · [#822](https://github.com/kgz/stackwrangler/issues/822) (from [#217](https://github.com/kgz/stackwrangler/issues/217)) |
 | ECR create-repository + `get-login-password` + docker login/push/pull `repositoryUri` hostname + `127.0.0.1:5000/<repo>` | happy | covered | `./smokes/compute/ecr-smoke.sh` · [#218](https://github.com/kgz/awsl/issues/218) |
 | ECR `docker push` of BuildKit OCI image index (provenance) → `describe-images` / `batch-get-image` | happy | covered | `./smokes/compute/ecr-smoke.sh` · [#683](https://github.com/kgz/stackwrangler/issues/683) |
 | ECR LocalEmu restart (`PERSISTENCE=0`) keeps registry blobs; catalog resync restores tags without re-push | happy | covered | `./smokes/compute/ecr-smoke.sh` · [#684](https://github.com/kgz/stackwrangler/issues/684) |
@@ -410,9 +410,12 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | EventBridge `cron(* * * * ? *)` rule invokes Lambda target (other cron/rate forms: [#317](https://github.com/kgz/awsl/issues/317)) | happy | covered | `./smokes/messaging/events-schedule-smoke.sh` |
 | EventBridge console Rules list | happy | covered | console e2e `eventbridge-rules.spec.ts` · create/detail [#552](https://github.com/kgz/awsl/issues/552) · delete/edit/targets [#630](https://github.com/kgz/awsl/issues/630) |
 | EventBridge console Event buses list | happy | covered | console e2e `eventbridge-rules.spec.ts` (buses path) · create bus [#552](https://github.com/kgz/awsl/issues/552) |
+| EventBridge console event bus detail | happy | covered | console e2e `eventbridge-rules.spec.ts` · bus detail [#631](https://github.com/kgz/awsl/issues/631) |
+| EventBridge Scheduler console Schedules + Schedule groups list | ui | covered | console e2e `eventbridge-scheduler.spec.ts` · [#670](https://github.com/kgz/stackwrangler/issues/670) |
 | EventBridge console delete / edit / put-targets | happy | covered | console e2e `eventbridge-rules.spec.ts` ([#630](https://github.com/kgz/awsl/issues/630)) |
 | DynamoDB put/get | happy | covered | `./smokes/data/dynamodb-smoke.sh` |
 | DynamoDB console tables list | ui | covered | `console/e2e/dynamodb-tables.spec.ts` |
+| DynamoDB console create/detail | ui | covered | `console/e2e/dynamodb-tables.spec.ts` |
 | DynamoDB deny PutItem | sad/authz | covered | `./smokes/data/dynamodb-authz-smoke.sh` |
 | DynamoDB table resource policy Deny (no `aws:SourceVpce`) → AccessDeniedException with resource-based deny | sad/authz | covered | `./smokes/data/dynamodb-resource-policy-smoke.sh` |
 | DynamoDB resource policy `NotAction` admin ops still allowed | happy | covered | `./smokes/data/dynamodb-resource-policy-smoke.sh` |
@@ -436,15 +439,20 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Step Functions console state machines list | happy | covered | console e2e `sfn-state-machines.spec.ts` |
 | Step Functions console create + detail | happy | covered | console e2e `sfn-state-machines.spec.ts` (Pass/Standard create · definition/executions tabs) · [#533](https://github.com/kgz/awsl/issues/533) |
 | Step Functions console Start execution | happy | covered | console e2e `sfn-state-machines.spec.ts` (modal + invalid JSON) · [#610](https://github.com/kgz/awsl/issues/610) |
+| Step Functions console execution detail | happy | covered | console e2e `sfn-state-machines.spec.ts` (name → detail · input/output/events) · [#634](https://github.com/kgz/awsl/issues/634) |
 | Secrets create/get | happy | covered | `./smokes/security/secrets-smoke.sh` |
 | Secrets deny GetSecretValue | sad/authz | covered | `./smokes/security/secrets-authz-smoke.sh` |
+| Secrets console list + store + detail (gated retrieve) | ui | covered | console e2e `secrets-list.spec.ts` · [#535](https://github.com/kgz/awsl/issues/535) |
+| Secrets console Delete (force without recovery) | ui | covered | console e2e `secrets-list.spec.ts` (list + detail) · [#606](https://github.com/kgz/awsl/issues/606) |
 | Secret resource policy explicit deny beats Lambda-role IAM Allow (`GetSecretValue`, `DescribeSecret`) | sad/authz | covered | `./smokes/security/resource-policy-smoke.sh` |
 | KMS encrypt/decrypt | happy | covered | `./smokes/security/kms-smoke.sh` |
 | KMS deny Decrypt | sad/authz | covered | `./smokes/security/kms-authz-smoke.sh` |
 | KMS console Customer managed keys list | ui | covered | `console/e2e/kms-keys.spec.ts` |
+| KMS console Create key wizard + key detail | ui | covered | `console/e2e/kms-keys.spec.ts` |
 | API Gateway REST APIs list + detail | ui | covered | `console/e2e/apigateway-rest-apis.spec.ts` |
 | API Gateway REST create + deploy + resource/method | ui | covered | `console/e2e/apigateway-rest-apis.spec.ts` (#543 create path) |
 | API Gateway REST method integration picker (MOCK / Lambda / HTTP_PROXY + edit) | ui | covered | `console/e2e/apigateway-rest-apis.spec.ts` (#616) |
+| API Gateway REST create AUTHORIZER (REQUEST + TOKEN) + Actions Delete API | ui | covered | `console/e2e/apigateway-rest-apis.spec.ts` (#612) |
 | KMS key policy delegates to IAM and role Encrypt/Decrypt/GenerateDataKey succeeds | happy | covered | `./smokes/security/resource-policy-smoke.sh` |
 | KMS key policy without IAM delegation denies a role IAM allows | sad/authz | covered | `./smokes/security/resource-policy-smoke.sh` |
 | KMS key policy explicit deny Encrypt | sad/authz | covered | `./smokes/security/resource-policy-smoke.sh` |
@@ -464,12 +472,13 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | CFN Create stack (paste/upload → poll) | ui | covered | `console/e2e/cfn-create-stack.spec.ts` · [#93](https://github.com/kgz/awsl/issues/93) |
 | CFN Update / change sets in console | ui | covered | `console/e2e/cfn-update-changesets.spec.ts` · [#94](https://github.com/kgz/awsl/issues/94) |
 | CFN StackSets list (often empty) + nested Parent/Root chrome | ui | covered | `console/e2e/cfn-stacksets.spec.ts` · [cfn-stacksets-nested.md](cfn-stacksets-nested.md) · [#95](https://github.com/kgz/awsl/issues/95) |
-| CFN drift detection + stack notification SNS chrome | ui | Debt | [#564](https://github.com/kgz/stackwrangler/issues/564) (from [#147](https://github.com/kgz/awsl/issues/147)) |
+| CFN drift status + notification SNS chrome (Detect/View + configure stubbed; no DetectStackDrift API) | ui | covered (stub) | console drift/notification surfaces · [cfn-drift-notifications.md](cfn-drift-notifications.md) · [#564](https://github.com/kgz/stackwrangler/issues/564) (e2e parked — gate / no API) |
 | Built-service list chrome matches OD mocks, disabled controls explained | ui | covered | `console/e2e/services-chrome.spec.ts` |
 | Transfer / RDS / ECS / VPC / load balancer detail pages (tabs, sections, disabled controls) | ui | covered | `console/e2e/services-detail.spec.ts` |
 | ECS Run task / Create service / Stop / awslogs → CloudWatch Logs | ui | covered | `console/e2e/ecs-run-service-logs.spec.ts` · [#545](https://github.com/kgz/stackwrangler/issues/545) |
 | Transfer create-server / create-user API | happy | covered | `./smokes/transfer/transfer-smoke.sh` |
 | Console create SERVICE_MANAGED user + import SSH key | happy | covered | `console/e2e/transfer-create-user.spec.ts` |
+| Console Transfer connectors list / create / delete / test-connection | happy | covered | `console/e2e/transfer-connectors.spec.ts` |
 | Org path Terraform example (VPC→Transfer→Lambda→S3→ECS→RDS) | happy | covered | `examples/terraform/org-path/` ([#780](https://github.com/kgz/stackwrangler/issues/780)); E2E smoke [#781](https://github.com/kgz/stackwrangler/issues/781) |
 | SFTP SSH-key put → LocalEmu S3 (+ ObjectCreated Lambda) | happy | covered | `./smokes/transfer/transfer-key-smoke.sh` |
 | SFTP key put → S3 (short dataplane) | happy | covered | `./smokes/transfer/transfer-dataplane-smoke.sh` |
@@ -512,12 +521,14 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | RDS engine map vs `describe-db-engine-versions` testdata | happy | covered | `./bin/check-rds-engine-map.sh` |
 | RDS parameter group Terraform converge (`Source=user`) | happy | covered | `./smokes/data/rds-parameter-group-smoke.sh` · [#710](https://github.com/kgz/stackwrangler/issues/710) |
 | RDS DB / cluster parameter groups → container | happy | covered | `./smokes/data/rds-param-groups-smoke.sh` · [#703](https://github.com/kgz/stackwrangler/issues/703) |
+| RDS parameter groups console list/detail/edit/create | ui | covered | `console/e2e/rds-parameter-groups.spec.ts` · [#733](https://github.com/kgz/stackwrangler/issues/733) |
 | RDS Create→Describe no multi-minute hang | happy | covered | `./smokes/data/rds-tf-create-describe-smoke.sh` · [#718](https://github.com/kgz/stackwrangler/issues/718) |
 | Aurora MySQL failover (former reader writable; IsClusterWriter follows) | happy | covered | `./smokes/data/rds-aurora-mysql-failover-smoke.sh` · [#225](https://github.com/kgz/awsl/issues/225) |
 | Aurora MySQL cluster endpoint host:port unchanged by failover; pre-failover endpoint reaches new writer (write) + reader endpoint answers; delete-db-cluster removes the endpoint forwarder + stopped old writer | happy | covered | `./smokes/data/rds-aurora-mysql-failover-smoke.sh` · [#827](https://github.com/kgz/stackwrangler/issues/827) |
 | Aurora MySQL failover + PERSISTENCE recreate: IsClusterWriter + cluster endpoint write; demoted writer stays stopped | happy | covered | `./smokes/data/rds-aurora-mysql-failover-persist-smoke.sh` · [#839](https://github.com/kgz/stackwrangler/issues/839) |
 | Aurora MySQL multi-reader failover (sibling SELECT new writer rows) | happy | covered | `./smokes/data/rds-aurora-mysql-multi-reader-failover-smoke.sh` · [#820](https://github.com/kgz/stackwrangler/issues/820) |
 | Logs create/put/get | happy | covered | `./smokes/logs/logs-smoke.sh` |
+| Logs console create/detail + Tail (Search one-shot vs continuous FilterLogEvents poll) | ui | covered | `console/e2e/logs-create-detail.spec.ts` · [#609](https://github.com/kgz/stackwrangler/issues/609) |
 | API GW HTTP create/invoke | happy | covered | `./smokes/apigw/apigw-smoke.sh` |
 | **Org-path S3 = LocalEmu; profile local sees put; Seaweed does not** | happy + sad | covered | `./smokes/s3/s3-org-path-brain-smoke.sh` · [s3-backends.md](s3-backends.md) |
 | `awsl apply` synthetic VPC/subnet/SG ids + CIDRs | happy | covered | `./smokes/account/mirror-smoke.sh` · [mirror.md](mirror.md) |

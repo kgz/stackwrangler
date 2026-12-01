@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Create parameter group — RDS</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="rds-parameter-group-create" data-nav="rds-parameter-groups" data-service="rds" data-title="Create parameter group" data-crumb="Create parameter group">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Create parameter group</h1>
+      <p class="aws-desc">
+        Create a custom DB or cluster parameter group in LocalEmu. After create, edit parameters to override engine defaults.
+      </p>
+
+      <section class="aws-card aws-card-flush" data-od-id="create-form">
+        <div class="aws-card-body aws-form-stack">
+          <div class="aws-form-section">
+            <h2 class="aws-section-title">Parameter group details</h2>
+            <div class="aws-field">
+              <label class="aws-label" for="pg-type">Parameter group type <span class="req" aria-hidden="true">*</span></label>
+              <select class="aws-select" id="pg-type" name="parameterGroupType" data-od-id="field-pg-type" style="max-width:480px;width:100%">
+                <option value="db" selected>DB parameter group</option>
+                <option value="cluster">DB cluster parameter group</option>
+              </select>
+            </div>
+            <div class="aws-field">
+              <label class="aws-label" for="pg-name">Parameter group name <span class="req" aria-hidden="true">*</span></label>
+              <input class="aws-input" id="pg-name" name="dbParameterGroupName" type="text" autocomplete="off" placeholder="my-parameter-group" value="demo-mysql80" data-od-id="field-pg-name" />
+              <p class="aws-hint">1–255 characters. Letters, numbers, hyphens, and periods.</p>
+            </div>
+            <div class="aws-field">
+              <label class="aws-label" for="pg-desc">Description <span class="req" aria-hidden="true">*</span></label>
+              <input class="aws-input" id="pg-desc" name="description" type="text" autocomplete="off" value="Demo parameter group" data-od-id="field-pg-desc" />
+            </div>
+            <div class="aws-field">
+              <label class="aws-label" for="pg-family">Parameter group family <span class="req" aria-hidden="true">*</span></label>
+              <select class="aws-select" id="pg-family" name="dbParameterGroupFamily" data-od-id="field-pg-family" style="max-width:480px;width:100%">
+                <option value="mysql8.0" selected>mysql8.0</option>
+                <option value="postgres16">postgres16</option>
+                <option value="aurora-mysql8.0">aurora-mysql8.0</option>
+              </select>
+              <p class="aws-hint">Must match the engine family of instances or clusters that will use this group.</p>
+            </div>
+          </div>
+
+          <div class="aws-toolbar" data-od-id="create-actions">
+            <a class="btn btn-primary" href="rds-parameter-group-detail.html" data-od-id="btn-create-submit">Create</a>
+            <a class="btn btn-normal" href="rds-parameter-groups.html" data-od-id="btn-create-cancel">Cancel</a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

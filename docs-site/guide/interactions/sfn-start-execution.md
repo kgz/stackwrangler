@@ -10,7 +10,8 @@ State-machine detail opens a **Start execution** modal (optional name + JSON inp
 2. Open `/stepfunctions` → state machine detail (or seed `docs-demo-sfn` — [console-shots](https://github.com/kgz/stackwrangler/blob/main/docs/console-shots.md)).
 3. **Start execution** → modal: optional name, JSON input (default `{}`).
 4. Submit → execution row on the Executions tab; invalid JSON stays on the modal with an error.
-5. CLI path: `./smokes/messaging/sfn-smoke.sh` (Pass → `SUCCEEDED`).
+5. Execution **name** → detail (`DescribeExecution` input/output; Events via `GetExecutionHistory`) · [#634](https://github.com/kgz/awsl/issues/634).
+6. CLI path: `./smokes/messaging/sfn-smoke.sh` (Pass → `SUCCEEDED`).
 
 ## Prove it
 

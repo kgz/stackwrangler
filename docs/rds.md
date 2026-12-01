@@ -74,7 +74,7 @@ Keep the map current: `./bin/check-rds-engine-map.sh` compares it to `testdata/r
 | Security groups / VPC | Enforced on the VPC address when a DB subnet group is set ([docs/sg-enforcement.md](sg-enforcement.md)); published host port is separate |
 | Private DNS from workloads | [#206](https://github.com/kgz/awsl/issues/206) |
 | Console create | Wired for Postgres/MySQL `CreateDBInstance` (`/rds/create`). Aurora engine choice disabled — use `./smokes/data/rds-mysql-smoke.sh` |
-| Parameter groups | `DescribeDBParameters` / cluster variant return `Source=user` for modified params so Terraform converges ([#710](https://github.com/kgz/stackwrangler/issues/710)). User overrides apply to the container CMD at create; MySQL `reboot-db-instance` re-applies via `SET GLOBAL`; Postgres recreates the container so `-c` flags refresh ([#703](https://github.com/kgz/stackwrangler/issues/703)). Engine-default groups stay at image defaults. |
+| Parameter groups | Console list/detail/edit/create at `/rds/parameter-groups` ([#733](https://github.com/kgz/stackwrangler/issues/733)). `DescribeDBParameters` / cluster variant return `Source=user` for modified params so Terraform converges ([#710](https://github.com/kgz/stackwrangler/issues/710)). User overrides apply to the container CMD at create; MySQL `reboot-db-instance` re-applies via `SET GLOBAL`; Postgres recreates the container so `-c` flags refresh ([#703](https://github.com/kgz/stackwrangler/issues/703)). Engine-default catalogs may be sparse in LocalEmu; default groups stay read-only. |
 | Terraform create waiter | Create returns ``available``; Describe stays lock-free / ≤seconds ([#718](https://github.com/kgz/stackwrangler/issues/718)) |
 
 ## Aurora scope

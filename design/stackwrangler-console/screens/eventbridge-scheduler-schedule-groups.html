@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Schedule groups — EventBridge Scheduler</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="eventbridge-scheduler-schedule-groups" data-nav="eventbridge-scheduler-schedule-groups" data-service="eventbridge" data-title="Schedule groups" data-crumb="Schedule groups">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Schedule groups</h1>
+      <p class="aws-desc">Schedule groups organize related schedules and support tags for environments that share a purpose.</p>
+      <section class="aws-card" data-od-id="content-card">
+        <div class="aws-card-body">
+          <div class="aws-toolbar" data-od-id="action-toolbar">
+            <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+            <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-delete-schedule-group" title="Select a row">Delete</button>
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-primary" disabled aria-disabled="true" data-od-id="btn-create-schedule-group" title="To implement">Create schedule group</button>
+          </div>
+          <div class="aws-table-tools">
+            <label class="aws-find" style="max-width: 520px"><span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Filter schedule groups by name" data-find-table="#data-table" aria-label="Filter schedule groups by name" data-od-id="find-schedule-groups" />
+            </label>
+            <div class="aws-pager" data-od-id="pagination">
+              <button type="button" disabled aria-label="Previous">‹</button>
+              <span class="page">1</span>
+              <button type="button" disabled aria-label="Next">›</button>
+              <button type="button" class="btn-icon" aria-label="Table settings" title="To implement" disabled aria-disabled="true">⚙</button>
+            </div>
+          </div>
+          <div class="aws-table-wrap">
+            <table class="aws-table" id="data-table" data-od-id="eventbridge-scheduler-schedule-groups-table">
+              <thead>
+                <tr>
+                  <th class="check" scope="col"><input type="checkbox" aria-label="Select all" /></th>
+                  <th scope="col"><span class="th-inner">Name <span aria-hidden="true">↑</span></span></th>
+                  <th scope="col"><span class="th-inner">State <button type="button" class="filter" aria-label="Filter State" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">Arn</span></th>
+                  <th scope="col"><span class="th-inner">Creation date</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-name="default">
+                  <td class="check"><input type="checkbox" aria-label="Select default" /></td>
+                  <td><span data-od-id="group-default">default</span></td>
+                  <td>ACTIVE</td>
+                  <td><span class="aws-mono">arn:aws:scheduler:us-east-1:000000000000:schedule-group/default</span></td>
+                  <td>2026-01-01 00:00:00</td>
+                </tr>
+                <tr data-name="app-jobs">
+                  <td class="check"><input type="checkbox" aria-label="Select app-jobs" /></td>
+                  <td><span data-od-id="group-app-jobs">app-jobs</span></td>
+                  <td>ACTIVE</td>
+                  <td><span class="aws-mono">arn:aws:scheduler:us-east-1:000000000000:schedule-group/app-jobs</span></td>
+                  <td>2026-09-28 14:00:03</td>
+                </tr>
+                <tr data-name="batch-nightly">
+                  <td class="check"><input type="checkbox" aria-label="Select batch-nightly" /></td>
+                  <td><span data-od-id="group-batch-nightly">batch-nightly</span></td>
+                  <td>ACTIVE</td>
+                  <td><span class="aws-mono">arn:aws:scheduler:us-east-1:000000000000:schedule-group/batch-nightly</span></td>
+                  <td>2026-10-12 09:10:22</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

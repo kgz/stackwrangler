@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Edit parameters — awsbox-mysql80</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="rds-parameter-group-edit" data-nav="rds-parameter-groups" data-service="rds" data-title="Edit parameters" data-crumb="Edit parameters">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Edit parameters</h1>
+      <p class="aws-desc">
+        Modify values in <code class="aws-mono">awsbox-mysql80</code> (mysql8.0).
+        Default parameter groups are read-only. Static changes need a reboot on associated instances.
+      </p>
+
+      <section class="aws-card" data-od-id="edit-card">
+        <div class="aws-card-body">
+          <div class="aws-table-tools">
+            <label class="aws-find"><span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Filter parameters" data-find-table="#edit-params-table" aria-label="Filter parameters" data-od-id="find-edit-params" />
+            </label>
+          </div>
+          <div class="aws-table-wrap">
+            <table class="aws-table" id="edit-params-table" data-od-id="rds-edit-parameters-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Apply method</th>
+                  <th scope="col">Apply type</th>
+                  <th scope="col">Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code class="aws-mono">collation_server</code></td>
+                  <td>
+                    <input class="aws-input" type="text" value="utf8mb4_general_ci" aria-label="Value for collation_server" data-od-id="val-collation_server" style="max-width:280px" />
+                  </td>
+                  <td>
+                    <select class="aws-select" aria-label="Apply method for collation_server" data-od-id="apply-collation_server" style="max-width:180px">
+                      <option value="pending-reboot" selected>pending-reboot</option>
+                      <option value="immediate">immediate</option>
+                    </select>
+                  </td>
+                  <td>static</td>
+                  <td>user</td>
+                </tr>
+                <tr>
+                  <td><code class="aws-mono">max_connections</code></td>
+                  <td>
+                    <input class="aws-input" type="text" value="200" aria-label="Value for max_connections" data-od-id="val-max_connections" style="max-width:280px" />
+                  </td>
+                  <td>
+                    <select class="aws-select" aria-label="Apply method for max_connections" data-od-id="apply-max_connections" style="max-width:180px">
+                      <option value="immediate" selected>immediate</option>
+                      <option value="pending-reboot">pending-reboot</option>
+                    </select>
+                  </td>
+                  <td>dynamic</td>
+                  <td>user</td>
+                </tr>
+                <tr>
+                  <td><code class="aws-mono">sql_mode</code></td>
+                  <td>
+                    <input class="aws-input" type="text" value="" aria-label="Value for sql_mode" data-od-id="val-sql_mode" style="max-width:280px" />
+                  </td>
+                  <td>
+                    <select class="aws-select" aria-label="Apply method for sql_mode" data-od-id="apply-sql_mode" style="max-width:180px">
+                      <option value="pending-reboot" selected>pending-reboot</option>
+                      <option value="immediate">immediate</option>
+                    </select>
+                  </td>
+                  <td>static</td>
+                  <td>user</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="aws-toolbar" style="margin-top:16px" data-od-id="edit-actions">
+            <a class="btn btn-primary" href="rds-parameter-group-detail.html" data-od-id="btn-save-params">Save changes</a>
+            <a class="btn btn-normal" href="rds-parameter-group-detail.html" data-od-id="btn-cancel-edit">Cancel</a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

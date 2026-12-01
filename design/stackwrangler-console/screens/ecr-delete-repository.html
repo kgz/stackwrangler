@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Delete repository — Amazon ECR</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+  <style>
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      overflow: auto;
+      background: rgba(0, 0, 0, 0.62);
+    }
+    .modal {
+      width: min(500px, 96vw);
+      max-height: calc(100vh - 32px);
+      overflow: auto;
+      padding: 20px;
+      border: 1px solid var(--aws-border);
+      border-radius: 12px;
+      background: var(--aws-panel);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+      overscroll-behavior: contain;
+    }
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal h3 {
+      margin: 0;
+      color: var(--aws-fg);
+      font-size: 18px;
+      line-height: 1.25;
+    }
+    .modal-copy {
+      margin: 10px 0 0;
+      color: var(--aws-body);
+    }
+    .danger-note {
+      margin: 16px 0 0;
+      padding: 10px 12px;
+      border: 1px solid color-mix(in srgb, var(--awsbox-warning) 45%, var(--aws-border));
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--awsbox-warning) 9%, transparent);
+      color: var(--aws-body);
+      font-size: 13px;
+    }
+    .danger-note > strong {
+      display: block;
+      margin-bottom: 2px;
+      color: var(--aws-fg);
+    }
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 16px 0 0;
+      color: var(--aws-body);
+      cursor: pointer;
+    }
+    .check-row input {
+      margin: 3px 0 0;
+      flex: 0 0 auto;
+      accent-color: var(--awsbox-link);
+    }
+    .check-row strong {
+      display: block;
+      color: var(--aws-fg);
+    }
+    .check-row .sub {
+      display: block;
+      margin-top: 2px;
+      color: var(--aws-muted);
+      font-size: 12px;
+    }
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 20px;
+    }
+    .aws-subtitle-row code {
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body data-page="ecr-delete-repository" data-nav="ecr-repositories" data-service="ecr" data-title="awsbox-api" data-crumb="awsbox-api">
+  <div id="aws-chrome" inert aria-hidden="true"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell" inert aria-hidden="true">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <div style="flex:1;min-width:0">
+          <h1 class="aws-h1" data-od-id="page-title" style="margin:0">awsbox-api</h1>
+          <div class="aws-subtitle-row">
+            <span>Private</span>
+            <span><code class="aws-mono">000000000000.dkr.ecr.ap-southeast-2.amazonaws.com/awsbox-api</code></span>
+          </div>
+        </div>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+        <a class="btn btn-normal" href="ecr-push-commands.html" data-od-id="btn-push-commands">View push commands</a>
+      </div>
+
+      <p class="aws-desc"><a href="ecr-repositories.html" data-od-id="back-list">← Private repositories</a></p>
+
+      <section class="aws-card" data-od-id="content-card">
+        <div class="aws-card-body">
+          <h2 class="aws-section-title">Repository details</h2>
+          <dl class="aws-kv" data-od-id="repository-overview">
+            <div>
+              <dt>Repository name</dt>
+              <dd>awsbox-api</dd>
+            </div>
+            <div>
+              <dt>Repository URI</dt>
+              <dd><code class="aws-mono">000000000000.dkr.ecr.ap-southeast-2.amazonaws.com/awsbox-api</code></dd>
+            </div>
+            <div>
+              <dt>Images</dt>
+              <dd>2</dd>
+            </div>
+            <div>
+              <dt>Image tag mutability</dt>
+              <dd>Mutable</dd>
+            </div>
+            <div>
+              <dt>Scan on push</dt>
+              <dd>Enabled</dd>
+            </div>
+          </dl>
+
+          <h2 class="aws-section-title" style="margin-top:20px">Images</h2>
+          <p class="aws-desc">Deleting this repository also deletes these image tags once force delete is selected.</p>
+          <div class="aws-table-wrap">
+            <table class="aws-table" data-od-id="delete-images-table">
+              <thead>
+                <tr>
+                  <th scope="col"><span class="th-inner">Image tag</span></th>
+                  <th scope="col"><span class="th-inner">Image digest</span></th>
+                  <th scope="col"><span class="th-inner">Last pushed</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code class="aws-mono">latest</code></td>
+                  <td><code class="aws-mono">sha256:7f3a1c9e2b4d6a80f5c1e2d3b4a5960718293a4b5c6d7e8f9012a3b4c5d6e7f8</code></td>
+                  <td>2026-11-20 09:41:18</td>
+                </tr>
+                <tr>
+                  <td><code class="aws-mono">v1.4.2</code></td>
+                  <td><code class="aws-mono">sha256:2b8c4d6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0</code></td>
+                  <td>2026-11-14 15:02:47</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" data-od-id="delete-repository-modal" role="presentation">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-repository-title">
+      <div class="modal-head">
+        <h3 id="delete-repository-title">Delete repository?</h3>
+        <a class="btn-icon" href="ecr-repository-detail.html" aria-label="Close" data-od-id="btn-delete-close">✕</a>
+      </div>
+      <p class="modal-copy">
+        Permanently delete <strong>awsbox-api</strong>? This action cannot be undone.
+      </p>
+      <div class="danger-note" data-od-id="force-images-note">
+        <strong>This repository contains 2 images.</strong>
+        You must select <strong>Force delete</strong> to delete a repository that still contains images.
+      </div>
+      <label class="check-row" for="force-delete" data-od-id="force-delete-row">
+        <input type="checkbox" id="force-delete" data-od-id="field-force-delete" />
+        <span>
+          <strong>Force delete</strong>
+          <span class="sub">Delete repository <code class="aws-mono">awsbox-api</code> and all of its images. Images cannot be recovered.</span>
+        </span>
+      </label>
+      <div class="modal-actions">
+        <a class="btn btn-normal" href="ecr-repository-detail.html" data-od-id="btn-delete-cancel">Cancel</a>
+        <a class="btn btn-primary" href="ecr-repositories.html" id="btn-delete-confirm" aria-disabled="true" title="Select Force delete to delete a repository with images" data-od-id="btn-delete-confirm">Delete repository</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const force = document.getElementById("force-delete");
+      const confirm = document.getElementById("btn-delete-confirm");
+      const syncForceDelete = () => {
+        if (force.checked) {
+          confirm.removeAttribute("aria-disabled");
+          confirm.removeAttribute("title");
+        } else {
+          confirm.setAttribute("aria-disabled", "true");
+          confirm.setAttribute("title", "Select Force delete to delete a repository with images");
+        }
+      };
+      force.addEventListener("change", syncForceDelete);
+      syncForceDelete();
+    });
+  </script>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

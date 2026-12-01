@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "screens/transfer-connectors-empty.html",
+  "entry": "screens/transfer-connectors-empty.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": ["html", "pdf", "zip"],
+  "createdAt": "2026-12-01T09:00:00.000Z",
+  "updatedAt": "2026-12-01T09:00:00.000Z",
+  "metadata": {"inferred": true, "reconciled": true, "issue": 313}
+}

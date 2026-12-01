@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Create key — Key Management Service</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="kms-create-key" data-nav="kms-keys" data-service="kms" data-title="Create key" data-crumb="Create key">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Create key</h1>
+      <p class="aws-desc">
+        Create a customer managed key in LocalEmu. Symmetric encrypt/decrypt keys map to
+        <code>CreateKey</code>, optional <code>CreateAlias</code>, <code>PutKeyPolicy</code>, and
+        <code>EnableKeyRotation</code>.
+      </p>
+
+      <ol class="aws-steps" data-od-id="wizard-steps" style="grid-template-columns: repeat(4, 1fr)">
+        <li data-step-label="1"><strong>Configure key</strong><span>Type, usage, and origin</span></li>
+        <li data-step-label="2"><strong>Add labels</strong><span>Alias, description, tags</span></li>
+        <li data-step-label="3"><strong>Key policy</strong><span>JSON policy document</span></li>
+        <li data-step-label="4"><strong>Review</strong><span>Confirm and finish</span></li>
+      </ol>
+
+      <section class="aws-card" style="margin-top:16px" data-od-id="wizard-card">
+        <div class="aws-card-body aws-form-stack">
+
+          <div data-step="1" data-od-id="step-configure">
+            <div class="aws-form-section">
+              <h2 class="aws-section-title">Key type</h2>
+              <ul class="aws-radio-list" data-od-id="key-type-options">
+                <li>
+                  <label>
+                    <input type="radio" name="keyType" value="SYMMETRIC_DEFAULT" checked data-od-id="type-symmetric" />
+                    <span>
+                      <strong>Symmetric</strong>
+                      <span class="sub">Single key material for encrypt and decrypt (SYMMETRIC_DEFAULT).</span>
+                    </span>
+                  </label>
+                </li>
+                <li>
+                  <label>
+                    <input type="radio" name="keyType" value="ASYMMETRIC" disabled aria-disabled="true" title="To implement" data-od-id="type-asymmetric" />
+                    <span>
+                      <strong>Asymmetric</strong>
+                      <span class="sub">Public/private key pair. Not wired in this LocalEmu console cut.</span>
+                    </span>
+                  </label>
+                </li>
+                <li>
+                  <label>
+                    <input type="radio" name="keyType" value="HMAC" disabled aria-disabled="true" title="To implement" data-od-id="type-hmac" />
+                    <span>
+                      <strong>HMAC</strong>
+                      <span class="sub">Generate and verify MAC. Not wired in this LocalEmu console cut.</span>
+                    </span>
+                  </label>
+                </li>
+              </ul>
+            </div>
+            <div class="aws-form-section">
+              <h2 class="aws-section-title">Key usage</h2>
+              <ul class="aws-radio-list">
+                <li>
+                  <label>
+                    <input type="radio" name="keyUsage" value="ENCRYPT_DECRYPT" checked data-od-id="usage-encrypt" />
+                    <span>
+                      <strong>Encrypt and decrypt</strong>
+                      <span class="sub">Default for symmetric data keys.</span>
+                    </span>
+                  </label>
+                </li>
+              </ul>
+            </div>
+            <div class="aws-form-section">
+              <h2 class="aws-section-title">Advanced options</h2>
+              <p class="aws-hint">Key material origin: <strong>KMS</strong> (AWS_KMS). External / custom key store stay <span title="To implement">To implement</span>.</p>
+            </div>
+          </div>
+
+          <div data-step="2" hidden data-od-id="step-labels">
+            <div class="aws-form-section">
+              <h2 class="aws-section-title">Alias</h2>
+              <div class="aws-field">
+                <label class="aws-label" for="key-alias">Alias <span class="req" aria-hidden="true">*</span></label>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <span class="aws-mono" style="color:var(--aws-muted)">alias/</span>
+                  <input class="aws-input" id="key-alias" name="alias" type="text" autocomplete="off" placeholder="app-data" value="app-data" data-od-id="field-alias" style="flex:1" />
+                </div>
+                <p class="aws-hint">Required in the AWS console. LocalEmu calls <code>CreateAlias</code> after <code>CreateKey</code>.</p>
+              </div>
+              <div class="aws-field">
+                <label class="aws-label" for="key-description">Description</label>
+                <input class="aws-input" id="key-description" name="description" type="text" value="Application data encryption key" data-od-id="field-description" />
+              </div>
+            </div>
+            <div class="aws-form-section" data-od-id="tags-section">
+              <h2 class="aws-section-title">Tags</h2>
+              <div class="aws-field" style="display:flex;gap:8px;flex-wrap:wrap">
+                <input class="aws-input" id="tag-key" placeholder="Key" data-od-id="field-tag-key" style="max-width:200px" />
+                <input class="aws-input" id="tag-value" placeholder="Value" data-od-id="field-tag-value" style="max-width:200px" />
+                <button type="button" class="btn btn-normal" data-od-id="btn-add-tag" id="btn-add-tag">Add tag</button>
+              </div>
+              <ul id="tag-list" data-od-id="tag-list" style="margin:8px 0 0;padding-left:18px;color:var(--aws-body)"></ul>
+            </div>
+          </div>
+
+          <div data-step="3" hidden data-od-id="step-policy">
+            <div class="aws-form-section">
+              <h2 class="aws-section-title">Key policy</h2>
+              <p class="aws-desc">Starting policy grants the account root <code>kms:*</code>. Edit before finish; LocalEmu applies via CreateKey / PutKeyPolicy.</p>
+              <div class="aws-field">
+                <label class="aws-label" for="key-policy">Policy JSON</label>
+                <textarea class="aws-input aws-mono" id="key-policy" name="policy" rows="16" spellcheck="false" data-od-id="field-policy" style="width:100%;font-family:var(--font-mono);font-size:12px;line-height:1.45;resize:vertical">{
+  "Version": "2012-10-17",
+  "Id": "key-default-1",
+  "Statement": [
+    {
+      "Sid": "Enable IAM User Permissions",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::000000000000:root" },
+      "Action": "kms:*",
+      "Resource": "*"
+    }
+  ]
+}
+</textarea>
+              </div>
+            </div>
+          </div>
+
+          <div data-step="4" hidden data-od-id="step-review">
+            <div class="aws-form-section">
+              <h2 class="aws-section-title">Review</h2>
+              <dl class="aws-kv" data-od-id="review-summary">
+                <div><dt>Key type</dt><dd id="review-type">Symmetric (SYMMETRIC_DEFAULT)</dd></div>
+                <div><dt>Key usage</dt><dd id="review-usage">ENCRYPT_DECRYPT</dd></div>
+                <div><dt>Alias</dt><dd id="review-alias" class="aws-mono">alias/app-data</dd></div>
+                <div><dt>Description</dt><dd id="review-description">Application data encryption key</dd></div>
+                <div><dt>Tags</dt><dd id="review-tags">-</dd></div>
+              </dl>
+              <div class="aws-field" style="margin-top:16px">
+                <label>
+                  <input type="checkbox" id="enable-rotation" name="enableRotation" data-od-id="field-rotation" />
+                  Automatically rotate this KMS key every 365 days
+                </label>
+                <p class="aws-hint">Maps to <code>EnableKeyRotation</code> after create. Supported for symmetric AWS_KMS keys.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="aws-form-actions" data-od-id="wizard-actions" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+            <a class="btn btn-normal" href="kms-keys.html" data-od-id="btn-cancel">Cancel</a>
+            <div class="spacer" style="flex:1"></div>
+            <button type="button" class="btn btn-normal" id="btn-back" data-od-id="btn-back" hidden>Previous</button>
+            <button type="button" class="btn btn-primary" id="btn-next" data-od-id="btn-next">Next</button>
+            <a class="btn btn-primary" href="kms-key-detail.html" id="btn-finish" data-od-id="btn-finish" hidden>Finish</a>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+  <script>
+    (function () {
+      var step = 1;
+      var tags = [];
+      var panels = document.querySelectorAll("[data-step]");
+      var btnBack = document.getElementById("btn-back");
+      var btnNext = document.getElementById("btn-next");
+      var btnFinish = document.getElementById("btn-finish");
+      var tagList = document.getElementById("tag-list");
+      var stepLabels = document.querySelectorAll(".aws-steps li");
+
+      function sync() {
+        panels.forEach(function (p) {
+          var n = Number(p.getAttribute("data-step"));
+          p.hidden = n !== step;
+        });
+        stepLabels.forEach(function (li, i) {
+          li.style.borderColor = i + 1 === step ? "var(--aws-focus)" : "var(--aws-border)";
+          li.style.background = i + 1 === step ? "var(--aws-selected-bg)" : "transparent";
+        });
+        btnBack.hidden = step === 1;
+        btnNext.hidden = step === 4;
+        btnFinish.hidden = step !== 4;
+        if (step === 4) {
+          var alias = (document.getElementById("key-alias").value || "").trim();
+          document.getElementById("review-alias").textContent = alias ? "alias/" + alias.replace(/^alias\//, "") : "—";
+          document.getElementById("review-description").textContent =
+            (document.getElementById("key-description").value || "").trim() || "—";
+          document.getElementById("review-tags").textContent =
+            tags.length ? tags.map(function (t) { return t.key + "=" + t.value; }).join(", ") : "—";
+        }
+      }
+
+      btnBack.addEventListener("click", function () {
+        if (step > 1) { step -= 1; sync(); }
+      });
+      btnNext.addEventListener("click", function () {
+        if (step < 4) { step += 1; sync(); }
+      });
+      document.getElementById("btn-add-tag").addEventListener("click", function () {
+        var k = (document.getElementById("tag-key").value || "").trim();
+        var v = (document.getElementById("tag-value").value || "").trim();
+        if (!k) return;
+        tags.push({ key: k, value: v });
+        document.getElementById("tag-key").value = "";
+        document.getElementById("tag-value").value = "";
+        var li = document.createElement("li");
+        li.textContent = k + " = " + v;
+        tagList.appendChild(li);
+      });
+      sync();
+    })();
+  </script>
+</body>
+</html>

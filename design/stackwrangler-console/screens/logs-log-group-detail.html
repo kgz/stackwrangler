@@ -73,8 +73,8 @@
       <section class="aws-card" data-od-id="events-card" style="margin-top:16px">
         <div class="aws-card-body">
           <h2 class="aws-section-title">Search log group</h2>
-          <p class="aws-desc">FilterLogEvents across streams (interleaved). Pattern syntax is what LocalEmu supports.</p>
-          <div class="aws-toolbar" data-od-id="events-toolbar" style="flex-wrap:wrap;gap:8px">
+          <p class="aws-desc">Search runs a one-shot FilterLogEvents. Tail polls for newer events until you Stop.</p>
+          <div class="aws-toolbar" data-od-id="events-toolbar" style="flex-wrap:wrap;gap:8px;align-items:center">
             <label class="aws-find" style="flex:1;min-width:220px;max-width:480px">
               <span class="visually-hidden">Filter pattern</span>
               <input type="search" placeholder="Filter pattern" aria-label="Filter pattern" value="REPORT" data-od-id="field-filter-pattern" />

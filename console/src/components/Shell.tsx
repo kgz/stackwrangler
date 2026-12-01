@@ -277,6 +277,16 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
             to: '/events/buses',
             active: under('/events/buses'),
           },
+          {
+            label: 'Schedules',
+            to: '/events/schedules',
+            active: under('/events/schedules'),
+          },
+          {
+            label: 'Schedule groups',
+            to: '/events/schedule-groups',
+            active: under('/events/schedule-groups'),
+          },
         ],
       },
     ],
@@ -395,7 +405,25 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       {
         id: 'xfer-servers',
         label: 'Servers',
-        items: [{ label: 'Servers', to: '/transfer', active: under('/transfer') }],
+        items: [
+          {
+            label: 'Servers',
+            to: '/transfer',
+            active: (p) =>
+              p === '/transfer' || p.startsWith('/transfer/servers'),
+          },
+        ],
+      },
+      {
+        id: 'xfer-connectors',
+        label: 'Connectors',
+        items: [
+          {
+            label: 'Connectors',
+            to: '/transfer/connectors',
+            active: under('/transfer/connectors'),
+          },
+        ],
       },
     ],
   },
@@ -405,7 +433,27 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       {
         id: 'rds-dbs',
         label: 'Databases',
-        items: [{ label: 'Databases', to: '/rds', active: under('/rds') }],
+        items: [
+          {
+            label: 'Databases',
+            to: '/rds',
+            active: (p) =>
+              p === '/rds' ||
+              p.startsWith('/rds/databases') ||
+              p.startsWith('/rds/create'),
+          },
+        ],
+      },
+      {
+        id: 'rds-param-groups',
+        label: 'Parameter groups',
+        items: [
+          {
+            label: 'Parameter groups',
+            to: '/rds/parameter-groups',
+            active: under('/rds/parameter-groups'),
+          },
+        ],
       },
     ],
   },

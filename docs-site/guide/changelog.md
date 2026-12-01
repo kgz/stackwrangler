@@ -2,6 +2,41 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
+## v0.1.5 — Console create/detail (2026-12-01)
+
+Shipped-surface console create/detail depth for StackWrangler: ECR, DynamoDB, KMS, Secrets, EventBridge, Step Functions, CloudWatch Logs, API Gateway, RDS parameter groups, CFN drift/notifications, Transfer connectors, and related Actions.
+
+### Console
+
+- DynamoDB create/detail ([#549](https://github.com/kgz/stackwrangler/issues/549))
+- KMS create/detail ([#540](https://github.com/kgz/stackwrangler/issues/540))
+- Secrets Manager delete (force) + Rotate stub ([#606](https://github.com/kgz/stackwrangler/issues/606))
+- EventBridge bus detail + Scheduler lists ([#631](https://github.com/kgz/stackwrangler/issues/631), [#670](https://github.com/kgz/stackwrangler/issues/670))
+- Step Functions execution detail ([#634](https://github.com/kgz/stackwrangler/issues/634))
+- CloudWatch Logs Tail poll distinct from Search ([#609](https://github.com/kgz/stackwrangler/issues/609))
+- API Gateway REST authorizer + Actions ([#612](https://github.com/kgz/stackwrangler/issues/612))
+- RDS parameter groups console ([#733](https://github.com/kgz/stackwrangler/issues/733))
+- CFN drift + stack notifications ([#564](https://github.com/kgz/stackwrangler/issues/564))
+- Transfer connectors console ([#313](https://github.com/kgz/stackwrangler/issues/313))
+- ECR create/delete + push-commands ([#822](https://github.com/kgz/stackwrangler/issues/822))
+
+### Prove
+
+- Free/local parity suite `v015` (`console-surface-apis-local`)
+
+### Install this cut
+
+```bash
+mkdir -p ~/.stackwrangler ~/.aws
+docker pull ghcr.io/kgz/stackwrangler:v0.1.5
+docker run --rm --network host \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/.stackwrangler:/data" \
+  -v "$HOME/.aws:/root/.aws" \
+  ghcr.io/kgz/stackwrangler:v0.1.5 up
+```
+
+
 ## v0.1.4 — Core Mode (2026-12-01)
 
 Single-container first-run for StackWrangler: `docker run -p 4566:4566 -p 3000:3000` without host Docker sock, `--network host`, or `~/.aws` mutation. Full Mode (`up` / sock) stays. Persist/prove honesty for a store that fails to save.

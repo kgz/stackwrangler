@@ -103,6 +103,15 @@ Resources:
             <p class="aws-desc" data-od-id="parameters-empty">No parameters detected in the template.</p>
           </div>
 
+          <div class="aws-form-section" data-od-id="configure-stack-options">
+            <h2 class="aws-section-title">Configure stack options</h2>
+            <div class="aws-field" data-od-id="notification-options">
+              <label class="aws-label" for="notification-arns">Notification options — SNS topic ARN</label>
+              <input class="aws-input aws-mono" id="notification-arns" name="notificationARNs" type="text" placeholder="arn:aws:sns:ap-southeast-2:445772506418:topic-name" disabled aria-disabled="true" title="To implement" data-od-id="field-notification-arns" />
+              <p class="aws-hint">Amazon SNS topic ARNs for stack event notifications. LocalEmu CreateStack ignores NotificationARNs.</p>
+            </div>
+          </div>
+
           <div class="aws-form-actions" data-od-id="create-actions">
             <a class="btn btn-normal" href="cloudformation-stacks.html" data-od-id="btn-cancel">Cancel</a>
             <div class="spacer" style="flex:1"></div>

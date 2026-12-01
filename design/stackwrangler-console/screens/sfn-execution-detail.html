@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>run-20261026 — Step Functions</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="sfn-execution-detail" data-nav="sfn-state-machines" data-service="sfn" data-title="run-20261026" data-crumb="run-20261026">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <div style="flex:1;min-width:0">
+          <h1 class="aws-h1" data-od-id="page-title" style="margin:0">run-20261026</h1>
+          <div class="aws-subtitle-row">
+            <span>Succeeded</span>
+            <span>Started 2026-10-26 11:43:01</span>
+            <span>Stopped 2026-10-26 11:43:01</span>
+          </div>
+        </div>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="Refresh" data-od-id="btn-refresh">↻</button>
+        <button type="button" class="btn btn-normal" data-od-id="btn-stop-execution" disabled aria-disabled="true" title="To implement">Stop execution</button>
+        <button type="button" class="btn btn-normal" data-od-id="btn-actions" disabled aria-disabled="true" title="To implement">Actions ▾</button>
+      </div>
+
+      <p class="aws-desc"><a href="sfn-state-machine-detail.html" data-od-id="back-sm">← demo-console-hello</a></p>
+
+      <section class="aws-card" data-od-id="content-card" data-tabs>
+        <div class="aws-tabs" role="tablist" data-od-id="exec-detail-tabs">
+          <button type="button" class="aws-tab active" data-tab="details" aria-current="page" data-od-id="tab-details">Details</button>
+          <button type="button" class="aws-tab" data-tab="input" data-od-id="tab-input">Input</button>
+          <button type="button" class="aws-tab" data-tab="output" data-od-id="tab-output">Output</button>
+          <button type="button" class="aws-tab" data-tab="events" data-od-id="tab-events">Events</button>
+          <button type="button" class="aws-tab" data-tab="definition" disabled aria-disabled="true" title="To implement" data-od-id="tab-definition">Definition</button>
+          <button type="button" class="aws-tab" data-tab="graph" disabled aria-disabled="true" title="To implement" data-od-id="tab-graph">Graph</button>
+        </div>
+        <div class="aws-card-body aws-tab-panels">
+          <div data-tab-panel="details" data-od-id="panel-details">
+            <h2 class="aws-section-title">Execution details</h2>
+            <dl class="aws-kv" data-od-id="exec-overview">
+              <div>
+                <dt>Name</dt>
+                <dd>run-20261026</dd>
+              </div>
+              <div>
+                <dt>ARN</dt>
+                <dd><code class="aws-mono">arn:aws:states:us-east-1:000000000000:execution:demo-console-hello:run-20261026</code></dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>Succeeded</dd>
+              </div>
+              <div>
+                <dt>State machine</dt>
+                <dd><a href="sfn-state-machine-detail.html" data-od-id="sm-link">demo-console-hello</a></dd>
+              </div>
+              <div>
+                <dt>Started</dt>
+                <dd>2026-10-26 11:43:01</dd>
+              </div>
+              <div>
+                <dt>Stopped</dt>
+                <dd>2026-10-26 11:43:01</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div data-tab-panel="input" hidden data-od-id="panel-input">
+            <h2 class="aws-section-title">Input</h2>
+            <p class="aws-desc">JSON passed to <code>StartExecution</code>.</p>
+            <pre class="aws-mono" data-od-id="exec-input" style="margin:0;padding:12px;background:var(--aws-surface-2, #f6f5f4);border:1px solid var(--aws-border, #d5d0cd);border-radius:4px;overflow:auto;font-size:12px;line-height:1.45">{
+  "ping": true
+}</pre>
+          </div>
+
+          <div data-tab-panel="output" hidden data-od-id="panel-output">
+            <h2 class="aws-section-title">Output</h2>
+            <p class="aws-desc">JSON result when the execution succeeds.</p>
+            <pre class="aws-mono" data-od-id="exec-output" style="margin:0;padding:12px;background:var(--aws-surface-2, #f6f5f4);border:1px solid var(--aws-border, #d5d0cd);border-radius:4px;overflow:auto;font-size:12px;line-height:1.45">{
+  "ok": true
+}</pre>
+          </div>
+
+          <div data-tab-panel="events" hidden data-od-id="panel-events">
+            <h2 class="aws-section-title">Execution event history</h2>
+            <p class="aws-desc">LocalEmu <code>GetExecutionHistory</code> when available.</p>
+            <div class="aws-table-wrap">
+              <table class="aws-table" data-od-id="exec-events-table">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="th-inner">ID</span></th>
+                    <th scope="col"><span class="th-inner">Type</span></th>
+                    <th scope="col"><span class="th-inner">Timestamp</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>1</td>
+                    <td><code class="aws-mono">ExecutionStarted</code></td>
+                    <td>2026-10-26 11:43:01</td>
+                  </tr>
+                  <tr>
+                    <td>2</td>
+                    <td><code class="aws-mono">PassStateEntered</code></td>
+                    <td>2026-10-26 11:43:01</td>
+                  </tr>
+                  <tr>
+                    <td>3</td>
+                    <td><code class="aws-mono">PassStateExited</code></td>
+                    <td>2026-10-26 11:43:01</td>
+                  </tr>
+                  <tr>
+                    <td>4</td>
+                    <td><code class="aws-mono">ExecutionSucceeded</code></td>
+                    <td>2026-10-26 11:43:01</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

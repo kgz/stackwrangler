@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "screens/rds-parameter-groups.html",
+  "entry": "screens/rds-parameter-groups.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": ["html", "pdf", "zip"],
+  "createdAt": "2026-12-01T09:53:32.000Z",
+  "updatedAt": "2026-12-01T09:53:32.000Z",
+  "metadata": { "inferred": true, "reconciled": true }
+}

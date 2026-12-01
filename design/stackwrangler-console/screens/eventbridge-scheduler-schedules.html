@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Schedules — EventBridge Scheduler</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="eventbridge-scheduler-schedules" data-nav="eventbridge-scheduler-schedules" data-service="eventbridge" data-title="Schedules" data-crumb="Schedules">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Schedules</h1>
+      <p class="aws-desc">Amazon EventBridge Scheduler creates and runs one-time or recurring schedules that invoke AWS service targets.</p>
+      <section class="aws-card" data-od-id="content-card">
+        <div class="aws-card-body">
+          <div class="aws-toolbar" data-od-id="action-toolbar">
+            <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+            <button type="button" class="btn btn-normal" disabled aria-disabled="true" data-od-id="btn-delete-schedule" title="Select a row">Delete</button>
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-primary" disabled aria-disabled="true" data-od-id="btn-create-schedule" title="To implement">Create schedule</button>
+          </div>
+          <div class="aws-table-tools">
+            <label class="aws-find" style="max-width: 520px"><span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Filter schedules by name" data-find-table="#data-table" aria-label="Filter schedules by name" data-od-id="find-schedules" />
+            </label>
+            <div class="aws-pager" data-od-id="pagination">
+              <button type="button" disabled aria-label="Previous">‹</button>
+              <span class="page">1</span>
+              <button type="button" disabled aria-label="Next">›</button>
+              <button type="button" class="btn-icon" aria-label="Table settings" title="To implement" disabled aria-disabled="true">⚙</button>
+            </div>
+          </div>
+          <div class="aws-table-wrap">
+            <table class="aws-table" id="data-table" data-od-id="eventbridge-scheduler-schedules-table">
+              <thead>
+                <tr>
+                  <th class="check" scope="col"><input type="checkbox" aria-label="Select all" /></th>
+                  <th scope="col"><span class="th-inner">Name <span aria-hidden="true">↑</span></span></th>
+                  <th scope="col"><span class="th-inner">Group <button type="button" class="filter" aria-label="Filter Group" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">State <button type="button" class="filter" aria-label="Filter State" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">Target <button type="button" class="filter" aria-label="Filter Target" title="To implement" disabled aria-disabled="true">▾</button></span></th>
+                  <th scope="col"><span class="th-inner">Creation date</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-name="nightly-report">
+                  <td class="check"><input type="checkbox" aria-label="Select nightly-report" /></td>
+                  <td><span data-od-id="schedule-nightly-report">nightly-report</span></td>
+                  <td>default</td>
+                  <td>ENABLED</td>
+                  <td><span class="aws-mono">arn:aws:lambda:us-east-1:000000000000:function:nightly-report</span></td>
+                  <td>2026-10-12 09:18:44</td>
+                </tr>
+                <tr data-name="orders-flush">
+                  <td class="check"><input type="checkbox" aria-label="Select orders-flush" /></td>
+                  <td><span data-od-id="schedule-orders-flush">orders-flush</span></td>
+                  <td>app-jobs</td>
+                  <td>ENABLED</td>
+                  <td><span class="aws-mono">arn:aws:sqs:us-east-1:000000000000:orders-flush</span></td>
+                  <td>2026-09-28 14:02:11</td>
+                </tr>
+                <tr data-name="one-shot-warmup">
+                  <td class="check"><input type="checkbox" aria-label="Select one-shot-warmup" /></td>
+                  <td><span data-od-id="schedule-one-shot-warmup">one-shot-warmup</span></td>
+                  <td>app-jobs</td>
+                  <td>DISABLED</td>
+                  <td><span class="aws-mono">arn:aws:sqs:us-east-1:000000000000:warmup</span></td>
+                  <td>2026-08-04 11:36:57</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

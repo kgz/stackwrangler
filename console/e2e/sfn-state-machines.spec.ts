@@ -23,7 +23,7 @@ function aws(args: string[]): string {
   )
 }
 
-test.describe('Step Functions state machines UI (#175 / #533 / #610)', () => {
+test.describe('Step Functions state machines UI (#175 / #533 / #610 / #634)', () => {
   test('lists a seeded state machine and opens detail', async ({ page }) => {
     const ts = Date.now()
     const name = `e2e-sfn-ui-${ts}`
@@ -240,6 +240,23 @@ test.describe('Step Functions state machines UI (#175 / #533 / #610)', () => {
       await expect(
         page.getByTestId('sfn-executions-table').getByText(execName),
       ).toBeVisible({ timeout: 15000 })
+
+      await page.getByTestId(`sfn-exec-link-${execName}`).click()
+      await expect(page).toHaveURL(
+        new RegExp(
+          `/stepfunctions/state-machines/${name}/executions/${execName}$`,
+        ),
+      )
+      await expect(
+        page.getByRole('heading', { level: 1, name: execName }),
+      ).toBeVisible()
+      await expect(page.getByTestId('sfn-exec-tab-details')).toBeVisible()
+      await page.getByTestId('sfn-exec-tab-input').click()
+      await expect(page.getByTestId('sfn-exec-input')).toContainText('ping')
+      await page.getByTestId('sfn-exec-tab-output').click()
+      await expect(page.getByTestId('sfn-exec-output')).toBeVisible()
+      await page.getByTestId('sfn-exec-tab-events').click()
+      await expect(page.getByTestId('sfn-exec-events-table')).toBeVisible()
     } finally {
       if (smArn) {
         try {

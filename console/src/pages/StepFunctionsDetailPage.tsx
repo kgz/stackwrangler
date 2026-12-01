@@ -268,10 +268,23 @@ export function StepFunctionsDetailPage() {
                           ex.name ??
                           ex.executionArn?.split(':').pop() ??
                           '—'
+                        const execHref =
+                          name && exName !== '—'
+                            ? `/stepfunctions/state-machines/${encodeURIComponent(name)}/executions/${encodeURIComponent(exName)}`
+                            : null
                         return (
                           <tr key={ex.executionArn ?? exName}>
                             <td>
-                              <Mono>{exName}</Mono>
+                              {execHref ? (
+                                <Link
+                                  to={execHref}
+                                  data-testid={`sfn-exec-link-${exName}`}
+                                >
+                                  <Mono>{exName}</Mono>
+                                </Link>
+                              ) : (
+                                <Mono>{exName}</Mono>
+                              )}
                             </td>
                             <td>
                               <StatusBadge

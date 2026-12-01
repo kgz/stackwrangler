@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>orders — DynamoDB</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+  <style>
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: grid;
+      place-items: center;
+      z-index: 20;
+    }
+    .modal-backdrop[hidden] { display: none; }
+    .modal {
+      width: min(440px, 92vw);
+      background: var(--awsbox-chrome);
+      border: 1px solid var(--aws-border);
+      border-radius: 2px;
+      padding: 16px;
+    }
+    .modal h3 { margin: 0 0 12px; color: var(--aws-fg); }
+    .modal p { margin: 0; color: var(--aws-muted); }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body data-page="dynamodb-table-detail" data-nav="dynamodb-tables" data-service="dynamodb" data-title="orders" data-crumb="orders">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <div style="flex:1;min-width:0">
+          <h1 class="aws-h1" data-od-id="page-title" style="margin:0">orders</h1>
+          <div class="aws-subtitle-row">
+            <span class="aws-status aws-status-success" data-od-id="table-status">Active</span>
+            <span><code class="aws-mono">arn:aws:dynamodb:ap-southeast-2:000000000000:table/orders</code></span>
+            <span>On-demand</span>
+          </div>
+        </div>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="Refresh" data-od-id="btn-refresh">↻</button>
+        <button type="button" class="btn btn-normal" data-od-id="btn-delete-table">Delete</button>
+      </div>
+
+      <p class="aws-desc"><a href="dynamodb-tables.html" data-od-id="back-list">← Tables</a></p>
+
+      <section class="aws-card" data-od-id="content-card" data-tabs>
+        <div class="aws-tabs" role="tablist" data-od-id="table-detail-tabs">
+          <button type="button" class="aws-tab active" data-tab="overview" aria-current="page" data-od-id="tab-overview">Overview</button>
+          <button type="button" class="aws-tab" data-tab="items" disabled aria-disabled="true" title="To implement" data-od-id="tab-items">Items</button>
+          <button type="button" class="aws-tab" data-tab="indexes" disabled aria-disabled="true" title="To implement" data-od-id="tab-indexes">Indexes</button>
+          <button type="button" class="aws-tab" data-tab="additional-info" disabled aria-disabled="true" title="To implement" data-od-id="tab-additional-info">Additional info</button>
+        </div>
+        <div class="aws-card-body aws-tab-panels">
+          <div data-tab-panel="overview" data-od-id="panel-overview">
+            <h2 class="aws-section-title">Table overview</h2>
+            <dl class="aws-kv" data-od-id="table-overview">
+              <div>
+                <dt>Partition key</dt>
+                <dd><code class="aws-mono">pk (S)</code></dd>
+              </div>
+              <div>
+                <dt>Sort key</dt>
+                <dd><code class="aws-mono">sk (S)</code></dd>
+              </div>
+              <div>
+                <dt>ARN</dt>
+                <dd><code class="aws-mono">arn:aws:dynamodb:ap-southeast-2:000000000000:table/orders</code></dd>
+              </div>
+              <div>
+                <dt>Capacity mode</dt>
+                <dd>On-demand</dd>
+              </div>
+              <div>
+                <dt>Item count</dt>
+                <dd>—</dd>
+              </div>
+              <div>
+                <dt>Size</dt>
+                <dd>—</dd>
+              </div>
+              <div>
+                <dt>Created</dt>
+                <dd>2026-11-02 14:18:03</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="delete-table-modal" data-od-id="delete-table-modal" role="presentation" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-table-title">
+      <h3 id="delete-table-title">Delete table?</h3>
+      <p>Permanently delete <strong>orders</strong>. All items and indexes on this table are removed.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-normal" id="btn-delete-cancel" data-od-id="btn-delete-cancel">Cancel</button>
+        <a class="btn btn-primary" href="dynamodb-tables.html" data-od-id="btn-delete-confirm">Delete table</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/console.js"></script>
+  <script>
+    (function () {
+      var modal = document.getElementById("delete-table-modal");
+      var open = document.querySelector('[data-od-id="btn-delete-table"]');
+      var cancel = document.getElementById("btn-delete-cancel");
+      if (!modal || !open || !cancel) return;
+      open.addEventListener("click", function () { modal.hidden = false; });
+      cancel.addEventListener("click", function () { modal.hidden = true; });
+    })();
+  </script>
+</body>
+</html>

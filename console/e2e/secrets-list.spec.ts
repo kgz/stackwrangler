@@ -37,7 +37,7 @@ function deleteSecret(secretId: string) {
   }
 }
 
-test.describe('Secrets Manager console (#535)', () => {
+test.describe('Secrets Manager console (#535 / #606)', () => {
   test('lists a seeded secret and opens detail', async ({ page }) => {
     const ts = Date.now()
     const name = `e2e/secrets-ui-${ts}`
@@ -68,8 +68,16 @@ test.describe('Secrets Manager console (#535)', () => {
       await expect(
         page.getByRole('link', { name: 'Store a new secret' }),
       ).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Delete' })).toBeDisabled()
+      await expect(page.getByTestId('secrets-delete')).toBeDisabled()
+      await expect(page.getByTestId('secrets-delete')).toHaveAttribute(
+        'title',
+        'Select a row',
+      )
       await expect(page.getByRole('button', { name: 'Rotate' })).toBeDisabled()
+      await expect(page.getByRole('button', { name: 'Rotate' })).toHaveAttribute(
+        'title',
+        'To implement',
+      )
 
       await nameLink.click()
       await expect(
@@ -85,6 +93,8 @@ test.describe('Secrets Manager console (#535)', () => {
       await expect(page.getByTestId('secret-versions-table')).toBeVisible({
         timeout: 15000,
       })
+      await expect(page.getByTestId('secrets-detail-delete')).toBeEnabled()
+      await expect(page.getByRole('button', { name: 'Rotate' })).toBeDisabled()
     } finally {
       if (arn) deleteSecret(arn)
     }
@@ -114,6 +124,77 @@ test.describe('Secrets Manager console (#535)', () => {
       })
     } finally {
       deleteSecret(name)
+    }
+  })
+
+  test('deletes a selected secret from the list', async ({ page }) => {
+    const ts = Date.now()
+    const name = `e2e/secrets-list-del-${ts}`
+    let arn = ''
+    try {
+      arn = aws([
+        'secretsmanager',
+        'create-secret',
+        '--name',
+        name,
+        '--secret-string',
+        `del-list-${ts}`,
+        '--query',
+        'ARN',
+        '--output',
+        'text',
+      ]).trim()
+
+      await page.goto('/secretsmanager')
+      const nameLink = page.getByRole('link', { name, exact: true })
+      await expect(nameLink).toBeVisible({ timeout: 15000 })
+      await page
+        .locator('tr.selectable')
+        .filter({ has: nameLink })
+        .click()
+      await expect(page.getByTestId('secrets-delete')).toBeEnabled()
+      await page.getByTestId('secrets-delete').click()
+      await page.getByTestId('secrets-confirm-delete').click()
+      await expect(nameLink).toHaveCount(0, { timeout: 20000 })
+      arn = ''
+    } finally {
+      if (arn) deleteSecret(arn)
+    }
+  })
+
+  test('deletes a secret from detail', async ({ page }) => {
+    const ts = Date.now()
+    const name = `e2e/secrets-detail-del-${ts}`
+    let arn = ''
+    try {
+      arn = aws([
+        'secretsmanager',
+        'create-secret',
+        '--name',
+        name,
+        '--secret-string',
+        `del-detail-${ts}`,
+        '--query',
+        'ARN',
+        '--output',
+        'text',
+      ]).trim()
+
+      await page.goto(`/secretsmanager/secrets/${encodeURIComponent(name)}`)
+      await expect(
+        page.getByRole('heading', { level: 1, name }),
+      ).toBeVisible({ timeout: 15000 })
+      await page.getByTestId('secrets-detail-delete').click()
+      await page.getByTestId('secrets-confirm-delete').click()
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Secrets' }),
+      ).toBeVisible({ timeout: 20000 })
+      await expect(
+        page.getByRole('link', { name, exact: true }),
+      ).toHaveCount(0)
+      arn = ''
+    } finally {
+      if (arn) deleteSecret(arn)
     }
   })
 })

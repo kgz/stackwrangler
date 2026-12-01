@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "screens/eventbridge-bus-detail.html",
+  "entry": "screens/eventbridge-bus-detail.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": ["html", "pdf", "zip"],
+  "createdAt": "2026-12-01T09:28:48.000Z",
+  "updatedAt": "2026-12-01T09:28:48.000Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true,
+    "handMock": true,
+    "issue": 631,
+    "note": "Hand grey-rose web-clone (#631); OD cursor-agent GLIBC_2.36 fail, opencode SIGTERM on daemon restart — same pattern as #552"
+  }
+}

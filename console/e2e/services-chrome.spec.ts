@@ -86,7 +86,8 @@ const lists: Array<{
       'Key usage',
       'Creation date',
     ],
-    disabled: ['Create key'],
+    disabled: [],
+    enabledLinks: ['Create key'],
   },
   {
     path: '/sns',
@@ -158,6 +159,13 @@ const lists: Array<{
     heading: 'Databases',
     columns: ['DB identifier', 'Role', 'Engine', 'Region & AZ', 'Size', 'VPC'],
     disabled: ['Actions ▾'],
+  },
+  {
+    path: '/rds/parameter-groups',
+    heading: 'Parameter groups',
+    columns: ['Name', 'Description', 'Family', 'Type'],
+    disabled: ['Actions ▾'],
+    enabledLinks: ['Create parameter group'],
   },
   {
     path: '/ecs',
