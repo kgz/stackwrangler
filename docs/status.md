@@ -80,6 +80,8 @@ Smokes: Lambda via console/CLI · `./smokes/lambda/lambda-vpc-smoke.sh` · `./sm
 | WAFv2 | **Partial** — create/associate API GW stage · rule eval **not** real edge WAF · console Web ACLs list/detail · [waf.md](waf.md) · CFN [#325](https://github.com/kgz/stackwrangler/issues/325) · edge eval [#326](https://github.com/kgz/stackwrangler/issues/326) |
 
 | WAFv2 | **Partial** — create/associate API GW stage · rule eval **not** real edge WAF · [waf.md](waf.md) · console [#324](https://github.com/kgz/awsl/issues/324) · CFN WebACL+Association · edge eval [#326](https://github.com/kgz/awsl/issues/326) |
+
+| WAFv2 | **Partial** — create/associate API GW · narrow ByteMatch→403 · rate/managed/ALB eval N/A · [waf.md](waf.md) · console [#324](https://github.com/kgz/stackwrangler/issues/324) · CFN [#325](https://github.com/kgz/stackwrangler/issues/325) |
 | CloudFront | **Backlog** (likely control-plane first) |
 | TGW / VPN / PrivateLink / Lattice | **Backlog** |
 

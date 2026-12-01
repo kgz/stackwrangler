@@ -2,7 +2,7 @@
 
 LocalEmu `wafv2` (moto) + `waf` (classic list stub) on `:4566`.
 
-**Control plane only.** Creating a WebACL and associating it to an API Gateway stage stores the association; **rule evaluation is not real edge WAF** — requests are not inspected or blocked by rate/managed rules.
+**Control plane** creates WebACLs and associations. **Narrow data-plane eval** runs on associated **API Gateway REST stages** only: `ByteMatchStatement` (and `And`/`Or`/`Not` of those) can `Block` → HTTP **403** (`WafFiltered` / `{"message":"Forbidden"}`). Rate-based and managed rule groups are **not** evaluated. ALB / CloudFront associations are store-only (no edge inspect).
 
 ## Smokes
 
@@ -10,6 +10,10 @@ LocalEmu `wafv2` (moto) + `waf` (classic list stub) on `:4566`.
 ./bin/stackwrangler up --force
 ./smokes/networking/waf-smoke.sh          # CFN WebACL + Association + SSM; create/update/delete
 ./smokes/networking/waf-authz-smoke.sh    # deny CreateWebACL
+
+./smokes/networking/waf-smoke.sh            # create WebACL + associate + get/list
+./smokes/networking/waf-rule-eval-smoke.sh  # ByteMatch header → 403; allow + rate skip
+./smokes/networking/waf-authz-smoke.sh      # deny CreateWebACL
 ```
 
 ## Console
@@ -37,3 +41,8 @@ Local console: [http://127.0.0.1:3000/wafv2](http://127.0.0.1:3000/wafv2) — We
 | CFN `AWS::WAFv2::*` | Not in LocalEmu CFN providers → [#325](https://github.com/kgz/awsl/issues/325) |
 
 | Console | None → [#324](https://github.com/kgz/awsl/issues/324) |
+
+| Rule evaluation / edge block | **Narrow** on API GW REST: `ByteMatchStatement` (+ boolean combinators), `NONE`/`LOWERCASE` transforms → Block **403**. Rate / managed / geo / IP set / ALB edge: **not evaluated** ([#326](https://github.com/kgz/stackwrangler/issues/326)) |
+| WAF Classic | List stubs only (`ListWebACLs`, …) |
+| Console | None → [#324](https://github.com/kgz/stackwrangler/issues/324) |
+| CFN `AWS::WAFv2::*` | Not in LocalEmu CFN providers → [#325](https://github.com/kgz/stackwrangler/issues/325) |

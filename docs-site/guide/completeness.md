@@ -80,6 +80,8 @@ What you can actually exercise after `./bin/stackwrangler up` (happy path). Cave
 | RDS Postgres / MySQL (Docker DB) | **Partial** · **Sidecar** |
 | VPC / SG / ELBv2 / Route 53 (public + private) | **Partial** with smokes |
 | WAFv2 (API GW associate; console list/detail; not real edge WAF) | **Partial** thin |
+
+| WAFv2 (API GW associate; narrow ByteMatch→403; rate/managed/ALB N/A) | **Partial** |
 | API Gateway HTTP + REST | **Partial** |
 | KMS / Secrets Manager / ACM | **Partial** · Secrets list [#176](https://github.com/kgz/awsl/issues/176); store/detail [#535](https://github.com/kgz/awsl/issues/535); Delete/Rotate [#606](https://github.com/kgz/awsl/issues/606) |
 | Multi-account + OIDC assume | **CLI + smoke** |

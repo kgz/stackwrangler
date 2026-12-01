@@ -2,6 +2,10 @@
 # WAFv2 control plane via CFN: AWS::WAFv2::WebACL + WebACLAssociation + SSM ARN (#325).
 # Rule evaluation is NOT real edge WAF — API store/associate only (docs/waf.md).
 # Slice: examples/serverless-v3-rest/slices/waf/
+
+# WAFv2 control plane: WebACL (rate + managed-style rule) + associate to API GW stage.
+# Narrow ByteMatch edge eval is covered by waf-rule-eval-smoke.sh (docs/waf.md).
+# Slice shape: examples/serverless-v3-rest/slices/waf/
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck disable=SC1091
@@ -175,5 +179,8 @@ fi
 
 echo "OK: CFN AWS::WAFv2::WebACL + WebACLAssociation (${STACK})"
 echo "NOTE: rule evaluation is not real edge WAF — control-plane / association only"
+
+echo "OK: wafv2 WebACL + associate (${ACL_NAME})"
+echo "NOTE: rate/managed rules not evaluated here — see waf-rule-eval-smoke.sh for ByteMatch 403"
 echo "OK: waf classic ListWebACLs stub"
 echo "OK: SSM ${SSM_PARAM} → ACL ARN (slice shape)"
