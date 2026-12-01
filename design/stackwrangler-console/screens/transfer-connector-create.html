@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Create connector — AWS Transfer Family</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="transfer-connector-create" data-nav="transfer-connectors" data-service="transfer" data-title="Create connector" data-crumb="Create connector">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <h1 class="aws-h1" data-od-id="page-title">Create connector</h1>
+      <p class="aws-desc">
+        Create an SFTP connector that Transfer Family uses to push objects from S3 to a remote host.
+        URL must look like <code>sftp://host[:port]</code>.
+      </p>
+
+      <section class="aws-card" data-od-id="details-card">
+        <div class="aws-card-body aws-form-stack">
+          <div class="aws-form-section">
+            <h2 class="aws-section-title">SFTP connector</h2>
+            <div class="aws-field">
+              <label class="aws-label" for="url">URL <span class="req" aria-hidden="true">*</span></label>
+              <input class="aws-input" id="url" name="url" type="text" autocomplete="off" placeholder="sftp://sftp:22" value="sftp://sftp:22" data-testid="transfer-connector-url" data-od-id="field-url" />
+              <p class="aws-hint">Remote SFTP endpoint. LocalEmu often uses the compose <code>sftp</code> / legacy-sftp host.</p>
+            </div>
+            <div class="aws-field">
+              <label class="aws-label" for="access-role">Access role ARN <span class="req" aria-hidden="true">*</span></label>
+              <input class="aws-input" id="access-role" name="accessRole" type="text" autocomplete="off" placeholder="arn:aws:iam::000000000000:role/xfer-access" value="" data-testid="transfer-connector-access-role" data-od-id="field-access-role" />
+              <p class="aws-hint">Assumed by Transfer to read S3 and the Secrets Manager user secret.</p>
+            </div>
+            <div class="aws-field">
+              <label class="aws-label" for="logging-role">Logging role ARN</label>
+              <input class="aws-input" id="logging-role" name="loggingRole" type="text" autocomplete="off" placeholder="Optional" value="" data-testid="transfer-connector-logging-role" data-od-id="field-logging-role" />
+              <p class="aws-hint">Optional. Events go to <code>/aws/transfer/&lt;connector-id&gt;</code>.</p>
+            </div>
+            <div class="aws-field">
+              <label class="aws-label" for="secret-id">User secret id <span class="req" aria-hidden="true">*</span></label>
+              <input class="aws-input" id="secret-id" name="userSecretId" type="text" autocomplete="off" placeholder="stackwrangler/transfer-out/demo/sftp" value="" data-testid="transfer-connector-secret" data-od-id="field-secret" />
+              <p class="aws-hint">Secrets Manager secret with Username + Password or PrivateKey JSON.</p>
+            </div>
+            <div class="aws-field">
+              <label class="aws-label" for="host-keys">Trusted host keys</label>
+              <textarea class="aws-input" id="host-keys" name="trustedHostKeys" rows="4" placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI… host" data-testid="transfer-connector-host-keys" data-od-id="field-host-keys"></textarea>
+              <p class="aws-hint">One key per line (<code>ssh-keyscan</code> form). Leave empty and use Test connection to learn the host key.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="aws-toolbar" style="margin-top:16px" data-od-id="create-actions">
+        <a class="btn btn-normal" href="transfer-connectors.html" data-od-id="btn-cancel">Cancel</a>
+        <div class="spacer"></div>
+        <a class="btn btn-primary" href="transfer-connector-detail.html" data-testid="transfer-connector-create-submit" data-od-id="btn-create">Create connector</a>
+      </div>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

@@ -59,6 +59,9 @@ import { CloudFormationUpdateStackPage } from './pages/CloudFormationUpdateStack
 import { CloudFormationCreateChangeSetPage } from './pages/CloudFormationCreateChangeSetPage'
 import { CloudFormationChangeSetDetailPage } from './pages/CloudFormationChangeSetDetailPage'
 import { CloudFormationStackSetsPage } from './pages/CloudFormationStackSetsPage'
+import { TransferConnectorCreatePage } from './pages/TransferConnectorCreatePage'
+import { TransferConnectorDetailPage } from './pages/TransferConnectorDetailPage'
+import { TransferConnectorsPage } from './pages/TransferConnectorsPage'
 import { TransferCreateUserPage } from './pages/TransferCreateUserPage'
 import { TransferImportSshKeyPage } from './pages/TransferImportSshKeyPage'
 import { TransferServersPage } from './pages/TransferServersPage'
@@ -216,6 +219,18 @@ export default function App() {
             element={<CloudFormationStackSetsPage />}
           />
           <Route path="transfer" element={<TransferServersPage />} />
+          <Route
+            path="transfer/connectors/create"
+            element={<TransferConnectorCreatePage />}
+          />
+          <Route
+            path="transfer/connectors/:connectorId"
+            element={<TransferConnectorDetailPage />}
+          />
+          <Route
+            path="transfer/connectors"
+            element={<TransferConnectorsPage />}
+          />
           <Route
             path="transfer/servers/:serverId/users/create"
             element={<TransferCreateUserPage />}

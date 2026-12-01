@@ -405,7 +405,25 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       {
         id: 'xfer-servers',
         label: 'Servers',
-        items: [{ label: 'Servers', to: '/transfer', active: under('/transfer') }],
+        items: [
+          {
+            label: 'Servers',
+            to: '/transfer',
+            active: (p) =>
+              p === '/transfer' || p.startsWith('/transfer/servers'),
+          },
+        ],
+      },
+      {
+        id: 'xfer-connectors',
+        label: 'Connectors',
+        items: [
+          {
+            label: 'Connectors',
+            to: '/transfer/connectors',
+            active: under('/transfer/connectors'),
+          },
+        ],
       },
     ],
   },

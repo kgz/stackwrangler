@@ -53,6 +53,7 @@ Smoke: `./smokes/transfer/transfer-sftp-port-smoke.sh`.
 | Authz under Transfer role | Empty / under-permissioned role → SFTP put fails with Permission denied and the object is absent (`transfer-authz-smoke.sh`). Simulate-principal-policy remains a control-plane probe in the same smoke |
 | IdP / custom identity providers | **Not supported.** `create-server` may accept `API_GATEWAY` / `AWS_DIRECTORY_SERVICE` / `AWS_LAMBDA` for IaC shape; inbound SFTP never invokes an IdP — only SERVICE_MANAGED SSH keys (`transfer-authz-smoke.sh`) |
 | Console create user / import key | Server detail → Add user / Add SSH key ([#321](https://github.com/kgz/stackwrangler/issues/321)); e2e `console/e2e/transfer-create-user.spec.ts` |
+| Console connectors list / create / delete / test-connection | Transfer → Connectors ([#313](https://github.com/kgz/stackwrangler/issues/313)); e2e `console/e2e/transfer-connectors.spec.ts` |
 | Host key | Ephemeral RSA in the LocalEmu container (`StrictHostKeyChecking=no` in smokes) |
 
 ## Outbound SFTP connectors
@@ -90,6 +91,10 @@ The role is **assumed through the gateway**, so its identity policy is enforced 
 
 With a `LoggingRole` (needs `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents`), events go to `/aws/transfer/<connector-id>` (one stream per transfer): `TRANSFER_STARTED`, `SEND_FILE_COMPLETED`, `SEND_FILE_FAILED`, `TRANSFER_FAILED`.
 
+### Console
+
+List / create / delete / test-connection: Transfer Family → **Connectors** (`/transfer/connectors`). Shows URL, access role, user secret id, and trusted host keys for connectors created by the CLI or UI. E2e: `console/e2e/transfer-connectors.spec.ts` (#313).
+
 ### Smoke
 
 `./smokes/transfer/transfer-connector-smoke.sh` runs the replication slice [`examples/serverless-v3-rest/slices/transfer-out/`](../examples/serverless-v3-rest/slices/transfer-out): a Lambda creates the tenant connector at runtime, trusts the host key, and sends an S3 object to the compose `sftp` container (`sftp://sftp:22`, user from `STACKWRANGLER_SFTP_USER` / `STACKWRANGLER_SFTP_PASS`, defaults match the `legacy-sftp` profile: `stackwrangler` / `stackwranglerpass`). The smoke drops LocalEmu public egress (iptables) and still imports vendored `paramiko` (#315).
@@ -104,10 +109,10 @@ Sad paths: access role without `s3:GetObject`, without the secret, without `kms:
 | Retrieve / AS2 | `RetrieveFilePaths` and `As2Config` connectors are not supported |
 | State | Connectors and transfer results live in LocalEmu memory (lost on restart) |
 | SFTP client | `paramiko` wheels under `localemu-patches/wheels/` (no PyPI at boot; #315) |
-| Console | No connectors UI |
+| Console | Connectors list / create / delete / test-connection (`/transfer/connectors`; e2e `transfer-connectors.spec.ts`) |
 | Real AWS | `StartFileTransfer` is asynchronous there too; failure detail comes from results and logs |
 
-Debt: console [#313](https://github.com/kgz/awsl/issues/313) · retrieve / AS2 [#314](https://github.com/kgz/awsl/issues/314) · offline SFTP client [#315](https://github.com/kgz/awsl/issues/315).
+Debt: retrieve / AS2 [#314](https://github.com/kgz/awsl/issues/314) · offline SFTP client [#315](https://github.com/kgz/awsl/issues/315).
 
 ## Slice
 
