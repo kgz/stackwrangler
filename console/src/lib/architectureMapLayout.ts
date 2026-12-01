@@ -1,8 +1,10 @@
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js'
-import { isAllowEdge } from './architectureMapAllowEdges'
 import type { ArchEdge, ArchNode } from './topology'
 
-export { isAllowEdge, filterEdgesForAllowDisplay } from './architectureMapAllowEdges'
+/** Keep in sync with architectureMapAllowEdges.isAllowEdge (local copy so Node strip-types layout matrix needs no .ts specifier graph). */
+function isAllowEdge(e: ArchEdge): boolean {
+  return e.kind === 'allow' || e.proof.includes('IAM Allow')
+}
 
 export type NodePos = { id: string; x: number; y: number }
 export type VpcHull = {
@@ -40,10 +42,6 @@ export function inVpc(n: ArchNode): boolean {
     n.kind === 'lambda' ||
     n.kind === 'rds'
   )
-}
-
-function isAllowEdge(e: ArchEdge): boolean {
-  return e.kind === 'allow' || e.proof.includes('IAM Allow')
 }
 
 /** True when node boxes overlap (or sit closer than `gap` px). */

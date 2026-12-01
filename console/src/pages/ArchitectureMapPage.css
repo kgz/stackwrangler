@@ -478,6 +478,25 @@
   text-align: center;
 }
 
+.arch-node.is-stack {
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--awsbox-border) 80%, transparent),
+    4px 4px 0 color-mix(in srgb, var(--awsbox-border) 45%, transparent);
+}
+
+.arch-stack-pill {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--awsbox-accent) 40%, var(--awsbox-border));
+  background: color-mix(in srgb, var(--awsbox-selected) 80%, var(--awsbox-chrome));
+  color: var(--awsbox-link);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 18px;
+}
+
 .arch-alert-badge.severity-info,
 .arch-alert-badge.severity-low {
   background: var(--awsbox-quiet, #8a7f7a);

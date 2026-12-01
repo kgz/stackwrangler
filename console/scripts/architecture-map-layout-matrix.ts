@@ -13,6 +13,7 @@ import {
   NODE_W,
   type MapLayout,
 } from '../src/lib/architectureMapLayout.ts'
+import { collapseSiblingStacks } from '../src/lib/architectureMapCollapse.ts'
 import type { ArchEdge, ArchLayer, ArchNode, ArchNodeKind } from '../src/lib/topology.ts'
 
 /** Geometric overlap tolerance (px) — boxes may share an edge. */
@@ -331,12 +332,19 @@ function assertHullContainsVpcKids(
 
 async function runSeed(fixture: Fixture): Promise<void> {
   const mind = edgesForMindMap(fixture.edges, fixture.nodes)
-  const drawable = fixture.nodes.filter(
+  const rawDrawable = fixture.nodes.filter(
     (node) => node.kind !== 'iam-allows' && node.kind !== 'vpc',
   )
-  const ids = new Set(drawable.map((node) => node.id))
-  ids.add('users')
-  const layoutEdges = mind.filter((edge) => ids.has(edge.from) && ids.has(edge.to))
+  const rawIds = new Set(rawDrawable.map((node) => node.id))
+  rawIds.add('users')
+  const rawEdges = mind.filter((edge) => rawIds.has(edge.from) && rawIds.has(edge.to))
+  // ×N sibling collapse before ELK — org CRM twins densify without matrix (#917).
+  const collapsed = collapseSiblingStacks(rawDrawable, rawEdges)
+  const drawable = collapsed.nodes
+  const layoutEdges = collapsed.edges
+  if (fixture.name === 'org' && collapsed.stacksByCardId.size < 1) {
+    throw new Error('org: expected ≥1 sibling ×N stack from CRM bkt/queue twins')
+  }
 
   const fpGraph = graphFingerprint(drawable, layoutEdges, fixture.vpcLabel)
   const first = await layoutArchitectureMap(
@@ -369,7 +377,7 @@ async function runSeed(fixture: Fixture): Promise<void> {
     drawable.map((node) => node.az).filter((az): az is string => Boolean(az)),
   )
   console.log(
-    `ok layout-matrix ${fixture.name} nodes=${drawable.length} edges=${layoutEdges.length} azs=${azs.size || 0} hull=${first.hull ? `${Math.round(first.hull.w)}x${Math.round(first.hull.h)}` : 'none'}`,
+    `ok layout-matrix ${fixture.name} nodes=${drawable.length} edges=${layoutEdges.length} stacks=${collapsed.stacksByCardId.size} azs=${azs.size || 0} hull=${first.hull ? `${Math.round(first.hull.w)}x${Math.round(first.hull.h)}` : 'none'}`,
   )
 }
 
