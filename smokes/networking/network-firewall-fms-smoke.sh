@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # #109: Network Firewall policy/rule-group + Firewall Manager policy stubs.
-# Control plane only — no packet filtering / org enforcement data plane.
+# Control plane CRUD. Org fan-out for SECURITY_GROUPS_COMMON is
+# smokes/networking/fms-org-enforcement-smoke.sh (#442). No packet filtering.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck disable=SC1091
@@ -160,4 +161,4 @@ echo "$APPS" | python3 -c 'import json,sys; assert "AppsLists" in json.load(sys.
 
 echo "OK: network-firewall rule group + firewall policy (${RG_NAME})"
 echo "OK: fms put/get/list policy (${FMS_NAME})"
-echo "NOTE: no packet filtering / org policy enforcement — control plane only"
+echo "NOTE: no packet filtering — org SG fan-out covered by fms-org-enforcement-smoke.sh"

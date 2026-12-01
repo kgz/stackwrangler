@@ -16,16 +16,21 @@ This is a dataplane **probe**, not inline VPC/ENI interception. Call it with a S
 
 FMS still does **not** push protections into member accounts.
 
+**Control plane + limited FMS fan-out.** Creating rule groups, firewall policies, and FMS policies stores API state. **Packets are not filtered.** FMS `SECURITY_GROUPS_COMMON` with `IncludeMap.ACCOUNT` creates a managed security group in each in-scope member account (see multi-account keys in [multi-account.md](multi-account.md)).
+
 ## Smokes
 
 ```bash
-./bin/awsbox up --force   # after SERVICES / start.d change
+./bin/stackwrangler up --force   # after SERVICES / start.d change
 ./smokes/networking/network-firewall-fms-smoke.sh
 ./smokes/networking/network-firewall-fms-authz-smoke.sh  # deny CreateRuleGroup / PutPolicy
 ./smokes/networking/network-firewall-packet-smoke.sh     # EvaluatePacket allow/deny
+
+# multi-account required (AWSBOX_ACCOUNT_IDS=awsbox-a=…,awsbox-b=…):
+./smokes/networking/fms-org-enforcement-smoke.sh
 ```
 
-`AWSBOX_NFW_KEEP=1` (or `KEEP=1`) skips teardown while iterating.
+`AWSBOX_NFW_KEEP=1` / `AWSBOX_FMS_ORG_KEEP=1` (or `KEEP=1`) skips teardown while iterating.
 
 ## Profile
 
@@ -50,3 +55,8 @@ React (grey-rose): `/network-firewall/firewalls`, `/network-firewall/policies`, 
 | Firewall Manager console | List + detail (Create/Delete/Edit stubbed) → [#439](https://github.com/kgz/stackwrangler/issues/439) |
 | Authz (deny-user) | Smoked → `./smokes/networking/network-firewall-fms-authz-smoke.sh` ([#440](https://github.com/kgz/stackwrangler/issues/440)) |
 
+| FMS `SECURITY_GROUPS_COMMON` org fan-out | Working — managed SG in IncludeMap accounts; List/GetComplianceStatus |
+| Other FMS policy types (WAFV2, NETWORK_FIREWALL, …) | Stored only — no member fan-out yet |
+| Network Firewall console | None → [#438](https://github.com/kgz/stackwrangler/issues/438) |
+| Firewall Manager console | None → [#439](https://github.com/kgz/stackwrangler/issues/439) |
+| Authz (deny-user) | Smoked → [#440](https://github.com/kgz/stackwrangler/issues/440) |
