@@ -359,7 +359,7 @@
 665	in-review	Scheduler AssumeRole SourceArn/SourceAccount
 666	in-review	IAM: kms:ViaService + ResourceAliases on SM/SSM-mediated KMS
 669	in-review	Debt: ec2:CreateAction on tag-on-create CreateTags (from #664)
-813	in-progress	Debt: CreateSecurityGroup multi-resource ARN parity (from #669)
+813	in-review	Debt: CreateSecurityGroup multi-resource ARN parity (from #669)
 675	backlog	v0.0.6 maturity
 676	backlog	v0.0.6 maturity
 677	in-review	v0.0.6 maturity
