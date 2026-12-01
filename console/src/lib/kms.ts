@@ -12,6 +12,7 @@ import {
   ScheduleKeyDeletionCommand,
   TagResourceCommand,
 } from '@aws-sdk/client-kms'
+import { config } from './config'
 import { emuCreds } from './emu'
 
 export type CustomerManagedKeyRow = {
@@ -76,19 +77,21 @@ export function normalizeAliasName(raw: string): string {
   return trimmed.startsWith('alias/') ? trimmed : `alias/${trimmed}`
 }
 
-export const DEFAULT_KEY_POLICY = `{
+export function defaultKeyPolicy(): string {
+  return `{
   "Version": "2012-10-17",
   "Id": "key-default-1",
   "Statement": [
     {
       "Sid": "Enable IAM User Permissions",
       "Effect": "Allow",
-      "Principal": { "AWS": "arn:aws:iam::000000000000:root" },
+      "Principal": { "AWS": "arn:aws:iam::${config.accountId}:root" },
       "Action": "kms:*",
       "Resource": "*"
     }
   ]
 }`
+}
 
 async function listAliasesByKey(): Promise<Map<string, KmsAliasRow[]>> {
   const aliasByKey = new Map<string, KmsAliasRow[]>()

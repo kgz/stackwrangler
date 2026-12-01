@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Notices } from '../components/ServiceUi'
 import {
   createCustomerManagedKey,
-  DEFAULT_KEY_POLICY,
+  defaultKeyPolicy,
   normalizeAliasName,
   type KmsTag,
 } from '../lib/kms'
@@ -28,7 +28,7 @@ export function KmsCreateKeyPage() {
   const [step, setStep] = useState(0)
   const [alias, setAlias] = useState('')
   const [description, setDescription] = useState('')
-  const [policy, setPolicy] = useState(DEFAULT_KEY_POLICY)
+  const [policy, setPolicy] = useState(() => defaultKeyPolicy())
   const [enableRotation, setEnableRotation] = useState(false)
   const [tagKey, setTagKey] = useState('')
   const [tagValue, setTagValue] = useState('')
