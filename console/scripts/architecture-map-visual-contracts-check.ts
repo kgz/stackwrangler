@@ -32,15 +32,19 @@ import {
   SIBLING_GUTTER,
 } from '../src/lib/architectureMapLayout.ts'
 import {
+  hvCrossing,
   inflate,
   pickHorizontalHighway,
   pickVerticalHighway,
   polyHitsObstacles,
+  RAIL_GUTTER,
+  railXForSide,
   routeAllowFanIn,
   routeAllowFanOut,
   routeOrthoClear,
   sharedJoinY,
   sharedSplitY,
+  svgPathWithHumps,
   tipPathIntoPort,
   type Rect,
 } from '../src/lib/architectureMapOrtho.ts'
@@ -450,6 +454,48 @@ function member(
     }
   }
   ok('9 status-tall cards clear each other after layout')
+}
+
+// --- rail gutter: vertical highway sits clear of the card column ---
+{
+  const stubX = 400
+  const rail = railXForSide(stubX, 'l')
+  if (stubX - rail < RAIL_GUTTER) {
+    fail(`rail: left gutter ${stubX - rail} < ${RAIL_GUTTER}`)
+  }
+  if (railXForSide(stubX, 'r') - stubX < RAIL_GUTTER) {
+    fail('rail: right gutter too tight')
+  }
+  ok(`rail gutter ${RAIL_GUTTER}px off card stub`)
+}
+
+// --- electronics crossover hump ---
+{
+  const h = {
+    a: { x: 0, y: 50 },
+    b: { x: 100, y: 50 },
+  }
+  const v = {
+    a: { x: 40, y: 0 },
+    b: { x: 40, y: 100 },
+  }
+  const hit = hvCrossing(h, v)
+  if (!hit || Math.abs(hit.x - 40) > 0.5) fail('hump: expected H×V crossing at x=40')
+  // T-junction (endpoint on line) is not a crossover
+  const tee = hvCrossing(h, {
+    a: { x: 0, y: 0 },
+    b: { x: 0, y: 100 },
+  })
+  if (tee) fail('hump: T-junction must not get a bridge')
+  const d = svgPathWithHumps(
+    [
+      { x: 0, y: 50 },
+      { x: 100, y: 50 },
+    ],
+    [v],
+  )
+  if (!/A5/.test(d)) fail(`hump: expected arc in path, got ${d}`)
+  ok('electronics crossover hump on H over V')
 }
 
 console.log('OK: architecture-map visual contracts (#950)')

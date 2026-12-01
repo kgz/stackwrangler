@@ -462,3 +462,87 @@ export function tipPathIntoPort(
   if (Math.abs(busY - stub.y) < 0.5) return [onBus, stub, port]
   return [onBus, stub, port]
 }
+
+/** Clear air between a vertical rail and the card stub (PCB channel). */
+export const RAIL_GUTTER = 28
+
+/** Push the vertical highway off the card edge into a dedicated lane. */
+export function railXForSide(stubX: number, side: Side): number {
+  if (side === 'l') return stubX - RAIL_GUTTER
+  if (side === 'r') return stubX + RAIL_GUTTER
+  return stubX
+}
+
+export type Seg = { a: Pt; b: Pt }
+
+export function segmentsOf(pts: readonly Pt[]): Seg[] {
+  const out: Seg[] = []
+  for (let i = 0; i < pts.length - 1; i++) {
+    out.push({ a: pts[i]!, b: pts[i + 1]! })
+  }
+  return out
+}
+
+/** True interior H×V crossing (not a T-junction at an endpoint). */
+export function hvCrossing(h: Seg, v: Seg): Pt | null {
+  const hHoriz = Math.abs(h.a.y - h.b.y) < 0.5
+  const vVert = Math.abs(v.a.x - v.b.x) < 0.5
+  if (!hHoriz || !vVert) return null
+  const y = h.a.y
+  const x = v.a.x
+  const hLo = Math.min(h.a.x, h.b.x)
+  const hHi = Math.max(h.a.x, h.b.x)
+  const vLo = Math.min(v.a.y, v.b.y)
+  const vHi = Math.max(v.a.y, v.b.y)
+  // Strict interior — endpoints are joins, not crossovers
+  if (x <= hLo + 0.5 || x >= hHi - 0.5) return null
+  if (y <= vLo + 0.5 || y >= vHi - 0.5) return null
+  return { x, y }
+}
+
+/**
+ * SVG path for a polyline with electronics-style humps where horizontals
+ * cross foreign verticals (schematic bridge).
+ */
+export function svgPathWithHumps(
+  pts: readonly Pt[],
+  foreign: readonly Seg[],
+  r = 5,
+): string {
+  if (pts.length === 0) return ''
+  let d = `M${pts[0]!.x} ${pts[0]!.y}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!
+    const b = pts[i + 1]!
+    const horiz = Math.abs(a.y - b.y) < 0.5
+    if (!horiz) {
+      d += ` L${b.x} ${b.y}`
+      continue
+    }
+    const y = a.y
+    const left = a.x < b.x
+    const crosses: number[] = []
+    for (const v of foreign) {
+      const hit = hvCrossing({ a, b }, v)
+      if (!hit) continue
+      if (Math.abs(hit.x - a.x) < r + 1 || Math.abs(hit.x - b.x) < r + 1) {
+        continue
+      }
+      crosses.push(hit.x)
+    }
+    crosses.sort((p, q) => (left ? p - q : q - p))
+    let curX = a.x
+    for (const cx of crosses) {
+      const before = left ? cx - r : cx + r
+      const after = left ? cx + r : cx - r
+      d += ` L${before} ${y}`
+      // Semicircle bump “over” the vertical (upward)
+      d += ` A${r} ${r} 0 0 ${left ? 1 : 0} ${after} ${y}`
+      curX = after
+    }
+    if (Math.abs(curX - b.x) > 0.5 || crosses.length === 0) {
+      d += ` L${b.x} ${b.y}`
+    }
+  }
+  return d
+}

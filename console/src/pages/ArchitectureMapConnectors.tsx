@@ -19,16 +19,20 @@ import { planFanEdgeHighlight } from '../lib/architectureMapFanHighlight'
 import {
   pickHorizontalHighway,
   pickVerticalHighway,
+  railXForSide,
   routeAllowFanIn,
   routeAllowFanOut,
   routeOrthoClear,
+  segmentsOf,
   sharedJoinY,
   sharedSplitY,
   splitFanInPath,
   splitFanOutPath,
+  svgPathWithHumps,
   tipPathIntoPort,
   type Pt,
   type Rect,
+  type Seg,
 } from '../lib/architectureMapOrtho'
 
 /** Must match .arch-node icon geometry in ArchitectureMapPage.css */
@@ -119,12 +123,6 @@ function stubFrom(port: Pt, side: Side, dist: number): Pt {
   }
 }
 
-function poly(pts: Pt[]): string {
-  let d = `M${pts[0].x} ${pts[0].y}`
-  for (let i = 1; i < pts.length; i++) d += ` L${pts[i].x} ${pts[i].y}`
-  return d
-}
-
 function dist(a: Pt, b: Pt): number {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
@@ -161,7 +159,7 @@ function orthoPorts(
   obstacles: readonly Rect[],
   fromH: number,
   toH: number,
-): string {
+): Pt[] {
   const fromB = portOnSide(
     fromC,
     fromSide,
@@ -189,7 +187,7 @@ function orthoPorts(
     mid = routeOrthoClear(fromS, toS, obstacles)
   }
 
-  return poly([fromB, ...mid, toB])
+  return [fromB, ...mid, toB]
 }
 
 /** Local ortho (same as traffic) — short hops; skirts other node boxes. */
@@ -203,7 +201,7 @@ function orthoLocal(
   obstacles: readonly Rect[],
   fromH: number,
   toH: number,
-): string {
+): Pt[] {
   return orthoPorts(
     fromC,
     toC,
@@ -436,14 +434,20 @@ export function ArchitectureMapConnectors({
       preferredSplit,
       foreign,
     )
-    // Trunk X: only hub stub → bus (short). Full fan height flees the graph.
-    const trunkX = pickVerticalHighway(fromS.y, splitY, fromS.x, foreign)
+    // Rail sits in a channel off the card edge (not under the stub).
+    const preferredTrunk = railXForSide(fromS.x, plan.fromSide)
+    const trunkX = pickVerticalHighway(
+      fromS.y,
+      splitY,
+      preferredTrunk,
+      foreign,
+    )
     fanOutGeom.set(fk, {
       fromSide: plan.fromSide,
       splitY,
       trunkX,
-      busMinX,
-      busMaxX,
+      busMinX: Math.min(busMinX, trunkX),
+      busMaxX: Math.max(busMaxX, trunkX),
     })
   }
 
@@ -494,14 +498,20 @@ export function ArchitectureMapConnectors({
       preferredJoin,
       foreign,
     )
-    // Trunk X: only bus → hub stub (short).
-    const trunkX = pickVerticalHighway(joinY, toS.y, toS.x, foreign)
+    // Rail in channel left/right of the column — nodes sit clear of the line.
+    const preferredTrunk = railXForSide(toS.x, plan.toSide)
+    const trunkX = pickVerticalHighway(
+      joinY,
+      toS.y,
+      preferredTrunk,
+      foreign,
+    )
     fanInGeom.set(tk, {
       toSide: plan.toSide,
       joinY,
       trunkX,
-      busMinX,
-      busMaxX,
+      busMinX: Math.min(busMinX, trunkX),
+      busMaxX: Math.max(busMaxX, trunkX),
     })
   }
 
@@ -512,7 +522,7 @@ export function ArchitectureMapConnectors({
   type PathDraw = {
     key: string
     edge: ArchEdge
-    d: string
+    pts: Pt[]
     active: boolean
     trace?: 'ok' | 'blocked'
     /** Trunk has no arrow; fan-in trunk keeps the tip arrow. */
@@ -588,7 +598,7 @@ export function ArchitectureMapConnectors({
         paths.push({
           key: `trunk-out:${foKey}`,
           edge: p.edge,
-          d: poly(trunk),
+          pts: trunk,
           active: hi.hubActive,
           marker: false,
         })
@@ -596,10 +606,10 @@ export function ArchitectureMapConnectors({
           paths.push({
             key: `bus-out:${foKey}`,
             edge: p.edge,
-            d: poly([
+            pts: [
               { x: fanOut.busMinX, y: fanOut.splitY },
               { x: fanOut.busMaxX, y: fanOut.splitY },
-            ]),
+            ],
             active: hi.hubActive,
             marker: false,
           })
@@ -609,7 +619,7 @@ export function ArchitectureMapConnectors({
         paths.push({
           key: `${p.edge.id}:run`,
           edge: p.edge,
-          d: poly([fromB, ...mid, toB]),
+          pts: [fromB, ...mid, toB],
           active: hi.leafActive,
           trace,
           marker: true,
@@ -618,7 +628,7 @@ export function ArchitectureMapConnectors({
         paths.push({
           key: p.edge.id,
           edge: p.edge,
-          d: poly(tipPathIntoPort(fanOut.splitY, toS, toB, branchToSide)),
+          pts: tipPathIntoPort(fanOut.splitY, toS, toB, branchToSide),
           active: hi.leafActive,
           trace,
           marker: true,
@@ -666,10 +676,10 @@ export function ArchitectureMapConnectors({
           paths.push({
             key: `bus-in:${fiKey}`,
             edge: p.edge,
-            d: poly([
+            pts: [
               { x: fanIn.busMinX, y: junctionY },
               { x: fanIn.busMaxX, y: junctionY },
-            ]),
+            ],
             active: hi.hubActive,
             marker: false,
           })
@@ -677,7 +687,7 @@ export function ArchitectureMapConnectors({
         paths.push({
           key: `trunk-in:${fiKey}`,
           edge: p.edge,
-          d: poly(trunk),
+          pts: trunk,
           active: hi.hubActive,
           marker: true,
         })
@@ -686,7 +696,7 @@ export function ArchitectureMapConnectors({
         paths.push({
           key: `${p.edge.id}:run`,
           edge: p.edge,
-          d: poly([fromB, ...mid, toB]),
+          pts: [fromB, ...mid, toB],
           active: hi.leafActive,
           trace,
           marker: true,
@@ -695,7 +705,7 @@ export function ArchitectureMapConnectors({
         paths.push({
           key: p.edge.id,
           edge: p.edge,
-          d: poly([fromB, fromS, { x: fromS.x, y: junctionY }]),
+          pts: [fromB, fromS, { x: fromS.x, y: junctionY }],
           active: hi.leafActive,
           trace,
           marker: false,
@@ -704,7 +714,7 @@ export function ArchitectureMapConnectors({
       continue
     }
 
-    const d =
+    const pts =
       p.route === 'outside'
         ? orthoPorts(
             p.fromC,
@@ -735,7 +745,7 @@ export function ArchitectureMapConnectors({
     paths.push({
       key: p.edge.id,
       edge: p.edge,
-      d,
+      pts,
       active: p.active,
       trace,
       marker: true,
@@ -743,6 +753,16 @@ export function ArchitectureMapConnectors({
   }
 
   paths.sort((a, b) => Number(a.active) - Number(b.active))
+
+  // Foreign verticals for schematic crossover humps (per path).
+  const segsByKey = new Map<string, Seg[]>()
+  for (const p of paths) {
+    segsByKey.set(p.key, segmentsOf(p.pts))
+  }
+  const allSegs: { key: string; seg: Seg }[] = []
+  for (const [key, segs] of segsByKey) {
+    for (const seg of segs) allSegs.push({ key, seg })
+  }
 
   return (
     <svg
@@ -797,7 +817,11 @@ export function ArchitectureMapConnectors({
           <path d="M0 0 L10 5 L0 10 z" fill="var(--awsbox-danger, #c45c5c)" />
         </marker>
       </defs>
-      {paths.map(({ key, edge, d, active, trace, marker: wantMarker }) => {
+      {paths.map(({ key, edge, pts, active, trace, marker: wantMarker }) => {
+        const foreign = allSegs
+          .filter((s) => s.key !== key)
+          .map((s) => s.seg)
+        const d = svgPathWithHumps(pts, foreign)
         const traceClass =
           trace === 'ok'
             ? ' is-trace-ok'
