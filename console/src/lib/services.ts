@@ -193,6 +193,12 @@ export const SEARCH_INDEX: SearchItem[] = [
   { type: 'Feature', label: 'Transfer connectors', to: '/transfer/connectors' },
   { type: 'Feature', label: 'Databases', to: '/rds' },
   { type: 'Feature', label: 'Create database', to: '/rds/create' },
+  { type: 'Feature', label: 'Parameter groups', to: '/rds/parameter-groups' },
+  {
+    type: 'Feature',
+    label: 'Create parameter group',
+    to: '/rds/parameter-groups/create',
+  },
   { type: 'Feature', label: 'Clusters', to: '/ecs' },
   { type: 'Feature', label: 'Instances', to: '/ec2' },
   { type: 'Feature', label: 'VPCs', to: '/ec2/vpcs' },
@@ -245,6 +251,8 @@ const CRUMBS: Record<string, string> = {
   '/transfer/connectors/create': 'Create connector',
   '/rds': 'Databases',
   '/rds/create': 'Create database',
+  '/rds/parameter-groups': 'Parameter groups',
+  '/rds/parameter-groups/create': 'Create parameter group',
   '/ecs': 'Clusters',
   '/ecs/create': 'Create cluster',
   '/ec2': 'Instances',
@@ -257,6 +265,14 @@ export function crumbFor(pathname: string): string {
   if (exact) return exact
   const bucket = /^\/buckets\/([^/]+)/.exec(pathname)
   if (bucket?.[1]) return decodeURIComponent(bucket[1])
+  const pgEdit = /^\/rds\/parameter-groups\/(?:db|cluster)\/([^/]+)\/edit$/.exec(
+    pathname,
+  )
+  if (pgEdit?.[1]) return 'Edit parameters'
+  const pgDetail = /^\/rds\/parameter-groups\/(?:db|cluster)\/([^/]+)$/.exec(
+    pathname,
+  )
+  if (pgDetail?.[1]) return decodeURIComponent(pgDetail[1])
   const parts = pathname.split('/').filter(Boolean)
   const last = parts[parts.length - 1]
   return last ? decodeURIComponent(last) : 'Buckets'

@@ -500,6 +500,11 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - `./bin/od-design-run.sh --issue 670` attempted; cursor-agent failed (`GLIBC_2.36`); OD project `baseDir` still points at empty `design/awsbox-console`. Mocks landed to match `eventbridge-buses.html` / KMS list patterns.
 - Designs under `screens/`; React lists via LocalEmu `ListSchedules` / `ListScheduleGroups`
 
+## Issue #733 — RDS parameter groups console
+
+### Mode
+- Open Design `web-clone` attempted (`./bin/od-design-run.sh --issue 733` on worktree project `stackwrangler-console-733-wt`). cursor-agent failed (`GLIBC_2.36`); opencode run lost on daemon recreate. Hand mocks match existing RDS grey-rose screens (`rds-databases.html` / create form patterns).
+
 ### Deliverables
 | File | Covers |
 |---|---|
@@ -571,3 +576,13 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 
 Honesty: [docs/cfn-drift-notifications.md](../../docs/cfn-drift-notifications.md)
 
+| `rds-parameter-groups.html` | List Name / Description / Family / Type · sample DB + cluster + default rows |
+| `rds-parameter-group-detail.html` | Summary + parameters table (Source=user) · Edit link |
+| `rds-parameter-group-edit.html` | Editable values + apply method · Save / Cancel |
+| `rds-parameter-group-create.html` | Type / Name / Description / Family |
+| `assets/console.js` + `index.html` | RDS Parameter groups nav + launcher links |
+
+### Dead controls
+- `title="To implement"`: Refresh, Copy, Actions, table settings, column filters
+- `title="Select a row"`: Delete (list)
+- Working: Create / Edit / Save / Cancel hrefs between mocks, find + pager chrome

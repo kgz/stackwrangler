@@ -433,7 +433,27 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       {
         id: 'rds-dbs',
         label: 'Databases',
-        items: [{ label: 'Databases', to: '/rds', active: under('/rds') }],
+        items: [
+          {
+            label: 'Databases',
+            to: '/rds',
+            active: (p) =>
+              p === '/rds' ||
+              p.startsWith('/rds/databases') ||
+              p.startsWith('/rds/create'),
+          },
+        ],
+      },
+      {
+        id: 'rds-param-groups',
+        label: 'Parameter groups',
+        items: [
+          {
+            label: 'Parameter groups',
+            to: '/rds/parameter-groups',
+            active: under('/rds/parameter-groups'),
+          },
+        ],
       },
     ],
   },

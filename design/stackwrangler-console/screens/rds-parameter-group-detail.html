@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>awsbox-mysql80 — RDS</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="rds-parameter-group-detail" data-nav="rds-parameter-groups" data-service="rds" data-title="awsbox-mysql80" data-crumb="awsbox-mysql80">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <h1 class="aws-h1" data-od-id="page-title" style="margin:0;flex:1">awsbox-mysql80</h1>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+        <a class="btn btn-normal" href="rds-parameter-group-edit.html" data-od-id="btn-edit-params">Edit</a>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement">Copy</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement">Actions ▾</button>
+      </div>
+      <div class="aws-subtitle-row">
+        <span>DB parameter group</span>
+        <span>Family · mysql8.0</span>
+      </div>
+
+      <section class="aws-card" data-od-id="summary-card">
+        <div class="aws-card-body">
+          <h2 class="aws-section-title">Summary</h2>
+          <dl class="aws-kv" data-od-id="pg-summary">
+            <div><dt>Name</dt><dd><code class="aws-mono">awsbox-mysql80</code></dd></div>
+            <div><dt>Description</dt><dd>Custom MySQL 8.0 parameters for LocalEmu</dd></div>
+            <div><dt>Family</dt><dd>mysql8.0</dd></div>
+            <div><dt>Type</dt><dd>DB parameter group</dd></div>
+            <div><dt>ARN</dt><dd><code class="aws-mono">arn:aws:rds:ap-southeast-2:000000000000:pg:awsbox-mysql80</code></dd></div>
+          </dl>
+          <p class="aws-hint" style="margin-top:12px">
+            LocalEmu returns user-modified parameters with <code class="aws-mono">Source=user</code>
+            (#710). Engine-default catalogs may be sparse compared with real AWS.
+          </p>
+        </div>
+      </section>
+
+      <section class="aws-card" style="margin-top:16px" data-od-id="parameters-card">
+        <div class="aws-card-body">
+          <div class="aws-toolbar" style="margin-bottom:12px">
+            <h2 class="aws-section-title" style="margin:0;flex:1">Parameters</h2>
+            <a class="btn btn-normal" href="rds-parameter-group-edit.html" data-od-id="btn-edit-params-inline">Edit parameters</a>
+          </div>
+          <div class="aws-table-tools">
+            <label class="aws-find"><span aria-hidden="true">⌕</span>
+              <input type="search" placeholder="Filter parameters" data-find-table="#params-table" aria-label="Filter parameters" data-od-id="find-params" />
+            </label>
+          </div>
+          <div class="aws-table-wrap">
+            <table class="aws-table" id="params-table" data-od-id="rds-parameters-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Allowed values</th>
+                  <th scope="col">Source</th>
+                  <th scope="col">Apply type</th>
+                  <th scope="col">Data type</th>
+                  <th scope="col">Modifiable</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code class="aws-mono">collation_server</code></td>
+                  <td>utf8mb4_general_ci</td>
+                  <td>—</td>
+                  <td>user</td>
+                  <td>static</td>
+                  <td>string</td>
+                  <td>true</td>
+                </tr>
+                <tr>
+                  <td><code class="aws-mono">max_connections</code></td>
+                  <td>200</td>
+                  <td>—</td>
+                  <td>user</td>
+                  <td>dynamic</td>
+                  <td>integer</td>
+                  <td>true</td>
+                </tr>
+                <tr>
+                  <td><code class="aws-mono">sql_mode</code></td>
+                  <td></td>
+                  <td>—</td>
+                  <td>user</td>
+                  <td>static</td>
+                  <td>string</td>
+                  <td>true</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>
