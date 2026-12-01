@@ -925,7 +925,7 @@ export function ArchitectureMapPage() {
           <label
             className="arch-toggle"
             aria-pressed={showAllAllowEdges}
-            title="Draw every IAM Allow join (noisy on mega-org). Off by default — hover/click a role or target to reveal its Allows."
+            title="Draw every IAM Allow at full opacity. Off = yellow guides stay at 80% until you hover/click a role or target."
             data-testid="arch-show-all-allows"
           >
             <input
@@ -933,7 +933,7 @@ export function ArchitectureMapPage() {
               checked={showAllAllowEdges}
               onChange={() => setShowAllAllowEdges((v) => !v)}
             />
-            Show all IAM edges
+            Full IAM edges
           </label>
         </fieldset>
 
@@ -1041,8 +1041,8 @@ export function ArchitectureMapPage() {
           <i className="lg-identity" /> identity (compute → IAM)
         </span>
         <span>
-          <i className="lg-allow" /> IAM Allow — hidden until hover/click (or
-          Show all IAM edges)
+          <i className="lg-allow" /> IAM Allow — always on at 80%; full on
+          hover/click (or Full IAM edges)
         </span>
       </div>
 
@@ -1256,6 +1256,8 @@ export function ArchitectureMapPage() {
                             ? traceResult.pathEdgeIds
                             : flowEdgeIds
                         }
+                        allowFocusIds={allowFocusIds}
+                        showAllAllowEdges={showAllAllowEdges}
                         traceEdgeStatus={
                           tracePathMode && traceResult
                             ? traceEdgeStatus
