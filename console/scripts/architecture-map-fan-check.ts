@@ -9,6 +9,7 @@
  *  4. attach / traffic fan the same as allow / identity (ECS→cluster)
  *  5. Shared trunk geometry for fan-out / fan-in paths
  */
+import { readFileSync } from 'node:fs'
 import {
   inKey,
   outKey,
@@ -247,6 +248,25 @@ function member(
     }
   }
   ok('fan-out tips stay off the shared bus run')
+}
+
+// 10) Documented highlight rule (Connectors): trunk/bus active only when
+// the fan hub is focused — not when a single tip target is hovered.
+{
+  const src = readFileSync(
+    new URL('../src/pages/ArchitectureMapConnectors.tsx', import.meta.url),
+    'utf8',
+  )
+  if (!src.includes('hubActive = allowFocus.has(p.edge.from)')) {
+    fail('fan-out trunk must key hubActive off source focus')
+  }
+  if (!src.includes('hubActive = allowFocus.has(p.edge.to)')) {
+    fail('fan-in trunk must key hubActive off target focus')
+  }
+  if (src.includes('fanOutKey(ribbonKind(q), q.edge.from) === foKey && q.active')) {
+    fail('fan-out must not activate trunk from any member tip')
+  }
+  ok('trunk/bus highlight only on hub focus')
 }
 
 console.log('OK: architecture-map fan contracts (#950)')

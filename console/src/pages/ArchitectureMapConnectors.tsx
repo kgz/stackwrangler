@@ -532,15 +532,14 @@ export function ArchitectureMapConnectors({
       const junction = branch[0] ?? { x: fanOut.trunkX, y: fanOut.splitY }
       if (!drawnTrunk.has(foKey)) {
         drawnTrunk.add(foKey)
-        const groupActive = prepped.some(
-          (q) =>
-            fanOutKey(ribbonKind(q), q.edge.from) === foKey && q.active,
-        )
+        // Shared trunk/bus only lights when the SOURCE is focused — a
+        // lone target hover should highlight just that tip off the bus.
+        const hubActive = allowFocus.has(p.edge.from)
         paths.push({
           key: `trunk-out:${foKey}`,
           edge: p.edge,
           d: poly(trunk),
-          active: groupActive,
+          active: hubActive,
           marker: false,
         })
         // One horizontal bus — tips must not re-stroke this corridor.
@@ -552,7 +551,7 @@ export function ArchitectureMapConnectors({
               { x: fanOut.busMinX, y: junction.y },
               { x: fanOut.busMaxX, y: junction.y },
             ]),
-            active: groupActive,
+            active: hubActive,
             marker: false,
           })
         }
@@ -608,9 +607,8 @@ export function ArchitectureMapConnectors({
       })
       if (!drawnTrunk.has(fiKey)) {
         drawnTrunk.add(fiKey)
-        const groupActive = prepped.some(
-          (q) => fanInKey(ribbonKind(q), q.edge.to) === fiKey && q.active,
-        )
+        // Shared trunk/bus only lights when the TARGET hub is focused.
+        const hubActive = allowFocus.has(p.edge.to)
         if (fanIn.busMaxX - fanIn.busMinX > 1) {
           paths.push({
             key: `bus-in:${fiKey}`,
@@ -619,7 +617,7 @@ export function ArchitectureMapConnectors({
               { x: fanIn.busMinX, y: junctionY },
               { x: fanIn.busMaxX, y: junctionY },
             ]),
-            active: groupActive,
+            active: hubActive,
             marker: false,
           })
         }
@@ -627,7 +625,7 @@ export function ArchitectureMapConnectors({
           key: `trunk-in:${fiKey}`,
           edge: p.edge,
           d: poly(trunk),
-          active: groupActive,
+          active: hubActive,
           marker: true,
         })
       }
