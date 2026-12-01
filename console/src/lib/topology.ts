@@ -1246,6 +1246,9 @@ function buildEdges(
         { label: 'Role', value: allow.roleName },
         { label: 'Targets', value: summary },
         { label: 'Count', value: String(breakdown.length) },
+        ...(star
+          ? [{ label: 'Wildcard', value: 'Action:* (allow.services has *)' }]
+          : []),
         {
           label: 'Note',
           value: roleTenant

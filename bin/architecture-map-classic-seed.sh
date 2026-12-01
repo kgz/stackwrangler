@@ -9,20 +9,18 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck disable=SC1091
-[[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
+source "$ROOT/bin/stackwrangler-env.sh"
 
-EP="${STACKWRANGLER_LOCALEMU_ENDPOINT:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
-S3EP="${STACKWRANGLER_S3_ENDPOINT:-${AWSBOX_ENDPOINT:-http://127.0.0.1:8333}}"
-KEY="${STACKWRANGLER_ACCESS_KEY:-${AWSBOX_ACCESS_KEY:-stackwrangler}}"
-SECRET="${STACKWRANGLER_SECRET_KEY:-${AWSBOX_SECRET_KEY:-stackwranglerstackwrangler}}"
-REGION="${STACKWRANGLER_REGION:-${AWSBOX_REGION:-us-east-1}}"
+EP="${STACKWRANGLER_IAM_ENDPOINT}"
+S3EP="${STACKWRANGLER_ENDPOINT}"
+REGION="${STACKWRANGLER_REGION}"
 TAG_SCOPE="awsbox:architecture-map"
 NAME_PREFIX="classic-3tier"
 ZONE_NAME="${AWSBOX_CLASSIC_ZONE:-classic-3tier.awsbox.test}"
 AMI="${AWSBOX_CLASSIC_AMI:-ami-localemu}"
 
-export AWS_ACCESS_KEY_ID="$KEY"
-export AWS_SECRET_ACCESS_KEY="$SECRET"
+export AWS_ACCESS_KEY_ID="$STACKWRANGLER_ACCESS_KEY"
+export AWS_SECRET_ACCESS_KEY="$STACKWRANGLER_SECRET_KEY"
 export AWS_DEFAULT_REGION="$REGION"
 
 aws() {

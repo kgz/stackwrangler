@@ -94,7 +94,18 @@ function guessNodeIdForGap(gap: TopologyGap, nodes: ArchNode[]): string | null {
   return null
 }
 
-/** Live IAM posture from topology (wide Allow fan-out). */
+/** Topology-parsed Action:* — hub Wildcard meta or Allow * / *:* proof lines. */
+function hubHasActionStar(hub: ArchNode | undefined): boolean {
+  if (!hub) return false
+  for (const row of hub.meta) {
+    if (row.label === 'Wildcard' && row.value.includes('Action:*')) return true
+    // Proof lines from parsePolicyDocument: "<label>: Allow * on …" / "Allow *:* on …"
+    if (/Allow\s+(\*|:\*)(\s|,|$)/.test(row.value)) return true
+  }
+  return false
+}
+
+/** Live IAM posture from topology (wide Allow fan-out + Action:*). */
 const iamCollector: AlertCollector = {
   source: 'iam',
   collect(topo) {
@@ -116,14 +127,14 @@ const iamCollector: AlertCollector = {
           nodeId: n.id,
         })
       }
-      if (n.label.includes('arch-map-task-role') || n.label.endsWith('-task-role')) {
+      if (hubHasActionStar(hub)) {
         out.push({
           id: `iam:star-policy:${n.id}`,
           source: 'iam',
           severity: 'critical',
           title: 'Workload role with Action:*',
           detail:
-            'Lab seed attaches arch-map-broad (Action:* / Resource:*) — same class of mistake as a prod task role copy-paste.',
+            'Parsed identity policy includes Action:* (or *:*). Same class of mistake as a prod task-role copy-paste.',
           checkId: 'iam.action_star',
           nodeId: n.id,
         })

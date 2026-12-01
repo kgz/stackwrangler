@@ -1,42 +1,25 @@
 #!/usr/bin/env bash
-# Pure check: Prowler fixture + IAM heuristics attach to seed-shaped node ids.
-# Does not need LocalEmu — keeps the alert path honest without a 2s API fan-out.
+# Pure check: attachNodeAlerts / summarizeAlerts against a seed-shaped topology
+# (Prowler fixture + IAM Action:* heuristics). No LocalEmu.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-node --input-type=module <<'EOF'
-import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+ESBUILD="$ROOT/console/node_modules/.bin/esbuild"
+if [[ ! -x "$ESBUILD" ]]; then
+	echo "error: missing $ESBUILD — run yarn in console/" >&2
+	exit 1
+fi
 
-const fixture = JSON.parse(
-  readFileSync('testdata/architecture-map/prowler-findings.fixture.json', 'utf8'),
-)
-if (!Array.isArray(fixture.findings) || fixture.findings.length < 4) {
-  console.error('fixture: expected ≥4 findings')
-  process.exit(1)
-}
-const fails = fixture.findings.filter((f) => f.Status === 'FAIL')
-const names = new Set(fails.map((f) => f.ResourceName))
-for (const need of ['arch-map-alb', 'arch-map-task-role', 'arch-map-jobs']) {
-  if (![...names].some((n) => n.includes(need.replace('arch-map-', '')) || n === need)) {
-    // ResourceName is exact seed label
-    if (!names.has(need)) {
-      console.error('fixture missing ResourceName', need, [...names])
-      process.exit(1)
-    }
-  }
-}
+OUT="$(mktemp -d)/architecture-map-alerts-check.mjs"
+trap 'rm -rf "$(dirname "$OUT")"' EXIT
 
-// Dynamic import of TS is unavailable without a loader — assert JSON ↔ TS mirror by string.
-const ts = readFileSync('console/src/lib/prowlerFindingsFixture.ts', 'utf8')
-for (const id of fails.map((f) => f.CheckID)) {
-  if (!ts.includes(id)) {
-    console.error('prowlerFindingsFixture.ts missing CheckID', id)
-    process.exit(1)
-  }
-}
+"$ESBUILD" \
+	"$ROOT/console/scripts/architecture-map-alerts-check.ts" \
+	--bundle \
+	--platform=node \
+	--format=esm \
+	--outfile="$OUT" \
+	--log-level=warning
 
-console.log(`ok architecture-map alerts fixture (${fails.length} FAIL findings)`)
-void pathToFileURL
-EOF
+STACKWRANGLER_ROOT="$ROOT" node "$OUT"
