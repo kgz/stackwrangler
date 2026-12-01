@@ -28,6 +28,8 @@ import { EventBridgeCreateRulePage } from './pages/EventBridgeCreateRulePage'
 import { EventBridgeCreateBusPage } from './pages/EventBridgeCreateBusPage'
 import { EventBridgeRuleDetailPage } from './pages/EventBridgeRuleDetailPage'
 import { EventBridgeEditRulePage } from './pages/EventBridgeEditRulePage'
+import { AcmCertificateDetailPage } from './pages/AcmCertificateDetailPage'
+import { AcmCertificatesPage } from './pages/AcmCertificatesPage'
 import { KmsKeysPage } from './pages/KmsKeysPage'
 import { SnsCreateTopicPage } from './pages/SnsCreateTopicPage'
 import { SnsTopicDetailPage } from './pages/SnsTopicDetailPage'
@@ -122,6 +124,11 @@ export default function App() {
             element={<EventBridgeCreateBusPage />}
           />
           <Route path="kms" element={<KmsKeysPage />} />
+          <Route path="acm" element={<AcmCertificatesPage />} />
+          <Route
+            path="acm/certificates/:certificateId"
+            element={<AcmCertificateDetailPage />}
+          />
           <Route path="sns" element={<SnsTopicsPage />} />
           <Route path="sns/create" element={<SnsCreateTopicPage />} />
           <Route

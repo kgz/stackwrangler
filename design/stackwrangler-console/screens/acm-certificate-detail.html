@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>api.example.test — Certificate Manager</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+</head>
+<body data-page="acm-certificate-detail" data-nav="acm-certificates" data-service="acm" data-title="api.example.test" data-crumb="api.example.test">
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+      <div class="aws-toolbar" data-od-id="detail-toolbar">
+        <div style="flex:1;min-width:0">
+          <h1 class="aws-h1" data-od-id="page-title" style="margin:0">api.example.test</h1>
+          <div class="aws-subtitle-row">
+            <span class="aws-status aws-status-success">Issued</span>
+            <span>Amazon issued</span>
+            <span>Created 2026-10-12 09:18:44</span>
+          </div>
+        </div>
+        <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-delete-cert">Delete</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-actions">Actions ▾</button>
+        <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-import-cert">Import</button>
+        <button type="button" class="btn btn-primary" disabled aria-disabled="true" title="To implement" data-od-id="btn-request-cert">Request a certificate</button>
+      </div>
+      <p class="aws-desc"><a href="acm-certificates.html">← Certificates</a></p>
+      <section class="aws-card" data-od-id="content-card" data-tabs>
+        <div class="aws-tabs" role="tablist" data-od-id="acm-detail-tabs">
+          <button type="button" class="aws-tab active" data-tab="details" aria-current="page" data-od-id="tab-details">Certificate details</button>
+          <button type="button" class="aws-tab" data-tab="tags" disabled aria-disabled="true" title="To implement" data-od-id="tab-tags">Tags</button>
+        </div>
+        <div class="aws-card-body aws-tab-panels">
+          <div data-tab-panel="details" data-od-id="panel-details">
+            <h2 class="aws-section-title">Certificate status</h2>
+            <dl class="aws-kv" data-od-id="cert-overview">
+              <div><dt>Domain name</dt><dd>api.example.test</dd></div>
+              <div><dt>ARN</dt><dd><code class="aws-mono">arn:aws:acm:us-east-1:000000000000:certificate/a1b2c3d4-e5f6-7890-ab12-cd34ef567890</code></dd></div>
+              <div><dt>Status</dt><dd>Issued</dd></div>
+              <div><dt>Type</dt><dd>Amazon issued</dd></div>
+              <div><dt>In use?</dt><dd>Yes</dd></div>
+              <div><dt>Key algorithm</dt><dd>RSA-2048</dd></div>
+              <div><dt>Signature algorithm</dt><dd>SHA256WITHRSA</dd></div>
+              <div><dt>Renewal eligibility</dt><dd>Eligible</dd></div>
+              <div><dt>Created at</dt><dd>2026-10-12 09:18:44</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+</body>
+</html>

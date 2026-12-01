@@ -89,6 +89,18 @@ const lists: Array<{
     disabled: ['Create key'],
   },
   {
+    path: '/acm',
+    heading: 'Certificates',
+    columns: [
+      'Domain name',
+      'Type',
+      'Status',
+      'In use?',
+      'Renewal eligibility',
+    ],
+    disabled: ['Request', 'Import', 'Delete'],
+  },
+  {
     path: '/sns',
     heading: 'Topics',
     columns: ['Name', 'Type', 'ARN'],

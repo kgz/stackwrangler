@@ -15,6 +15,7 @@ export type AppId =
   | 'sqs'
   | 'eventbridge'
   | 'kms'
+  | 'acm'
   | 'sns'
   | 'dynamodb'
   | 'ecr'
@@ -82,6 +83,13 @@ export const SERVICES: ServiceDef[] = [
     to: '/kms',
   },
   {
+    id: 'acm',
+    abbr: 'ACM',
+    name: 'Certificate Manager',
+    desc: 'Provision and manage SSL/TLS certificates',
+    to: '/acm',
+  },
+  {
     id: 'sns',
     abbr: 'SNS',
     name: 'SNS',
@@ -127,6 +135,7 @@ export function currentApp(pathname: string): AppId {
   if (pathname.startsWith('/sqs')) return 'sqs'
   if (pathname.startsWith('/events')) return 'eventbridge'
   if (pathname.startsWith('/kms')) return 'kms'
+  if (pathname.startsWith('/acm')) return 'acm'
   if (pathname.startsWith('/sns')) return 'sns'
   if (pathname.startsWith('/dynamodb')) return 'dynamodb'
   if (pathname.startsWith('/ecr')) return 'ecr'
@@ -173,6 +182,9 @@ export const SEARCH_INDEX: SearchItem[] = [
   { type: 'Feature', label: 'Rules', to: '/events' },
   { type: 'Feature', label: 'Event buses', to: '/events/buses' },
   { type: 'Feature', label: 'Customer managed keys', to: '/kms' },
+  { type: 'Feature', label: 'Certificates', to: '/acm' },
+  { type: 'Service', label: 'Certificate Manager', to: '/acm' },
+  { type: 'Service', label: 'ACM', to: '/acm' },
   { type: 'Service', label: 'Simple Notification Service', to: '/sns' },
   { type: 'Feature', label: 'Topics', to: '/sns' },
   { type: 'Feature', label: 'Tables', to: '/dynamodb' },
@@ -224,6 +236,7 @@ const CRUMBS: Record<string, string> = {
   '/events': 'Rules',
   '/events/buses': 'Event buses',
   '/kms': 'Customer managed keys',
+  '/acm': 'Certificates',
   '/sns': 'Topics',
   '/sns/create': 'Create topic',
   '/dynamodb': 'Tables',
