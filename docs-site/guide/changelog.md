@@ -2,6 +2,48 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
+## v0.1.3 — Escaped core fidelity (2026-12-01)
+
+Patch cut for high-impact defects that escaped v0.1.2 on core runtime, persist/restore, and Aurora/RDS honesty. Not catalogue width / not `v1.0.0`.
+
+### Persist / restore
+
+- Persist ACM certificates across LocalEmu restart (imported + requested PEM) ([#809](https://github.com/kgz/stackwrangler/issues/809))
+- Keep SQS event source mappings when a restored Lambda fails to start ([#836](https://github.com/kgz/stackwrangler/issues/836))
+
+### Data / Aurora / RDS
+
+- Aurora MySQL cluster endpoint host port stays put across `FailoverDBCluster` ([#827](https://github.com/kgz/stackwrangler/issues/827))
+- Aurora failover writer + endpoint survive LocalEmu recreate under `PERSISTENCE=1` ([#839](https://github.com/kgz/stackwrangler/issues/839))
+- Multi-reader failover: siblings `CHANGE REPLICATION SOURCE` onto the new writer ([#820](https://github.com/kgz/stackwrangler/issues/820))
+- Aurora `ReaderEndpoint` stable forwarder round-robins readers ([#845](https://github.com/kgz/stackwrangler/issues/845))
+- `Describe*` `Endpoint.Address` is `host.docker.internal` for host + workloads ([#846](https://github.com/kgz/stackwrangler/issues/846))
+- MySQL TLS leaf SANs cover container-dial names (`host.docker.internal`, aliases) ([#835](https://github.com/kgz/stackwrangler/issues/835))
+- `delete-db-instance` / `delete-db-cluster` remove `localemu-rds-*-data` volumes in `--test` ([#844](https://github.com/kgz/stackwrangler/issues/844))
+
+### Process / docs (on main with this cut)
+
+- Defect labelling: `escaped` / `caught` + optional patch label ([#752](https://github.com/kgz/stackwrangler/issues/752))
+- Docs-site trailing-slash 404s under `cleanUrls`
+
+### Install this cut
+
+One `docker run … up` starts the **full account**: LocalEmu APIs, SeaweedFS (parity), ECR registry, AWS profile `local` (CLI → LocalEmu S3), and the **console web app** at <http://127.0.0.1:3000>. Prefer the version tag for this release; `:latest` tracks the newest cut.
+
+```bash
+mkdir -p ~/.stackwrangler ~/.aws
+docker pull ghcr.io/kgz/stackwrangler:v0.1.3
+docker run --rm --network host \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/.stackwrangler:/data" \
+  -v "$HOME/.aws:/root/.aws" \
+  ghcr.io/kgz/stackwrangler:v0.1.3 up
+```
+
+Then: open the console · `aws --profile local s3 ls` · LocalEmu on `:4566` · prove: `./bin/coverage-report.sh` · free-ci: `./bin/parity list --suite free-ci` · curated CI smokes: `./bin/ci-smokes.sh`.
+
+Optional thin host CLI: [release asset `stackwrangler`](https://github.com/kgz/stackwrangler/releases/download/v0.1.3/stackwrangler).
+
 ## v0.1.2 — Escaped prove/path fidelity (2026-11-26)
 
 Patch cut for high-impact defects that escaped v0.1.1 on prove/CI, org-path console, persist/restore, and core runtime fidelity. Not catalogue width / not `v1.0.0`.

@@ -273,6 +273,10 @@ export default withMermaid(
             text: 'Interactions',
             items: [
               { text: 'Catalog', link: '/guide/interactions/' },
+              {
+                text: 'Serverless → LocalEmu',
+                link: '/guide/interactions/serverless-local-deploy',
+              },
               { text: 'SNS → SQS', link: '/guide/interactions/sns-to-sqs' },
               {
                 text: 'EventBridge → Lambda',
@@ -281,6 +285,10 @@ export default withMermaid(
               {
                 text: 'API GW → NLB → ECS',
                 link: '/guide/interactions/apigw-nlb-ecs',
+              },
+              {
+                text: 'API GW REST create / deploy',
+                link: '/guide/interactions/apigw-rest-create-deploy',
               },
               {
                 text: 'Lambda → Secrets → HTTP',
@@ -311,6 +319,18 @@ export default withMermaid(
               {
                 text: 'Transfer connector',
                 link: '/guide/interactions/transfer-connector',
+              },
+              {
+                text: 'Kinesis put / get',
+                link: '/guide/interactions/kinesis-put-get',
+              },
+              {
+                text: 'Step Functions Pass',
+                link: '/guide/interactions/sfn-pass-execution',
+              },
+              {
+                text: 'DynamoDB put / get',
+                link: '/guide/interactions/dynamodb-put-get',
               },
             ],
           },

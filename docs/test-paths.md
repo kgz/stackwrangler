@@ -43,9 +43,14 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Dev keep-data: `up --dev` → `down` → `up --dev` keeps Seaweed + IAM; `reset` empties | happy | covered | `./smokes/platform/mode-dev-keep-data-smoke.sh` · [dev-mode.md](dev-mode.md) · [#288](https://github.com/kgz/stackwrangler/issues/288) |
 | Persist recreate: S3+IAM+Secrets+SSM+DDB+Lambda survive LocalEmu recreate | happy | covered | `./smokes/platform/persist-recreate-smoke.sh` · [dev-mode.md](dev-mode.md) · [#200](https://github.com/kgz/stackwrangler/issues/200) |
 | Reset wipes `localemu-rds-*` containers + `localemu-rds-*-data` volumes | happy | covered | `./smokes/platform/mode-reset-rds-wipe-smoke.sh` · [dev-mode.md](dev-mode.md) · [#200](https://github.com/kgz/stackwrangler/issues/200) |
+| `delete-db-instance` / `delete-db-cluster` remove `localemu-rds-<id>-data` volumes (test + dev) | happy | covered | `./smokes/data/rds-delete-volume-cleanup-smoke.sh` · [dev-mode.md](dev-mode.md) · [#844](https://github.com/kgz/stackwrangler/issues/844) |
 | Terraform S3+DDB empty plan after LocalEmu recreate | happy | covered | `./smokes/iac/terraform-backend-persist-recreate-smoke.sh` · [terraform-stackwrangler.md](terraform-stackwrangler.md) · [#742](https://github.com/kgz/stackwrangler/issues/742) (from #200) |
 | RDS MySQL SQL persist after hard LocalEmu recreate (`docker rm` + volume) | happy | covered | `./smokes/data/rds-mysql-persist-recreate-smoke.sh` · [#743](https://github.com/kgz/stackwrangler/issues/743) (from #200); Postgres: `rds-host-port-restart-persist-smoke.sh` · [#705](https://github.com/kgz/stackwrangler/issues/705) |
 | Aurora MySQL writer+reader SQL + cluster endpoints after hard LocalEmu recreate (`docker rm` + volume) | happy | covered | `./smokes/data/rds-aurora-mysql-persist-recreate-smoke.sh` · [#743](https://github.com/kgz/stackwrangler/issues/743) (from #200) |
+| Aurora MySQL failover then PERSISTENCE LocalEmu recreate keeps promoted writer + cluster endpoint | happy | covered | `./smokes/data/rds-aurora-mysql-failover-persist-smoke.sh` · [#839](https://github.com/kgz/stackwrangler/issues/839) (from #827) |
+| Aurora MySQL ReaderEndpoint second port round-robins ≥2 readers (read-only, not writer); port stable across failover; delete removes forwarder | happy | covered | `./smokes/data/rds-aurora-mysql-reader-endpoint-smoke.sh` · [#845](https://github.com/kgz/stackwrangler/issues/845) |
+| **RDS Describe Address VERIFY_IDENTITY rejects hostname not on leaf** | sad | covered | `./smokes/data/rds-endpoint-resolvable-smoke.sh` · [#846](https://github.com/kgz/stackwrangler/issues/846) |
+| RDS Describe Endpoint.Address (`host.docker.internal`) from container + host network ns | happy | covered | `./smokes/data/rds-endpoint-resolvable-smoke.sh` · [#846](https://github.com/kgz/stackwrangler/issues/846) |
 | Warm restart: `--dev` cleanup preserves EC2/ECS/RDS containers; prebuilt ec2-base + awsbox-rt; probe-only iptables | happy | covered | `./smokes/platform/warm-restart-smoke.sh` · [dev-mode.md](dev-mode.md) · [#289](https://github.com/kgz/stackwrangler/issues/289) |
 | Warm restart: `down` → `up --dev` keeps same EC2/ECS Docker container IDs | happy | covered | `./smokes/platform/warm-restart-smoke.sh` (live) · [#289](https://github.com/kgz/stackwrangler/issues/289); timed SLA → [#200](https://github.com/kgz/stackwrangler/issues/200) |
 | Warm restart: `reset --force` reclaim removes preserved workloads + orphan `localemu-vpc-*` | sad/other | covered | `./smokes/platform/warm-restart-smoke.sh` · [#289](https://github.com/kgz/stackwrangler/issues/289) |
@@ -272,6 +277,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Unhealthy NLB target receives no new connections | sad/other | covered | `./smokes/networking/elbv2-smoke.sh` |
 | ELBv2 `RegisterTargets` preserves `host_override` / bridge dial | happy | covered | `./smokes/networking/elbv2-host-override-register-smoke.sh` · [#603](https://github.com/kgz/awsl/issues/603) |
 | ELBv2 persist restart: internal HTTPS ALB + rule + target survive LocalEmu restart | happy | covered | `./smokes/networking/elbv2-persist-restart-smoke.sh` · [#770](https://github.com/kgz/stackwrangler/issues/770) · [elbv2.md](elbv2.md) · [dev-mode.md](dev-mode.md) |
+| ACM persist restart: imported + requested certs still listed and the restored HTTPS listener presents it (handshake verified against the cert, no `-k`) | happy | covered | `./smokes/networking/elbv2-persist-restart-smoke.sh` · [#809](https://github.com/kgz/stackwrangler/issues/809) · [acm.md](acm.md) · [dev-mode.md](dev-mode.md) |
 | **ELBv2 deny-user CreateLoadBalancer → AccessDenied** | sad/authz | covered | `./smokes/networking/elbv2-smoke.sh` |
 | ELBv2 console list / listeners / target health | ui | covered | `console/e2e/services-detail.spec.ts` · [#241](https://github.com/kgz/stackwrangler/issues/241) |
 | ELBv2 TLS listener presents its ACM certificate | happy | covered | `./smokes/networking/elbv2-smoke.sh` · [#242](https://github.com/kgz/awsl/issues/242) |
@@ -362,6 +368,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | SQS → Lambda without ReportBatchItemFailures ignores response body | sad/other | covered | `./smokes/lambda/sqs-lambda-batch-failures-smoke.sh` |
 | SQS → Lambda ESM disable stops polling; re-enable drains backlog; retention expiry drops | happy | covered | `./smokes/lambda/sqs-lambda-esm-enable-smoke.sh` |
 | LocalEmu SQS ESM `PERSISTENCE=1` recreate: orphan mapping deletable / re-creatable | happy | covered | `./smokes/lambda/sqs-esm-persist-recreate-smoke.sh` · [#717](https://github.com/kgz/stackwrangler/issues/717) |
+| SQS ESM survives a restore where its function is `Failed` (code body empty) | sad/other | covered | `./smokes/lambda/sqs-esm-persist-failed-fn-smoke.sh` · [#836](https://github.com/kgz/stackwrangler/issues/836) |
+| Kept ESM starts polling after `UpdateFunctionCode` makes the function `Active`; mapping survives a clean restart | happy | covered | `./smokes/lambda/sqs-esm-persist-failed-fn-smoke.sh` |
 | SQS → Lambda ESM keeps delivering past STS session expiry (short `AWSBOX_STS_ASSUME_ROLE_DURATION`) | happy | covered | `./smokes/lambda/sqs-lambda-esm-cred-refresh-smoke.sh` |
 | SQS → Lambda ESM role deleted after create → `LastProcessingResult` PROBLEM (not stuck `None`) | sad/other | covered | `./smokes/lambda/sqs-lambda-esm-cred-refresh-smoke.sh` |
 | Kinesis / DynamoDB stream → Lambda ESM keeps delivering past STS session expiry | happy | covered | `./smokes/lambda/stream-lambda-esm-cred-refresh-smoke.sh` · [#477](https://github.com/kgz/awsl/issues/477) |
@@ -485,7 +493,10 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | **RDS wrong password → auth denied** | sad/authz | covered | `./smokes/data/rds-authz-smoke.sh` |
 | RDS IAM DB auth | sad/authz | missing | out of scope (password connect covered by `rds-authz-smoke.sh`) |
 | RDS MySQL instance + managed secret | happy | covered | `./smokes/data/rds-mysql-smoke.sh` |
+| RDS delete removes `localemu-rds-<id>-data` (instance + Aurora writer/reader) | happy | covered | `./smokes/data/rds-delete-volume-cleanup-smoke.sh` · [#844](https://github.com/kgz/stackwrangler/issues/844) |
 | RDS MySQL TLS VERIFY_IDENTITY with `.awsbox/tls/rds-ca.pem` | happy | covered | `./smokes/data/rds-mysql-tls-smoke.sh` · [#765](https://github.com/kgz/stackwrangler/issues/765) |
+| RDS MySQL / Aurora MySQL TLS VERIFY_IDENTITY from a container (`host.docker.internal`, container name, `<id>` alias, `<cluster>-writer`) | happy | covered | `./smokes/data/rds-mysql-tls-container-smoke.sh` · [#835](https://github.com/kgz/stackwrangler/issues/835) |
+| RDS MySQL TLS VERIFY_IDENTITY by bare container IP rejected (not on cert) | sad | covered | `./smokes/data/rds-mysql-tls-container-smoke.sh` · [#835](https://github.com/kgz/stackwrangler/issues/835) |
 | RDS MySQL host port + SQL row after hard PERSISTENCE recreate (`docker rm`) | happy | covered | `./smokes/data/rds-mysql-persist-recreate-smoke.sh` · [#743](https://github.com/kgz/stackwrangler/issues/743) |
 | **RDS MySQL wrong password → access denied** | sad/authz | covered | `./smokes/data/rds-mysql-smoke.sh` |
 | Aurora MySQL writer SQL via `rds!` secret | happy | covered | `./smokes/data/rds-mysql-smoke.sh` |
@@ -497,7 +508,10 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | RDS parameter group Terraform converge (`Source=user`) | happy | covered | `./smokes/data/rds-parameter-group-smoke.sh` · [#710](https://github.com/kgz/stackwrangler/issues/710) |
 | RDS DB / cluster parameter groups → container | happy | covered | `./smokes/data/rds-param-groups-smoke.sh` · [#703](https://github.com/kgz/stackwrangler/issues/703) |
 | RDS Create→Describe no multi-minute hang | happy | covered | `./smokes/data/rds-tf-create-describe-smoke.sh` · [#718](https://github.com/kgz/stackwrangler/issues/718) |
-| Aurora MySQL failover (former reader writable; describe follows) | happy | covered | `./smokes/data/rds-aurora-mysql-failover-smoke.sh` · [#225](https://github.com/kgz/awsl/issues/225) |
+| Aurora MySQL failover (former reader writable; IsClusterWriter follows) | happy | covered | `./smokes/data/rds-aurora-mysql-failover-smoke.sh` · [#225](https://github.com/kgz/awsl/issues/225) |
+| Aurora MySQL cluster endpoint host:port unchanged by failover; pre-failover endpoint reaches new writer (write) + reader endpoint answers; delete-db-cluster removes the endpoint forwarder + stopped old writer | happy | covered | `./smokes/data/rds-aurora-mysql-failover-smoke.sh` · [#827](https://github.com/kgz/stackwrangler/issues/827) |
+| Aurora MySQL failover + PERSISTENCE recreate: IsClusterWriter + cluster endpoint write; demoted writer stays stopped | happy | covered | `./smokes/data/rds-aurora-mysql-failover-persist-smoke.sh` · [#839](https://github.com/kgz/stackwrangler/issues/839) |
+| Aurora MySQL multi-reader failover (sibling SELECT new writer rows) | happy | covered | `./smokes/data/rds-aurora-mysql-multi-reader-failover-smoke.sh` · [#820](https://github.com/kgz/stackwrangler/issues/820) |
 | Logs create/put/get | happy | covered | `./smokes/logs/logs-smoke.sh` |
 | API GW HTTP create/invoke | happy | covered | `./smokes/apigw/apigw-smoke.sh` |
 | **Org-path S3 = LocalEmu; profile local sees put; Seaweed does not** | happy + sad | covered | `./smokes/s3/s3-org-path-brain-smoke.sh` · [s3-backends.md](s3-backends.md) |
@@ -538,7 +552,10 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 ./smokes/data/rds-stable-host-port-smoke.sh  # needs psql · #705
 ./smokes/data/rds-host-port-restart-persist-smoke.sh  # PERSISTENCE=1 restart+recreate · #705
 ./smokes/data/rds-mysql-smoke.sh        # needs mysql
-./smokes/data/rds-aurora-mysql-failover-smoke.sh  # FailoverDBCluster · #225
+./smokes/data/rds-delete-volume-cleanup-smoke.sh  # delete removes volumes · #844
+./smokes/data/rds-aurora-mysql-failover-smoke.sh  # FailoverDBCluster + stable cluster endpoint · #225 #827
+./smokes/data/rds-aurora-mysql-failover-persist-smoke.sh  # failover + PERSISTENCE recreate · #839
+./smokes/data/rds-aurora-mysql-multi-reader-failover-smoke.sh  # sibling repoint · #820
 ./smokes/data/rds-mysql-persist-recreate-smoke.sh  # MySQL SQL after recreate · #743
 ./smokes/data/rds-aurora-mysql-persist-recreate-smoke.sh  # Aurora writer+reader · #743
 ./smokes/data/rds-engine-version-smoke.sh  # pinned images + unknown reject

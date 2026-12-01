@@ -137,6 +137,7 @@
 175	in-review	Debt: StepFunctions console (from #67) — OD approved; React list shipped
 533	backlog	Debt: Step Functions create + state-machine detail (from #175)
 610	in-review	Debt: Step Functions Start execution (from #533)
+635	in-review	Doc: SFN Start execution console screenshot (from #610)
 176	in-review	Debt: Secrets console (from #72) — OD approved; React list shipped
 177	done	Debt: KMS console (from #71)
 178	in-review	Debt: Kinesis console (from #68)
@@ -341,7 +342,7 @@
 525	in-review	iam:PermissionsBoundary condition key on CreateRole / role-policy ops
 648	in-review	iam:PolicyARN condition key on Attach/Detach*Policy
 518	in-review	sns:Protocol/Endpoint on Subscribe
-664	in-review	ec2:Vpc / ResourceTag / TagSpecifications RequestTag for SG calls
+664	in-review	IAM ec2:Vpc/ResourceTag/RequestTag for SGs
 622	in-review	Debt: SNS delete topic + Create subscription (from #546)
 612	backlog	Debt: API Gateway REST authorizer + Actions controls (from #543)
 613	backlog	Doc: API Gateway REST create/deploy console screenshot (from #543)
@@ -388,3 +389,12 @@
 688	in-review	Lambda MemorySize mem_limit + cgroup Max Memory Used
 689	in-review	Lambda MemorySize → nano_cpus (1769 MB = 1 vCPU)
 807	in-review	CI curated local smokes on PRs (#807)
+809	in-review	Persistence: ACM certs lost on restart (moto ACM backend not picklable) (#809)
+820	in-review	Debt: Aurora MySQL multi-reader failover / sibling repoint (from #225)
+827	in-review	rds: Aurora MySQL cluster endpoint stable across failover (#827)
+835	in-review	rds: TLS cert SANs cover container names (#835)
+836	in-review	Lambda: persist restore keeps SQS ESMs of failed functions
+839	in-review	rds: Aurora MySQL failover state across LocalEmu restart (#839)
+844	in-review	RDS: delete-db-instance/cluster leaves localemu-rds-*-data volumes in --test mode
+845	backlog	Debt: Aurora MySQL reader endpoint reaches readers (from #827)
+846	in-review	Debt: RDS Endpoint.Address resolvable (#846)

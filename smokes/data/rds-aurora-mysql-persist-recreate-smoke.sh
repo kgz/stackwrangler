@@ -59,7 +59,7 @@ wait_localemu() {
 
 restore_default_localstack() {
 	rm -f "$OVERRIDE"
-	"${BASE_COMPOSE[@]}" up -d --force-recreate --no-deps localstack >/dev/null 2>&1 || true
+	"${BASE_COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null 2>&1 || true
 	wait_localemu >/dev/null 2>&1 || true
 	docker volume rm "$STATE_VOL" >/dev/null 2>&1 || true
 }
@@ -100,7 +100,7 @@ wait_cluster_port() {
 			--query 'DBClusters[0].Endpoint' --output text 2>/dev/null || true)"
 		port="$(aws rds describe-db-clusters --db-cluster-identifier "$cid" \
 			--query 'DBClusters[0].Port' --output text 2>/dev/null || true)"
-		if [[ "$port" == "$want" ]] && [[ "$host" == "localhost" || "$host" == "127.0.0.1" ]]; then
+		if [[ "$port" == "$want" ]] && rds_endpoint_ready "$host"; then
 			echo "${host} ${port}"
 			return 0
 		fi
@@ -118,7 +118,7 @@ wait_instance_port() {
 			--query 'DBInstances[0].Endpoint.Address' --output text 2>/dev/null || true)"
 		port="$(aws rds describe-db-instances --db-instance-identifier "$id" \
 			--query 'DBInstances[0].Endpoint.Port' --output text 2>/dev/null || true)"
-		if [[ "$port" == "$want" ]] && [[ "$host" == "localhost" || "$host" == "127.0.0.1" ]]; then
+		if [[ "$port" == "$want" ]] && rds_endpoint_ready "$host"; then
 			echo "${host} ${port}"
 			return 0
 		fi
