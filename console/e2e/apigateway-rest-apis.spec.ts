@@ -189,7 +189,7 @@ function seedRestApi(name: string): string {
   return apiId
 }
 
-test.describe('API Gateway REST APIs UI (#189 / #543 / #616)', () => {
+test.describe('API Gateway REST APIs UI (#189 / #543 / #616 / #612)', () => {
   test('lists a seeded REST API and opens detail tabs', async ({ page }) => {
     const ts = Date.now()
     const name = `e2e-rest-ui-${ts}`
@@ -221,12 +221,14 @@ test.describe('API Gateway REST APIs UI (#189 / #543 / #616)', () => {
       await expect(
         page.getByRole('button', { name: 'Deploy API' }),
       ).toBeEnabled()
+      await expect(page.getByTestId('rest-api-actions')).toBeEnabled()
+      await page.getByTestId('rest-api-actions').click()
+      await expect(page.getByTestId('rest-api-actions-menu')).toBeVisible()
+      await expect(page.getByTestId('rest-api-action-delete')).toBeEnabled()
       await expect(
-        page.getByRole('button', { name: 'Actions ▾' }),
+        page.getByRole('button', { name: 'Export OpenAPI' }),
       ).toBeDisabled()
-      await expect(
-        page.getByRole('button', { name: 'Actions ▾' }),
-      ).toHaveAttribute('title', 'To implement')
+      await page.getByRole('heading', { level: 1, name }).click()
 
       await page.getByTestId('rest-api-tab-resources').click()
       await expect(page.getByTestId('rest-resources-table')).toBeVisible()
@@ -246,7 +248,7 @@ test.describe('API Gateway REST APIs UI (#189 / #543 / #616)', () => {
       ).toBeVisible()
       await expect(
         page.getByRole('button', { name: 'Create authorizer' }),
-      ).toBeDisabled()
+      ).toBeEnabled()
 
       await page.getByTestId('rest-api-tab-stages').click()
       await expect(page.getByTestId('rest-stages-table')).toBeVisible()
@@ -425,6 +427,95 @@ test.describe('API Gateway REST APIs UI (#189 / #543 / #616)', () => {
       await expect(page.getByText('MOCK', { exact: true }).first()).toBeVisible({
         timeout: 15_000,
       })
+    } finally {
+      if (apiId) {
+        try {
+          aws(['apigateway', 'delete-rest-api', '--rest-api-id', apiId])
+        } catch {
+          /* ignore */
+        }
+      }
+      try {
+        aws(['lambda', 'delete-function', '--function-name', fnName])
+      } catch {
+        /* ignore */
+      }
+    }
+  })
+
+  test('creates REQUEST and TOKEN authorizers from the console (#612)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const ts = Date.now()
+    const name = `e2e-rest-authz-${ts}`
+    const fnName = `e2e-rest-authz-fn-${ts}`
+    let apiId = ''
+    try {
+      seedLambda(fnName)
+
+      await page.goto('/apigateway/rest-apis')
+      await page.getByRole('link', { name: 'Create' }).click()
+      await page.getByTestId('rest-api-create-name').fill(name)
+      await page.getByTestId('rest-api-create-submit').click()
+      await expect(page).toHaveURL(
+        /\/apigateway\/rest-apis\/(?!create$)[^/]+$/,
+        { timeout: 30_000 },
+      )
+      const match = page
+        .url()
+        .match(/\/apigateway\/rest-apis\/(?!create$)([^/?#]+)/)
+      apiId = match ? decodeURIComponent(match[1]) : ''
+      expect(apiId).toBeTruthy()
+
+      await page.getByTestId('rest-api-tab-authorizers').click()
+      await page.getByTestId('rest-create-authorizer-open').click()
+      await expect(
+        page.getByTestId('rest-create-authorizer-modal'),
+      ).toBeVisible()
+      await page
+        .getByTestId('rest-create-authorizer-name')
+        .fill(`req-auth-${ts}`)
+      await page
+        .getByTestId('rest-create-authorizer-type')
+        .selectOption('REQUEST')
+      await page
+        .getByTestId('rest-create-authorizer-lambda')
+        .selectOption(fnName)
+      await page
+        .getByTestId('rest-create-authorizer-identity')
+        .fill('method.request.header.Authorization')
+      await page.getByTestId('rest-create-authorizer-submit').click()
+      await expect(
+        page.getByText(`req-auth-${ts}`, { exact: true }),
+      ).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByText('REQUEST', { exact: true }).first()).toBeVisible()
+
+      await page.getByTestId('rest-create-authorizer-open').click()
+      await page
+        .getByTestId('rest-create-authorizer-name')
+        .fill(`tok-auth-${ts}`)
+      await page.getByTestId('rest-create-authorizer-type').selectOption('TOKEN')
+      await page
+        .getByTestId('rest-create-authorizer-lambda')
+        .selectOption(fnName)
+      await page
+        .getByTestId('rest-create-authorizer-token-source')
+        .fill('Authorization')
+      await page.getByTestId('rest-create-authorizer-submit').click()
+      await expect(
+        page.getByText(`tok-auth-${ts}`, { exact: true }),
+      ).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByText('TOKEN', { exact: true }).first()).toBeVisible()
+
+      await page.getByTestId('rest-api-actions').click()
+      await page.getByTestId('rest-api-action-delete').click()
+      await expect(page.getByTestId('rest-api-delete-modal')).toBeVisible()
+      await page.getByTestId('rest-api-delete-submit').click()
+      await expect(page).toHaveURL(/\/apigateway\/rest-apis$/, {
+        timeout: 30_000,
+      })
+      apiId = ''
     } finally {
       if (apiId) {
         try {

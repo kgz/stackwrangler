@@ -1,5 +1,6 @@
 import {
   APIGatewayClient,
+  CreateAuthorizerCommand,
   CreateDeploymentCommand,
   CreateResourceCommand,
   CreateRestApiCommand,
@@ -28,6 +29,28 @@ import { emuCreds } from './emu'
 
 /** Integration types LocalEmu can run from the console picker. */
 export type RestIntegrationType = 'MOCK' | 'AWS_PROXY' | 'HTTP_PROXY'
+
+/** Lambda authorizer payload types LocalEmu supports. */
+export type RestAuthorizerType = 'TOKEN' | 'REQUEST'
+
+export type CreateRestAuthorizerInput = {
+  apiId: string
+  name: string
+  type: RestAuthorizerType
+  lambdaFunctionName: string
+  /** REQUEST: full identity source(s). TOKEN: header name or method.request.header.* */
+  identitySource: string
+  identityValidationExpression?: string
+  authorizerResultTtlInSeconds?: number
+}
+
+/** Normalize TOKEN token-source header into API Gateway identitySource form. */
+export function tokenIdentitySource(headerOrSource: string): string {
+  const raw = headerOrSource.trim()
+  if (!raw) return 'method.request.header.Authorization'
+  if (raw.startsWith('method.request.')) return raw
+  return `method.request.header.${raw}`
+}
 
 export type RestMethodIntegrationInput = {
   apiId: string
@@ -91,6 +114,38 @@ export async function createRestApi(input: {
 
 export async function deleteRestApi(apiId: string): Promise<void> {
   await restClient().send(new DeleteRestApiCommand({ restApiId: apiId }))
+}
+
+export async function createRestAuthorizer(
+  input: CreateRestAuthorizerInput,
+): Promise<string> {
+  const arn = await resolveLambdaArn(input.lambdaFunctionName)
+  await grantApiGatewayInvoke(input.apiId, input.lambdaFunctionName)
+  const identitySource =
+    input.type === 'TOKEN'
+      ? tokenIdentitySource(input.identitySource)
+      : input.identitySource.trim()
+  if (!identitySource) {
+    throw new Error('Identity source is required')
+  }
+  const out = await restClient().send(
+    new CreateAuthorizerCommand({
+      restApiId: input.apiId,
+      name: input.name.trim(),
+      type: input.type,
+      authorizerUri: lambdaProxyUri(arn),
+      identitySource,
+      identityValidationExpression:
+        input.type === 'TOKEN'
+          ? input.identityValidationExpression?.trim() || undefined
+          : undefined,
+      authorizerResultTtlInSeconds:
+        input.authorizerResultTtlInSeconds ?? 300,
+    }),
+  )
+  const id = out.id
+  if (!id) throw new Error('CreateAuthorizer returned no id')
+  return id
 }
 
 export async function deployRestApi(input: {

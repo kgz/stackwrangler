@@ -186,6 +186,24 @@ Regenerator: `node scripts/generate-screens.mjs` (S3) · `node scripts/generate-
 - Detail: Refresh, Deploy API, Actions, Create resource/method/authorizer/stage
 - Working: HTTP ↔ REST tabs; name cells → detail; detail tab panels; find field; Services/search → REST list
 
+## Issue #612 — REST authorizer create + Actions
+
+### Mode
+- Web-clone AWS API Gateway REST **Create authorizer** + detail **Actions ▾** into grey-rose chrome
+- TOKEN + REQUEST Lambda authorizers (LocalEmu); Cognito / keys / usage plans stay out of scope (#310)
+- Stages **Create** remains dead (Deploy API creates stages)
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `apigateway-rest-api-detail.html` | Actions menu: Delete API enabled; Export/Import OpenAPI disabled · Create authorizer link |
+| `apigateway-rest-api-create-authorizer.html` | Name · Lambda · TOKEN/REQUEST · identity/token fields · TTL |
+
+### Dead controls
+- Actions: Export OpenAPI, Import OpenAPI (`title="To implement"`)
+- Stages Create; Cognito authorizer type
+- Working: Actions ▾ open/close; Delete API item; Create authorizer → form screen
+
 ## Run
 
 ```bash

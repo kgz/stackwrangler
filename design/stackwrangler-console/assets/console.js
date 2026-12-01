@@ -103,6 +103,7 @@
     { type: "Feature", label: "HTTP APIs", href: "apigateway-http-apis.html" },
     { type: "Feature", label: "REST APIs", href: "apigateway-rest-apis.html" },
     { type: "Feature", label: "demo-rest", href: "apigateway-rest-api-detail.html" },
+    { type: "Feature", label: "Create authorizer", href: "apigateway-rest-api-create-authorizer.html" },
     { type: "Feature", label: "Stacks", href: "cloudformation-stacks.html" },
     { type: "Feature", label: "Create stack", href: "cloudformation-create-stack.html" },
     { type: "Feature", label: "StackSets", href: "cloudformation-stacksets.html" },

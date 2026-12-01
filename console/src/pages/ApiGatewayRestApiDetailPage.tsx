@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FunctionConfiguration } from '@aws-sdk/client-lambda'
-import { Link, useParams } from 'react-router-dom'
-import { DeadButton, RefreshButton } from '../components/S3Ui'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { DeadButton, RefreshButton, TO_IMPLEMENT } from '../components/S3Ui'
 import {
   DetailHeader,
   EmptyRow,
@@ -16,13 +16,16 @@ import { formatServiceDate } from '../lib/format'
 import {
   authorizerLambdaLabel,
   browserRestInvokeUrl,
+  createRestAuthorizer,
   createRestMethod,
   createRestResource,
+  deleteRestApi,
   deployRestApi,
   endpointTypeLabel,
   getRestApiDetail,
   updateRestMethodIntegration,
   type RestApiDetail,
+  type RestAuthorizerType,
   type RestIntegrationType,
   type RestResourceMethodRow,
 } from '../lib/apigwRest'
@@ -35,7 +38,14 @@ type DetailTab =
   | 'authorizers'
   | 'stages'
 
-type Panel = 'deploy' | 'resource' | 'method' | 'edit-integration' | null
+type Panel =
+  | 'deploy'
+  | 'resource'
+  | 'method'
+  | 'edit-integration'
+  | 'authorizer'
+  | 'delete-api'
+  | null
 
 const TABS: ReadonlyArray<readonly [DetailTab, string]> = [
   ['overview', 'Overview'],
@@ -102,12 +112,14 @@ function restRootHint(apiId: string): string {
 export function ApiGatewayRestApiDetailPage() {
   const { apiId: rawId } = useParams()
   const apiId = rawId ? decodeURIComponent(rawId) : ''
+  const navigate = useNavigate()
   const [detail, setDetail] = useState<RestApiDetail | null>(null)
   const [tab, setTab] = useState<DetailTab>('overview')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [panel, setPanel] = useState<Panel>(null)
   const [busy, setBusy] = useState(false)
+  const [actionsOpen, setActionsOpen] = useState(false)
 
   const [stageName, setStageName] = useState('prod')
   const [deployDesc, setDeployDesc] = useState('')
@@ -125,6 +137,15 @@ export function ApiGatewayRestApiDetailPage() {
   const [editTarget, setEditTarget] = useState<RestResourceMethodRow | null>(
     null,
   )
+  const [authzName, setAuthzName] = useState('')
+  const [authzType, setAuthzType] = useState<RestAuthorizerType>('REQUEST')
+  const [authzLambda, setAuthzLambda] = useState('')
+  const [authzIdentity, setAuthzIdentity] = useState(
+    'method.request.header.Authorization',
+  )
+  const [authzTokenSource, setAuthzTokenSource] = useState('Authorization')
+  const [authzTokenValidation, setAuthzTokenValidation] = useState('')
+  const [authzTtl, setAuthzTtl] = useState('300')
 
   const refresh = useCallback(async () => {
     if (!apiId) return
@@ -138,6 +159,10 @@ export function ApiGatewayRestApiDetailPage() {
       setDetail(next)
       setFns(functions)
       setLambdaFnName((prev) => {
+        if (prev && functions.some((f) => f.FunctionName === prev)) return prev
+        return functions[0]?.FunctionName ?? ''
+      })
+      setAuthzLambda((prev) => {
         if (prev && functions.some((f) => f.FunctionName === prev)) return prev
         return functions[0]?.FunctionName ?? ''
       })
@@ -166,6 +191,17 @@ export function ApiGatewayRestApiDetailPage() {
     void refresh()
   }, [refresh])
 
+  useEffect(() => {
+    if (!actionsOpen) return
+    function close(e: MouseEvent) {
+      if (!(e.target instanceof Element) || !e.target.closest('.aws-pop')) {
+        setActionsOpen(false)
+      }
+    }
+    document.addEventListener('click', close)
+    return () => document.removeEventListener('click', close)
+  }, [actionsOpen])
+
   function resetIntegrationFields(type: RestIntegrationType = 'MOCK') {
     setIntegrationType(type)
     setHttpUri('')
@@ -176,6 +212,17 @@ export function ApiGatewayRestApiDetailPage() {
   function openCreateMethod() {
     resetIntegrationFields('MOCK')
     setPanel('method')
+  }
+
+  function openCreateAuthorizer() {
+    setAuthzName('')
+    setAuthzType('REQUEST')
+    setAuthzIdentity('method.request.header.Authorization')
+    setAuthzTokenSource('Authorization')
+    setAuthzTokenValidation('')
+    setAuthzTtl('300')
+    setAuthzLambda((prev) => prev || fns[0]?.FunctionName || '')
+    setPanel('authorizer')
   }
 
   function openEditIntegration() {
@@ -329,6 +376,68 @@ export function ApiGatewayRestApiDetailPage() {
     }
   }
 
+  async function onCreateAuthorizer() {
+    const name = authzName.trim()
+    if (!name) {
+      setError('Authorizer name is required')
+      return
+    }
+    if (!authzLambda) {
+      setError('Lambda function is required')
+      return
+    }
+    const identitySource =
+      authzType === 'TOKEN' ? authzTokenSource.trim() : authzIdentity.trim()
+    if (!identitySource) {
+      setError(
+        authzType === 'TOKEN'
+          ? 'Token source is required'
+          : 'Identity source is required',
+      )
+      return
+    }
+    const ttlRaw = authzTtl.trim()
+    const ttl = ttlRaw === '' ? 300 : Number(ttlRaw)
+    if (!Number.isFinite(ttl) || ttl < 0) {
+      setError('TTL must be a non-negative number')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      await createRestAuthorizer({
+        apiId,
+        name,
+        type: authzType,
+        lambdaFunctionName: authzLambda,
+        identitySource,
+        identityValidationExpression: authzTokenValidation.trim() || undefined,
+        authorizerResultTtlInSeconds: ttl,
+      })
+      setPanel(null)
+      setTab('authorizers')
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function onDeleteApi() {
+    setBusy(true)
+    setError(null)
+    try {
+      await deleteRestApi(apiId)
+      navigate('/apigateway/rest-apis')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setPanel(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function renderIntegrationFields(testPrefix: string) {
     return (
       <>
@@ -436,7 +545,42 @@ export function ApiGatewayRestApiDetailPage() {
         actions={
           <>
             <RefreshButton onClick={() => void refresh()} disabled={loading} />
-            <DeadButton>Actions ▾</DeadButton>
+            <div className="aws-pop">
+              <button
+                type="button"
+                className="btn btn-normal"
+                aria-expanded={actionsOpen}
+                aria-controls="rest-api-actions-menu"
+                onClick={() => setActionsOpen((v) => !v)}
+                data-testid="rest-api-actions"
+              >
+                Actions ▾
+              </button>
+              <div
+                className={`aws-menu left${actionsOpen ? ' open' : ''}`}
+                id="rest-api-actions-menu"
+                data-testid="rest-api-actions-menu"
+              >
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setActionsOpen(false)
+                    setPanel('delete-api')
+                  }}
+                  data-testid="rest-api-action-delete"
+                >
+                  Delete API
+                </button>
+                <div className="sep" />
+                <button type="button" disabled title={TO_IMPLEMENT}>
+                  Export OpenAPI
+                </button>
+                <button type="button" disabled title={TO_IMPLEMENT}>
+                  Import OpenAPI
+                </button>
+              </div>
+            </div>
             <button
               type="button"
               className="btn btn-primary"
@@ -655,7 +799,14 @@ export function ApiGatewayRestApiDetailPage() {
                 <h2 className="aws-section-title" style={{ margin: 0, flex: 1 }}>
                   Authorizers
                 </h2>
-                <DeadButton>Create authorizer</DeadButton>
+                <button
+                  type="button"
+                  className="btn btn-normal"
+                  onClick={openCreateAuthorizer}
+                  data-testid="rest-create-authorizer-open"
+                >
+                  Create authorizer
+                </button>
               </div>
               <div className="aws-table-wrap">
                 <table
@@ -937,6 +1088,144 @@ export function ApiGatewayRestApiDetailPage() {
                 data-testid="rest-edit-integration-submit"
               >
                 {busy ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {panel === 'authorizer' ? (
+        <div className="modal-backdrop">
+          <div className="modal" data-testid="rest-create-authorizer-modal">
+            <h3>Create authorizer</h3>
+            <p style={{ color: 'var(--awsbox-quiet)', marginTop: 0 }}>
+              Lambda TOKEN or REQUEST authorizer. Cognito stays out of scope.
+            </p>
+            <label htmlFor="authz-name">Name</label>
+            <input
+              id="authz-name"
+              value={authzName}
+              onChange={(e) => setAuthzName(e.target.value)}
+              placeholder="my-authorizer"
+              autoFocus
+              data-testid="rest-create-authorizer-name"
+            />
+            <label htmlFor="authz-type">Lambda event payload</label>
+            <select
+              id="authz-type"
+              value={authzType}
+              onChange={(e) => {
+                const next = e.target.value
+                if (next === 'TOKEN' || next === 'REQUEST') setAuthzType(next)
+              }}
+              data-testid="rest-create-authorizer-type"
+            >
+              <option value="TOKEN">Token</option>
+              <option value="REQUEST">Request</option>
+            </select>
+            <label htmlFor="authz-lambda">Lambda function</label>
+            <select
+              id="authz-lambda"
+              value={authzLambda}
+              onChange={(e) => setAuthzLambda(e.target.value)}
+              data-testid="rest-create-authorizer-lambda"
+            >
+              {fns.length === 0 ? (
+                <option value="">No functions</option>
+              ) : (
+                fns.map((f) => (
+                  <option key={f.FunctionName} value={f.FunctionName ?? ''}>
+                    {f.FunctionName}
+                  </option>
+                ))
+              )}
+            </select>
+            {authzType === 'TOKEN' ? (
+              <>
+                <label htmlFor="authz-token-source">Token source</label>
+                <input
+                  id="authz-token-source"
+                  value={authzTokenSource}
+                  onChange={(e) => setAuthzTokenSource(e.target.value)}
+                  placeholder="Authorization"
+                  data-testid="rest-create-authorizer-token-source"
+                />
+                <label htmlFor="authz-token-validation">Token validation</label>
+                <input
+                  id="authz-token-validation"
+                  value={authzTokenValidation}
+                  onChange={(e) => setAuthzTokenValidation(e.target.value)}
+                  placeholder="Optional RegEx"
+                  data-testid="rest-create-authorizer-token-validation"
+                />
+              </>
+            ) : (
+              <>
+                <label htmlFor="authz-identity">Identity source</label>
+                <input
+                  id="authz-identity"
+                  value={authzIdentity}
+                  onChange={(e) => setAuthzIdentity(e.target.value)}
+                  placeholder="method.request.header.Authorization"
+                  data-testid="rest-create-authorizer-identity"
+                />
+              </>
+            )}
+            <label htmlFor="authz-ttl">Authorization caching TTL (seconds)</label>
+            <input
+              id="authz-ttl"
+              value={authzTtl}
+              onChange={(e) => setAuthzTtl(e.target.value)}
+              data-testid="rest-create-authorizer-ttl"
+            />
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-normal"
+                disabled={busy}
+                onClick={() => setPanel(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => void onCreateAuthorizer()}
+                data-testid="rest-create-authorizer-submit"
+              >
+                {busy ? 'Creating…' : 'Create'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {panel === 'delete-api' ? (
+        <div className="modal-backdrop">
+          <div className="modal" data-testid="rest-api-delete-modal">
+            <h3>Delete API</h3>
+            <p>
+              Permanently delete <strong>{name}</strong> ({apiId})? This cannot
+              be undone.
+            </p>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-normal"
+                disabled={busy}
+                onClick={() => setPanel(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => void onDeleteApi()}
+                data-testid="rest-api-delete-submit"
+              >
+                {busy ? 'Deleting…' : 'Delete'}
               </button>
             </div>
           </div>
