@@ -17,6 +17,12 @@ import {
 } from '../lib/architectureMapFan'
 import { planFanEdgeHighlight } from '../lib/architectureMapFanHighlight'
 import {
+  fanOutRailTipYs,
+  railFanHighlight,
+  railYSpan,
+  verticalRailPts,
+} from '../lib/architectureMapRail'
+import {
   pickHorizontalHighway,
   pickVerticalHighway,
   railXForSide,
@@ -441,10 +447,27 @@ export function ArchitectureMapConnectors({
       ? pickHorizontalHighway(busMinX, busMaxX, preferredSplit, foreign)
       : preferredSplit
     const preferredTrunk = railXForSide(fromS.x, plan.fromSide)
-    const tipYs = toStubs.map((s) => s.y)
-    // Rail ends at extreme tips/exit — not past them (dead overhang).
-    const railY0 = Math.min(fromS.y, ...tipYs)
-    const railY1 = Math.max(fromS.y, ...tipYs)
+    // Edges whose target has a fan-in plan draw as fan-in — exclude their
+    // tip Y or the rail grows a dead overhang past the last real T.
+    const fanInTargetIds = new Set(
+      members
+        .filter((m) =>
+          fanPlans.in.has(fanInKey(ribbonKind(m), m.edge.to)),
+        )
+        .map((m) => m.edge.to),
+    )
+    const tipYs = fanOutRailTipYs(
+      members.map((m, i) => ({
+        toId: m.edge.to,
+        toStubY: toStubs[i]!.y,
+      })),
+      fanInTargetIds,
+    )
+    // All members prefer fan-in → no fan-out rail for this group.
+    if (tipYs.length === 0 && !longAllowFan) continue
+    const { y0: railY0, y1: railY1 } = railYSpan(
+      tipYs.length > 0 ? [fromS.y, ...tipYs] : [fromS.y],
+    )
     const trunkX = pickVerticalHighway(
       longAllowFan ? fromS.y : railY0,
       longAllowFan ? splitY : railY1,
@@ -510,8 +533,7 @@ export function ArchitectureMapConnectors({
     const preferredTrunk = railXForSide(toS.x, plan.toSide)
     const stubYs = fromStubs.map((s) => s.y)
     // Stubs only — port Y is a separate stub so the rail doesn’t overhang a T.
-    const railY0 = Math.min(...stubYs)
-    const railY1 = Math.max(...stubYs)
+    const { y0: railY0, y1: railY1 } = railYSpan(stubYs)
     const trunkX = pickVerticalHighway(
       longAllowFan ? joinY : railY0,
       longAllowFan ? toS.y : railY1,
@@ -604,6 +626,15 @@ export function ArchitectureMapConnectors({
       )
       const fromS = stubFrom(fromB, fromSide, STUB)
       const toS = stubFrom(toB, branchToSide, STUB)
+      const siblings = prepped.filter(
+        (m) => fanOutKey(ribbonKind(m), m.edge.from) === foKey,
+      )
+      // Skip edges that prefer fan-in — they must not paint a tip on this rail.
+      if (
+        fanPlans.in.has(fanInKey(kind, p.edge.to))
+      ) {
+        continue
+      }
       const hi = planFanEdgeHighlight(
         'out',
         p.edge.from,
@@ -611,28 +642,35 @@ export function ArchitectureMapConnectors({
         p.active,
         allowFocus,
       )
+      const railHi = railFanHighlight({
+        hubId: p.edge.from,
+        focusIds: allowFocus,
+        tips: siblings
+          .filter((m) => !fanPlans.in.has(fanInKey(ribbonKind(m), m.edge.to)))
+          .map((m) => ({ edgeId: m.edge.id, leafId: m.edge.to })),
+      })
       if (fanOut.style === 'rail') {
-        // Join early: one vertical rail, tips leave at each target Y.
+        // Join early: exit stub + vertical rail (no fold past last T).
         if (!drawnTrunk.has(foKey)) {
           drawnTrunk.add(foKey)
-          const exit = claimRailExit(p.edge.from, fanOut.trunkX)
-            ? ([fromB, fromS, { x: fanOut.trunkX, y: fromS.y }] as Pt[])
-            : ([{ x: fanOut.trunkX, y: fromS.y }] as Pt[])
-          const siblings = prepped.filter(
-            (m) => fanOutKey(ribbonKind(m), m.edge.from) === foKey,
-          )
-          const trunkLit =
-            hi.hubActive || siblings.some((m) => m.active)
-          // Rail only spans tip/exit Ys — no spur past the last T (dead line).
+          if (claimRailExit(p.edge.from, fanOut.trunkX)) {
+            paths.push({
+              key: `exit-out:${foKey}`,
+              edge: p.edge,
+              pts: [fromB, fromS, { x: fanOut.trunkX, y: fromS.y }],
+              active: railHi.railActive,
+              marker: false,
+            })
+          }
           paths.push({
             key: `trunk-out:${foKey}`,
             edge: p.edge,
-            pts: [
-              ...exit,
-              { x: fanOut.trunkX, y: fanOut.railY0 },
-              { x: fanOut.trunkX, y: fanOut.railY1 },
-            ],
-            active: trunkLit,
+            pts: verticalRailPts(
+              fanOut.trunkX,
+              fanOut.railY0,
+              fanOut.railY1,
+            ),
+            active: railHi.railActive,
             marker: false,
           })
         }
@@ -640,7 +678,7 @@ export function ArchitectureMapConnectors({
           key: p.edge.id,
           edge: p.edge,
           pts: tipFromVerticalRail(fanOut.trunkX, toS, toB),
-          active: hi.leafActive,
+          active: railHi.activeTipEdgeIds.includes(p.edge.id),
           trace,
           marker: true,
         })
@@ -715,6 +753,9 @@ export function ArchitectureMapConnectors({
       )
       const fromS = stubFrom(fromB, fromSide, STUB)
       const toS = stubFrom(toB, toSide, STUB)
+      const siblings = prepped.filter(
+        (m) => fanInKey(ribbonKind(m), m.edge.to) === fiKey,
+      )
       const hi = planFanEdgeHighlight(
         'in',
         p.edge.to,
@@ -722,24 +763,24 @@ export function ArchitectureMapConnectors({
         p.active,
         allowFocus,
       )
+      const railHi = railFanHighlight({
+        hubId: p.edge.to,
+        focusIds: allowFocus,
+        tips: siblings.map((m) => ({
+          edgeId: m.edge.id,
+          leafId: m.edge.from,
+        })),
+      })
       if (fanIn.style === 'rail') {
         // Rail spans source stubs only; port stub is separate (no dead overhang
         // past the last T when toS.y sits mid-rail).
         if (!drawnTrunk.has(fiKey)) {
           drawnTrunk.add(fiKey)
-          const siblings = prepped.filter(
-            (m) => fanInKey(ribbonKind(m), m.edge.to) === fiKey,
-          )
-          const trunkLit =
-            hi.hubActive || siblings.some((m) => m.active)
           paths.push({
             key: `trunk-in:${fiKey}`,
             edge: p.edge,
-            pts: [
-              { x: fanIn.trunkX, y: fanIn.railY0 },
-              { x: fanIn.trunkX, y: fanIn.railY1 },
-            ],
-            active: trunkLit,
+            pts: verticalRailPts(fanIn.trunkX, fanIn.railY0, fanIn.railY1),
+            active: railHi.railActive,
             marker: false,
           })
           paths.push({
@@ -750,7 +791,7 @@ export function ArchitectureMapConnectors({
               toS,
               toB,
             ],
-            active: trunkLit,
+            active: railHi.railActive,
             marker: true,
           })
         }
@@ -760,7 +801,7 @@ export function ArchitectureMapConnectors({
             key: p.edge.id,
             edge: p.edge,
             pts: tipIntoVerticalRail(fromB, fromS, fanIn.trunkX),
-            active: hi.leafActive,
+            active: railHi.activeTipEdgeIds.includes(p.edge.id),
             trace,
             marker: false,
           })

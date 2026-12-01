@@ -18,6 +18,13 @@ import {
 } from '../src/lib/architectureMapFan.ts'
 import { summarizeFanHighlights } from '../src/lib/architectureMapFanHighlight.ts'
 import {
+  fanOutRailTipYs,
+  railFanHighlight,
+  railHasDeadOverhang,
+  railYSpan,
+  verticalRailPts,
+} from '../src/lib/architectureMapRail.ts'
+import {
   routeAllowFanIn,
   routeAllowFanOut,
   splitFanInPath,
@@ -358,6 +365,81 @@ function member(
     const tip = s.stubs.find((t) => t.id === 's-api')
     if (!tip?.active) fail('fan-in leaf: s-api spur must be active')
     ok('highlight fan-in leaf: rail + spur lit')
+  }
+}
+
+// 11) Dead rail overhang — tip Ys from edges that actually draw on this rail
+{
+  // Source fans to cluster (fan-in at cluster) AND subnet (draws on fan-out rail)
+  const members = [
+    { toId: 'cluster', toStubY: 400 },
+    { toId: 'subnet', toStubY: 200 },
+  ]
+  const fanInTargets = new Set(['cluster'])
+  const tipYs = fanOutRailTipYs(members, fanInTargets)
+  if (tipYs.includes(400)) {
+    fail('11: fan-out rail must not include tip Y for fan-in target (dead overhang)')
+  }
+  if (!tipYs.includes(200)) fail('11: subnet tip Y missing')
+
+  const exitY = 300
+  const { y0, y1 } = railYSpan([exitY, ...tipYs])
+  const rail = verticalRailPts(100, y0, y1)
+  const railYs = rail.map((p) => p.y)
+  if (railHasDeadOverhang(railYs, [exitY, ...tipYs])) {
+    fail('11: rail span has dead overhang past junctions')
+  }
+  // Bug shape: including cluster Y=400 extends past real tip at 200
+  const buggy = railYSpan([exitY, 200, 400])
+  if (!railHasDeadOverhang([buggy.y0, buggy.y1], [exitY, 200])) {
+    fail('11: expected dead overhang when rail includes undrawn tip Y')
+  }
+  ok('11 dead overhang: fan-out rail only spans drawn tips')
+
+  // Hover leaf: rail + that tip, not every tip
+  const h = railFanHighlight({
+    hubId: 'svc',
+    focusIds: new Set(['subnet']),
+    tips: [
+      { edgeId: 'e-subnet', leafId: 'subnet' },
+      { edgeId: 'e-other', leafId: 'other' },
+    ],
+  })
+  if (!h.railActive) fail('11: leaf hover must light the rail (whole path)')
+  if (!h.activeTipEdgeIds.includes('e-subnet')) {
+    fail('11: leaf tip must light')
+  }
+  if (h.activeTipEdgeIds.includes('e-other')) {
+    fail('11: unrelated tip must stay dim')
+  }
+  ok('11 hover: rail + focused tip only')
+
+  // Replicate Connectors bug: naive tipYs = all stubs → dead overhang when a
+  // sibling target is claimed by fan-in (drawn elsewhere).
+  {
+    const exitY = 280
+    const drawnTipY = 190
+    const fanInOnlyTipY = 410
+    const naive = railYSpan([exitY, drawnTipY, fanInOnlyTipY])
+    if (!railHasDeadOverhang([naive.y0, naive.y1], [exitY, drawnTipY])) {
+      fail('11 replicate: naive all-stub span must overhang past last drawn T')
+    }
+    const fixedTips = fanOutRailTipYs(
+      [
+        { toId: 'subnet', toStubY: drawnTipY },
+        { toId: 'cluster', toStubY: fanInOnlyTipY },
+      ],
+      new Set(['cluster']),
+    )
+    const fixed = railYSpan([exitY, ...fixedTips])
+    const rail = verticalRailPts(120, fixed.y0, fixed.y1)
+    if (railHasDeadOverhang(rail.map((p) => p.y), [exitY, drawnTipY])) {
+      fail('11 replicate: filtered tipYs must not overhang')
+    }
+    if (Math.max(...rail.map((p) => p.y)) > drawnTipY + 1 && exitY < drawnTipY) {
+      fail('11 replicate: rail must end at last drawn tip/exit')
+    }
+    ok('11 replicate: dead overhang from fan-in sibling tip Y')
   }
 }
 
