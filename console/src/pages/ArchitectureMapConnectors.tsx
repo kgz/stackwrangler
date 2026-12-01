@@ -1,8 +1,6 @@
 import type { ArchEdge } from '../lib/topology'
-import {
-  isAllowEdge,
-  type NodePos,
-} from '../lib/architectureMapLayout'
+import { isAllowEdge } from '../lib/architectureMapAllowEdges'
+import { type NodePos } from '../lib/architectureMapLayout'
 
 /** Must match .arch-node width + icon geometry in ArchitectureMapPage.css */
 const NODE_W = 120

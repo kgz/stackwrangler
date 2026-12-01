@@ -97,6 +97,14 @@ Interactive surfaces (architecture map topology fan-out and **future** console l
 
 LocalEmu itself answers in ~5–20ms; the budget is for **browser → topology IR**. Prefer **`GET /_awsl/topology`** (console Vite middleware assembles IR server-side against LocalEmu directly, higher concurrency) — `useAccountTopology` / `fetchAccountTopology` takes that first and falls back to browser `/aws-iam` fan-out. CLI dump: `./bin/architecture-map-topology-snapshot.sh`. Budget smoke: `./bin/architecture-map-topology-budget-smoke.sh` (≤250ms p50 / ≤500ms p95). Other mitigations: shared AWS SDK clients, `maxAttempts: 2`, parallel enrich, SQS name/URL-only on the map path, skip ELK when the visible graph fingerprint is unchanged.
 
+## Sibling ×N stacks (#917)
+
+Mega-org density (`…-bkt-1/2`, `…-q-1/2`, border `…-proxy-N`) crowds ELK when siblings share kind + parent + edge topology.
+
+**Default:** collapse matching siblings into one card with an **×N** pill. Click the card to expand individuals. Findings on members **roll up** onto the stack badge. IAM roles / users never collapse; divergent Allow (or other) edge patterns keep siblings separate.
+
+Logic: `console/src/lib/architectureMapCollapse.ts` · prove: `./bin/architecture-map-collapse-smoke.sh`. Stress seed names are the visual soak once LocalEmu is up.
+
 ## IAM Allow edges (default hide — #916)
 
 Mega-org stress makes ~80% of the canvas yellow IAM Allow fan-out (task / chaos roles → every S3/SQS). That hurts blast-radius reading.
@@ -112,9 +120,10 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 1. **Seed honesty** — `./bin/architecture-map-seed.sh` then open `/architecture-map`; expect lambdas, S3 (LocalEmu + Seaweed), finding badges on ALB / task role / queues.
 2. **Alert unit shape** — `summarizeAlerts()` in `nodeAlerts.ts` (pure; fixture + IAM heuristics). Run: `./bin/architecture-map-alerts-smoke.sh`.
 3. **Allow hide-until-focus** — `./bin/architecture-map-allow-edges-smoke.sh` (#916); visual soak with stress seed + toggle off.
-4. **Layout matrix** — headless ELK over synthetic platform / classic / org graphs (no LocalEmu). Asserts no node-box overlap beyond 1px, VPC hull contains in-VPC kids, position fingerprint stable across two polls (guards zoom flicker from re-layout). Wide AZ counts on platform (3) + classic (2). Run: `./bin/architecture-map-layout-matrix.sh` · [#912](https://github.com/kgz/stackwrangler/issues/912).
+4. **Layout matrix** — headless ELK over synthetic platform / classic / org graphs (no LocalEmu). Asserts no node-box overlap beyond 1px, VPC hull contains in-VPC kids, position fingerprint stable across two polls (guards zoom flicker from re-layout). Wide AZ counts on platform (3) + classic (2). Applies sibling ×N collapse before ELK (org CRM twins). Run: `./bin/architecture-map-layout-matrix.sh` · [#912](https://github.com/kgz/stackwrangler/issues/912).
 5. **Sidebar node tree** — VPC → layer grouping over the filtered visible set; expand-to-selection; `idInVisibleNodes` clears select/hover when a layer/tenant/findings filter hides the node. Run: `./bin/architecture-map-node-tree-smoke.sh` · [#920](https://github.com/kgz/stackwrangler/issues/920).
-6. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
+6. **Sibling ×N collapse** — pure heuristic (`architectureMapCollapse.ts`): same kind + VPC/tenant parent + edge pattern (stable name prefix in the key). IAM roles never stack; divergent Allow topology refuses collapse; findings roll up onto the card. Prove: `./bin/architecture-map-collapse-smoke.sh` · [#917](https://github.com/kgz/stackwrangler/issues/917). Visual soak: `./bin/architecture-map-stress-seed.sh` (`…-bkt-N`, `…-q-N`, `…-proxy-N`).
+7. **StackMap node parity** (Debt) — run vendor StackMap against the same LocalEmu account; diff node kinds/ids; fail CI when ours drops a resource StackMap draws (or vice-versa with an allowlist for IGW/Internet we own) · [#911](https://github.com/kgz/stackwrangler/issues/911).
 
 ## Gap board (where we are)
 
@@ -131,7 +140,7 @@ Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architect
 | Server-side topology snapshot ≤250ms at scale | Shipped MVP — `GET /_awsl/topology` + CLI dump + budget smoke ([#913](https://github.com/kgz/stackwrangler/issues/913)); larger fixtures still watch p95 |
 | Export / AI board IR | Needed by [#918](https://github.com/kgz/stackwrangler/issues/918) |
 | Hide Allow fan-out until select/hover | **Shipped** [#916](https://github.com/kgz/stackwrangler/issues/916) — default hide; hover/click reveal; Show all IAM edges toggle |
-| Collapse sibling ×N stacks | [#917](https://github.com/kgz/stackwrangler/issues/917) |
+| Collapse sibling ×N stacks | **Shipped** [#917](https://github.com/kgz/stackwrangler/issues/917) — `./bin/architecture-map-collapse-smoke.sh`; layout matrix applies collapse |
 | Changes-only / baseline diff overlay | [#918](https://github.com/kgz/stackwrangler/issues/918) |
 | BYO company baseline (not shipped prod) | [#919](https://github.com/kgz/stackwrangler/issues/919) |
 | Extra scanners (Checkov / Access Analyzer) | Note on [#915](https://github.com/kgz/stackwrangler/issues/915) |
@@ -169,7 +178,7 @@ External review notes (2026-12-01). Keep for roadmap; agents must not start thes
 ### Agree — high leverage after mega-org stress
 
 1. ~~**IAM Allow edges off by default**~~ — done in [#916](https://github.com/kgz/stackwrangler/issues/916) (see **IAM Allow edges** above).
-2. **Sibling collapse (`×N`)** for same-kind / same-parent / same edge topology (e.g. `…-bkt-1/2`, queues, proxies). Expand on click; must not hide divergent IAM or findings.
+2. ~~**Sibling collapse (`×N`)**~~ — done in [#917](https://github.com/kgz/stackwrangler/issues/917) (see testing approach + collapse smoke).
 3. **Changes-only / git-diff overlay** (baseline snapshot vs live) with `+ NEW` / `~ MODIFIED` badges — strong PR/onboarding wedge. Depends on a stable topology IR + baseline file, not a one-off UI hack.
 
 ### Agree — scanners

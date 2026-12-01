@@ -364,4 +364,5 @@ echo
 echo "mega-org stress seed ready (${VPCS} VPCs)."
 echo "  Console → Architecture map  (tenant filter: bu-*)"
 echo "  Docs: docs/architecture-map-org.md"
+echo "  ×N collapse: identical …-bkt-N / …-q-N / …-proxy-N siblings stack until click (#917)"
 echo "  Tip: smaller rerun → VPCS=2 ECS_SVCS=2 LAMBDAS=2 ./bin/architecture-map-stress-seed.sh"

@@ -21,11 +21,17 @@ import { useAccountTopology } from '../lib/useAccountTopology'
 import {
   EMPTY_LAYOUT,
   edgesForMindMap,
-  filterEdgesForAllowDisplay,
-  isAllowEdge,
   layoutArchitectureMap,
   type MapLayout,
 } from '../lib/architectureMapLayout'
+import {
+  filterEdgesForAllowDisplay,
+  isAllowEdge,
+} from '../lib/architectureMapAllowEdges'
+import {
+  collapseSiblingStacks,
+  stackSizeForNode,
+} from '../lib/architectureMapCollapse'
 import { idInVisibleNodes } from '../lib/architectureMapNodeTree'
 import { ArchitectureMapConnectors } from './ArchitectureMapConnectors'
 import { ArchitectureMapNodeTree } from './ArchitectureMapNodeTree'
@@ -223,6 +229,7 @@ function ArchNodeButton({
   onSelect,
   onHover,
   allowCount,
+  stackSize,
   style,
 }: {
   node: ArchNode
@@ -231,25 +238,29 @@ function ArchNodeButton({
   onSelect: (id: string) => void
   onHover: (id: string | null) => void
   allowCount?: number
+  stackSize?: number
   style?: CSSProperties
 }) {
   const iamMid = node.kind === 'iam-role'
   const alerts = node.alerts ?? []
   const worst = worstSeverity(alerts)
+  const stacked = stackSize !== undefined && stackSize > 1
   return (
     <button
       type="button"
-      className={`arch-node${selected ? ' is-selected' : ''}${related && !selected ? ' is-related' : ''}${iamMid ? ' is-iam-mid' : ''}${worst ? ' has-alert' : ''}${alertTone(worst)}`}
+      className={`arch-node${selected ? ' is-selected' : ''}${related && !selected ? ' is-related' : ''}${iamMid ? ' is-iam-mid' : ''}${stacked ? ' is-stack' : ''}${worst ? ' has-alert' : ''}${alertTone(worst)}`}
       data-node={node.id}
       data-kind={node.kind}
       data-layer={node.layer}
       data-alert-count={alerts.length || undefined}
+      data-stack-size={stacked ? stackSize : undefined}
       style={style}
       onClick={() => onSelect(node.id)}
       onMouseEnter={() => onHover(node.id)}
       onMouseLeave={() => onHover(null)}
       onFocus={() => onHover(node.id)}
       onBlur={() => onHover(null)}
+      title={stacked ? `×${stackSize} siblings — click to expand` : undefined}
     >
       <span className="arch-node-icon" aria-hidden="true">
         <NodeIcon kind={node.kind} />
@@ -269,6 +280,11 @@ function ArchNodeButton({
       </span>
       <span className="arch-node-kind">{kindCaption(node.kind)}</span>
       <span className="arch-node-label">{node.label}</span>
+      {stacked ? (
+        <span className="arch-stack-pill" aria-label={`${stackSize} identical siblings`}>
+          ×{stackSize}
+        </span>
+      ) : null}
       {node.status ? (
         <span className="arch-node-status">
           <StatusBadge status={node.status} />
@@ -316,6 +332,10 @@ export function ArchitectureMapPage() {
   const [findingsOnly, setFindingsOnly] = useState(false)
   /** Off by default — mega-org Allow fan-out is ~80% of visual noise (#916). */
   const [showAllAllowEdges, setShowAllAllowEdges] = useState(false)
+  /** Expanded sibling stacks (×N cards) — #917. */
+  const [expandedStackKeys, setExpandedStackKeys] = useState<Set<string>>(
+    () => new Set(),
+  )
   const [tenantFilter, setTenantFilter] = useState<string>('all')
   const [layers, setLayers] = useState<Record<ArchLayer, boolean>>({
     edge: true,
@@ -354,13 +374,12 @@ export function ArchitectureMapPage() {
       )
     })
   }, [topo?.gaps, tenantFilter])
-  const selected = nodes.find((n) => n.id === selectedId) ?? null
 
   const tenants = useMemo(() => listTenantsFromNodes(nodes), [nodes])
 
   const alertTotal = useMemo(() => countAlerts(nodes), [nodes])
 
-  const visible = useMemo(() => {
+  const filteredNodes = useMemo(() => {
     return nodes.filter((n) => {
       // Hubs are collapsed onto roles — IAM sits mid-edge on the canvas
       if (n.kind === 'iam-allows') return false
@@ -391,11 +410,24 @@ export function ArchitectureMapPage() {
     [edges, nodes],
   )
 
-  const layoutEdges = useMemo(() => {
-    const ids = new Set(visible.map((n) => n.id))
+  const filteredEdges = useMemo(() => {
+    const ids = new Set(filteredNodes.map((n) => n.id))
     ids.add('users')
     return mindEdges.filter((e) => ids.has(e.from) && ids.has(e.to))
-  }, [mindEdges, visible])
+  }, [mindEdges, filteredNodes])
+
+  const collapsed = useMemo(
+    () => collapseSiblingStacks(filteredNodes, filteredEdges, expandedStackKeys),
+    [filteredNodes, filteredEdges, expandedStackKeys],
+  )
+
+  const visible = collapsed.nodes
+  const layoutEdges = collapsed.edges
+
+  const selected =
+    visible.find((n) => n.id === selectedId) ??
+    nodes.find((n) => n.id === selectedId) ??
+    null
 
   const allowFocusIds = useMemo(() => {
     const s = new Set<string>()
@@ -524,6 +556,16 @@ export function ArchitectureMapPage() {
   }
 
   function onSelect(id: string) {
+    const stack = collapsed.stacksByCardId.get(id)
+    if (stack) {
+      setExpandedStackKeys((cur) => {
+        const next = new Set(cur)
+        next.add(stack.key)
+        return next
+      })
+      setSelectedId(null)
+      return
+    }
     setSelectedId((cur) => (cur === id ? null : id))
   }
 
@@ -792,6 +834,10 @@ export function ArchitectureMapPage() {
                       const pos = mapLayout.positions.get(n.id)
                       if (!pos) return null
                       const hub = allowByRole.get(n.id)
+                      const stackSize = stackSizeForNode(
+                        n.id,
+                        collapsed.stacksByCardId,
+                      )
                       return (
                         <ArchNodeButton
                           key={n.id}
@@ -801,6 +847,7 @@ export function ArchitectureMapPage() {
                           onSelect={onSelect}
                           onHover={setHoverId}
                           allowCount={hub?.allowBreakdown?.length}
+                          stackSize={stackSize}
                           style={{
                             position: 'absolute',
                             left: pos.x,

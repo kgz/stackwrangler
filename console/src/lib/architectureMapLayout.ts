@@ -1,8 +1,6 @@
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js'
-import { isAllowEdge } from './architectureMapAllowEdges'
+import { isAllowEdge } from './architectureMapAllowEdges.ts'
 import type { ArchEdge, ArchNode } from './topology'
-
-export { isAllowEdge, filterEdgesForAllowDisplay } from './architectureMapAllowEdges'
 
 export type NodePos = { id: string; x: number; y: number }
 export type VpcHull = {
