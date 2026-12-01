@@ -1,20 +1,27 @@
 /**
  * Pure unit for bin/architecture-map-trace-path-smoke.sh — Trace Path hop walk
- * + ALB/NLB hairpin (#921 / #922) + SG mismatch / cross-zone empty AZ (#923).
+ * + ALB/NLB hairpin (#921 / #922) + SG mismatch / cross-zone empty AZ (#923)
+ * + fake-public / private NAT blackhole (#924).
  * Bundled with esbuild (no LocalEmu).
  */
 import {
   ALB_HAIRPIN_REASON,
   CROSS_ZONE_BLACKHOLE_REASON,
+  FAKE_PUBLIC_REASON,
+  NAT_BLACKHOLE_REASON,
   NLB_LOOPBACK_REASON,
   SG_MISMATCH_REASON,
   applyHairpinAlerts,
   applyLbPathAlerts,
+  applySubnetEgressAlerts,
   crossZoneBlackholeFixture,
   detectHairpinLabHook,
   detectHairpinRisks,
   detectLbPathRisks,
+  detectSubnetEgressRisks,
+  fakePublicSubnetFixture,
   hairpinLabFixture,
+  natBlackholeFixture,
   nlbPreserveClientIpFixture,
   pickHairpinRisk,
   sgMismatchFixture,
@@ -252,6 +259,88 @@ if (
 }
 ok('static cross-zone empty AZ badge on LB')
 
+const fakeLab = fakePublicSubnetFixture()
+const fakeRisks = detectSubnetEgressRisks(fakeLab.nodes, fakeLab.edges)
+if (!fakeRisks.some((r) => r.kind === 'fake-public')) {
+  fail('fakePublicSubnetFixture should detect fake-public (no IGW route)')
+}
+if (!fakeRisks.some((r) => r.kind === 'fake-public-no-ip')) {
+  fail('fakePublicSubnetFixture should detect missing public IP on instance')
+}
+ok('fake-public subnet + no public IP risks detected from RTB/meta')
+
+const fakeTrace = traceArchitecturePath(fakeLab.nodes, fakeLab.edges, {
+  sourceId: 'ec2:i-fake-public',
+  destId: 'users',
+  protocol: 'TCP',
+  port: 443,
+})
+if (fakeTrace.reachable) {
+  fail('fake-public path to Internet should block')
+}
+if (fakeTrace.blockedHop?.reason !== FAKE_PUBLIC_REASON) {
+  fail(
+    `expected ${FAKE_PUBLIC_REASON}, got ${fakeTrace.blockedHop?.reason}`,
+  )
+}
+ok(
+  `fake-public blocks at hop ${fakeTrace.blockedHop?.index} (${fakeTrace.hops.length} hops)`,
+)
+
+const fakeBadges = applySubnetEgressAlerts(fakeLab.nodes, fakeLab.edges)
+const fakeSubnetAlerts =
+  fakeBadges.find((n) => n.id === 'subnet:subnet-fake-public')?.alerts ?? []
+if (
+  !fakeSubnetAlerts.some(
+    (a) => a.checkId === 'reachability.fake_public_subnet',
+  )
+) {
+  fail('static badge should stamp reachability.fake_public_subnet')
+}
+ok('static fake-public badge on subnet')
+
+const natLab = natBlackholeFixture()
+const natRisks = detectSubnetEgressRisks(natLab.nodes, natLab.edges)
+if (!natRisks.some((r) => r.kind === 'nat-blackhole')) {
+  fail('natBlackholeFixture should detect private egress NAT blackhole')
+}
+if (!natRisks.some((r) => r.kind === 'nat-in-private')) {
+  fail('natBlackholeFixture should detect NAT parked on private subnet')
+}
+ok('private egress NAT blackhole + NAT-in-private risks detected')
+
+const natTrace = traceArchitecturePath(natLab.nodes, natLab.edges, {
+  sourceId: 'ec2:i-private-app',
+  destId: 'users',
+  protocol: 'TCP',
+  port: 443,
+})
+if (natTrace.reachable) {
+  fail('private subnet without NAT egress should blackhole to Internet')
+}
+if (natTrace.blockedHop?.reason !== NAT_BLACKHOLE_REASON) {
+  fail(
+    `expected ${NAT_BLACKHOLE_REASON}, got ${natTrace.blockedHop?.reason}`,
+  )
+}
+ok(
+  `NAT blackhole blocks at hop ${natTrace.blockedHop?.index} (${natTrace.hops.length} hops)`,
+)
+
+const natBadges = applySubnetEgressAlerts(natLab.nodes, natLab.edges)
+const natSubnetAlerts =
+  natBadges.find((n) => n.id === 'subnet:subnet-private-app')?.alerts ?? []
+if (
+  !natSubnetAlerts.some(
+    (a) => a.checkId === 'reachability.private_egress_nat_blackhole',
+  )
+) {
+  fail(
+    'static badge should stamp reachability.private_egress_nat_blackhole',
+  )
+}
+ok('static private egress NAT blackhole badge on private subnet')
+
 console.log(
-  'OK: architecture map Trace Path hop walk + hairpin + SG/cross-zone',
+  'OK: architecture map Trace Path hop walk + hairpin + SG/cross-zone + fake-public/NAT',
 )

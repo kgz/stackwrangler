@@ -7,11 +7,13 @@ import {
   crossZoneBlackholeFixture,
   detectHairpinRisks,
   detectLbPathRisks,
+  detectSubnetEgressRisks,
   hairpinAlertsFromRisks,
   hairpinLabFixture,
   lbPathAlertsFromRisks,
   mergeNodeAlerts,
   sgMismatchFixture,
+  subnetEgressAlertsFromRisks,
 } from './architectureMapTracePath'
 import type {
   AccountTopology,
@@ -122,6 +124,7 @@ export function collectNetworkAuditAlerts(
   return [
     ...hairpinAlertsFromRisks(detectHairpinRisks(nodes, edges)),
     ...lbPathAlertsFromRisks(detectLbPathRisks(nodes, edges)),
+    ...subnetEgressAlertsFromRisks(detectSubnetEgressRisks(nodes, edges)),
     ...metaDrivenNetworkAuditAlerts(nodes),
   ]
 }

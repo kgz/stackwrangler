@@ -1,0 +1,76 @@
+{
+  "lab": "trace-path-fake-public-nat",
+  "issue": 924,
+  "related": [921, 922, 923],
+  "description": "Fake-public subnet (named/tagged public without IGW default route and/or no public IP) + private egress NAT blackhole (no NAT route; NAT not in a public subnet) for Trace Path.",
+  "cases": [
+    {
+      "id": "fake-public-subnet",
+      "source": "ec2:i-fake-public",
+      "destination": "users",
+      "protocol": "TCP",
+      "port": 443,
+      "expectedBlockReason": "BLOCKED: fake-public subnet",
+      "drawerCopy": "Hop through the named public subnet shows BLOCKED: fake-public subnet — MapPublicIpOnLaunch / Name claim public but Default route is none (no IGW).",
+      "nodes": [
+        { "id": "ec2:i-fake-public", "kind": "ec2", "label": "fake-public-web" },
+        { "id": "subnet:subnet-fake-public", "kind": "subnet", "label": "sw-trace-fake-public" },
+        { "id": "igw:igw-real", "kind": "igw", "label": "igw-real" },
+        { "id": "users", "kind": "users", "label": "Internet" }
+      ],
+      "path": [
+        "ec2:i-fake-public",
+        "subnet:subnet-fake-public",
+        "igw:igw-real",
+        "users"
+      ],
+      "meta": {
+        "namedPublic": true,
+        "mapPublicIpOnLaunch": true,
+        "defaultRoute": "none",
+        "publicIp": "—"
+      }
+    },
+    {
+      "id": "private-egress-nat-blackhole",
+      "source": "ec2:i-private-app",
+      "destination": "users",
+      "protocol": "TCP",
+      "port": 443,
+      "expectedBlockReason": "BLOCKED: private egress NAT blackhole",
+      "drawerCopy": "Hop from the private subnet shows BLOCKED: private egress NAT blackhole — no 0.0.0.0/0 → NAT, and NAT sits on a private host subnet without IGW.",
+      "nodes": [
+        { "id": "ec2:i-private-app", "kind": "ec2", "label": "private-app" },
+        { "id": "subnet:subnet-private-app", "kind": "subnet", "label": "sw-trace-private-app" },
+        { "id": "nat:nat-stuck", "kind": "nat", "label": "nat-stuck" },
+        { "id": "subnet:subnet-nat-private", "kind": "subnet", "label": "sw-trace-nat-host" },
+        { "id": "users", "kind": "users", "label": "Internet" }
+      ],
+      "path": [
+        "ec2:i-private-app",
+        "subnet:subnet-private-app",
+        "nat:nat-stuck",
+        "users"
+      ],
+      "meta": {
+        "privateDefaultRoute": "none",
+        "natHostDefaultRoute": "none",
+        "natHostNamedPublic": false
+      }
+    }
+  ],
+  "seed": {
+    "script": "./bin/architecture-map-trace-path-seed.sh",
+    "pureProve": "./bin/architecture-map-trace-path-smoke.sh",
+    "stressHook": "Tag stress subnets Lab=trace-path-fake-public / trace-path-nat-blackhole or Name=*public* without IGW route; see architecture-map-stress-seed tip",
+    "fixtures": [
+      "fakePublicSubnetFixture()",
+      "natBlackholeFixture()"
+    ],
+    "notes": [
+      "When LocalEmu is down (or batch-resource-gate refuses) the seed prints fixture-only mode and exits 0.",
+      "Live seed tags Lab=trace-path-fake-public / Lab=trace-path-nat-blackhole on subnets + instances + NAT.",
+      "Topology stamps Default route / Named public / Map public IP / Public IP for detectSubnetEgressRisks."
+    ]
+  }
+}

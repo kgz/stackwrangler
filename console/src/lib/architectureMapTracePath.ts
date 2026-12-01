@@ -52,6 +52,12 @@ export const SG_MISMATCH_REASON = 'BLOCKED: target SG does not allow LB SG'
 /** Cross-zone off and an LB AZ has no healthy targets. */
 export const CROSS_ZONE_BLACKHOLE_REASON =
   'BLOCKED: cross-zone off · empty AZ blackhole'
+/** Named/tagged public subnet without IGW default route (#924). */
+export const FAKE_PUBLIC_REASON = 'BLOCKED: fake-public subnet'
+/** Public-looking path but instance/task has no public IP (#924). */
+export const FAKE_PUBLIC_NO_IP_REASON = 'BLOCKED: fake-public · no public IP'
+/** Private subnet missing NAT/0.0.0.0/0, or NAT parked on a private RTB (#924). */
+export const NAT_BLACKHOLE_REASON = 'BLOCKED: private egress NAT blackhole'
 
 export type LbPathRiskKind = 'sg-mismatch' | 'cross-zone-empty-az'
 
@@ -62,6 +68,23 @@ export type LbPathRisk = {
   targetId?: string
   /** AZ on the LB with no healthy targets (cross-zone off). */
   emptyAz?: string
+  blockReason: string
+  detail: string
+}
+
+/** Fake-public subnet / no public IP / private NAT blackhole (#924). */
+export type SubnetEgressRiskKind =
+  | 'fake-public'
+  | 'fake-public-no-ip'
+  | 'nat-blackhole'
+  | 'nat-in-private'
+
+export type SubnetEgressRisk = {
+  kind: SubnetEgressRiskKind
+  /** Subnet or NAT node carrying the finding. */
+  nodeId: string
+  /** Related compute (no public IP / private egress client). */
+  relatedId?: string
   blockReason: string
   detail: string
 }
@@ -575,6 +598,308 @@ export function detectLbPathRisks(
   return risks
 }
 
+function defaultRouteOf(node: ArchNode | undefined): string {
+  return (metaValue(node, 'Default route') ?? 'none').trim().toLowerCase()
+}
+
+function hasIgwDefaultRoute(node: ArchNode | undefined): boolean {
+  const r = defaultRouteOf(node)
+  return r.startsWith('igw-') || r === 'igw'
+}
+
+function hasNatDefaultRoute(node: ArchNode | undefined): boolean {
+  const r = defaultRouteOf(node)
+  return r.startsWith('nat-') || r === 'nat'
+}
+
+function claimsPublicSubnet(node: ArchNode | undefined): boolean {
+  if (!node || node.kind !== 'subnet') return false
+  if (metaHas(node, 'Named public', 'yes')) return true
+  if (metaHas(node, 'Map public IP', 'yes')) return true
+  if (node.band === 'public') return true
+  const label = node.label.toLowerCase()
+  if (label.includes('public')) return true
+  if (
+    metaHas(node, 'Lab', 'fake-public') ||
+    metaHas(node, 'Lab', 'trace-path-fake-public')
+  ) {
+    return true
+  }
+  return false
+}
+
+function hasPublicIp(node: ArchNode | undefined): boolean {
+  if (!node) return false
+  const raw = (
+    metaValue(node, 'Public IP') ??
+    metaValue(node, 'PublicIpAddress') ??
+    ''
+  ).trim()
+  if (!raw || raw === '—' || raw.toLowerCase() === 'none') return false
+  return true
+}
+
+function subnetNodeForCompute(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+  computeId: string,
+): ArchNode | undefined {
+  const compute = nodeById(nodes, computeId)
+  const sid = metaValue(compute, 'Subnet')
+  if (sid && sid !== '—') {
+    const direct = nodeById(nodes, `subnet:${sid}`) ?? nodeById(nodes, sid)
+    if (direct?.kind === 'subnet') return direct
+  }
+  for (const e of edges) {
+    if (e.kind !== 'attach') continue
+    if (e.from === computeId) {
+      const to = nodeById(nodes, e.to)
+      if (to?.kind === 'subnet') return to
+    }
+    if (e.to === computeId) {
+      const from = nodeById(nodes, e.from)
+      if (from?.kind === 'subnet') return from
+    }
+  }
+  return undefined
+}
+
+function natHostSubnet(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+  nat: ArchNode,
+): ArchNode | undefined {
+  const sid = metaValue(nat, 'Subnet')
+  if (sid && sid !== '—') {
+    const direct = nodeById(nodes, `subnet:${sid}`) ?? nodeById(nodes, sid)
+    if (direct?.kind === 'subnet') return direct
+  }
+  for (const e of edges) {
+    if (e.kind !== 'attach') continue
+    if (e.from === nat.id) {
+      const to = nodeById(nodes, e.to)
+      if (to?.kind === 'subnet') return to
+    }
+    if (e.to === nat.id) {
+      const from = nodeById(nodes, e.from)
+      if (from?.kind === 'subnet') return from
+    }
+  }
+  return undefined
+}
+
+/**
+ * Graph + RTB/meta checks for fake-public subnets and private NAT blackholes (#924).
+ */
+export function detectSubnetEgressRisks(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): SubnetEgressRisk[] {
+  const risks: SubnetEgressRisk[] = []
+  const seen = new Set<string>()
+  const push = (risk: SubnetEgressRisk) => {
+    const key = `${risk.kind}|${risk.nodeId}|${risk.relatedId ?? ''}`
+    if (seen.has(key)) return
+    seen.add(key)
+    risks.push(risk)
+  }
+
+  for (const subnet of nodes.filter((n) => n.kind === 'subnet')) {
+    const labFake =
+      metaHas(subnet, 'Lab', 'fake-public') ||
+      metaHas(subnet, 'Lab', 'trace-path-fake-public')
+    const labNat =
+      metaHas(subnet, 'Lab', 'nat-blackhole') ||
+      metaHas(subnet, 'Lab', 'trace-path-nat-blackhole')
+    const publicClaim = claimsPublicSubnet(subnet) || labFake
+    const igw = hasIgwDefaultRoute(subnet)
+    const nat = hasNatDefaultRoute(subnet)
+
+    if (publicClaim && !igw) {
+      push({
+        kind: 'fake-public',
+        nodeId: subnet.id,
+        blockReason: FAKE_PUBLIC_REASON,
+        detail:
+          'Subnet is named/tagged public (or MapPublicIpOnLaunch) but its route table has no 0.0.0.0/0 → IGW — classic fake-public timeout.',
+      })
+    }
+
+    if ((!publicClaim || labNat) && !nat && !igw) {
+      // Private (or lab) subnet with no egress route.
+      const attachedCompute = nodes.filter(
+        (n) =>
+          isCompute(n.kind) &&
+          subnetNodeForCompute(nodes, edges, n.id)?.id === subnet.id,
+      )
+      if (attachedCompute.length > 0 || labNat) {
+        push({
+          kind: 'nat-blackhole',
+          nodeId: subnet.id,
+          relatedId: attachedCompute[0]?.id,
+          blockReason: NAT_BLACKHOLE_REASON,
+          detail:
+            'Private subnet has no 0.0.0.0/0 → NAT (and no IGW) — egress blackholes with a green deploy.',
+        })
+      }
+    }
+  }
+
+  for (const nat of nodes.filter((n) => n.kind === 'nat')) {
+    const host = natHostSubnet(nodes, edges, nat)
+    if (!host) continue
+    const lab =
+      metaHas(nat, 'Lab', 'nat-blackhole') ||
+      metaHas(nat, 'Lab', 'trace-path-nat-blackhole') ||
+      metaHas(host, 'Lab', 'nat-blackhole') ||
+      metaHas(host, 'Lab', 'trace-path-nat-blackhole')
+    const hostPublic = claimsPublicSubnet(host) && hasIgwDefaultRoute(host)
+    if (!hostPublic || lab) {
+      if (!hasIgwDefaultRoute(host) || lab) {
+        push({
+          kind: 'nat-in-private',
+          nodeId: nat.id,
+          relatedId: host.id,
+          blockReason: NAT_BLACKHOLE_REASON,
+          detail: `NAT ${nat.label} sits in subnet ${host.label} without an IGW default route — NAT stuck on a private RTB.`,
+        })
+        push({
+          kind: 'nat-blackhole',
+          nodeId: host.id,
+          relatedId: nat.id,
+          blockReason: NAT_BLACKHOLE_REASON,
+          detail: `NAT ${nat.label} is not in a public subnet (no IGW route on ${host.label}).`,
+        })
+      }
+    }
+  }
+
+  for (const compute of nodes.filter((n) => isCompute(n.kind))) {
+    const subnet = subnetNodeForCompute(nodes, edges, compute.id)
+    if (!subnet) continue
+    const publicClaim = claimsPublicSubnet(subnet)
+    const lab =
+      metaHas(compute, 'Lab', 'fake-public') ||
+      metaHas(compute, 'Lab', 'trace-path-fake-public') ||
+      metaHas(subnet, 'Lab', 'fake-public') ||
+      metaHas(subnet, 'Lab', 'trace-path-fake-public')
+    if ((publicClaim || lab) && !hasPublicIp(compute)) {
+      push({
+        kind: 'fake-public-no-ip',
+        nodeId: compute.id,
+        relatedId: subnet.id,
+        blockReason: FAKE_PUBLIC_NO_IP_REASON,
+        detail: `Workload in public-looking subnet ${subnet.label} has no public IP — inbound from the internet never lands.`,
+      })
+    }
+  }
+
+  return risks
+}
+
+function isInternetHop(node: ArchNode | undefined): boolean {
+  if (!node) return false
+  return (
+    node.kind === 'igw' ||
+    node.kind === 'nat' ||
+    node.kind === 'users' ||
+    node.id === 'users'
+  )
+}
+
+function preferEgressRisk(
+  risks: readonly SubnetEgressRisk[],
+): SubnetEgressRisk | undefined {
+  // Prefer subnet/NAT topology faults over the no-public-IP facet.
+  return (
+    risks.find(
+      (r) =>
+        r.kind === 'fake-public' ||
+        r.kind === 'nat-blackhole' ||
+        r.kind === 'nat-in-private',
+    ) ?? risks.find((r) => r.kind === 'fake-public-no-ip')
+  )
+}
+
+function subnetEgressBlockReason(
+  from: ArchNode | undefined,
+  to: ArchNode | undefined,
+  fromId: string,
+  toId: string,
+  sourceId: string,
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+  risks: readonly SubnetEgressRisk[],
+): string | null {
+  if (risks.length === 0) return null
+
+  const sourceRisks = risks.filter(
+    (r) => r.nodeId === sourceId || r.relatedId === sourceId,
+  )
+  const fromRisks = risks.filter(
+    (r) => r.nodeId === fromId || r.relatedId === fromId,
+  )
+  const toRisks = risks.filter(
+    (r) => r.nodeId === toId || r.relatedId === toId,
+  )
+
+  // Entering a risked subnet — stamp the subnet finding (not the no-IP facet).
+  if (to?.kind === 'subnet') {
+    const hit = preferEgressRisk(
+      toRisks.filter((r) => r.nodeId === toId),
+    )
+    if (
+      hit &&
+      (isCompute(from?.kind) || from?.kind === 'nat' || isInternetHop(from))
+    ) {
+      return hit.blockReason
+    }
+  }
+
+  // Landing on a risked NAT from a private path.
+  if (to?.kind === 'nat') {
+    const hit = preferEgressRisk([
+      ...toRisks.filter((r) => r.nodeId === toId),
+      ...fromRisks,
+      ...sourceRisks,
+    ])
+    if (hit) return hit.blockReason
+  }
+
+  // Leaving a risked subnet / compute toward IGW / NAT / Internet.
+  if (isInternetHop(to)) {
+    const hit = preferEgressRisk([...fromRisks, ...sourceRisks, ...toRisks])
+    if (
+      hit &&
+      (from?.kind === 'subnet' ||
+        isCompute(from?.kind) ||
+        from?.kind === 'nat' ||
+        isInternetHop(from))
+    ) {
+      return hit.blockReason
+    }
+  }
+
+  // Inbound Internet → compute with no public IP on a public-looking subnet.
+  if (hitIsNoIpInbound(from, to, toRisks)) {
+    return FAKE_PUBLIC_NO_IP_REASON
+  }
+
+  return null
+}
+
+function hitIsNoIpInbound(
+  from: ArchNode | undefined,
+  to: ArchNode | undefined,
+  toRisks: readonly SubnetEgressRisk[],
+): boolean {
+  return (
+    isInternetHop(from) &&
+    isCompute(to?.kind) &&
+    toRisks.some((r) => r.kind === 'fake-public-no-ip' && r.nodeId === to?.id)
+  )
+}
+
 function lbPathBlockReason(
   from: ArchNode | undefined,
   to: ArchNode | undefined,
@@ -660,6 +985,7 @@ export function traceArchitecturePath(
   const port = opts.port ?? null
   const { sourceId, destId, hairpin } = opts
   const lbPathRisks = detectLbPathRisks(nodes, edges)
+  const subnetEgressRisks = detectSubnetEgressRisks(nodes, edges)
 
   const base = {
     sourceId,
@@ -761,6 +1087,16 @@ export function traceArchitecturePath(
         nodes,
         edges,
         lbPathRisks,
+      ) ??
+      subnetEgressBlockReason(
+        from,
+        to,
+        edge.from,
+        edge.to,
+        sourceId,
+        nodes,
+        edges,
+        subnetEgressRisks,
       )
     const evaled = evaluateEdgeHop(
       edge,
@@ -1125,15 +1461,67 @@ export function applyLbPathAlerts(
   )
 }
 
+/** Optional static badges for fake-public + private NAT blackhole (#924). */
+export function subnetEgressAlertsFromRisks(
+  risks: readonly SubnetEgressRisk[],
+): ArchNodeAlert[] {
+  const out: ArchNodeAlert[] = []
+  for (const r of risks) {
+    const title =
+      r.kind === 'fake-public' || r.kind === 'fake-public-no-ip'
+        ? 'Fake-public subnet'
+        : 'Private egress NAT blackhole'
+    const checkId =
+      r.kind === 'fake-public' || r.kind === 'fake-public-no-ip'
+        ? 'reachability.fake_public_subnet'
+        : 'reachability.private_egress_nat_blackhole'
+    out.push({
+      id: `gap:subnet-egress:${r.kind}:${r.nodeId}:${r.relatedId ?? ''}`,
+      source: 'gap',
+      severity: 'high',
+      title,
+      detail: r.detail,
+      checkId,
+      nodeId: r.nodeId,
+    })
+    if (r.relatedId) {
+      out.push({
+        id: `gap:subnet-egress-rel:${r.kind}:${r.relatedId}:${r.nodeId}`,
+        source: 'gap',
+        severity: 'high',
+        title,
+        detail: r.detail,
+        checkId,
+        nodeId: r.relatedId,
+      })
+    }
+  }
+  return out
+}
+
+/** Merge fake-public / NAT blackhole badges onto topology nodes. */
+export function applySubnetEgressAlerts(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): ArchNode[] {
+  return mergeNodeAlerts(
+    nodes,
+    subnetEgressAlertsFromRisks(detectSubnetEgressRisks(nodes, edges)),
+  )
+}
+
 /**
- * Hairpin + SG mismatch + cross-zone badges.
- * Full passive pack (incl. Lab stubs) lives in `applyNetworkAuditAlerts` (#930).
+ * Hairpin + SG/cross-zone + fake-public / NAT badges.
+ * Full passive pack (Lab stubs) lives in `applyNetworkAuditAlerts` (#930).
  */
 export function applyReachabilityAlerts(
   nodes: readonly ArchNode[],
   edges: readonly ArchEdge[],
 ): ArchNode[] {
-  return applyLbPathAlerts(applyHairpinAlerts(nodes, edges), edges)
+  return applySubnetEgressAlerts(
+    applyLbPathAlerts(applyHairpinAlerts(nodes, edges), edges),
+    edges,
+  )
 }
 
 function baseNode(
@@ -1526,6 +1914,219 @@ export function crossZoneBlackholeFixture(): {
       blockReason: CROSS_ZONE_BLACKHOLE_REASON,
       detail:
         'Cross-zone load balancing is off and AZ local-1b has no healthy targets — clients hitting that LB node blackhole.',
+    },
+  }
+}
+
+/**
+ * Fixture: subnet named public + MapPublicIpOnLaunch, but no IGW default
+ * route; instance has no public IP (#924).
+ */
+export function fakePublicSubnetFixture(): {
+  nodes: ArchNode[]
+  edges: ArchEdge[]
+  risk: SubnetEgressRisk
+} {
+  const subnetId = 'subnet:subnet-fake-public'
+  const instanceId = 'ec2:i-fake-public'
+  const igwId = 'igw:igw-real'
+  const usersId = 'users'
+  const nodes: ArchNode[] = [
+    baseNode({
+      id: usersId,
+      kind: 'users',
+      layer: 'edge',
+      label: 'Internet',
+      band: 'public',
+    }),
+    baseNode({
+      id: igwId,
+      kind: 'igw',
+      layer: 'networking',
+      label: 'igw-real',
+      band: 'public',
+      meta: [{ label: 'Type', value: 'Internet Gateway' }],
+    }),
+    baseNode({
+      id: subnetId,
+      kind: 'subnet',
+      layer: 'networking',
+      label: 'sw-trace-fake-public',
+      band: 'public',
+      meta: [
+        { label: 'Type', value: 'Subnet' },
+        { label: 'Lab', value: 'trace-path-fake-public' },
+        { label: 'Map public IP', value: 'yes' },
+        { label: 'Named public', value: 'yes' },
+        { label: 'Default route', value: 'none' },
+      ],
+    }),
+    baseNode({
+      id: instanceId,
+      kind: 'ec2',
+      layer: 'compute',
+      label: 'fake-public-web',
+      band: 'public',
+      meta: [
+        { label: 'Type', value: 'EC2' },
+        { label: 'Lab', value: 'trace-path-fake-public' },
+        { label: 'Public IP', value: '—' },
+        { label: 'Subnet', value: 'subnet-fake-public' },
+      ],
+    }),
+  ]
+  const edges: ArchEdge[] = [
+    {
+      id: 'attach:fake-ec2>subnet',
+      from: instanceId,
+      to: subnetId,
+      kind: 'attach',
+      proof: 'EC2 in named public subnet (no IGW route)',
+    },
+    {
+      id: 'route:fake-subnet>igw',
+      from: subnetId,
+      to: igwId,
+      kind: 'route',
+      proof: 'Expected public egress via IGW (missing on RTB)',
+    },
+    {
+      id: 'attach:igw>users',
+      from: igwId,
+      to: usersId,
+      kind: 'attach',
+      proof: 'IGW fronts Internet',
+    },
+  ]
+  return {
+    nodes,
+    edges,
+    risk: {
+      kind: 'fake-public',
+      nodeId: subnetId,
+      blockReason: FAKE_PUBLIC_REASON,
+      detail:
+        'Subnet is named/tagged public (or MapPublicIpOnLaunch) but its route table has no 0.0.0.0/0 → IGW — classic fake-public timeout.',
+    },
+  }
+}
+
+/**
+ * Fixture: private subnet with no NAT route; NAT parked on another private
+ * subnet (no IGW) (#924).
+ */
+export function natBlackholeFixture(): {
+  nodes: ArchNode[]
+  edges: ArchEdge[]
+  risk: SubnetEgressRisk
+} {
+  const privateId = 'subnet:subnet-private-app'
+  const natHostId = 'subnet:subnet-nat-private'
+  const natId = 'nat:nat-stuck'
+  const instanceId = 'ec2:i-private-app'
+  const usersId = 'users'
+  const nodes: ArchNode[] = [
+    baseNode({
+      id: usersId,
+      kind: 'users',
+      layer: 'edge',
+      label: 'Internet',
+      band: 'public',
+    }),
+    baseNode({
+      id: privateId,
+      kind: 'subnet',
+      layer: 'networking',
+      label: 'sw-trace-private-app',
+      band: 'app',
+      meta: [
+        { label: 'Type', value: 'Subnet' },
+        { label: 'Lab', value: 'trace-path-nat-blackhole' },
+        { label: 'Map public IP', value: 'no' },
+        { label: 'Named public', value: 'no' },
+        { label: 'Default route', value: 'none' },
+      ],
+    }),
+    baseNode({
+      id: natHostId,
+      kind: 'subnet',
+      layer: 'networking',
+      label: 'sw-trace-nat-host',
+      band: 'app',
+      meta: [
+        { label: 'Type', value: 'Subnet' },
+        { label: 'Lab', value: 'trace-path-nat-blackhole' },
+        { label: 'Map public IP', value: 'no' },
+        { label: 'Named public', value: 'no' },
+        { label: 'Default route', value: 'none' },
+      ],
+    }),
+    baseNode({
+      id: natId,
+      kind: 'nat',
+      layer: 'networking',
+      label: 'nat-stuck',
+      band: 'public',
+      meta: [
+        { label: 'Type', value: 'NAT Gateway' },
+        { label: 'Lab', value: 'trace-path-nat-blackhole' },
+        { label: 'Subnet', value: 'subnet-nat-private' },
+      ],
+    }),
+    baseNode({
+      id: instanceId,
+      kind: 'ec2',
+      layer: 'compute',
+      label: 'private-app',
+      band: 'app',
+      meta: [
+        { label: 'Type', value: 'EC2' },
+        { label: 'Lab', value: 'trace-path-nat-blackhole' },
+        { label: 'Public IP', value: '—' },
+        { label: 'Subnet', value: 'subnet-private-app' },
+      ],
+    }),
+  ]
+  const edges: ArchEdge[] = [
+    {
+      id: 'attach:priv-ec2>subnet',
+      from: instanceId,
+      to: privateId,
+      kind: 'attach',
+      proof: 'EC2 in private subnet (no NAT route)',
+    },
+    {
+      id: 'attach:nat>host',
+      from: natId,
+      to: natHostId,
+      kind: 'attach',
+      proof: 'NAT Gateway SubnetId=subnet-nat-private (private RTB)',
+    },
+    {
+      id: 'route:priv>nat',
+      from: privateId,
+      to: natId,
+      kind: 'route',
+      proof: 'Expected 0.0.0.0/0 → NAT (missing / NAT not public)',
+    },
+    {
+      id: 'attach:nat>users',
+      from: natId,
+      to: usersId,
+      kind: 'attach',
+      proof: 'NAT fronts Internet when in a public subnet',
+    },
+  ]
+  return {
+    nodes,
+    edges,
+    risk: {
+      kind: 'nat-blackhole',
+      nodeId: privateId,
+      relatedId: instanceId,
+      blockReason: NAT_BLACKHOLE_REASON,
+      detail:
+        'Private subnet has no 0.0.0.0/0 → NAT (and no IGW) — egress blackholes with a green deploy.',
     },
   }
 }
