@@ -126,8 +126,26 @@ Regenerator: `node scripts/generate-screens.mjs` (S3) · `node scripts/generate-
 | `secrets-list-empty.html` | Empty twin · Refresh + Store a new secret + empty panel |
 
 ### Dead controls (`title="To implement"`)
-- Store a new secret, Delete, Rotate, Refresh, header filters, secret name links, table settings
+- Rotate, Refresh, header filters, table settings (Store + name links wired in #535; Delete selection-gated in #606)
 - Working: find field filters rows through shared `data-find-table` wiring; pager and nav links unchanged
+
+## Issue #606 — Secrets Manager delete + rotate
+
+### Mode
+- Affordance update on existing Secrets list/detail mocks (grey rose unchanged)
+- Delete: selection-gated on list (`title="Select a row"`); enabled on detail → force-delete confirm overlay
+- Rotate: stays `disabled` + `title="To implement"` — LocalEmu/moto `RotateSecret` needs a rotation Lambda; without one it leaves empty `AWSPENDING`
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `secrets-list.html` | Delete `title="Select a row"`; Rotate still To implement |
+| `secrets-detail.html` | Delete links to confirm overlay mock |
+| `secrets-delete-confirm.html` | Force-delete confirm (`ForceDeleteWithoutRecovery` copy) |
+
+### Dead controls
+- Rotate, Actions ▾, Rotation / Resource permission tabs — `title="To implement"`
+- List Delete when no row selected — `title="Select a row"`
 
 ## Issue #178 — Kinesis Data streams list
 
@@ -419,3 +437,5 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create rule (pattern + schedule) → LocalEmu `PutRule`
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
+
+

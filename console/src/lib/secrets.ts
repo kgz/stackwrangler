@@ -1,5 +1,6 @@
 import {
   CreateSecretCommand,
+  DeleteSecretCommand,
   DescribeSecretCommand,
   GetSecretValueCommand,
   ListSecretsCommand,
@@ -37,6 +38,16 @@ export async function createSecret(input: {
     arn: out.ARN ?? '',
     name: out.Name ?? input.name,
   }
+}
+
+/** Local delete: ForceDeleteWithoutRecovery (no recovery window). */
+export async function deleteSecret(secretId: string): Promise<void> {
+  await secretsClient().send(
+    new DeleteSecretCommand({
+      SecretId: secretId,
+      ForceDeleteWithoutRecovery: true,
+    }),
+  )
 }
 
 export type SecretDetail = {
