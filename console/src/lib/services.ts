@@ -19,6 +19,7 @@ export type AppId =
   | 'dynamodb'
   | 'ecr'
   | 'cloudtrail'
+  | 'route53'
 
 export type ServiceDef = {
   id: AppId
@@ -39,6 +40,13 @@ export const SERVICES: ServiceDef[] = [
   { id: 'rds', abbr: 'RDS', name: 'RDS', desc: 'Managed relational databases', to: '/rds' },
   { id: 'ecs', abbr: 'ECS', name: 'Elastic Container Service', desc: 'Run containerized applications', to: '/ecs' },
   { id: 'ec2', abbr: 'EC2', name: 'EC2', desc: 'Virtual servers in the cloud', to: '/ec2' },
+  {
+    id: 'route53',
+    abbr: 'R53',
+    name: 'Route 53',
+    desc: 'Scalable DNS and domain name registration',
+    to: '/route53/hosted-zones',
+  },
   {
     id: 'sfn',
     abbr: 'SFN',
@@ -131,6 +139,7 @@ export function currentApp(pathname: string): AppId {
   if (pathname.startsWith('/dynamodb')) return 'dynamodb'
   if (pathname.startsWith('/ecr')) return 'ecr'
   if (pathname.startsWith('/cloudtrail')) return 'cloudtrail'
+  if (pathname.startsWith('/route53')) return 'route53'
   return 's3'
 }
 
@@ -193,6 +202,7 @@ export const SEARCH_INDEX: SearchItem[] = [
   { type: 'Feature', label: 'Instances', to: '/ec2' },
   { type: 'Feature', label: 'VPCs', to: '/ec2/vpcs' },
   { type: 'Feature', label: 'Load balancers', to: '/ec2/load-balancers' },
+  { type: 'Feature', label: 'Hosted zones', to: '/route53/hosted-zones' },
 ]
 
 const CRUMBS: Record<string, string> = {
@@ -241,6 +251,7 @@ const CRUMBS: Record<string, string> = {
   '/ec2': 'Instances',
   '/ec2/vpcs': 'Your VPCs',
   '/ec2/load-balancers': 'Load balancers',
+  '/route53/hosted-zones': 'Hosted zones',
 }
 
 export function crumbFor(pathname: string): string {

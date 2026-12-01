@@ -202,7 +202,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | EC2 in the associated VPC resolves the private zone | happy | covered | `./smokes/networking/r53-private-smoke.sh` |
 | Private names from an unassociated VPC | sad/other | covered | `./smokes/networking/r53-private-smoke.sh` |
 | **`route53:ListHostedZones` explicit deny** | sad/authz | covered | `./smokes/networking/r53-private-smoke.sh` |
-| Lambda `VpcConfig` private DNS | happy | missing | [#245](https://github.com/kgz/awsl/issues/245) |
+| Lambda `VpcConfig` private DNS associated vs unassociated VPC | happy | covered | `./smokes/networking/r53-lambda-private-dns-smoke.sh` · [#245](https://github.com/kgz/stackwrangler/issues/245) |
+| Console lists private hosted zone from CLI | happy | covered | console `/route53/hosted-zones` · `r53-lambda-private-dns-smoke.sh` list check · [#245](https://github.com/kgz/stackwrangler/issues/245) |
 | ECS host/bridge service+task omit empty `networkConfiguration` | happy | covered | `./smokes/compute/ecs-empty-networkconfig-smoke.sh` · [#708](https://github.com/kgz/stackwrangler/issues/708) |
 | ECS EC2 bridge service behind an internal NLB (2 tasks) | happy | covered | `./smokes/compute/ecs-ec2-smoke.sh` |
 | ECS task killed → replaced and re-registered in the target group | happy | covered | `./smokes/compute/ecs-ec2-smoke.sh` |
