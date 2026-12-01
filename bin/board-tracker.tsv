@@ -244,7 +244,7 @@
 351	done	Debt: Lambda Create + detail + Monaco code
 352	in-review	Debt: Logs create + stream/detail
 353	backlog	Debt: IAM Create user + user detail
-354	in-progress	Debt: HTTP API detail routes/stages
+354	in-review	Debt: HTTP API detail routes/stages
 355	backlog	Debt: S3 console disabled controls (from #347)
 357	backlog	Debt: service console disabled controls (from #349)
 360	done	ECS awsvpc detach bridge staticmethod
