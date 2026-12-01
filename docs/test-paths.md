@@ -489,6 +489,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Built-service list chrome matches OD mocks, disabled controls explained | ui | covered | `console/e2e/services-chrome.spec.ts` |
 | Architecture map layers + click detail (OD mock) | ui | covered | `design/stackwrangler-console/screens/architecture-map.html` · [#389](https://github.com/kgz/stackwrangler/issues/389) |
 | Architecture map Prowler/IAM alert fixture attach | happy | covered | `bin/architecture-map-alerts-smoke.sh` → `console/scripts/architecture-map-alerts-check.ts` (`attachNodeAlerts` / `summarizeAlerts`) · [#389](https://github.com/kgz/stackwrangler/issues/389) |
+| Architecture map ELK layout matrix (platform / classic / org) | happy | covered | `bin/architecture-map-layout-matrix.sh` · [architecture-map-org.md](architecture-map-org.md#testing-approach) · [#912](https://github.com/kgz/stackwrangler/issues/912) |
 | Architecture map one-account platform seed | happy | covered | `bin/architecture-map-seed.sh` · [architecture-map-org.md](architecture-map-org.md) · [#389](https://github.com/kgz/stackwrangler/issues/389) |
 | Transfer / RDS / ECS / VPC / load balancer detail pages (tabs, sections, disabled controls) | ui | covered | `console/e2e/services-detail.spec.ts` |
 | ECS Run task / Create service / Stop / awslogs → CloudWatch Logs | ui | covered | `console/e2e/ecs-run-service-logs.spec.ts` · [#545](https://github.com/kgz/stackwrangler/issues/545) |

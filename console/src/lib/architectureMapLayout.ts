@@ -17,15 +17,16 @@ export type MapLayout = {
   hull: VpcHull | null
 }
 
-const NODE_W = 120
-const NODE_H = 96
+export const NODE_W = 120
+export const NODE_H = 96
 const PAD = 40
 const NODE_GAP = 72
 const VPC_INSET = { top: 28, left: 20, bottom: 20, right: 20 }
 
 const elk = new ELK()
 
-function inVpc(n: ArchNode): boolean {
+/** Kinds that ELK parks inside the VPC compound (hull membership). */
+export function inVpc(n: ArchNode): boolean {
   return (
     n.kind === 'igw' ||
     n.kind === 'nat' ||
@@ -42,7 +43,8 @@ function isAllowEdge(e: ArchEdge): boolean {
   return e.kind === 'allow' || e.proof.includes('IAM Allow')
 }
 
-function boxesOverlap(a: NodePos, b: NodePos, gap = 24): boolean {
+/** True when node boxes overlap (or sit closer than `gap` px). */
+export function boxesOverlap(a: NodePos, b: NodePos, gap = 24): boolean {
   return !(
     a.x + NODE_W + gap <= b.x ||
     b.x + NODE_W + gap <= a.x ||
