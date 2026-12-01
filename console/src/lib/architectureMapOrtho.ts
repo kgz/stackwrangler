@@ -7,7 +7,7 @@ export type Pt = { x: number; y: number }
 export type Rect = { x: number; y: number; w: number; h: number }
 
 /** Extra clearance around cards (status / label sit near the bottom). */
-const PAD = 14
+const PAD = 18
 
 export function inflate(r: Rect, pad = PAD): Rect {
   return {
@@ -172,15 +172,38 @@ export function routeOrthoClear(
   return best ?? pathMidX(fromS, toS, defaultMidX)
 }
 
-function pickClearFan(
-  candidates: Pt[][],
+/**
+ * Fan paths must keep the planned joinY/splitY — ±Y detours make a ladder
+ * when each member picks a different bus (#950 ECS attach mess).
+ * Dodge by nudging trunkX only.
+ */
+function pickClearFanLockedY(
+  base: Pt[],
   obstacles: readonly Rect[],
+  trunkX: number,
+  axis: 'in' | 'out',
 ): Pt[] {
   const inflated = obstacles.map((o) => inflate(o))
-  for (const c of candidates) {
+  if (!polyHitsObstacles(base, inflated)) return base
+
+  const nudges = [0, 28, -28, 56, -56, 84, -84]
+  for (const dx of nudges) {
+    if (dx === 0) continue
+    const altX = trunkX + dx
+    const c = base.map((p) =>
+      Math.abs(p.x - trunkX) < 0.5 ? { x: altX, y: p.y } : p,
+    )
+    // Keep endpoint stubs: for fan-in last point is toS; for fan-out first is fromS
+    if (axis === 'in' && c.length > 0) {
+      c[c.length - 1] = base[base.length - 1]!
+    }
+    if (axis === 'out' && c.length > 0) {
+      c[0] = base[0]!
+    }
     if (!polyHitsObstacles(c, inflated)) return c
   }
-  return candidates[0]
+  // Prefer the locked-Y base even if it clips — never invent a second bus Y.
+  return base
 }
 
 /**
@@ -194,32 +217,14 @@ export function routeAllowFanIn(
   trunkX: number,
   obstacles: readonly Rect[] = [],
 ): Pt[] {
-  return pickClearFan(
-    [
-      [
-        fromS,
-        { x: fromS.x, y: joinY },
-        { x: trunkX, y: joinY },
-        { x: trunkX, y: toS.y },
-        toS,
-      ],
-      [
-        fromS,
-        { x: fromS.x, y: joinY + 28 },
-        { x: trunkX, y: joinY + 28 },
-        { x: trunkX, y: toS.y },
-        toS,
-      ],
-      [
-        fromS,
-        { x: fromS.x, y: joinY - 28 },
-        { x: trunkX, y: joinY - 28 },
-        { x: trunkX, y: toS.y },
-        toS,
-      ],
-    ],
-    obstacles,
-  )
+  const base: Pt[] = [
+    fromS,
+    { x: fromS.x, y: joinY },
+    { x: trunkX, y: joinY },
+    { x: trunkX, y: toS.y },
+    toS,
+  ]
+  return pickClearFanLockedY(base, obstacles, trunkX, 'in')
 }
 
 /**
@@ -233,32 +238,14 @@ export function routeAllowFanOut(
   trunkX: number,
   obstacles: readonly Rect[] = [],
 ): Pt[] {
-  return pickClearFan(
-    [
-      [
-        fromS,
-        { x: trunkX, y: fromS.y },
-        { x: trunkX, y: splitY },
-        { x: toS.x, y: splitY },
-        toS,
-      ],
-      [
-        fromS,
-        { x: trunkX, y: fromS.y },
-        { x: trunkX, y: splitY + 28 },
-        { x: toS.x, y: splitY + 28 },
-        toS,
-      ],
-      [
-        fromS,
-        { x: trunkX, y: fromS.y },
-        { x: trunkX, y: splitY - 28 },
-        { x: toS.x, y: splitY - 28 },
-        toS,
-      ],
-    ],
-    obstacles,
-  )
+  const base: Pt[] = [
+    fromS,
+    { x: trunkX, y: fromS.y },
+    { x: trunkX, y: splitY },
+    { x: toS.x, y: splitY },
+    toS,
+  ]
+  return pickClearFanLockedY(base, obstacles, trunkX, 'out')
 }
 
 /**

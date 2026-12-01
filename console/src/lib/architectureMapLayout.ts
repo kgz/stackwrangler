@@ -27,8 +27,24 @@ const VPC_INSET = { top: 56, left: 28, bottom: 28, right: 28 }
 
 const elk = new ELK()
 
+/**
+ * Clear air between stacked card bottoms→tops (#950).
+ * Must clear status/label rows — ELK NODE_H alone under-packs painted cards.
+ */
+export const SIBLING_GUTTER = 28
+
 /** Vertical pitch for same-kind stacks after ELK / pin passes (#950). */
-const SIBLING_GAP = 40
+const SIBLING_GAP = SIBLING_GUTTER
+
+/** Match painted .arch-node height (status + rare label wrap). */
+export function estimateArchNodeHeight(node: {
+  label: string
+  status?: string
+}): number {
+  let h = node.status ? 119 : NODE_H
+  if (node.label.length > 22) h += 16
+  return h
+}
 
 /** Kinds that ELK parks inside the VPC compound (hull membership). */
 export function inVpc(n: ArchNode): boolean {
@@ -48,12 +64,18 @@ export function inVpc(n: ArchNode): boolean {
 }
 
 /** True when node boxes overlap (or sit closer than `gap` px). */
-export function boxesOverlap(a: NodePos, b: NodePos, gap = 24): boolean {
+export function boxesOverlap(
+  a: NodePos,
+  b: NodePos,
+  gap = 24,
+  ah = NODE_H,
+  bh = NODE_H,
+): boolean {
   return !(
     a.x + NODE_W + gap <= b.x ||
     b.x + NODE_W + gap <= a.x ||
-    a.y + NODE_H + gap <= b.y ||
-    b.y + NODE_H + gap <= a.y
+    a.y + ah + gap <= b.y ||
+    b.y + bh + gap <= a.y
   )
 }
 
@@ -204,7 +226,9 @@ function packSiblingColumns(
   positions: Map<string, NodePos>,
   nodes: ArchNode[],
   kinds: ReadonlySet<ArchNode['kind']>,
+  heightById: ReadonlyMap<string, number> = new Map(),
 ): void {
+  const hOf = (id: string) => heightById.get(id) ?? NODE_H
   const byKind = new Map<ArchNode['kind'], string[]>()
   for (const n of nodes) {
     if (!kinds.has(n.kind)) continue
@@ -236,7 +260,7 @@ function packSiblingColumns(
         const cur = positions.get(id)
         if (!cur) continue
         positions.set(id, { ...cur, x: x0, y })
-        y += NODE_H + SIBLING_GAP
+        y += hOf(id) + SIBLING_GAP
       }
       const colSet = new Set(col)
       for (let nudge = 0; nudge < 8; nudge++) {
@@ -246,7 +270,7 @@ function packSiblingColumns(
           if (!a) continue
           for (const [oid, b] of positions) {
             if (colSet.has(oid)) continue
-            if (boxesOverlap(a, b, 8)) {
+            if (boxesOverlap(a, b, 8, hOf(id), hOf(oid))) {
               hit = true
               break
             }
@@ -339,7 +363,8 @@ export async function layoutArchitectureMap(
   const child = (n: ArchNode): ElkNode => ({
     id: n.id,
     width: NODE_W,
-    height: NODE_H,
+    // Painted cards with status are taller than NODE_H — lie to ELK or they stack overlapping (#950).
+    height: estimateArchNodeHeight(n),
     layoutOptions: {
       'elk.layered.layering.layerConstraint': 'NONE',
       'org.eclipse.elk.layered.layering.layerConstraint': 'NONE',
@@ -431,17 +456,33 @@ export async function layoutArchitectureMap(
     clearUsersToVpcCorridor(positions, hull, drawable)
   }
 
+  const heightById = new Map(
+    drawable.map((n) => [n.id, estimateArchNodeHeight(n)] as const),
+  )
+
   packSiblingColumns(
     positions,
     drawable,
-    new Set(['rds', 'sqs', 's3', 'lambda', 'ec2']),
+    new Set([
+      'rds',
+      'sqs',
+      's3',
+      'lambda',
+      'ec2',
+      'subnet',
+      'alb',
+      'target-group',
+      'ecs-service',
+      'ecs-cluster',
+    ]),
+    heightById,
   )
 
   let maxX = PAD
   let maxY = PAD
   for (const p of positions.values()) {
     maxX = Math.max(maxX, p.x + NODE_W)
-    maxY = Math.max(maxY, p.y + NODE_H)
+    maxY = Math.max(maxY, p.y + (heightById.get(p.id) ?? NODE_H))
   }
   if (hull) {
     maxX = Math.max(maxX, hull.x + hull.w)

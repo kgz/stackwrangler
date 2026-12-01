@@ -593,8 +593,8 @@
   width: 120px;
   margin: 0;
   padding: 4px;
-  /* Always-on edge so connector ports meet a visible border */
-  border: 1px solid color-mix(in srgb, var(--awsbox-border) 75%, transparent);
+  /* Always-on edge so connector ports meet a visible border (≥90% — #950) */
+  border: 1px solid color-mix(in srgb, var(--awsbox-border) 92%, transparent);
   border-radius: 4px;
   background: transparent;
   color: var(--awsbox-fg);

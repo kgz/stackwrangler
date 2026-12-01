@@ -3,7 +3,12 @@ import {
   isAllowEdge,
   isAllowEdgeEmphasized,
 } from '../lib/architectureMapAllowEdges'
-import { NODE_H, NODE_W, type NodePos } from '../lib/architectureMapLayout'
+import {
+  estimateArchNodeHeight,
+  NODE_H,
+  NODE_W,
+  type NodePos,
+} from '../lib/architectureMapLayout'
 import {
   facingSide as fanFacingSide,
   inKey as fanInKey,
@@ -43,16 +48,7 @@ const SHORT_ALLOW_PX = NODE_W * 2.5
 type Side = 'l' | 'r' | 't' | 'b'
 type AllowRoute = 'local' | 'outside'
 
-/** Match measured .arch-node heights (status + rare label wrap). */
-export function estimateArchNodeHeight(node: {
-  label: string
-  status?: string
-}): number {
-  // Live DOM: no status → 96; status → ~119; long wrap → ~135.
-  let h = node.status ? 119 : NODE_H
-  if (node.label.length > 22) h += 16
-  return h
-}
+export { estimateArchNodeHeight }
 
 function centerOf(pos: NodePos | undefined): Pt | null {
   if (!pos) return null

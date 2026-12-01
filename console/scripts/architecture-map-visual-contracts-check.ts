@@ -1,0 +1,323 @@
+/**
+ * Visual contracts for architecture-map ribbons / layout (#950).
+ * Encode the screenshot bugs as asserts — fix helpers until green.
+ *
+ *  1–3  one exit / one entry / fan tips share a single port point
+ *  4    no parallel twin trunks (shared joinY + trunkX under obstacles)
+ *  5    collision pad — segments clear inflated status/label zone
+ *  6    card border not washed out (CSS token check)
+ *  7    sibling pitch ≥ cardH + min gutter (no massive / crushed gaps)
+ *  8    routed path never pierces a foreign card (no weird through-line)
+ *  9    status-tall cards must not overlap after layout
+ * 10    ECS attach fan-in is one bus — not a ladder of ±joinY detours
+ *
+ * Run via: ./bin/architecture-map-ortho-smoke.sh
+ */
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  inKey,
+  outKey,
+  planRibbonFans,
+  type FanMember,
+  type Pt,
+} from '../src/lib/architectureMapFan.ts'
+import {
+  boxesOverlap,
+  estimateArchNodeHeight,
+  layoutArchitectureMap,
+  NODE_H,
+  NODE_W,
+  SIBLING_GUTTER,
+} from '../src/lib/architectureMapLayout.ts'
+import {
+  inflate,
+  polyHitsObstacles,
+  routeAllowFanIn,
+  routeAllowFanOut,
+  routeOrthoClear,
+  sharedJoinY,
+  sharedSplitY,
+  type Rect,
+} from '../src/lib/architectureMapOrtho.ts'
+
+function fail(msg: string): never {
+  console.error(`FAIL: ${msg}`)
+  process.exit(1)
+}
+
+function ok(msg: string) {
+  console.log(`ok  ${msg}`)
+}
+
+function member(
+  id: string,
+  kind: string,
+  fromId: string,
+  toId: string,
+  fromC: Pt,
+  toC: Pt,
+): FanMember {
+  return { id, kind, fromId, toId, fromC, toC }
+}
+
+// --- 1–3: one exit, one entry, single port point ---
+{
+  const role = { x: 900, y: 500 }
+  const members = [
+    member('a1', 'allow', 'role', 's3a', role, { x: 200, y: 100 }),
+    member('a2', 'allow', 'role', 's3b', role, { x: 400, y: 100 }),
+    member('a3', 'allow', 'role', 'rds', role, { x: 700, y: 500 }),
+  ]
+  const plans = planRibbonFans(members)
+  const fo = plans.out.get(outKey('allow', 'role'))
+  if (!fo || fo.memberIds.length !== 3) fail('1: allow fan-out missing')
+  ok('1 one exit side for same-kind outs')
+}
+
+{
+  const role = { x: 900, y: 400 }
+  const members = [
+    member('i1', 'identity', 'lam-a', 'role', { x: 200, y: 200 }, role),
+    member('i2', 'identity', 'lam-b', 'role', { x: 200, y: 320 }, role),
+  ]
+  const plans = planRibbonFans(members)
+  const fi = plans.in.get(inKey('identity', 'role'))
+  if (!fi || fi.memberIds.length !== 2) {
+    fail('2/3: identity fan-in into role missing (lambda→IAM twins)')
+  }
+  ok('2–3 identity fan-in → one entry on role')
+}
+
+// --- 4 + 10: shared bus under obstacles (no ladder) ---
+{
+  const sources: Pt[] = [
+    { x: 100, y: 200 },
+    { x: 100, y: 320 },
+    { x: 100, y: 440 },
+  ]
+  const toS: Pt = { x: 400, y: 320 }
+  const joinY = sharedJoinY(sources, toS)
+  const trunkX = toS.x
+  // Foreign card sits on the default bus — old code ±28'd joinY per edge → ladder
+  const obstacle: Rect = { x: 180, y: joinY - 40, w: 120, h: 96 }
+  const busYs: number[] = []
+  for (const s of sources) {
+    const path = routeAllowFanIn(s, toS, joinY, trunkX, [obstacle])
+    const onBus = path.filter(
+      (p) => Math.abs(p.y - joinY) < 0.5 || Math.abs(p.y - (joinY + 28)) < 0.5 || Math.abs(p.y - (joinY - 28)) < 0.5,
+    )
+    const ys = new Set(onBus.map((p) => Math.round(p.y)))
+    if (ys.size !== 1) {
+      fail(`4/10: fan-in path used multiple bus Ys ${[...ys]} (ladder)`)
+    }
+    busYs.push([...ys][0]!)
+  }
+  const unique = new Set(busYs)
+  if (unique.size !== 1) {
+    fail(
+      `4/10: ECS-style fan-in members diverged bus Y → ${[...unique].join(',')} (ladder/comb)`,
+    )
+  }
+  if ([...unique][0] !== Math.round(joinY)) {
+    fail(
+      `4/10: fan-in must keep planned joinY=${joinY}, got ${[...unique][0]}`,
+    )
+  }
+  ok('4+10 fan-in keeps one joinY bus under obstacles (no ladder)')
+}
+
+{
+  const fromS: Pt = { x: 400, y: 400 }
+  const targets: Pt[] = [
+    { x: 100, y: 100 },
+    { x: 250, y: 100 },
+    { x: 400, y: 100 },
+  ]
+  const splitY = sharedSplitY(fromS, targets)
+  const trunkX = fromS.x
+  const obstacle: Rect = { x: 360, y: splitY - 20, w: 80, h: 60 }
+  const splitYs: number[] = []
+  for (const t of targets) {
+    const path = routeAllowFanOut(fromS, t, splitY, trunkX, [obstacle])
+    const onSplit = path.filter(
+      (p) =>
+        Math.abs(p.y - splitY) < 0.5 ||
+        Math.abs(p.y - (splitY + 28)) < 0.5 ||
+        Math.abs(p.y - (splitY - 28)) < 0.5,
+    )
+    const ys = new Set(onSplit.map((p) => Math.round(p.y)))
+    splitYs.push([...ys][0] ?? -1)
+  }
+  if (new Set(splitYs).size !== 1 || splitYs[0] !== Math.round(splitY)) {
+    fail(`4: fan-out splitY drifted under obstacles → ${splitYs.join(',')}`)
+  }
+  ok('4 fan-out keeps one splitY under obstacles')
+}
+
+// --- 5 + 8: collision pad / no through-card ---
+{
+  const fromS: Pt = { x: 50, y: 40 }
+  const toS: Pt = { x: 50, y: 240 }
+  const card: Rect = { x: 10, y: 100, w: 120, h: 119 }
+  const cleared = routeOrthoClear(fromS, toS, [card])
+  const padded = inflate(card)
+  if (polyHitsObstacles(cleared, [padded])) {
+    fail('5/8: routeOrthoClear pierces inflated card (status/label pad)')
+  }
+  ok('5+8 ortho clears inflated collision pad')
+}
+
+{
+  // Fallback must not silently return a piercing path when a clear skirt exists
+  const fromS: Pt = { x: 0, y: 100 }
+  const toS: Pt = { x: 300, y: 100 }
+  const mid: Rect = { x: 80, y: 40, w: 120, h: 119 }
+  const path = routeOrthoClear(fromS, toS, [mid])
+  if (polyHitsObstacles(path, [inflate(mid)])) {
+    fail('8: weird line — clear route still hits foreign card')
+  }
+  ok('8 no piercing fallback when a skirt exists')
+}
+
+// --- 6: border visible ---
+{
+  const cssPath = join(
+    dirname(fileURLToPath(import.meta.url)),
+    '../src/pages/ArchitectureMapPage.css',
+  )
+  const css = readFileSync(cssPath, 'utf8')
+  // Idle .arch-node border must not be washed (≤75% mix was invisible on dark)
+  const m = css.match(
+    /\.arch-node\s*\{[^}]*border:\s*1px solid ([^;]+);/s,
+  )
+  if (!m) fail('6: .arch-node border rule missing')
+  const val = m[1]!
+  if (val.includes('transparent') && / (\d+)%/.test(val)) {
+    const pct = Number(RegExp.$1)
+    if (pct < 90) {
+      fail(`6: .arch-node border too faint (${val}) — need ≥90% mix or solid`)
+    }
+  }
+  ok('6 card border ≥90% opaque mix')
+}
+
+// --- 7: sibling pitch uses card height + gutter ---
+{
+  const withStatus = estimateArchNodeHeight({
+    label: 'arch-map-db',
+    status: 'available',
+  })
+  if (withStatus <= NODE_H) {
+    fail('7: status card height must exceed NODE_H')
+  }
+  const pitch = withStatus + SIBLING_GUTTER
+  if (pitch < withStatus + 24) {
+    fail(`7: SIBLING_GUTTER too tight (${SIBLING_GUTTER})`)
+  }
+  ok(`7 sibling pitch uses cardH+gutter (${pitch}px)`)
+}
+
+// --- 9: layout must not overlap status-tall cards ---
+{
+  const nodes = [
+    {
+      id: 's1',
+      kind: 'subnet' as const,
+      label: 'subnet-aaaa',
+      status: 'available',
+      layer: 'networking' as const,
+      meta: [] as string[],
+    },
+    {
+      id: 'a1',
+      kind: 'alb' as const,
+      label: 'arch-map-nlb',
+      status: 'active',
+      layer: 'networking' as const,
+      meta: [] as string[],
+    },
+    {
+      id: 'svc1',
+      kind: 'ecs-service' as const,
+      label: 'worker',
+      status: 'ACTIVE',
+      layer: 'compute' as const,
+      meta: [] as string[],
+    },
+    {
+      id: 'svc2',
+      kind: 'ecs-service' as const,
+      label: 'api',
+      status: 'ACTIVE',
+      layer: 'compute' as const,
+      meta: [] as string[],
+    },
+    {
+      id: 'svc3',
+      kind: 'ecs-service' as const,
+      label: 'billing',
+      status: 'ACTIVE',
+      layer: 'compute' as const,
+      meta: [] as string[],
+    },
+    {
+      id: 'app',
+      kind: 'ecs-cluster' as const,
+      label: 'arch-map-app',
+      status: 'ACTIVE',
+      layer: 'compute' as const,
+      meta: [] as string[],
+    },
+  ]
+  const edges = [
+    { id: 'e1', from: 's1', to: 'a1', kind: 'attach' as const, proof: 'x' },
+    { id: 'e4', from: 'svc1', to: 'app', kind: 'attach' as const, proof: 'x' },
+    { id: 'e5', from: 'svc2', to: 'app', kind: 'attach' as const, proof: 'x' },
+    { id: 'e6', from: 'svc3', to: 'app', kind: 'attach' as const, proof: 'x' },
+  ]
+  const layout = await layoutArchitectureMap(nodes, edges, 'vpc')
+  const hOf = (id: string) =>
+    estimateArchNodeHeight(nodes.find((n) => n.id === id)!)
+  const list = [...layout.positions.values()]
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i]!
+      const b = list[j]!
+      if (boxesOverlap(a, b, 8, hOf(a.id), hOf(b.id))) {
+        fail(
+          `9: overlap ${a.id}@y${a.y}h${hOf(a.id)} vs ${b.id}@y${b.y}h${hOf(b.id)} (dy ${Math.abs(a.y - b.y)})`,
+        )
+      }
+    }
+  }
+  // VPC hull must not slice through card bodies (right-edge clip)
+  if (layout.hull) {
+    for (const p of list) {
+      const h = hOf(p.id)
+      const insideX =
+        p.x >= layout.hull.x - 2 && p.x + NODE_W <= layout.hull.x + layout.hull.w + 2
+      const insideY =
+        p.y >= layout.hull.y - 2 && p.y + h <= layout.hull.y + layout.hull.h + 2
+      if (!insideX || !insideY) {
+        // Outer nodes may sit outside — only flag when mostly in but clipped
+        const overlapsHull = !(
+          p.x + NODE_W < layout.hull.x ||
+          p.x > layout.hull.x + layout.hull.w ||
+          p.y + h < layout.hull.y ||
+          p.y > layout.hull.y + layout.hull.h
+        )
+        const fullyInside = insideX && insideY
+        if (overlapsHull && !fullyInside) {
+          fail(
+            `9: hull clips ${p.id} (card taller/wider than ELK box)`,
+          )
+        }
+      }
+    }
+  }
+  ok('9 status-tall cards clear each other after layout')
+}
+
+console.log('OK: architecture-map visual contracts (#950)')
