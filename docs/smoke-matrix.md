@@ -165,7 +165,7 @@ Scripts live in `smokes/<area>/` ([smokes.md](smokes.md)). Call them as `./smoke
 | Elastic Beanstalk | yes (create/describe app) | no → [#334](https://github.com/kgz/awsl/issues/334) | no environment → [#335](https://github.com/kgz/awsl/issues/335) | no → [#337](https://github.com/kgz/awsl/issues/337) | `elasticbeanstalk-smoke.sh` |
 | App Runner | yes (list-* empty stub) | no → [#334](https://github.com/kgz/awsl/issues/334) | CreateService → [#335](https://github.com/kgz/awsl/issues/335) | no → [#337](https://github.com/kgz/awsl/issues/337) | `apprunner-smoke.sh` |
 
-| Architecture map (experimental) | yes (seed scripts + topology fan-out) | n/a (read-only map) | sparse/gap honesty (stub hops labeled) | yes (layers + click detail mock + `/architecture`) [#389](https://github.com/kgz/stackwrangler/issues/389) | `architecture-map-alerts-smoke.sh`, `architecture-map-layout-matrix.sh` (ELK non-overlap / hull / fingerprint · [#912](https://github.com/kgz/stackwrangler/issues/912)), `architecture-map-seed.sh` / classic / org / stress · [architecture-map-org.md](architecture-map-org.md#testing-approach) |
+| Architecture map (experimental) | yes (seed scripts + topology fan-out) | n/a (read-only map) | sparse/gap honesty (stub hops labeled); Allow edges hide-until-focus [#916](https://github.com/kgz/stackwrangler/issues/916) | yes (layers + click detail mock + `/architecture`) [#389](https://github.com/kgz/stackwrangler/issues/389) | `architecture-map-alerts-smoke.sh`, `architecture-map-allow-edges-smoke.sh`, `architecture-map-layout-matrix.sh` (ELK · [#912](https://github.com/kgz/stackwrangler/issues/912)), `architecture-map-seed.sh` / classic / org / stress · [architecture-map-org.md](architecture-map-org.md#testing-approach) |
 
 ## Rule
 
