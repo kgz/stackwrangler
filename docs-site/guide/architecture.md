@@ -1,6 +1,6 @@
 # Architecture
 
-stackwrangler is not a second AWS emulator. It is a **hardened, opinionated assembly** around LocalEmu: defaults that deny bad IAM, patches for org-path gaps, real sidecars when the emulator cannot move bytes, plus profile `local`, console, and smokes.
+StackWrangler is not a second AWS emulator. It is a **hardened, opinionated assembly** around LocalEmu: defaults that deny bad IAM, patches for org-path gaps, real sidecars when the emulator cannot move bytes, plus profile `local`, console, and smokes.
 
 **#1 product choice:** most local stacks **default-allow** IAM. We run **`IAM_ENFORCEMENT=1`** so wrong policies **AccessDenied** on the laptop. See [Why](./why) and [Compare](./compare/).
 
@@ -11,7 +11,7 @@ flowchart TB
     Console[Grey-rose console :3000]
     IaC[OpenTofu / TF / CDK / SAM]
   end
-  subgraph product [stackwrangler product]
+  subgraph product [StackWrangler product]
     Compose[Compose + profile local]
     Patches[localemu-patches]
     Smokes[Smokes + status honesty]

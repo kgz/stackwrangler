@@ -1,6 +1,6 @@
 # Console tour
 
-Screenshots from the **local** stackwrangler console (real data after `./bin/stackwrangler up`). Not the AWS Management Console.
+Screenshots from the **local** StackWrangler console (real data after `./bin/stackwrangler up`). Not the AWS Management Console.
 
 Assets live in shared [`docs/assets/console/`](https://github.com/kgz/stackwrangler/tree/main/docs/assets/console) (also used by the public README work).
 

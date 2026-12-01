@@ -1,4 +1,4 @@
-# stackwrangler — agent / contributor guidance
+# StackWrangler — agent / contributor guidance
 
 Public defaults for agents and contributors. Private maintainer board tooling is **not** required to open a normal PR.
 
@@ -80,7 +80,7 @@ Do **not** treat the parent as finished until gaps are absorbed, ticketed, or ex
 
 ## Verify as the live principal
 
-When you use stackwrangler to check a stack, a policy or a workload, **act as the principal that runs it live**: the CI deploy role for deploys, the task or execution role for workloads. Admin keys skip IAM, so a check run with them can't fail on permissions and proves nothing about them. If an emulator gap forces you to loosen a statement, loosen only that one and say so. See [docs/serverless-stackwrangler.md](docs/serverless-stackwrangler.md#deploy-as-the-deploy-role-admin-keys-skip-iam).
+When you use StackWrangler to check a stack, a policy or a workload, **act as the principal that runs it live**: the CI deploy role for deploys, the task or execution role for workloads. Admin keys skip IAM, so a check run with them can't fail on permissions and proves nothing about them. If an emulator gap forces you to loosen a statement, loosen only that one and say so. See [docs/serverless-StackWrangler.md](docs/serverless-StackWrangler.md#deploy-as-the-deploy-role-admin-keys-skip-iam).
 
 ## Maintainers
 
@@ -88,7 +88,7 @@ Maintainers with GitHub **project** access may use `bin/board-status.sh` / `bin/
 
 ## Code scanning / CodeQL (emulator false positives)
 
-stackwrangler is a **local AWS emulator**. Many CodeQL / Dependabot / secret-scan hits are expected noise, not ship-blockers. **Do not auto-file an issue or “fix” every red alert.** Triage first; see [.cursor/rules/codeql-emulator-triage.mdc](.cursor/rules/codeql-emulator-triage.mdc) and [docs/code-scanning.md](docs/code-scanning.md).
+StackWrangler is a **local AWS emulator**. Many CodeQL / Dependabot / secret-scan hits are expected noise, not ship-blockers. **Do not auto-file an issue or “fix” every red alert.** Triage first; see [.cursor/rules/codeql-emulator-triage.mdc](.cursor/rules/codeql-emulator-triage.mdc) and [docs/code-scanning.md](docs/code-scanning.md).
 
 Quick filter:
 
@@ -111,5 +111,5 @@ Full residual checklist + **KMS fixture reuse** (don’t stack `create-key`+7d-d
 
 ## Allowed without asking
 
-- **Local** stackwrangler / LocalEmu / SeaweedFS / Docker
+- **Local** StackWrangler / LocalEmu / SeaweedFS / Docker
 - **Read-only** on real AWS when already authenticated (list/describe/screenshot) — no Create / Update / Delete / purchase

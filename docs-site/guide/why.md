@@ -1,8 +1,8 @@
-# Why stackwrangler
+# Why StackWrangler
 
 Orgs need a **local AWS-shaped account** that fails for the same reasons real AWS does — then the same CLI, console, and IaC can move to a real account without rewriting the stack.
 
-**#1 reason to pick us:** most local AWS tools **default-allow permissions**. A bad IAM policy still looks fine until production. stackwrangler runs with **`IAM_ENFORCEMENT=1`** so wrong or missing policies **AccessDenied** on the laptop.
+**#1 reason to pick us:** most local AWS tools **default-allow permissions**. A bad IAM policy still looks fine until production. StackWrangler runs with **`IAM_ENFORCEMENT=1`** so wrong or missing policies **AccessDenied** on the laptop.
 
 Think **IaC verification sandbox** for OpenTofu / Terraform (and CDK / SAM / Serverless) — console and clients included — **not** a generic LocalStack clone.
 
@@ -25,7 +25,7 @@ You only discover the gap on real AWS: AccessDenied, empty buckets, tasks that c
 
 ## What we refuse
 
-| Temptation | stackwrangler stance |
+| Temptation | StackWrangler stance |
 |------------|----------------------|
 | Market `create-*` as shipped | Label **Control plane** / stub until data moves |
 | Silent allow when a workload role is wrong | **AccessDenied** (or equivalent) under `IAM_ENFORCEMENT=1` |
@@ -33,7 +33,7 @@ You only discover the gap on real AWS: AccessDenied, empty buckets, tasks that c
 | Fake SFTP / RDS with JSON only | Prefer a **sidecar** that moves real bytes |
 | Hide Partial | README + [Completeness](./completeness) say Working / Partial / Backlog out loud |
 
-LocalEmu is the emulator; **stackwrangler** is the product (compose, profile `local`, console, smokes, honesty about depth). Swap the emulator if needed — the contract is **account behaviour**, not a vendor logo.
+LocalEmu is the emulator; **StackWrangler** is the product (compose, profile `local`, console, smokes, honesty about depth). Swap the emulator if needed — the contract is **account behaviour**, not a vendor logo.
 
 **Spine:** same local AWS-shaped account as the free emulator class — but **not default-allow**: enforce IAM, harden with patches/console/sidecars, and **parity-check** deny paths against real AWS. See [Compare](./compare/) and [Use cases](./use-cases/).
 

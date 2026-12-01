@@ -72,15 +72,15 @@ fi
 COLOR="0E8A16"
 DESC="Product release bucket"
 
-if ! gh api "repos/kgz/stackwrangler/labels/${VER}" >/dev/null 2>&1; then
-	gh api repos/kgz/stackwrangler/labels -f name="$VER" -f color="$COLOR" -f description="$DESC" >/dev/null
+if ! gh api "repos/kgz/StackWrangler/labels/${VER}" >/dev/null 2>&1; then
+	gh api repos/kgz/StackWrangler/labels -f name="$VER" -f color="$COLOR" -f description="$DESC" >/dev/null
 	echo "created label $VER"
 else
 	echo "label $VER already exists"
 fi
 
-if ! gh api "repos/kgz/stackwrangler/labels/${NEXT}" >/dev/null 2>&1; then
-	gh api repos/kgz/stackwrangler/labels -f name="$NEXT" -f color="$COLOR" -f description="$DESC" >/dev/null
+if ! gh api "repos/kgz/StackWrangler/labels/${NEXT}" >/dev/null 2>&1; then
+	gh api repos/kgz/StackWrangler/labels -f name="$NEXT" -f color="$COLOR" -f description="$DESC" >/dev/null
 	echo "created label $NEXT"
 else
 	echo "label $NEXT already exists"
@@ -89,7 +89,7 @@ fi
 if git rev-parse "$VER" >/dev/null 2>&1; then
 	echo "git tag $VER already exists locally"
 else
-	git tag -a "$VER" "$SHA" -m "stackwrangler $VER"
+	git tag -a "$VER" "$SHA" -m "StackWrangler $VER"
 	echo "tagged $VER -> $SHA"
 fi
 
@@ -97,7 +97,7 @@ if [[ "$NO_PUSH" -eq 0 ]]; then
 	# Create the GitHub Release BEFORE pushing the tag so publish-images.yml can
 	# upload install/stackwrangler (tag push alone races a missing release → 404).
 	if ! gh release view "$VER" >/dev/null 2>&1; then
-		gh release create "$VER" --target "$SHA" --title "stackwrangler $VER" \
+		gh release create "$VER" --target "$SHA" --title "StackWrangler $VER" \
 			--notes "Product release $VER. See docs/versioning.md / docs/docker-install.md. Catalogue milestones remain \`v1 — …\`; track this cut via label \`$VER\`."
 		echo "created GitHub release $VER"
 	else

@@ -91,7 +91,7 @@ async function writeTrailingSlashRedirects(outDir: string): Promise<void> {
 
 export default withMermaid(
   defineConfig({
-    title: 'stackwrangler',
+    title: 'StackWrangler',
     description: siteDescription,
     lang: 'en-US',
     base: '/',
@@ -134,22 +134,22 @@ export default withMermaid(
       ],
       ['meta', { name: 'robots', content: 'index, follow, max-image-preview:large' }],
       ['meta', { name: 'googlebot', content: 'index, follow' }],
-      ['meta', { name: 'author', content: 'stackwrangler contributors' }],
+      ['meta', { name: 'author', content: 'StackWrangler contributors' }],
       [
         'meta',
         {
           name: 'keywords',
           content:
-            'stackwrangler, local AWS, LocalEmu, AWS emulator, AWS Emulator, IAM enforcement, OpenTofu, Terraform local, serverless, IaC, localstack alternative, Floci alternative',
+            'StackWrangler, local AWS, LocalEmu, AWS emulator, AWS Emulator, IAM enforcement, OpenTofu, Terraform local, serverless, IaC, localstack alternative, Floci alternative',
         },
       ],
       ['meta', { property: 'og:type', content: 'website' }],
-      ['meta', { property: 'og:site_name', content: 'stackwrangler' }],
+      ['meta', { property: 'og:site_name', content: 'StackWrangler' }],
       ['meta', { property: 'og:locale', content: 'en_US' }],
-      ['meta', { property: 'og:title', content: 'stackwrangler' }],
+      ['meta', { property: 'og:title', content: 'StackWrangler' }],
       ['meta', { property: 'og:description', content: siteDescription }],
       ['meta', { name: 'twitter:card', content: 'summary' }],
-      ['meta', { name: 'twitter:title', content: 'stackwrangler' }],
+      ['meta', { name: 'twitter:title', content: 'StackWrangler' }],
       ['meta', { name: 'twitter:description', content: siteDescription }],
       // per-page canonical / og:url / titles via transformHead
       [
@@ -158,12 +158,12 @@ export default withMermaid(
         JSON.stringify({
           '@context': 'https://schema.org',
           '@type': 'WebSite',
-          name: 'stackwrangler',
+          name: 'StackWrangler',
           url: siteUrl,
           description: siteDescription,
           publisher: {
             '@type': 'Organization',
-            name: 'stackwrangler',
+            name: 'StackWrangler',
             url: 'https://github.com/kgz/stackwrangler',
           },
         }),
@@ -174,7 +174,7 @@ export default withMermaid(
         JSON.stringify({
           '@context': 'https://schema.org',
           '@type': 'SoftwareApplication',
-          name: 'stackwrangler',
+          name: 'StackWrangler',
           applicationCategory: 'DeveloperApplication',
           operatingSystem: 'Linux',
           license: 'https://opensource.org/licenses/MIT',
@@ -188,8 +188,8 @@ export default withMermaid(
       const path = pagePathFromRelative(pageData.relativePath)
       const url = `${siteHostname}${path}`
       const title = pageData.title
-        ? `${pageData.title} | stackwrangler`
-        : 'stackwrangler'
+        ? `${pageData.title} | StackWrangler`
+        : 'StackWrangler'
       const description =
         pageData.description && pageData.description.length > 0
           ? pageData.description
@@ -204,7 +204,7 @@ export default withMermaid(
       ]
     },
     themeConfig: {
-      siteTitle: 'stackwrangler',
+      siteTitle: 'StackWrangler',
       nav: [
         { text: 'Home', link: '/' },
         { text: 'Why', link: '/guide/why' },
@@ -342,7 +342,7 @@ export default withMermaid(
       footer: {
         message:
           'Not affiliated with Amazon Web Services. Independent MIT-licensed OSS. · <a href="/llms.txt">llms.txt</a>',
-        copyright: 'Copyright © stackwrangler contributors',
+        copyright: 'Copyright © StackWrangler contributors',
       },
       search: { provider: 'local' },
       editLink: {

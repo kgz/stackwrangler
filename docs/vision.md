@@ -1,8 +1,8 @@
-# stackwrangler — north star
+# StackWrangler — north star
 
 Living product intent. Not a ticket; update when the destination shifts.
 
-**Not affiliated with Amazon Web Services.** stackwrangler is independent OSS: build on LocalEmu and related sidecars, test locally, then deploy to real AWS. It is not an AWS product and not a hosted AWS substitute. See [LICENSE](../LICENSE) and [THIRD_PARTY.md](../THIRD_PARTY.md).
+**Not affiliated with Amazon Web Services.** StackWrangler is independent OSS: build on LocalEmu and related sidecars, test locally, then deploy to real AWS. It is not an AWS product and not a hosted AWS substitute. See [LICENSE](../LICENSE) and [THIRD_PARTY.md](../THIRD_PARTY.md).
 
 ## Feel
 
@@ -10,7 +10,7 @@ Living product intent. Not a ticket; update when the destination shifts.
 
 **Bar: fully working, not catalogue theatre.** Create → configure → traffic/data moves → you can see it in CLI + console. If a hop only returns JSON and never does work, it is unfinished.
 
-**Authz must match AWS locally.** Whatever would deny or fail in a real account — missing/wrong identity policy, resource policy, trust/assume-role, condition keys, cross-service call under a task/execution role — must deny or fail here too (`AccessDenied` / equivalent), not silently succeed. Root/`stackwrangler` keys admin the box; **workload principals** are enforced (`IAM_ENFORCEMENT=1` on LocalEmu). The S3 deny-user lab is only one proof; the rule is general across services on the path.
+**Authz must match AWS locally.** Whatever would deny or fail in a real account — missing/wrong identity policy, resource policy, trust/assume-role, condition keys, cross-service call under a task/execution role — must deny or fail here too (`AccessDenied` / equivalent), not silently succeed. Root/`StackWrangler` keys admin the box; **workload principals** are enforced (`IAM_ENFORCEMENT=1` on LocalEmu). The S3 deny-user lab is only one proof; the rule is general across services on the path.
 
 Learning target: a large org can tell a dev “implement X” (e.g. VPC → Transfer/SFTP → Lambda → S3 → ECS → RDS) and they can **run that stack locally** — including failing for the same mistakes as AWS — before touching a real account.
 
@@ -30,7 +30,7 @@ End state: `./bin/stackwrangler up` once — endpoints + profile `local` — the
 
 Smoke pattern for each hop: happy path **and** at least one deliberate authz failure (not a single hard-coded policy demo).
 
-**Fidelity bar (raise continuously):** if a real account fails because of a network path, default, or setting you “wouldn’t think of” (e.g. two ECS tasks on the same host cannot hairpin through a NAT/proxy without the right IP retention / routing), stackwrangler should be able to reproduce that class of failure — not only happy CRUD. Capture gaps as Debt with a concrete repro; do not wait for a full AWS clone before writing the ticket. See [docs/fidelity.md](fidelity.md).
+**Fidelity bar (raise continuously):** if a real account fails because of a network path, default, or setting you “wouldn’t think of” (e.g. two ECS tasks on the same host cannot hairpin through a NAT/proxy without the right IP retention / routing), StackWrangler should be able to reproduce that class of failure — not only happy CRUD. Capture gaps as Debt with a concrete repro; do not wait for a full AWS clone before writing the ticket. See [docs/fidelity.md](fidelity.md).
 
 ### Already real (keep raising the bar)
 
@@ -64,7 +64,7 @@ aws --profile local …   # same resources
 
 S3 ↔ Lambda “actually do things” uses **one** S3 backend → **LocalEmu S3** (#162). SeaweedFS `:8333` remains an optional parity sidecar only.
 
-LocalEmu is the emulator; **stackwrangler** is the product (compose, profile, console, smokes, examples, honesty about depth).
+LocalEmu is the emulator; **StackWrangler** is the product (compose, profile, console, smokes, examples, honesty about depth).
 
 ## LocalStack lesson (do not repeat)
 
@@ -75,7 +75,7 @@ Orgs often tried **LocalStack** for full local repro and got a false green:
 - **Pro-gated / partial services** → catalogue looks wide; depth is uneven
 - **Endpoint sprawl** → easy to point CLI/console/Lambda at different S3 brains
 
-**stackwrangler refusal:** never market a service as ready because `create-*` works. Prefer LocalEmu (`IAM_ENFORCEMENT=1`) and **real sidecars** when the emulator cannot deliver a data plane (e.g. Postgres for RDS-shaped work, real SFTP listener if Transfer stays API-only). Swap emulators if needed — the product contract is the account behaviour, not the vendor logo.
+**StackWrangler refusal:** never market a service as ready because `create-*` works. Prefer LocalEmu (`IAM_ENFORCEMENT=1`) and **real sidecars** when the emulator cannot deliver a data plane (e.g. Postgres for RDS-shaped work, real SFTP listener if Transfer stays API-only). Swap emulators if needed — the product contract is the account behaviour, not the vendor logo.
 
 ## Smithy / AI-generated stubs (do not cheat)
 
@@ -145,6 +145,6 @@ aws --profile local s3 ls
 | Tickets | GitHub Project #8 |
 | Milestones | GitHub milestones |
 | Delivery design | OpenSpec changes |
-| Console mocks | `design/stackwrangler-console/` |
+| Console mocks | `design/StackWrangler-console/` |
 | IaC examples | `examples/` |
 | Product entry | `./bin/stackwrangler` |

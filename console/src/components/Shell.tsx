@@ -748,9 +748,9 @@ export function Shell() {
   return (
     <LabelsProvider>
       <header className="aws-topnav" role="banner">
-        <Link className="aws-logo" to="/" title="stackwrangler">
+        <Link className="aws-logo" to="/" title="StackWrangler">
           <LogoMark />
-          <span className="aws-logo-word">stackwrangler</span>
+          <span className="aws-logo-word">StackWrangler</span>
         </Link>
         <button
           type="button"
@@ -899,7 +899,7 @@ export function Shell() {
             >
               <div className="label">Help</div>
               <div className="aws-about-blurb" role="note">
-                stackwrangler is not affiliated with Amazon Web Services. Local
+                StackWrangler is not affiliated with Amazon Web Services. Local
                 console for AWS-shaped stacks — not an AWS product.
               </div>
               <div className="sep" />

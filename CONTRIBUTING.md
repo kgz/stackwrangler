@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for interest in stackwrangler.
+Thanks for interest in StackWrangler.
 
 **To run the stack as a user**, use the Docker image path — no clone: [docs/docker-install.md](docs/docker-install.md) (also the root README). This file is for people changing the product.
 
@@ -28,7 +28,7 @@ Org-path S3 + LocalEmu (IAM, Lambda, CFN, …) is `:4566`; SeaweedFS `:8333` is 
 ./bin/stackwrangler down --remove-profile
 ```
 
-If profile `local` exists and isn’t stackwrangler-managed: `./bin/stackwrangler up --force`.
+If profile `local` exists and isn’t StackWrangler-managed: `./bin/stackwrangler up --force`.
 
 Release images (orchestrator + patched LocalEmu + console): `./bin/build-release-images.sh`.
 

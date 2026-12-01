@@ -2,7 +2,7 @@
 layout: home
 
 hero:
-  name: stackwrangler
+  name: StackWrangler
   text: One local AWS-shaped account
   tagline: Real APIs, a local console, and IaC against profile local — then deploy the same shape to real AWS. Not affiliated with Amazon Web Services.
   actions:
@@ -36,7 +36,7 @@ features:
   - title: Honest depth map
     details: Working, Partial, Sidecar, and Backlog are first-class. We do not market create-* as shipped.
   - title: Local → real AWS
-    details: Stage on stackwrangler, then point the same tooling at a real account. Independent OSS, MIT license.
+    details: Stage on StackWrangler, then point the same tooling at a real account. Independent OSS, MIT license.
   - title: One account surface
     details: Console, aws --profile local, and Terraform / CDK / SAM / Pulumi talk to the same local account.
 ---
@@ -70,7 +70,7 @@ aws --profile local \
 :::
 
 ::: tip Not default-allow
-Most free emulators **default-allow** IAM. stackwrangler enforces (`IAM_ENFORCEMENT=1`) so bad policies fail locally — then harden with patches, console, and parity checks. **LocalEmu** is the engine; **stackwrangler** is the product. [Compare](/guide/compare/) · [Use cases](/guide/use-cases/) · not Cloudflare Wrangler.
+Most free emulators **default-allow** IAM. StackWrangler enforces (`IAM_ENFORCEMENT=1`) so bad policies fail locally — then harden with patches, console, and parity checks. **LocalEmu** is the engine; **StackWrangler** is the product. [Compare](/guide/compare/) · [Use cases](/guide/use-cases/) · not Cloudflare Wrangler.
 :::
 
 ### Built for agents and scanners
@@ -105,7 +105,7 @@ Same account as profile `local`. Click a shot to enlarge.
 
 [Console tour](/guide/console-tour) · [IAM deny](/guide/interactions/iam-deny)
 
-## Why stackwrangler?
+## Why StackWrangler?
 
 <div class="sw-why-grid">
   <div class="sw-why-card">
@@ -130,7 +130,7 @@ Same account as profile `local`. Click a shot to enlarge.
 
 Compact slice — full write-ups under [Compare](/guide/compare/):
 
-| | **stackwrangler** | **AWS Emulator** | **LocalStack** |
+| | **StackWrangler** | **AWS Emulator** | **LocalStack** |
 |--|-------------------|------------------|----------------|
 | **IAM at apply time** | `IAM_ENFORCEMENT=1` — wrong workload / resource policies **AccessDenied** | Schema / apply shape; **does not evaluate IAM** → false green on staging IAM bugs | Community/history of weak IAM; Pro tiers for depth |
 | **Local console UI** | Console on `127.0.0.1:3000`, same account as CLI | No product console in the same sense | Console varies by product tier |

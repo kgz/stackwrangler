@@ -2,7 +2,7 @@
 
 Bring up a local AWS-shaped account, open the console, and talk to it with the AWS CLI.
 
-**Not affiliated with Amazon Web Services.** stackwrangler is independent OSS: test locally, then deploy to real AWS. New here? Start with [Why](./why).
+**Not affiliated with Amazon Web Services.** StackWrangler is independent OSS: test locally, then deploy to real AWS. New here? Start with [Why](./why).
 
 ## Prerequisites
 
@@ -27,10 +27,10 @@ Pin a cut with `:v0.1.1` (or a digest) instead of `:latest` — see [Changelog](
 
 That pulls sibling images (LocalEmu with patches, SeaweedFS, **console web app**, ECR registry), starts them on the **host** Docker engine, and writes AWS profile `local`. Config lives in `~/.stackwrangler`. One `up` = APIs + CLI profile + web console — no extra step for the UI.
 
-Tear down with the same image and `down` (thin CLI: `stackwrangler down`; optional `--remove-profile` drops profile `local`).
+Tear down with the same image and `down` (thin CLI: `StackWrangler down`; optional `--remove-profile` drops profile `local`).
 
 ::: tip Naming
-**stackwrangler** is the product CLI and docs brand. **LocalEmu** is the emulator behind `:4566`. This is unrelated to Cloudflare’s Wrangler CLI.
+**StackWrangler** is the product CLI and docs brand. **LocalEmu** is the emulator behind `:4566`. This is unrelated to Cloudflare’s Wrangler CLI.
 :::
 
 ## 2. Open the console

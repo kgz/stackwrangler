@@ -1,4 +1,4 @@
-# stackwrangler docs site
+# StackWrangler docs site
 
 Maintainer notes for the VitePress site under `docs-site/`. Product guide pages live in `guide/` — do not put deploy/meta instructions there.
 
@@ -20,7 +20,7 @@ Production and local both use `base: '/'` (custom domain serves at site root).
 ```bash
 # Match Pages base locally (optional)
 pnpm build && pnpm preview
-# → http://127.0.0.1:4173/stackwrangler/
+# → http://127.0.0.1:4173/StackWrangler/
 ```
 
 If the browser shows **workbox** / stale module errors on `:5173`, unregister service workers for that origin (DevTools → Application → Service Workers) and hard-refresh — VitePress does not ship Workbox.

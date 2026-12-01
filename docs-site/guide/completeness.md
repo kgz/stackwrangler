@@ -48,7 +48,7 @@ Org-path (Transfer → Lambda → S3 → ECS → RDS + VPC) is ahead of the full
 | **Working** | Data plane + CLI smoke + console (or CLI-first with smoke) for the happy path |
 | **Partial** | Works with known gaps (dual backends, bridge, limited authz, thin console) |
 | **Control plane** | `create-*` / `describe-*` OK; little/no real traffic |
-| **Sidecar** | Real bytes via a stackwrangler container, not native service listen |
+| **Sidecar** | Real bytes via a StackWrangler container, not native service listen |
 | **Backlog** | Ticketed or named, not started |
 | **Console chrome** | Nav / empty page only |
 
