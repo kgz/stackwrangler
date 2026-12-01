@@ -298,7 +298,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ACM ARN on API GW custom domain | happy | covered | `./smokes/security/acm-smoke.sh` |
 | ACM ARN stored on ALB HTTPS listener | happy | covered | `./smokes/security/acm-smoke.sh` |
 | **ACM deny-user RequestCertificate → AccessDenied** | sad/authz | covered | `./smokes/security/acm-smoke.sh` |
-| ACM console | ui | missing | [#333](https://github.com/kgz/awsl/issues/333) |
+| ACM console list + detail | ui | covered | `console/e2e/acm-certificates.spec.ts` · [#333](https://github.com/kgz/stackwrangler/issues/333) |
 | ELBv2 HTTP health check treats 500 as unhealthy | sad/other | covered | `./smokes/networking/elbv2-smoke.sh` |
 | WAFv2 create WebACL + associate API GW stage; get/list association | happy | covered | `./smokes/networking/waf-smoke.sh` · [waf.md](waf.md) |
 | Network Firewall create rule group + firewall policy; describe/list | happy | covered | `./smokes/networking/network-firewall-fms-smoke.sh` · [network-firewall.md](network-firewall.md) |

@@ -419,3 +419,22 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create rule (pattern + schedule) → LocalEmu `PutRule`
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
+
+## Issue #333 — ACM certificates list + detail
+
+### Mode
+- Hand-land (OD run failed: cursor-agent GLIBC_2.36 in daemon; see `NOTES-333-acm.md`)
+- Grey-rose web-clone of AWS Certificate Manager Certificates list + detail
+- Structure follows `kms-keys.html` / `secrets-detail.html`
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `acm-certificates.html` | Domain / Type / Status / In use? / Renewal eligibility · 3 sample rows |
+| `acm-certificates-empty.html` | Empty twin · Refresh + Import + Request |
+| `acm-certificate-detail.html` | ARN, domain, status, type, algorithms, renewal, created · Tags tab stub |
+
+### Dead controls
+- `title="To implement"`: Request, Import, Refresh, table settings, Tags, Actions, detail Delete
+- `title="Select a row"`: list Delete
+- Working: domain → detail, empty → sample rows, Services/search → ACM

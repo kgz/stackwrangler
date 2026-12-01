@@ -33,3 +33,6 @@ Sad: deny-user `acm:RequestCertificate` → AccessDenied.
 | Dev persistence | `--dev` / `PERSISTENCE=1`: certs survive a restart and restored ELBv2 listeners present them (`elbv2-persist-restart-smoke.sh`) ([#809](https://github.com/kgz/stackwrangler/issues/809)) |
 | Console | None → [#333](https://github.com/kgz/awsl/issues/333) |
 | DNS validation automation | DomainValidationOptions CNAME on describe; tag `stackwrangler:acm-hosted-zone-id` (or `awsbox:…`) UPSERTs into that Route 53 zone and issues; present CNAMEs also flip Pending→Issued on describe; optional `STACKWRANGLER_ACM_DNS_AUTO=1` picks a covering private zone ([#339](https://github.com/kgz/stackwrangler/issues/339)) |
+
+| Console | List + detail ([#333](https://github.com/kgz/stackwrangler/issues/333)) |
+| DNS validation automation | Emulator accepts request; no real DNS challenge |

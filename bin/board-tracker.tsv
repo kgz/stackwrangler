@@ -230,7 +230,7 @@
 328	backlog	Debt: Serverless http authorizer CFN PutMethod (from #185)
 329	backlog	Debt: serverless-domain-manager (from #185)
 330	backlog	Debt: Serverless v3 smoke sad path (from #185)
-333	backlog	Debt: ACM console (from #74)
+333	in-review	Debt: ACM console (from #74)
 334	backlog	Debt: Batch/Beanstalk/App Runner/ASG authz (from #83)
 335	backlog	Debt: Batch/Beanstalk/App Runner dataplane (from #83)
 337	backlog	Debt: Batch/Beanstalk/App Runner/ASG console (from #83)

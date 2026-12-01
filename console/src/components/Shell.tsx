@@ -297,6 +297,22 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
       },
     ],
   },
+  acm: {
+    title: 'Certificate Manager',
+    sections: [
+      {
+        id: 'acm-main',
+        label: 'Certificate Manager',
+        items: [
+          {
+            label: 'Certificates',
+            to: '/acm',
+            active: under('/acm'),
+          },
+        ],
+      },
+    ],
+  },
   sns: {
     title: 'SNS',
     sections: [
