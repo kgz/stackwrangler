@@ -282,7 +282,7 @@
 433	done	Debt: scope stackwrangler-board.mdc (not alwaysApply global)
 435	done	Debt: execute public flip + secret scanning (from #413)
 438	backlog	Debt: Network Firewall console (from #109)
-439	in-progress	Debt: Firewall Manager console (from #109)
+439	in-review	Debt: Firewall Manager console (from #109)
 440	backlog	Debt: Network Firewall / FMS authz smoke (from #109)
 441	backlog	Debt: Network Firewall packet filtering (from #109)
 442	backlog	Debt: Firewall Manager org enforcement (from #109)
