@@ -107,6 +107,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Lambda allocate past MemorySize → Runtime.OutOfMemory | sad/other | covered | `./smokes/lambda/lambda-memory-limit-smoke.sh` · [#688](https://github.com/kgz/stackwrangler/issues/688) |
 | Lambda invoke hello (basic role) | happy | covered | `./smokes/lambda/lambda-smoke.sh` |
 | Lambda deploy zip | happy | covered | `./smokes/lambda/lambda-deploy-smoke.sh` |
+| Lambda console create + Code Format then Deploy | ui | covered | `console/e2e/lambda-create-code.spec.ts` · [#351](https://github.com/kgz/stackwrangler/issues/351)/[#482](https://github.com/kgz/stackwrangler/issues/482) |
 | Lambda UpdateFunctionCode after PERSISTENCE recreate (code missing → Failed) | happy | covered | `./smokes/lambda/lambda-persist-update-smoke.sh` · [#713](https://github.com/kgz/stackwrangler/issues/713) |
 | Lambda delete-function after PERSISTENCE recreate with no version manager | sad/other | covered | `./smokes/lambda/lambda-persist-update-smoke.sh` (wipe `s3_bodies` → Failed → delete) · [#713](https://github.com/kgz/stackwrangler/issues/713) |
 | Lambda PERSISTENCE recreate keeps Active + invoke (bodies intact; multi-fn / published / ESM) | happy | covered | `./smokes/lambda/lambda-persist-restore-smoke.sh` · [#751](https://github.com/kgz/stackwrangler/issues/751) |

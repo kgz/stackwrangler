@@ -419,3 +419,22 @@ AWS name, logo, and console UI are Amazon trademarks. Local design reference onl
 - Create rule (pattern + schedule) → LocalEmu `PutRule`
 - Create event bus → LocalEmu `CreateEventBus`
 - Rule detail: pattern/schedule + targets via `DescribeRule` / `ListTargetsByRule`
+
+## Issue #482 — Lambda Monaco Format
+
+### Mode
+- Hand mock (OD `./bin/od-design-run.sh --issue 482` failed: conversation/messages HTTP 404)
+- Extend existing `lambda-function-detail.html` Code toolbar — grey-rose theme unchanged
+
+### Deliverables
+| File | Covers |
+|---|---|
+| `lambda-function-detail.html` | Code toolbar `btn-format` + hint that format-before-deploy ships |
+
+### Product note
+- Ships: one-click **Format** + **format-before-deploy** (Deploy runs format first; failure is non-fatal)
+- Not this cut: format-on-save only / format-on-type
+- Screenshot Doc: [#894](https://github.com/kgz/stackwrangler/issues/894) (LocalEmu capture parked)
+
+### Dead controls (unchanged)
+- `title="To implement"`: Actions ▾, Permissions, Monitor, Refresh

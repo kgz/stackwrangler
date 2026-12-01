@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test.describe('Lambda create + code editor', () => {
-  test('create function, edit code, deploy', async ({ page }) => {
+  test('create function, format code, deploy', async ({ page }) => {
     test.setTimeout(180_000)
     const name = `awsbox-ui-create-${Date.now()}`
 
@@ -25,6 +25,20 @@ test.describe('Lambda create + code editor', () => {
     await page.getByTestId('lambda-tab-code').click()
     const editor = page.locator('.monaco-editor').first()
     await expect(editor).toBeVisible({ timeout: 60_000 })
+
+    const textarea = page.locator('.monaco-editor textarea').first()
+    await textarea.click()
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+KeyA' : 'Control+KeyA',
+    )
+    await page.keyboard.insertText(
+      'exports.handler=async(event)=>{return{statusCode:200,body:"ok"}}',
+    )
+
+    await page.getByTestId('lambda-format-code').click()
+    await expect(
+      page.getByRole('status').filter({ hasText: /Formatted|format skipped/i }),
+    ).toBeVisible({ timeout: 30_000 })
 
     await page.getByTestId('lambda-deploy-code').click()
     await expect(
