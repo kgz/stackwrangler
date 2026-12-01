@@ -10,6 +10,7 @@ import {
   outKey as fanOutKey,
   planRibbonFans,
 } from '../lib/architectureMapFan'
+import { planFanEdgeHighlight } from '../lib/architectureMapFanHighlight'
 import {
   routeAllowFanIn,
   routeAllowFanOut,
@@ -530,15 +531,20 @@ export function ArchitectureMapConnectors({
       )
       // Actual junction Y (obstacle nudge may shift splitY).
       const junction = branch[0] ?? { x: fanOut.trunkX, y: fanOut.splitY }
-      const hubFocused = allowFocus.has(p.edge.from)
+      const hi = planFanEdgeHighlight(
+        'out',
+        p.edge.from,
+        p.edge.id,
+        p.active,
+        allowFocus,
+      )
       if (!drawnTrunk.has(foKey)) {
         drawnTrunk.add(foKey)
-        // Idle shared geometry; lights when SOURCE (hub) is focused.
         paths.push({
           key: `trunk-out:${foKey}`,
           edge: p.edge,
           d: poly(trunk),
-          active: hubFocused,
+          active: hi.hubActive,
           marker: false,
         })
         if (fanOut.busMaxX - fanOut.busMinX > 1) {
@@ -549,28 +555,26 @@ export function ArchitectureMapConnectors({
               { x: fanOut.busMinX, y: junction.y },
               { x: fanOut.busMaxX, y: junction.y },
             ]),
-            active: hubFocused,
+            active: hi.hubActive,
             marker: false,
           })
         }
       }
-      if (p.active && !hubFocused) {
-        // Target-only focus: full private run origin→tip (not the whole bus).
+      if (hi.leaf === 'run') {
         paths.push({
           key: `${p.edge.id}:run`,
           edge: p.edge,
           d: poly([fromB, ...mid, toB]),
-          active: true,
+          active: hi.leafActive,
           trace,
           marker: true,
         })
       } else {
-        // Hub focus / idle: tip stub only (bus already drawn).
         paths.push({
           key: p.edge.id,
           edge: p.edge,
           d: poly([{ x: toS.x, y: junction.y }, toS, toB]),
-          active: p.active,
+          active: hi.leafActive,
           trace,
           marker: true,
         })
@@ -606,7 +610,13 @@ export function ArchitectureMapConnectors({
       const junctionY = spur.find(
         (pt) => Math.abs(pt.x - fromS.x) < 0.5 && pt !== fromS,
       )?.y ?? fanIn.joinY
-      const hubFocused = allowFocus.has(p.edge.to)
+      const hi = planFanEdgeHighlight(
+        'in',
+        p.edge.to,
+        p.edge.id,
+        p.active,
+        allowFocus,
+      )
       if (!drawnTrunk.has(fiKey)) {
         drawnTrunk.add(fiKey)
         if (fanIn.busMaxX - fanIn.busMinX > 1) {
@@ -617,7 +627,7 @@ export function ArchitectureMapConnectors({
               { x: fanIn.busMinX, y: junctionY },
               { x: fanIn.busMaxX, y: junctionY },
             ]),
-            active: hubFocused,
+            active: hi.hubActive,
             marker: false,
           })
         }
@@ -625,17 +635,16 @@ export function ArchitectureMapConnectors({
           key: `trunk-in:${fiKey}`,
           edge: p.edge,
           d: poly(trunk),
-          active: hubFocused,
+          active: hi.hubActive,
           marker: true,
         })
       }
-      if (p.active && !hubFocused) {
-        // Source-only focus: full private run spur→trunk→target.
+      if (hi.leaf === 'run') {
         paths.push({
           key: `${p.edge.id}:run`,
           edge: p.edge,
           d: poly([fromB, ...mid, toB]),
-          active: true,
+          active: hi.leafActive,
           trace,
           marker: true,
         })
@@ -644,7 +653,7 @@ export function ArchitectureMapConnectors({
           key: p.edge.id,
           edge: p.edge,
           d: poly([fromB, fromS, { x: fromS.x, y: junctionY }]),
-          active: p.active,
+          active: hi.leafActive,
           trace,
           marker: false,
         })

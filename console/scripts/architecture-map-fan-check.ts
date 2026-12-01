@@ -9,7 +9,6 @@
  *  4. attach / traffic fan the same as allow / identity (ECS→cluster)
  *  5. Shared trunk geometry for fan-out / fan-in paths
  */
-import { readFileSync } from 'node:fs'
 import {
   inKey,
   outKey,
@@ -17,6 +16,7 @@ import {
   type FanMember,
   type Pt,
 } from '../src/lib/architectureMapFan.ts'
+import { summarizeFanHighlights } from '../src/lib/architectureMapFanHighlight.ts'
 import {
   routeAllowFanIn,
   routeAllowFanOut,
@@ -250,28 +250,79 @@ function member(
   ok('fan-out tips stay off the shared bus run')
 }
 
-// 10) Highlight rules baked into Connectors:
-//  - idle: shared trunk/bus once + tips
-//  - hub focus: trunk/bus + tips active
-//  - tip-only focus: full private `:run` path (origin→tip), not whole bus
+// 10) Highlight matrix (TDD lock) — role fans to s3a/s3b/rds
 {
-  const src = readFileSync(
-    new URL('../src/pages/ArchitectureMapConnectors.tsx', import.meta.url),
-    'utf8',
-  )
-  if (!src.includes('hubFocused = allowFocus.has(p.edge.from)')) {
-    fail('fan-out must track source hubFocused')
+  const edges = [
+    { id: 'a-s3a', active: false },
+    { id: 'a-s3b', active: false },
+    { id: 'a-rds', active: false },
+  ]
+
+  // idle
+  {
+    const s = summarizeFanHighlights('out', 'role', edges, new Set())
+    if (s.hubActive) fail('idle: hub must be inactive')
+    if (s.runs.length) fail('idle: no :run overlays')
+    if (s.stubs.some((t) => t.active)) fail('idle: stubs inactive')
+    ok('highlight idle: trunk off, stubs off, no runs')
   }
-  if (!src.includes('hubFocused = allowFocus.has(p.edge.to)')) {
-    fail('fan-in must track target hubFocused')
+
+  // hub (role) focused — all stubs active, no private runs
+  {
+    const focused = edges.map((e) => ({ ...e, active: true }))
+    const s = summarizeFanHighlights(
+      'out',
+      'role',
+      focused,
+      new Set(['role']),
+    )
+    if (!s.hubActive) fail('hub focus: trunk/bus must be active')
+    if (s.runs.length) fail('hub focus: must not emit :run overlays')
+    if (!s.stubs.every((t) => t.active)) fail('hub focus: all stubs active')
+    ok('highlight hub: trunk on, all stubs on, no runs')
   }
-  if (!src.includes("`${p.edge.id}:run`")) {
-    fail('tip-only focus must draw a private :run path origin→tip')
+
+  // leaf (rds) focused — only that edge gets a private :run
+  {
+    const focused = edges.map((e) => ({
+      ...e,
+      active: e.id === 'a-rds',
+    }))
+    const s = summarizeFanHighlights(
+      'out',
+      'role',
+      focused,
+      new Set(['rds']),
+    )
+    if (s.hubActive) fail('leaf focus: shared trunk/bus must stay idle')
+    if (s.runs.length !== 1 || s.runs[0] !== 'a-rds') {
+      fail(`leaf focus: expected one :run for a-rds, got ${JSON.stringify(s.runs)}`)
+    }
+    if (s.stubs.some((t) => t.id === 'a-rds')) {
+      fail('leaf focus: a-rds must be :run not stub')
+    }
+    if (s.stubs.some((t) => t.active)) {
+      fail('leaf focus: other stubs stay idle')
+    }
+    ok('highlight leaf: private :run only, trunk off')
   }
-  if (!src.includes('p.active && !hubFocused')) {
-    fail('private :run must gate on active tip without hub focus')
+
+  // fan-in leaf (one ECS service) focused
+  {
+    const svcs = [
+      { id: 's-api', active: true },
+      { id: 's-worker', active: false },
+    ]
+    const s = summarizeFanHighlights(
+      'in',
+      'cluster',
+      svcs,
+      new Set(['svc-api']),
+    )
+    if (s.hubActive) fail('fan-in leaf: cluster trunk must stay idle')
+    if (s.runs[0] !== 's-api') fail('fan-in leaf: expected :run for s-api')
+    ok('highlight fan-in leaf: private :run, hub off')
   }
-  ok('hub vs tip-only highlight paths')
 }
 
 console.log('OK: architecture-map fan contracts (#950)')
