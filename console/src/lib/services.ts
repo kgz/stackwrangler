@@ -19,6 +19,8 @@ export type AppId =
   | 'dynamodb'
   | 'ecr'
   | 'wafv2'
+
+| 'fms'
   | 'cloudtrail'
 
 export type ServiceDef = {
@@ -109,6 +111,12 @@ export const SERVICES: ServiceDef[] = [
     name: 'AWS WAF',
     desc: 'Web ACLs and associations',
     to: '/wafv2',
+
+id: 'fms',
+    abbr: 'FMS',
+    name: 'Firewall Manager',
+    desc: 'Security policies across accounts',
+    to: '/fms',
   },
   {
     id: 'cloudtrail',
@@ -139,6 +147,8 @@ export function currentApp(pathname: string): AppId {
   if (pathname.startsWith('/dynamodb')) return 'dynamodb'
   if (pathname.startsWith('/ecr')) return 'ecr'
   if (pathname.startsWith('/wafv2')) return 'wafv2'
+
+if (pathname.startsWith('/fms')) return 'fms'
   if (pathname.startsWith('/cloudtrail')) return 'cloudtrail'
   return 's3'
 }
@@ -189,6 +199,10 @@ export const SEARCH_INDEX: SearchItem[] = [
   { type: 'Feature', label: 'Private repositories', to: '/ecr' },
   { type: 'Service', label: 'AWS WAF', to: '/wafv2' },
   { type: 'Feature', label: 'Web ACLs', to: '/wafv2' },
+
+{ type: 'Service', label: 'Firewall Manager', to: '/fms' },
+  { type: 'Service', label: 'AWS Firewall Manager', to: '/fms' },
+  { type: 'Feature', label: 'Security policies', to: '/fms' },
   { type: 'Feature', label: 'Log groups', to: '/logs' },
   { type: 'Feature', label: 'API call log', to: '/cloudtrail' },
   { type: 'Service', label: 'CloudTrail', to: '/cloudtrail' },
@@ -240,6 +254,8 @@ const CRUMBS: Record<string, string> = {
   '/dynamodb': 'Tables',
   '/ecr': 'Private repositories',
   '/wafv2': 'Web ACLs',
+
+'/fms': 'Security policies',
   '/apigateway': 'HTTP APIs',
   '/apigateway/rest-apis': 'REST APIs',
   '/cloudformation': 'Stacks',

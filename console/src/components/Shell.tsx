@@ -356,6 +356,18 @@ const SIDEBARS: Record<AppId, SidebarDef> = {
             label: 'Web ACLs',
             to: '/wafv2',
             active: under('/wafv2'),
+
+fms: {
+    title: 'AWS Firewall Manager',
+    sections: [
+      {
+        id: 'fms-main',
+        label: 'Firewall Manager',
+        items: [
+          {
+            label: 'Security policies',
+            to: '/fms',
+            active: under('/fms'),
           },
         ],
       },

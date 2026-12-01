@@ -37,6 +37,9 @@ import { EcrRepositoriesPage } from './pages/EcrRepositoriesPage'
 import { EcrRepositoryDetailPage } from './pages/EcrRepositoryDetailPage'
 import { Wafv2WebAclDetailPage } from './pages/Wafv2WebAclDetailPage'
 import { Wafv2WebAclsPage } from './pages/Wafv2WebAclsPage'
+
+import { FmsPoliciesPage } from './pages/FmsPoliciesPage'
+import { FmsPolicyDetailPage } from './pages/FmsPolicyDetailPage'
 import { AccessAnalyzerPage } from './pages/AccessAnalyzerPage'
 import { AccountSettingsPage } from './pages/AccountSettingsPage'
 import { FileSystemsPage } from './pages/FileSystemsPage'
@@ -140,6 +143,11 @@ export default function App() {
           <Route
             path="wafv2/web-acls/:name/:id"
             element={<Wafv2WebAclDetailPage />}
+
+<Route path="fms" element={<FmsPoliciesPage />} />
+          <Route
+            path="fms/policies/:policyId"
+            element={<FmsPolicyDetailPage />}
           />
           <Route path="apigateway" element={<ApiGatewayPage />} />
           <Route
