@@ -143,8 +143,8 @@ export default function App() {
           <Route
             path="wafv2/web-acls/:name/:id"
             element={<Wafv2WebAclDetailPage />}
-
-<Route path="fms" element={<FmsPoliciesPage />} />
+          />
+          <Route path="fms" element={<FmsPoliciesPage />} />
           <Route
             path="fms/policies/:policyId"
             element={<FmsPolicyDetailPage />}
