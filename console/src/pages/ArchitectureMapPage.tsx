@@ -767,7 +767,6 @@ export function ArchitectureMapPage() {
                         positions={mapLayout.positions}
                         selectedId={selectedId}
                         activeEdgeIds={flowEdgeIds}
-                        showAllAllowEdges={showAllAllowEdges}
                       />
                     ) : null}
                     {visible.map((n) => {

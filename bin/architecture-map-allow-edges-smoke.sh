@@ -72,6 +72,43 @@ if (ids(all) !== ids(edges)) {
   process.exit(1)
 }
 
+// Selection + hover: page passes focus-filtered Allows; connectors must keep
+// them even when outside flowEdgeIds (dim via !active), not only show-all.
+function connectorKeepsEdge(edge, selectedId, activeEdgeIds) {
+  const active = !selectedId || activeEdgeIds.has(edge.id)
+  if (selectedId && !active && !isAllowEdge(edge)) return false
+  return true
+}
+const selectedId = 'ecs'
+const flowEdgeIds = new Set(['i1', 't1']) // selection flow — no Allows
+const hoverFocus = filterEdgesForAllowDisplay(edges, {
+  showAllAllowEdges: false,
+  focusIds: new Set([selectedId, 'role']), // hover role while ecs selected
+})
+const drawn = hoverFocus.filter((e) =>
+  connectorKeepsEdge(e, selectedId, flowEdgeIds),
+)
+if (!drawn.some((e) => e.id === 'a1') || !drawn.some((e) => e.id === 'a2')) {
+  console.error(
+    'hover Allow reveal must survive selection flow filter',
+    ids(drawn),
+  )
+  process.exit(1)
+}
+if (drawn.some((e) => e.id === 'a3')) {
+  console.error('must not draw unrelated Allows under hover focus', ids(drawn))
+  process.exit(1)
+}
+const dimAllow = drawn.find((e) => e.id === 'a1')
+if (!dimAllow || connectorKeepsEdge(dimAllow, selectedId, flowEdgeIds) !== true) {
+  console.error('focused Allow must be kept (caller dims via active=false)')
+  process.exit(1)
+}
+if (flowEdgeIds.has('a1')) {
+  console.error('test fixture broken: a1 should be outside flow')
+  process.exit(1)
+}
+
 const src = readFileSync('console/src/lib/architectureMapAllowEdges.ts', 'utf8')
 for (const need of [
   'export function isAllowEdge',
@@ -93,6 +130,7 @@ for (const need of [
   'Show all IAM edges',
   'onHover',
   'setHoverId',
+  'allowFocusIds',
 ]) {
   if (!page.includes(need)) {
     console.error('ArchitectureMapPage.tsx missing', need)
@@ -104,8 +142,20 @@ const connectors = readFileSync(
   'console/src/pages/ArchitectureMapConnectors.tsx',
   'utf8',
 )
-if (!connectors.includes('showAllAllowEdges')) {
-  console.error('ArchitectureMapConnectors.tsx missing showAllAllowEdges')
+// Must keep focus-filtered Allows under selection (not only showAllAllowEdges).
+if (!/!isAllowEdge\(edge\)/.test(connectors)) {
+  console.error(
+    'ArchitectureMapConnectors.tsx must keep inactive Allow edges (!isAllowEdge skip)',
+  )
+  process.exit(1)
+}
+if (
+  /showAllAllowEdges\s*&&\s*isAllowEdge/.test(connectors) ||
+  /showAllAllowEdges\s*\?\s*/.test(connectors)
+) {
+  console.error(
+    'ArchitectureMapConnectors must not gate Allow keep on showAllAllowEdges only',
+  )
   process.exit(1)
 }
 

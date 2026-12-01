@@ -169,7 +169,6 @@ export function ArchitectureMapConnectors({
   positions,
   selectedId,
   activeEdgeIds,
-  showAllAllowEdges = false,
 }: {
   width: number
   height: number
@@ -177,8 +176,6 @@ export function ArchitectureMapConnectors({
   positions: Map<string, NodePos>
   selectedId: string | null
   activeEdgeIds: Set<string>
-  /** When true, keep Allow edges visible (dimmed) even if outside the selection flow. */
-  showAllAllowEdges?: boolean
 }) {
   if (width === 0 || height === 0) return null
 
@@ -198,11 +195,9 @@ export function ArchitectureMapConnectors({
     if (!fromC || !toC) continue
 
     const active = !selectedId || activeEdgeIds.has(edge.id)
-    if (
-      selectedId &&
-      !active &&
-      !(showAllAllowEdges && isAllowEdge(edge))
-    ) {
+    // Page already focus-/show-all-filters Allows into `edges`. Keep those
+    // (dim via !active) when selection flow would otherwise drop hover focus.
+    if (selectedId && !active && !isAllowEdge(edge)) {
       continue
     }
 
