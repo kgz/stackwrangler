@@ -22,7 +22,8 @@ export const NODE_W = 120
 export const NODE_H = 96
 const PAD = 40
 const NODE_GAP = 72
-const VPC_INSET = { top: 28, left: 20, bottom: 20, right: 20 }
+/** Keep opaque node icons clear of the dashed VPC hull stroke. */
+const VPC_INSET = { top: 56, left: 28, bottom: 28, right: 28 }
 
 const elk = new ELK()
 
@@ -245,7 +246,7 @@ export async function layoutArchitectureMap(
     children.push({
       id: 'vpc-group',
       layoutOptions: {
-        'elk.padding': '[top=28,left=20,bottom=20,right=20]',
+        'elk.padding': `[top=${VPC_INSET.top},left=${VPC_INSET.left},bottom=${VPC_INSET.bottom},right=${VPC_INSET.right}]`,
         'partitioning.partition': '3',
       },
       children: vpcKids.map(child),

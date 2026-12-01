@@ -1120,17 +1120,18 @@ export function ArchitectureMapPage() {
                         <div
                           className="arch-vpc-hull"
                           style={{
-                            left: mapLayout.hull.x,
-                            top: mapLayout.hull.y,
-                            width: mapLayout.hull.w,
-                            height: mapLayout.hull.h,
+                            /* outset so the stroke sits outside opaque icons */
+                            left: mapLayout.hull.x - 6,
+                            top: mapLayout.hull.y - 6,
+                            width: mapLayout.hull.w + 12,
+                            height: mapLayout.hull.h + 12,
                           }}
                         />
                         <span
                           className="arch-vpc-hull-label"
                           style={{
-                            left: mapLayout.hull.x + 8,
-                            top: mapLayout.hull.y + 2,
+                            left: mapLayout.hull.x + 2,
+                            top: mapLayout.hull.y - 4,
                           }}
                         >
                           {mapLayout.hull.label}
