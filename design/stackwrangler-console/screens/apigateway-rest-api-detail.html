@@ -22,7 +22,15 @@
           </div>
         </div>
         <button type="button" class="btn-icon" aria-label="Refresh" title="To implement" disabled aria-disabled="true">↻</button>
-        <button type="button" class="btn btn-normal" data-od-id="btn-actions" disabled aria-disabled="true" title="To implement">Actions ▾</button>
+        <div class="aws-pop" data-od-id="actions-pop">
+          <button type="button" class="btn btn-normal" id="btn-actions" aria-expanded="false" aria-controls="menu-actions" data-od-id="btn-actions">Actions ▾</button>
+          <div class="aws-menu left" id="menu-actions" data-menu data-od-id="menu-actions">
+            <button type="button" data-od-id="action-delete-api">Delete API</button>
+            <div class="sep"></div>
+            <button type="button" title="To implement" disabled aria-disabled="true" data-od-id="action-export">Export OpenAPI</button>
+            <button type="button" title="To implement" disabled aria-disabled="true" data-od-id="action-import">Import OpenAPI</button>
+          </div>
+        </div>
         <a class="btn btn-primary" href="apigateway-rest-api-deploy.html" data-od-id="btn-deploy">Deploy API</a>
       </div>
 
@@ -154,7 +162,7 @@
           <div data-tab-panel="authorizers" hidden data-od-id="panel-authorizers">
             <div class="aws-toolbar" data-od-id="authorizers-toolbar">
               <h2 class="aws-section-title" style="margin:0;flex:1">Authorizers</h2>
-              <button type="button" class="btn btn-normal" disabled aria-disabled="true" title="To implement" data-od-id="btn-create-authorizer">Create authorizer</button>
+              <a class="btn btn-normal" href="apigateway-rest-api-create-authorizer.html" data-od-id="btn-create-authorizer">Create authorizer</a>
             </div>
             <div class="aws-table-wrap">
               <table class="aws-table" data-od-id="authorizers-table">
@@ -210,6 +218,20 @@
       </section>
     </main>
   </div>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      var btn = document.getElementById("btn-actions");
+      var menu = document.getElementById("menu-actions");
+      if (btn && menu) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var open = !menu.classList.contains("open");
+          menu.classList.toggle("open", open);
+          btn.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+      }
+    });
+  </script>
   <script src="../assets/console.js"></script>
 </body>
 </html>
