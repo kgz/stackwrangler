@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Private hosted zone: associated VPC resolves and connects; the other VPC does not.
 # A public name must also resolve through the resolver (upstream forwarding).
+# Also: alias to an API Gateway regional domain resolves and HTTP-connects from
+# an ECS task in the associated VPC (#300).
 #
 # EC2 part: on unmodified beta, EC2 containers do not start while
 # start.d/20-mirror-resource-ids.py is loaded (#299). Run with
@@ -29,16 +31,20 @@ UPSTREAM_NAME="${AWSBOX_R53_UPSTREAM_NAME:-example.com}"
 COMPOSE=(-f "$ROOT/docker-compose.yml")
 [[ -n "${AWSBOX_R53_COMPOSE_OVERRIDE:-}" ]] && COMPOSE+=(-f "$AWSBOX_R53_COMPOSE_OVERRIDE")
 CREDS_PORT="${AWSBOX_R53_ECS_CREDS_PORT:-24571}"
+DNS_PORT="${AWSBOX_R53_DNS_HOST_PORT:-${AWSBOX_DNS_HOST_PORT:-25366}}"
 ZONE_NAME="awsbox-${TS}.internal"
 CLUSTER="r53-${TS}"
 FAMILY_T="r53-tgt-${TS}"
 FAMILY_C="r53-cli-${TS}"
+APIGW_DOMAIN="apigw-${TS}.${ZONE_NAME}"
 
 export AWS_ACCESS_KEY_ID="$KEY"
 export AWS_SECRET_ACCESS_KEY="$SECRET"
 export AWS_DEFAULT_REGION="$REGION"
 export AWSBOX_LOCALEMU_HOST_PORT="$HOST_PORT"
 export AWSBOX_ECS_CREDS_PORT="$CREDS_PORT"
+export AWSBOX_DNS_HOST_PORT="$DNS_PORT"
+export STACKWRANGLER_DNS_HOST_PORT="$DNS_PORT"
 export AWSBOX_SECRET_KEY="$SECRET"
 export AWSBOX_ACCESS_KEY="$KEY"
 
@@ -64,6 +70,8 @@ POLICY_ARN=""
 NLB_DNS=""
 ALB_DNS=""
 LS=""
+API_ID=""
+APIGW_REGIONAL=""
 
 aws() {
 	command aws --endpoint-url "$EP" --region "$REGION" "$@"
@@ -90,6 +98,9 @@ cleanup() {
 	sleep 2
 	[[ -n "$TG_N" ]] && aws elbv2 delete-target-group --target-group-arn "$TG_N" >/dev/null 2>&1
 	[[ -n "$TG_A" ]] && aws elbv2 delete-target-group --target-group-arn "$TG_A" >/dev/null 2>&1
+	aws apigateway delete-base-path-mapping --domain-name "$APIGW_DOMAIN" --base-path '(none)' >/dev/null 2>&1 || true
+	aws apigateway delete-domain-name --domain-name "$APIGW_DOMAIN" >/dev/null 2>&1 || true
+	[[ -n "$API_ID" ]] && aws apigateway delete-rest-api --rest-api-id "$API_ID" >/dev/null 2>&1
 	if [[ -n "$ZONE_ID" ]]; then
 		python3 - "$ZONE_ID" "$EP" "$REGION" <<'PY' || true
 import json, subprocess, sys
@@ -389,6 +400,101 @@ docker exec -e MODE=deny -e ZONE="$ZONE_NAME" -e NLB="$NLB_DNS" -e ALB="$ALB_DNS
 	|| fail "unassociated VPC resolved a private name"
 
 echo "OK: private zone from ${VPC_A}; denied from ${VPC_B}"
+
+# --- alias to API Gateway custom domain (#300) ---
+API_ID="$(aws apigateway create-rest-api --name "r53-apigw-${TS}" --query id --output text)"
+API_ROOT="$(aws apigateway get-resources --rest-api-id "$API_ID" --query 'items[0].id' --output text)"
+aws apigateway put-method --rest-api-id "$API_ID" --resource-id "$API_ROOT" --http-method GET \
+	--authorization-type NONE >/dev/null
+aws apigateway put-integration --rest-api-id "$API_ID" --resource-id "$API_ROOT" --http-method GET \
+	--type MOCK --request-templates '{"application/json":"{\"statusCode\":200}"}' >/dev/null
+aws apigateway put-method-response --rest-api-id "$API_ID" --resource-id "$API_ROOT" \
+	--http-method GET --status-code 200 >/dev/null
+aws apigateway put-integration-response --rest-api-id "$API_ID" --resource-id "$API_ROOT" \
+	--http-method GET --status-code 200 --selection-pattern '' \
+	--response-templates '{"application/json":"{\"ok\":true,\"via\":\"apigw-alias\"}"}' >/dev/null
+aws apigateway create-deployment --rest-api-id "$API_ID" --stage-name local >/dev/null
+CERT="$(aws acm request-certificate --domain-name "$APIGW_DOMAIN" --query CertificateArn --output text)"
+aws apigateway create-domain-name --domain-name "$APIGW_DOMAIN" --regional-certificate-arn "$CERT" \
+	--endpoint-configuration types=REGIONAL >/dev/null
+APIGW_REGIONAL="$(aws apigateway get-domain-name --domain-name "$APIGW_DOMAIN" \
+	--query regionalDomainName --output text)"
+[[ -n "$APIGW_REGIONAL" && "$APIGW_REGIONAL" != "None" ]] || fail "missing regionalDomainName"
+HZ_APIGW="$(aws apigateway get-domain-name --domain-name "$APIGW_DOMAIN" \
+	--query regionalHostedZoneId --output text)"
+aws apigateway create-base-path-mapping --domain-name "$APIGW_DOMAIN" --rest-api-id "$API_ID" \
+	--stage local >/dev/null
+python3 - "$ZONE_NAME" "$APIGW_DOMAIN" "$APIGW_REGIONAL" "$HZ_APIGW" >"/tmp/r53-apigw-${TS}.json" <<'PY'
+import json, sys
+zone, domain, regional, hz = sys.argv[1:]
+name = domain if domain.endswith(".") else domain + "."
+target = regional if regional.endswith(".") else regional + "."
+print(json.dumps({"Changes": [{
+    "Action": "UPSERT",
+    "ResourceRecordSet": {
+        "Name": name,
+        "Type": "A",
+        "AliasTarget": {
+            "HostedZoneId": hz,
+            "DNSName": target,
+            "EvaluateTargetHealth": False,
+        },
+    },
+}]}))
+PY
+aws route53 change-resource-record-sets --hosted-zone-id "$ZONE_ID" \
+	--change-batch "file:///tmp/r53-apigw-${TS}.json" >/dev/null
+sleep 2
+APIGW_CHECK="/tmp/r53-apigw-check-${TS}.py"
+cat >"$APIGW_CHECK" <<'PY'
+import os, socket, struct, sys, urllib.error, urllib.request
+
+domain = os.environ["DOMAIN"]
+regional = os.environ["REGIONAL"]
+
+def ips(name):
+    return sorted({item[4][0] for item in socket.getaddrinfo(name, 4566, socket.AF_INET)})
+
+def nameserver():
+    for line in open("/etc/resolv.conf"):
+        parts = line.split()
+        if len(parts) == 2 and parts[0] == "nameserver":
+            return parts[1]
+    sys.exit("no nameserver")
+
+alias = ips(domain)
+direct = ips(regional)
+if not alias or alias != direct:
+    sys.exit(f"alias {alias} != regional {direct}")
+ip = alias[0]
+req = urllib.request.Request(
+    f"http://{ip}:4566/",
+    headers={"Host": domain, "Accept": "application/json"},
+)
+try:
+    body = urllib.request.urlopen(req, timeout=10).read()
+except urllib.error.HTTPError as exc:
+    body = exc.read()
+    sys.exit(f"http {exc.code}: {body!r}")
+except Exception as exc:
+    sys.exit(f"connect failed: {exc}")
+if b"apigw-alias" not in body and b'"ok"' not in body:
+    sys.exit(f"unexpected body {body!r}")
+print("ok", ip, body.decode("utf-8", "replace")[:80])
+PY
+docker cp "$APIGW_CHECK" "${CID_OK}:/tmp/r53-apigw-check.py"
+apigw_out=""
+for _ in $(seq 1 25); do
+	if apigw_out="$(docker exec -e DOMAIN="$APIGW_DOMAIN" -e REGIONAL="$APIGW_REGIONAL" \
+		"$CID_OK" python /tmp/r53-apigw-check.py 2>&1)"; then
+		break
+	fi
+	echo "retry apigw alias: ${apigw_out}"
+	apigw_out=""
+	sleep 2
+done
+[[ -n "$apigw_out" ]] || fail "API Gateway alias did not resolve and connect from associated VPC"
+echo "apigw alias ${apigw_out}"
 
 if [[ "$SKIP_EC2" == "1" ]]; then
 	echo "SKIP: EC2 step (AWSBOX_R53_SKIP_EC2=1, see #299)"
