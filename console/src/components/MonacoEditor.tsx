@@ -64,7 +64,7 @@ export const MonacoEditor = forwardRef<MonacoEditorHandle, Props>(
           throw new Error('Editor is not ready')
         }
         const action = ed.getAction('editor.action.formatDocument')
-        if (!action) {
+        if (!action || !action.isSupported()) {
           throw new Error('Format is not available for this language')
         }
         await action.run()
