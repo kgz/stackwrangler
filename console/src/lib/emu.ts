@@ -17,8 +17,14 @@ export function emuCreds() {
   }
 }
 
-/** Browsers cap ~6 connections per host — unbounded Promise.all to /aws-iam stalls. */
-const EMU_LIMIT = 4
+/**
+ * Browsers cap ~6 connections per host — unbounded Promise.all to /aws-iam stalls.
+ * Server-side snapshot (#913) talks to LocalEmu directly → higher concurrency.
+ */
+const EMU_LIMIT_BROWSER = 4
+const EMU_LIMIT_SERVER = 12
+const EMU_LIMIT =
+  typeof window === 'undefined' ? EMU_LIMIT_SERVER : EMU_LIMIT_BROWSER
 let emuActive = 0
 const emuWait: Array<() => void> = []
 
