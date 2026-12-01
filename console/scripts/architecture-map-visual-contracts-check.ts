@@ -236,6 +236,50 @@ function member(
   ok('8b fan members share one highway Y')
 }
 
+{
+  // Dense cloud: mid preferred must go OUTSIDE the cloud, not ±240 guess
+  const cloud: Rect[] = []
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 6; col++) {
+      cloud.push({
+        x: 80 + col * 140,
+        y: 80 + row * 130,
+        w: 120,
+        h: 119,
+      })
+    }
+  }
+  const hwy = pickHorizontalHighway(50, 900, 300, cloud)
+  const bus: Pt[] = [
+    { x: 50, y: hwy },
+    { x: 900, y: hwy },
+  ]
+  if (polyHitsObstacles(bus, cloud.map((c) => inflate(c)))) {
+    fail(`8b dense: highway Y=${hwy} still hits the card cloud`)
+  }
+  // Must sit above first row or below last (true PCB rail)
+  const top = Math.min(...cloud.map((c) => inflate(c).y))
+  const bot = Math.max(...cloud.map((c) => inflate(c).y + inflate(c).h))
+  if (hwy > top && hwy < bot) {
+    fail(`8b dense: highway Y=${hwy} still inside cloud [${top},${bot}]`)
+  }
+  ok(`8b dense cloud uses outside rail Y=${hwy}`)
+}
+
+{
+  // Short trunk pick stays near hub — must not flee to graph exterior
+  const blockers: Rect[] = [
+    { x: 200, y: 100, w: 120, h: 200 },
+    { x: 400, y: 100, w: 120, h: 200 },
+  ]
+  const hubX = 520
+  const short = pickVerticalHighway(220, 280, hubX, blockers)
+  if (Math.abs(short - hubX) > 80) {
+    fail(`8b short trunk fled hub: preferred ${hubX} got ${short}`)
+  }
+  ok(`8b short vertical trunk stays near hub (X=${short})`)
+}
+
 // --- tip arrow: top entry must not U-turn from mid-card horizontal ---
 {
   const stub = { x: 900, y: 180 } // above card

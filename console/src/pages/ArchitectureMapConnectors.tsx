@@ -421,24 +421,23 @@ export function ArchitectureMapConnectors({
       if (members.some((m) => m.edge.to === id)) continue
       foreign.push(rect)
     }
-    const preferredSplit = sharedSplitY(fromS, toStubs, plan.fromSide)
+    // Long allow fans must ride the outside PCB rail (above/below cloud),
+    // not hunt a mid-band row that does not exist across the VPC.
+    const longAllowFan =
+      members.every((m) => isAllowEdge(m.edge)) &&
+      members.some((m) => dist(m.fromC, m.toC) > SHORT_ALLOW_PX)
+    const preferredSplit = longAllowFan
+      ? fromS.y -
+        Math.sign(fromS.y - (toStubs[0]?.y ?? fromS.y) || 1) * 48
+      : sharedSplitY(fromS, toStubs, plan.fromSide)
     const splitY = pickHorizontalHighway(
       busMinX,
       busMaxX,
       preferredSplit,
       foreign,
     )
-    const trunkSpanY = [
-      fromS.y,
-      splitY,
-      ...toStubs.map((s) => s.y),
-    ]
-    const trunkX = pickVerticalHighway(
-      Math.min(...trunkSpanY),
-      Math.max(...trunkSpanY),
-      fromS.x,
-      foreign,
-    )
+    // Trunk X: only hub stub → bus (short). Full fan height flees the graph.
+    const trunkX = pickVerticalHighway(fromS.y, splitY, fromS.x, foreign)
     fanOutGeom.set(fk, {
       fromSide: plan.fromSide,
       splitY,
@@ -483,24 +482,20 @@ export function ArchitectureMapConnectors({
       if (members.some((m) => m.edge.from === id)) continue
       foreign.push(rect)
     }
-    const preferredJoin = sharedJoinY(fromStubs, toS, plan.toSide)
+    const longAllowFan =
+      members.every((m) => isAllowEdge(m.edge)) &&
+      members.some((m) => dist(m.fromC, m.toC) > SHORT_ALLOW_PX)
+    const preferredJoin = longAllowFan
+      ? toS.y - 48
+      : sharedJoinY(fromStubs, toS, plan.toSide)
     const joinY = pickHorizontalHighway(
       busMinX,
       busMaxX,
       preferredJoin,
       foreign,
     )
-    const trunkSpanY = [
-      toS.y,
-      joinY,
-      ...fromStubs.map((s) => s.y),
-    ]
-    const trunkX = pickVerticalHighway(
-      Math.min(...trunkSpanY),
-      Math.max(...trunkSpanY),
-      toS.x,
-      foreign,
-    )
+    // Trunk X: only bus → hub stub (short).
+    const trunkX = pickVerticalHighway(joinY, toS.y, toS.x, foreign)
     fanInGeom.set(tk, {
       toSide: plan.toSide,
       joinY,

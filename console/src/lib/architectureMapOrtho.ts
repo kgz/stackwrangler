@@ -332,20 +332,73 @@ export function sharedSplitY(
   return y
 }
 
-const HIGHWAY_STEP = 12
-const HIGHWAY_MAX_SCAN = 240
+const HIGHWAY_MARGIN = 12
 
-function highwayCandidates(preferred: number): number[] {
-  const out: number[] = [preferred]
-  for (let step = HIGHWAY_STEP; step <= HIGHWAY_MAX_SCAN; step += HIGHWAY_STEP) {
-    out.push(preferred - step, preferred + step)
+type Span = { a: number; b: number }
+
+function mergeSpans(spans: Span[]): Span[] {
+  if (spans.length === 0) return []
+  const sorted = [...spans].sort((p, q) => p.a - q.a)
+  const out: Span[] = [{ ...sorted[0]! }]
+  for (let i = 1; i < sorted.length; i++) {
+    const s = sorted[i]!
+    const last = out[out.length - 1]!
+    if (s.a <= last.b + 1) last.b = Math.max(last.b, s.b)
+    else out.push({ ...s })
   }
   return out
 }
 
 /**
- * Circuit-board horizontal highway: one Y where [x0,x1] misses every
- * inflated card. Prefer preferredY, then scan gutters ±12px.
+ * Free corridors along an axis given blocked spans. Always includes
+ * outside-above and outside-below the whole cloud (true PCB highways).
+ */
+function freeCorridorValues(
+  blocked: Span[],
+  preferred: number,
+): number[] {
+  const merged = mergeSpans(blocked)
+  if (merged.length === 0) return [preferred]
+
+  const cloudLo = merged[0]!.a
+  const cloudHi = merged[merged.length - 1]!.b
+  const candidates: number[] = [
+    cloudLo - HIGHWAY_MARGIN,
+    cloudHi + HIGHWAY_MARGIN,
+  ]
+  if (
+    preferred < cloudLo - HIGHWAY_MARGIN ||
+    preferred > cloudHi + HIGHWAY_MARGIN ||
+    !merged.some((s) => preferred >= s.a && preferred <= s.b)
+  ) {
+    candidates.push(preferred)
+  }
+  for (let i = 0; i < merged.length - 1; i++) {
+    const gapA = merged[i]!.b
+    const gapB = merged[i + 1]!.a
+    if (gapB - gapA < HIGHWAY_MARGIN * 2) continue
+    candidates.push((gapA + gapB) / 2)
+    if (preferred > gapA + HIGHWAY_MARGIN && preferred < gapB - HIGHWAY_MARGIN) {
+      candidates.push(preferred)
+    }
+  }
+  // Closest clear candidate to preferred wins
+  let best = candidates[0]!
+  let bestDist = Math.abs(best - preferred)
+  for (const c of candidates) {
+    const d = Math.abs(c - preferred)
+    if (d < bestDist) {
+      best = c
+      bestDist = d
+    }
+  }
+  return [best]
+}
+
+/**
+ * Horizontal highway for span [x0,x1]: pick a Y in a free row
+ * (gutter between cards, or above/below the whole cloud). Never a
+ * mid-card Y that “almost” works — dense maps have no clear mid row.
  */
 export function pickHorizontalHighway(
   x0: number,
@@ -356,20 +409,17 @@ export function pickHorizontalHighway(
   const lo = Math.min(x0, x1)
   const hi = Math.max(x0, x1)
   if (hi - lo < 1) return preferredY
-  const inflated = obstacles.map((o) => inflate(o))
-  for (const y of highwayCandidates(preferredY)) {
-    const seg: Pt[] = [
-      { x: lo, y },
-      { x: hi, y },
-    ]
-    if (!polyHitsObstacles(seg, inflated)) return y
-  }
-  return preferredY
+  const inflated = obstacles
+    .map((o) => inflate(o))
+    .filter((o) => o.x < hi && o.x + o.w > lo)
+  const blocked: Span[] = inflated.map((o) => ({ a: o.y, b: o.y + o.h }))
+  return freeCorridorValues(blocked, preferredY)[0]!
 }
 
 /**
- * Circuit-board vertical highway: one X where [y0,y1] misses every
- * inflated card.
+ * Vertical highway for span [y0,y1]: pick an X in a free column.
+ * Callers must pass a SHORT span (hub stub → bus only), not the full
+ * fan height — otherwise the trunk flees outside the whole graph.
  */
 export function pickVerticalHighway(
   y0: number,
@@ -380,15 +430,11 @@ export function pickVerticalHighway(
   const lo = Math.min(y0, y1)
   const hi = Math.max(y0, y1)
   if (hi - lo < 1) return preferredX
-  const inflated = obstacles.map((o) => inflate(o))
-  for (const x of highwayCandidates(preferredX)) {
-    const seg: Pt[] = [
-      { x, y: lo },
-      { x, y: hi },
-    ]
-    if (!polyHitsObstacles(seg, inflated)) return x
-  }
-  return preferredX
+  const inflated = obstacles
+    .map((o) => inflate(o))
+    .filter((o) => o.y < hi && o.y + o.h > lo)
+  const blocked: Span[] = inflated.map((o) => ({ a: o.x, b: o.x + o.w }))
+  return freeCorridorValues(blocked, preferredX)[0]!
 }
 
 /**
