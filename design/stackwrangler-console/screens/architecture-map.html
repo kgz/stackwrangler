@@ -505,6 +505,9 @@
             <label class="arch-toggle" aria-pressed="true"><input type="checkbox" data-layer-toggle="compute" checked /> Compute</label>
             <label class="arch-toggle" aria-pressed="true"><input type="checkbox" data-layer-toggle="data" checked /> Data</label>
             <label class="arch-toggle" aria-pressed="true"><input type="checkbox" data-layer-toggle="messaging" checked /> Messaging</label>
+            <label class="arch-toggle" aria-pressed="false" data-od-id="toggle-ecs-services" title="Draw ECS services as nodes (ALB→TG→service→cluster)"><input type="checkbox" data-detail-toggle="ecs-services" /> ECS services</label>
+            <label class="arch-toggle" aria-pressed="false" data-od-id="toggle-target-groups" title="Draw target groups between load balancers and targets"><input type="checkbox" data-detail-toggle="target-groups" /> Target groups</label>
+            <label class="arch-toggle" aria-pressed="false" data-od-id="toggle-subnets" title="Draw subnets inside the VPC hull"><input type="checkbox" data-detail-toggle="subnets" /> Subnets</label>
           </fieldset>
 
           <div class="spacer" style="flex:1"></div>
@@ -861,6 +864,13 @@
             if (!node || node.offsetParent === null) clearSelection();
           }
           requestAnimationFrame(drawConnectors);
+        });
+      });
+
+      document.querySelectorAll("[data-detail-toggle]").forEach(function (input) {
+        const label = input.closest(".arch-toggle");
+        input.addEventListener("change", function () {
+          label.setAttribute("aria-pressed", input.checked ? "true" : "false");
         });
       });
 
