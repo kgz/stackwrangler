@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Trace Path reachability lab seed (#921 / #922 / #923).
+# Trace Path reachability lab seed (#921 / #922 / #923 / #924).
 # Creates / tags ALB same-host hairpin + NLB preserve_client_ip loopback
-# + ALB/target SG mismatch + cross-zone empty AZ labs so Trace Path can
+# + ALB/target SG mismatch + cross-zone empty AZ
+# + fake-public subnet / private NAT blackhole labs so Trace Path can
 # stamp blocked hop badges / passive findings.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -15,6 +16,8 @@ NAME_PREFIX="${AWSBOX_TRACE_HAIRPIN_PREFIX:-sw-trace-hairpin}"
 NLB_PREFIX="${AWSBOX_TRACE_NLB_PREFIX:-sw-trace-nlb}"
 SG_PREFIX="${AWSBOX_TRACE_SG_PREFIX:-sw-trace-sg}"
 CZ_PREFIX="${AWSBOX_TRACE_CZ_PREFIX:-sw-trace-cz}"
+FAKE_PREFIX="${AWSBOX_TRACE_FAKE_PUBLIC_PREFIX:-sw-trace-fake-public}"
+NAT_BH_PREFIX="${AWSBOX_TRACE_NAT_BH_PREFIX:-sw-trace-nat-bh}"
 HOST_ID="${AWSBOX_TRACE_HAIRPIN_HOST:-host-hairpin-lab}"
 ENI_ID="${AWSBOX_TRACE_HAIRPIN_ENI:-eni-hairpin-lab}"
 
@@ -23,18 +26,22 @@ export AWS_SECRET_ACCESS_KEY="$STACKWRANGLER_SECRET_KEY"
 export AWS_DEFAULT_REGION="$REGION"
 export AWS_EC2_METADATA_DISABLED=true
 
-echo "==> Trace Path seed (#922 hairpin + #923 SG/cross-zone)"
-echo "    endpoint=$EP alb=$NAME_PREFIX nlb=$NLB_PREFIX sg=$SG_PREFIX cz=$CZ_PREFIX"
+echo "==> Trace Path seed (#922 hairpin + #923 SG/cross-zone + #924 fake-public/NAT)"
+echo "    endpoint=$EP alb=$NAME_PREFIX nlb=$NLB_PREFIX sg=$SG_PREFIX cz=$CZ_PREFIX fake=$FAKE_PREFIX natbh=$NAT_BH_PREFIX"
 
 if ! curl -sf --max-time 2 "$EP/_localstack/health" >/dev/null 2>&1 \
 	&& ! curl -sf --max-time 2 "$EP" >/dev/null 2>&1; then
 	echo "LocalEmu not reachable at $EP — fixture-only mode"
 	echo "Pure hop walk: ./bin/architecture-map-trace-path-smoke.sh"
 	echo "Fixtures: hairpinLabFixture() / nlbPreserveClientIpFixture() / sgMismatchFixture() / crossZoneBlackholeFixture()"
+	echo "          fakePublicSubnetFixture() / natBlackholeFixture()"
 	echo "testdata: testdata/architecture-map/trace-path-hairpin.fixture.json"
 	echo "          testdata/architecture-map/trace-path-sg-crosszone.fixture.json"
+	echo "          testdata/architecture-map/trace-path-fake-public-nat.fixture.json"
 	echo "Drawer: BLOCKED: target SG does not allow LB SG"
 	echo "        BLOCKED: cross-zone off · empty AZ blackhole"
+	echo "        BLOCKED: fake-public subnet"
+	echo "        BLOCKED: private egress NAT blackhole"
 	exit 0
 fi
 
@@ -389,10 +396,107 @@ if [[ -n "$CZ_ALB_ARN" && "$CZ_ALB_ARN" != "None" && -n "$CZ_TG" && "$CZ_TG" != 
 	fi
 fi
 
+# --- Fake-public subnet + private NAT blackhole (#924) ---
+# Named public subnet without IGW route; private subnet without NAT;
+# optional NAT parked on a non-public subnet. Tags drive topology meta when
+# LocalEmu route APIs are thin.
+FAKE_SUB="$(aws ec2 describe-subnets \
+	--filters "Name=tag:Name,Values=${FAKE_PREFIX}" \
+	--query 'Subnets[0].SubnetId' --output text 2>/dev/null || true)"
+if [[ -z "$FAKE_SUB" || "$FAKE_SUB" == "None" ]]; then
+	FAKE_SUB="$(aws ec2 create-subnet --vpc-id "$VPC" --cidr-block 10.92.92.0/24 \
+		--tag-specifications "ResourceType=subnet,Tags=[{Key=Name,Value=${FAKE_PREFIX}},{Key=Lab,Value=trace-path-fake-public},{Key=Tier,Value=public}]" \
+		--query 'Subnet.SubnetId' --output text 2>/dev/null || true)"
+fi
+if [[ -n "$FAKE_SUB" && "$FAKE_SUB" != "None" ]]; then
+	aws ec2 create-tags --resources "$FAKE_SUB" \
+		--tags \
+		"Key=Name,Value=${FAKE_PREFIX}" \
+		"Key=Lab,Value=trace-path-fake-public" \
+		"Key=Tier,Value=public" \
+		>/dev/null 2>&1 || true
+	# Map public IP on launch without attaching an IGW route (fake-public).
+	aws ec2 modify-subnet-attribute --subnet-id "$FAKE_SUB" \
+		--map-public-ip-on-launch >/dev/null 2>&1 || true
+	echo "  fake-public subnet $FAKE_SUB (no IGW route)"
+fi
+FAKE_INST="$(ensure_instance "${FAKE_PREFIX}-web" "trace-path-fake-public" || true)"
+if [[ -n "$FAKE_INST" && "$FAKE_INST" != "None" ]]; then
+	aws ec2 create-tags --resources "$FAKE_INST" \
+		--tags \
+		"Key=Lab,Value=trace-path-fake-public" \
+		"Key=Name,Value=${FAKE_PREFIX}-web" \
+		>/dev/null 2>&1 || true
+	echo "  fake-public instance $FAKE_INST (expect no public IP)"
+fi
+
+NAT_PRIV_SUB="$(aws ec2 describe-subnets \
+	--filters "Name=tag:Name,Values=${NAT_BH_PREFIX}-private" \
+	--query 'Subnets[0].SubnetId' --output text 2>/dev/null || true)"
+if [[ -z "$NAT_PRIV_SUB" || "$NAT_PRIV_SUB" == "None" ]]; then
+	NAT_PRIV_SUB="$(aws ec2 create-subnet --vpc-id "$VPC" --cidr-block 10.92.93.0/24 \
+		--tag-specifications "ResourceType=subnet,Tags=[{Key=Name,Value=${NAT_BH_PREFIX}-private},{Key=Lab,Value=trace-path-nat-blackhole},{Key=Tier,Value=private}]" \
+		--query 'Subnet.SubnetId' --output text 2>/dev/null || true)"
+fi
+if [[ -n "$NAT_PRIV_SUB" && "$NAT_PRIV_SUB" != "None" ]]; then
+	aws ec2 create-tags --resources "$NAT_PRIV_SUB" \
+		--tags \
+		"Key=Name,Value=${NAT_BH_PREFIX}-private" \
+		"Key=Lab,Value=trace-path-nat-blackhole" \
+		"Key=Tier,Value=private" \
+		>/dev/null 2>&1 || true
+	echo "  nat-blackhole private subnet $NAT_PRIV_SUB (no NAT route)"
+fi
+NAT_HOST_SUB="$(aws ec2 describe-subnets \
+	--filters "Name=tag:Name,Values=${NAT_BH_PREFIX}-nat-host" \
+	--query 'Subnets[0].SubnetId' --output text 2>/dev/null || true)"
+if [[ -z "$NAT_HOST_SUB" || "$NAT_HOST_SUB" == "None" ]]; then
+	NAT_HOST_SUB="$(aws ec2 create-subnet --vpc-id "$VPC" --cidr-block 10.92.94.0/24 \
+		--tag-specifications "ResourceType=subnet,Tags=[{Key=Name,Value=${NAT_BH_PREFIX}-nat-host},{Key=Lab,Value=trace-path-nat-blackhole},{Key=Tier,Value=private}]" \
+		--query 'Subnet.SubnetId' --output text 2>/dev/null || true)"
+fi
+if [[ -n "$NAT_HOST_SUB" && "$NAT_HOST_SUB" != "None" ]]; then
+	aws ec2 create-tags --resources "$NAT_HOST_SUB" \
+		--tags \
+		"Key=Name,Value=${NAT_BH_PREFIX}-nat-host" \
+		"Key=Lab,Value=trace-path-nat-blackhole" \
+		"Key=Tier,Value=private" \
+		>/dev/null 2>&1 || true
+	echo "  nat-blackhole NAT host subnet $NAT_HOST_SUB (private RTB)"
+fi
+NAT_APP="$(ensure_instance "${NAT_BH_PREFIX}-app" "trace-path-nat-blackhole" || true)"
+if [[ -n "$NAT_APP" && "$NAT_APP" != "None" ]]; then
+	aws ec2 create-tags --resources "$NAT_APP" \
+		--tags \
+		"Key=Lab,Value=trace-path-nat-blackhole" \
+		"Key=Name,Value=${NAT_BH_PREFIX}-app" \
+		>/dev/null 2>&1 || true
+fi
+# Best-effort NAT in the private host subnet (LocalEmu may no-op create-nat-gateway).
+NAT_ID="$(aws ec2 describe-nat-gateways \
+	--filter "Name=tag:Name,Values=${NAT_BH_PREFIX}-nat" \
+	--query 'NatGateways[0].NatGatewayId' --output text 2>/dev/null || true)"
+if [[ (-z "$NAT_ID" || "$NAT_ID" == "None") && -n "$NAT_HOST_SUB" && "$NAT_HOST_SUB" != "None" ]]; then
+	NAT_ID="$(aws ec2 create-nat-gateway \
+		--subnet-id "$NAT_HOST_SUB" \
+		--connectivity-type private \
+		--tag-specifications "ResourceType=natgateway,Tags=[{Key=Name,Value=${NAT_BH_PREFIX}-nat},{Key=Lab,Value=trace-path-nat-blackhole}]" \
+		--query 'NatGateway.NatGatewayId' --output text 2>/dev/null || true)"
+fi
+if [[ -n "$NAT_ID" && "$NAT_ID" != "None" ]]; then
+	aws ec2 create-tags --resources "$NAT_ID" \
+		--tags "Key=Lab,Value=trace-path-nat-blackhole" "Key=Name,Value=${NAT_BH_PREFIX}-nat" \
+		>/dev/null 2>&1 || true
+	echo "  nat-blackhole NAT $NAT_ID (host=$NAT_HOST_SUB)"
+fi
+
 echo "OK: Trace Path reachability seed ready (open /architecture-map → Trace Path)"
 echo "    ALB badge: BLOCKED: ALB hairpin"
 echo "    NLB badge: BLOCKED: NLB preserve_client_ip loopback"
 echo "    SG badge:  BLOCKED: target SG does not allow LB SG"
 echo "    AZ badge:  BLOCKED: cross-zone off · empty AZ blackhole"
+echo "    Fake-pub:  BLOCKED: fake-public subnet"
+echo "    NAT hole:  BLOCKED: private egress NAT blackhole"
 echo "    prove pure: ./bin/architecture-map-trace-path-smoke.sh"
 echo "    fixtures:   testdata/architecture-map/trace-path-sg-crosszone.fixture.json"
+echo "                testdata/architecture-map/trace-path-fake-public-nat.fixture.json"

@@ -103,6 +103,62 @@ function labMeta(
   return lab ? [{ label: 'Lab', value: lab }] : []
 }
 
+/** True when Name / Tier / role tags claim a public subnet (#924). */
+function subnetNamedPublic(
+  label: string,
+  tags: Array<{ Key?: string; Value?: string }> | undefined,
+): boolean {
+  if (label.toLowerCase().includes('public')) return true
+  for (const t of tags ?? []) {
+    const key = (t.Key ?? '').toLowerCase()
+    const val = (t.Value ?? '').toLowerCase()
+    if (
+      (key === 'tier' || key === 'awsbox:subnet-role' || key === 'subnet-role') &&
+      val === 'public'
+    ) {
+      return true
+    }
+    if (
+      key === 'lab' &&
+      (val === 'fake-public' || val === 'trace-path-fake-public')
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Resolve 0.0.0.0/0 for a subnet via explicit RTB association, else VPC main.
+ * Returns igw-… / nat-… / none for map meta + reachability (#924).
+ */
+function subnetDefaultRouteTarget(
+  subnetId: string,
+  vpcId: string | undefined,
+  routeTables: readonly RouteTable[],
+): string {
+  let rtb =
+    routeTables.find((r) =>
+      (r.Associations ?? []).some((a) => a.SubnetId === subnetId),
+    ) ?? undefined
+  if (!rtb && vpcId) {
+    rtb = routeTables.find(
+      (r) =>
+        r.VpcId === vpcId &&
+        (r.Associations ?? []).some((a) => a.Main === true),
+    )
+  }
+  if (!rtb) return 'none'
+  const def = (rtb.Routes ?? []).find(
+    (route) => route.DestinationCidrBlock === '0.0.0.0/0',
+  )
+  if (!def) return 'none'
+  if (def.GatewayId?.startsWith('igw-')) return def.GatewayId
+  if (def.NatGatewayId) return def.NatGatewayId
+  if (def.GatewayId) return def.GatewayId
+  return 'none'
+}
+
 export type ArchLayer =
   | 'edge'
   | 'networking'
@@ -706,7 +762,14 @@ function buildNodes(
     if (!id) continue
     const label = nameTag(subnet.Tags) !== '—' ? nameTag(subnet.Tags) : id
     const tenant = tenantFromTags(subnet.Tags, label)
-    const isPublic = subnet.MapPublicIpOnLaunch === true
+    const mapPublic = subnet.MapPublicIpOnLaunch === true
+    const namedPublic = subnetNamedPublic(label, subnet.Tags)
+    const defaultRoute = subnetDefaultRouteTarget(
+      id,
+      subnet.VpcId,
+      topo.routeTables,
+    )
+    const looksPublic = mapPublic || namedPublic
     nodes.push({
       id: `subnet:${id}`,
       kind: 'subnet',
@@ -718,7 +781,7 @@ function buildNodes(
         : '/ec2/vpcs',
       vpcId: subnet.VpcId,
       az: subnet.AvailabilityZone,
-      band: isPublic ? 'public' : 'app',
+      band: looksPublic ? 'public' : 'app',
       tenant,
       meta: [
         { label: 'Type', value: 'Subnet' },
@@ -726,8 +789,11 @@ function buildNodes(
         { label: 'CIDR', value: subnet.CidrBlock ?? '—' },
         { label: 'AZ', value: subnet.AvailabilityZone ?? '—' },
         { label: 'VPC', value: subnet.VpcId ?? '—' },
-        { label: 'Map public IP', value: isPublic ? 'yes' : 'no' },
+        { label: 'Map public IP', value: mapPublic ? 'yes' : 'no' },
+        { label: 'Named public', value: namedPublic ? 'yes' : 'no' },
+        { label: 'Default route', value: defaultRoute },
         { label: 'State', value: subnet.State ?? '—' },
+        ...labMeta(subnet.Tags),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
       ],
     })
@@ -758,6 +824,10 @@ function buildNodes(
         { label: 'State', value: state ?? '—' },
         { label: 'Instance type', value: inst.InstanceType ?? '—' },
         { label: 'Private IP', value: inst.PrivateIpAddress ?? '—' },
+        {
+          label: 'Public IP',
+          value: inst.PublicIpAddress?.trim() ? inst.PublicIpAddress : '—',
+        },
         { label: 'Subnet', value: inst.SubnetId ?? '—' },
         { label: 'VPC', value: inst.VpcId ?? '—' },
         ...(inst.Placement?.AvailabilityZone
@@ -1241,35 +1311,54 @@ function buildEdges(
     }
   }
 
-  // Default route → IGW / NAT
+  // Default route → IGW / NAT (VPC-level + per-subnet via RTB associations, #924)
   for (const rtb of topo.routeTables) {
     for (const route of rtb.Routes ?? []) {
       if (route.DestinationCidrBlock !== '0.0.0.0/0') continue
-      if (route.GatewayId?.startsWith('igw-')) {
-        const igwNode = `igw:${route.GatewayId}`
-        const vpcId = rtb.VpcId
-        if (vpcId && has(igwNode) && has(`vpc:${vpcId}`)) {
-          pushEdge(
-            edges,
-            seen,
-            `vpc:${vpcId}`,
-            igwNode,
-            'route',
-            `Route table ${rtb.RouteTableId}: 0.0.0.0/0 → ${route.GatewayId}`,
+      const gwTarget = route.GatewayId?.startsWith('igw-')
+        ? `igw:${route.GatewayId}`
+        : route.NatGatewayId
+          ? `nat:${route.NatGatewayId}`
+          : null
+      if (!gwTarget || !has(gwTarget)) continue
+      const vpcId = rtb.VpcId
+      if (vpcId && has(`vpc:${vpcId}`)) {
+        pushEdge(
+          edges,
+          seen,
+          `vpc:${vpcId}`,
+          gwTarget,
+          'route',
+          `Route table ${rtb.RouteTableId}: 0.0.0.0/0 → ${route.GatewayId ?? route.NatGatewayId}`,
+        )
+      }
+      const assocSubnets = (rtb.Associations ?? [])
+        .map((a) => a.SubnetId)
+        .filter((sid): sid is string => Boolean(sid))
+      // Main RTB covers subnets without an explicit association.
+      const isMain = (rtb.Associations ?? []).some((a) => a.Main === true)
+      const covered = new Set(assocSubnets)
+      if (isMain && vpcId) {
+        for (const sn of topo.subnets) {
+          if (sn.VpcId !== vpcId || !sn.SubnetId) continue
+          const hasOwn = topo.routeTables.some((other) =>
+            (other.Associations ?? []).some(
+              (a) => a.SubnetId === sn.SubnetId,
+            ),
           )
+          if (!hasOwn) covered.add(sn.SubnetId)
         }
       }
-      if (route.NatGatewayId) {
-        const natNode = `nat:${route.NatGatewayId}`
-        const vpcId = rtb.VpcId
-        if (vpcId && has(natNode) && has(`vpc:${vpcId}`)) {
+      for (const sid of covered) {
+        const snNode = `subnet:${sid}`
+        if (has(snNode)) {
           pushEdge(
             edges,
             seen,
-            `vpc:${vpcId}`,
-            natNode,
+            snNode,
+            gwTarget,
             'route',
-            `Route table ${rtb.RouteTableId}: 0.0.0.0/0 → ${route.NatGatewayId}`,
+            `Subnet ${sid} RTB ${rtb.RouteTableId}: 0.0.0.0/0 → ${route.GatewayId ?? route.NatGatewayId}`,
           )
         }
       }

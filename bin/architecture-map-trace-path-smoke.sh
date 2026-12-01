@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pure check: Architecture map Trace Path hop walk + ALB/NLB hairpin (#921 / #922)
-# + ALB/target SG mismatch + cross-zone empty AZ (#923).
+# + ALB/target SG mismatch + cross-zone empty AZ (#923)
+# + fake-public subnet / private NAT blackhole (#924).
 # Does not need LocalEmu — live soak uses architecture-map-trace-path-seed.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
