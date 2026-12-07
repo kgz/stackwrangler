@@ -2,10 +2,10 @@
 # yarn lockfile v1
 
 
-serverless@^4.46.0:
-  version "4.46.0"
-  resolved "https://registry.yarnpkg.com/serverless/-/serverless-4.46.0.tgz#383c1e1e9f27c36f1b5caaf2f3ab804d2d2ca8f1"
-  integrity sha512-9VYGuErqCb4nlPeJ5sGzUrLRwILdcCcy6rbOpQwHDs6LcTkCGi5YZuldrITZTpj7c8u+cdFwedMueUx8QQheAA==
+serverless@^4.48.0:
+  version "4.48.0"
+  resolved "https://registry.yarnpkg.com/serverless/-/serverless-4.48.0.tgz#5652505b5ccba85cdaa4778c8dfcab970fe3d943"
+  integrity sha512-F1FuxkZW4+hDJryZgbLe5eEcqw9ZBT0DG991SXvNsrnN8wRv2KkHvIeh7Wya7f9skfjOvyb97nwgq8a54GfKNQ==
   dependencies:
     undici "6.29.1"
 
