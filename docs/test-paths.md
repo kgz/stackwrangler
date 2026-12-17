@@ -622,3 +622,4 @@ Wire new paths here **in the same PR** as the smoke. If deferred → Debt ticket
 | Real AWS batch10 messaging/data/crypto | happy+sad | covered | `./smokes/parity/aws-parity-batch10.sh` |
 | Dual-target parity suites (catalog) | happy+sad | covered | `./bin/parity list` / `./bin/parity run --tier free --target local` · CI: `.github/workflows/parity-free.yml` (`--suite free-ci --target local`) · [parity-suites.md](parity-suites.md) (#662–#666 checks + legacy) |
 | Curated local smokes on PR / main | happy+sad | covered | `./bin/ci-smokes.sh` · CI: `.github/workflows/smokes-ci.yml` · [e2e.md](e2e.md) · [#807](https://github.com/kgz/stackwrangler/issues/807) |
+| Console typecheck + build, docs-site build on PR / main | happy | covered | CI: `.github/workflows/web-build.yml` (`yarn tsc -b && yarn vite build`; `pnpm build`) · checks `console typecheck + build`, `docs-site build` · [e2e.md](e2e.md) · [#957](https://github.com/kgz/stackwrangler/issues/957) |

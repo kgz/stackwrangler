@@ -17,9 +17,17 @@ Standard for browser e2e on React apps: real Chromium, file upload, traces on fa
 |-------|------|------|
 | Free-ci parity | PRs + `main` | `.github/workflows/parity-free.yml` → `./bin/parity run --suite free-ci --target local` (#675) |
 | Curated smokes | PRs + `main` | `.github/workflows/smokes-ci.yml` → `./bin/ci-smokes.sh` (#807) — org-path + core happy/authz; LocalEmu only |
+| Console + docs-site build | PRs + `main` | `.github/workflows/web-build.yml` — `yarn tsc -b && yarn vite build` (console), `pnpm build` (docs-site); no LocalEmu (#957) |
 | Full e2e | Local only | `./bin/e2e.sh` — broader smokes + Playwright (+ optional ELBv2 / Prowler) |
 
 Both CI workflows use `pull_request` (re-runs on each new commit) and `push` to `main`. Public Actions; no real AWS.
+
+### Required checks (maintainer)
+
+Branch protection is a repo setting, not a workflow file. Mark these status checks required so Dependabot and other PRs are gated. Both always report (steps skip when the PR does not touch the paths), so they never hang as pending:
+
+- `console typecheck + build` (workflow `web-build`)
+- `docs-site build` (workflow `web-build`)
 
 ```bash
 ./bin/stackwrangler up   # ./bin/awsbox is a shim to the same CLI
