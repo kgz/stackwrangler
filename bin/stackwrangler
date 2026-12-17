@@ -1177,6 +1177,16 @@ cmd_sls3() {
 		exit 1
 	}
 
+	local node_opts="--require \"${ROOT}/tools/sls-v3-endpoint/preload.js\" ${NODE_OPTIONS:-}"
+
+	# Fail closed: the SDK v2 preload must actually load, else Serverless would use real AWS endpoints.
+	local probe
+	probe="$(env -u SLS3_PRELOAD_ANNOUNCED AWS_ENDPOINT_URL="$endpoint" NODE_OPTIONS="$node_opts" node -p 1 2>&1 || true)"
+	if [[ "$probe" != *"sls3 preload active: endpoint=${endpoint}"* ]]; then
+		echo "error: sls3 SDK endpoint preload did not load (needs node on PATH): ${probe}" >&2
+		exit 1
+	fi
+
 	local -a sls_cmd=(npx --yes serverless@3)
 	if [[ -x "$cwd/node_modules/.bin/serverless" ]]; then
 		sls_cmd=("$cwd/node_modules/.bin/serverless")
@@ -1184,14 +1194,14 @@ cmd_sls3() {
 
 	cd "$cwd"
 	exec env \
-		-u AWS_PROFILE \
+		-u AWS_PROFILE -u SLS3_PRELOAD_ANNOUNCED \
 		"${token_env[@]}" \
 		AWS_ACCESS_KEY_ID="$key" \
 		AWS_SECRET_ACCESS_KEY="$secret" \
 		AWS_DEFAULT_REGION="$region" \
 		AWS_REGION="$region" \
 		AWS_ENDPOINT_URL="$endpoint" \
-		NODE_OPTIONS="--require ${ROOT}/tools/sls-v3-endpoint/preload.js ${NODE_OPTIONS:-}" \
+		NODE_OPTIONS="$node_opts" \
 		SLS_TELEMETRY_DISABLED=1 SLS_INTERACTIVE_SETUP_ENABLE=0 CI=1 \
 		"${sls_cmd[@]}" "$@"
 }

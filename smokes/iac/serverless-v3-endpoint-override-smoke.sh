@@ -4,6 +4,10 @@
 # Happy: as an assumed deploy role (not admin keys), deploy → /public/health → remove for
 #   (a) the fixture as-is (serverless-localstack + host/edgePort in serverless.yml), and
 #   (b) a copy with the plugin removed — only AWS_ENDPOINT_URL, which SDK v2 would ignore.
+# Identity is proven server-side: LocalEmu's API call log must show CloudFormation CreateStack
+# issued by assumed-role/<role>, not the admin user.
+# Also asserts: the preload announces itself in the deploy log, deep `aws-sdk/clients/*`
+# imports get the endpoint, and a repo path containing spaces works.
 # Sad: an unreachable endpoint fails before Serverless runs (no fallback to real AWS).
 set -euo pipefail
 
@@ -53,6 +57,23 @@ sls_run() {
 	fi
 	echo "error: serverless did not report '${marker}' (exit ${rc})" >&2
 	return 1
+}
+
+# CreateStack callers recorded by LocalEmu must all be the assumed deploy role session.
+assert_created_as_role() {
+	local label="$1"
+	curl -sf "${EP}/_awsl/calls?action=cloudformation:CreateStack&limit=100" | python3 -c '
+import json, sys
+role, label = sys.argv[1], sys.argv[2]
+calls = json.load(sys.stdin)["calls"]
+if not calls:
+    sys.exit(f"error: [{label}] no CloudFormation CreateStack recorded by LocalEmu")
+bad = [c["caller"] for c in calls if f"assumed-role/{role}/" not in c["caller"]]
+if bad:
+    sys.exit(f"error: [{label}] CreateStack not issued by the deploy role: {bad}")
+first = calls[0]["caller"]
+print(f"ok   [{label}] LocalEmu call log: CreateStack by {first}")
+' "$ROLE" "$label"
 }
 
 cleanup() {
@@ -131,12 +152,14 @@ run_variant() {
 	aws ssm put-parameter --name "/demo/rest/${suffix}/app-name" --type String \
 		--value "sls3-${tag}" --overwrite >/dev/null
 
+	curl -sf -X DELETE "${EP}/_awsl/calls" >/dev/null
 	echo "==> [${label}] sls3 deploy as ${ROLE_ARN}"
 	sls_run "$dir" 'Service deployed' "$OUT/${tag}-deploy.log" deploy --verbose
-	grep -q "assumed-role/${ROLE}/" "$OUT/${tag}-deploy.log" || {
-		echo "error: [${label}] deploy did not run as the assumed deploy role" >&2
+	grep -qF "sls3 preload active: endpoint=${EP}" "$OUT/${tag}-deploy.log" || {
+		echo "error: [${label}] deploy log missing the sls3 preload marker" >&2
 		return 1
 	}
+	assert_created_as_role "$label"
 
 	api="$(aws cloudformation describe-stack-resources --stack-name "$stack" \
 		--query "StackResources[?LogicalResourceId=='ApiGatewayRestApi'].PhysicalResourceId" --output text)"
@@ -170,6 +193,40 @@ run_variant() {
 
 run_variant "no plugin, AWS_ENDPOINT_URL only" "$NOPLUGIN" np
 run_variant "unmodified fixture (serverless-localstack host/edgePort)" "$EX" fx
+
+echo "==> deep aws-sdk/clients/* import honours the endpoint (preload on, off)"
+deep_probe() {
+	(cd "$EX" && env "$@" node -e '
+const S3 = require("aws-sdk/clients/s3");
+const c = new S3({ region: "us-east-1" });
+console.log(c.endpoint.href + " pathStyle=" + c.config.s3ForcePathStyle);
+' 2>/dev/null)
+}
+deep_on="$(deep_probe AWS_ENDPOINT_URL="$EP" NODE_OPTIONS="--require \"${ROOT}/tools/sls-v3-endpoint/preload.js\"")"
+[[ "$deep_on" == "${EP%/}/ pathStyle=true" ]] || {
+	echo "error: deep import not redirected, got: ${deep_on}" >&2
+	exit 1
+}
+deep_off="$(deep_probe AWS_ENDPOINT_URL="$EP")"
+[[ "$deep_off" == "https://s3.amazonaws.com/ pathStyle=false" ]] || {
+	echo "error: control (no preload) unexpectedly redirected: ${deep_off}" >&2
+	exit 1
+}
+echo "ok   deep import → ${deep_on} (control without preload: ${deep_off})"
+
+echo "==> repo path with spaces"
+SPACED="$OUT/repo with spaces"
+ln -s "$ROOT" "$SPACED"
+"$SPACED/bin/stackwrangler" sls3 --cwd "$NOPLUGIN" -- --version >"$OUT/spaces.log" 2>&1 || {
+	cat "$OUT/spaces.log" >&2
+	echo "error: sls3 failed from a path containing spaces" >&2
+	exit 1
+}
+grep -qF "sls3 preload active: endpoint=${EP}" "$OUT/spaces.log" || {
+	echo "error: preload marker missing when run from a spaced path" >&2
+	exit 1
+}
+echo "ok   sls3 from a path with spaces"
 
 echo "==> sad: unreachable endpoint fails before Serverless runs"
 if AWS_ENDPOINT_URL="http://127.0.0.1:1" \

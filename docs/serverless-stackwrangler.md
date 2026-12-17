@@ -71,9 +71,9 @@ Serverless v3 bundles AWS SDK **v2**, which ignores `AWS_ENDPOINT_URL`. Projects
 ```
 
 - Credentials: admin keys by default, `--role-arn` (assumed on LocalEmu STS) or `--use-session-env`; the principal is printed as `sls: deploying as …`.
-- Fail closed: if the endpoint does not answer an STS call, `sls3` exits before starting Serverless.
+- Fail closed: if the endpoint does not answer an STS call, or the preload does not load (it must print `sls3 preload active: endpoint=…` on stderr), `sls3` exits before starting Serverless. The preload also covers deep imports such as `aws-sdk/clients/s3`.
 - Uses `node_modules/.bin/serverless` in `--cwd` when present, otherwise `npx serverless@3`. No licence key (v3). Set `AWS_ENDPOINT_URL` to override the endpoint.
-- Smoke: `./smokes/iac/serverless-v3-endpoint-override-smoke.sh` (as an assumed role: the fixture with `serverless-localstack` removed, then the fixture unmodified; sad: unreachable endpoint refused) [#344](https://github.com/kgz/awsl/issues/344)
+- Smoke: `./smokes/iac/serverless-v3-endpoint-override-smoke.sh` (as an assumed role: the fixture with `serverless-localstack` removed, then the fixture unmodified; LocalEmu's call log must show `CreateStack` by the assumed role; deep-import and spaced-path checks; sad: unreachable endpoint refused) [#344](https://github.com/kgz/stackwrangler/issues/344)
 
 ## v4
 
