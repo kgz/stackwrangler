@@ -26,7 +26,6 @@ import {
   EMPTY_LAYOUT,
   edgesForMindMap,
   layoutArchitectureMap,
-  preferDetailedHops,
   type MapLayout,
 } from '../lib/architectureMapLayout'
 import {
@@ -37,6 +36,7 @@ import {
   collapseSiblingStacks,
   stackSizeForNode,
 } from '../lib/architectureMapCollapse'
+import { filterMapEdges, filterMapNodes } from '../lib/architectureMapFilter'
 import { idInVisibleNodes } from '../lib/architectureMapNodeTree'
 import {
   detectHairpinRisks,
@@ -499,44 +499,38 @@ export function ArchitectureMapPage() {
 
   const alertTotal = useMemo(() => countAlerts(nodes), [nodes])
 
-  const filteredNodes = useMemo(() => {
-    return nodes.filter((n) => {
-      // Hubs are collapsed onto roles — IAM sits mid-edge on the canvas
-      if (n.kind === 'iam-allows') return false
-      if (n.kind === 'vpc') return false
-      if (n.kind === 'ecs-service' && !showEcsServices) return false
-      if (n.kind === 'target-group' && !showTargetGroups) return false
-      if (n.kind === 'subnet' && !showSubnets) return false
-      if (n.kind === 'iam-user' && !showStaff) return false
-      if (findingsOnly && !(n.alerts && n.alerts.length > 0)) return false
-      if (tenantFilter !== 'all' && n.kind !== 'users') {
-        if (n.tenant && n.tenant !== tenantFilter) return false
-        if (!n.tenant) return false
-      }
-      return layers[n.layer]
-    })
-  }, [
-    nodes,
-    layers,
-    tenantFilter,
-    showStaff,
-    findingsOnly,
-    showEcsServices,
-    showTargetGroups,
-    showSubnets,
-  ])
+  const filteredNodes = useMemo(
+    () =>
+      filterMapNodes(nodes, {
+        layers,
+        tenantFilter,
+        showStaff,
+        findingsOnly,
+        showEcsServices,
+        showTargetGroups,
+        showSubnets,
+      }),
+    [
+      nodes,
+      layers,
+      tenantFilter,
+      showStaff,
+      findingsOnly,
+      showEcsServices,
+      showTargetGroups,
+      showSubnets,
+    ],
+  )
 
   const mindEdges = useMemo(
     () => edgesForMindMap(edges, nodes),
     [edges, nodes],
   )
 
-  const filteredEdges = useMemo(() => {
-    const ids = new Set(filteredNodes.map((n) => n.id))
-    ids.add('users')
-    const scoped = mindEdges.filter((e) => ids.has(e.from) && ids.has(e.to))
-    return preferDetailedHops(scoped, filteredNodes)
-  }, [mindEdges, filteredNodes])
+  const filteredEdges = useMemo(
+    () => filterMapEdges(mindEdges, filteredNodes),
+    [mindEdges, filteredNodes],
+  )
 
   const collapsed = useMemo(
     () => collapseSiblingStacks(filteredNodes, filteredEdges, expandedStackKeys),

@@ -204,7 +204,7 @@ export type OptionalArchKind = (typeof OPTIONAL_ARCH_KINDS)[number]
 export function isOptionalArchKind(
   kind: ArchNodeKind,
 ): kind is OptionalArchKind {
-  return (OPTIONAL_ARCH_KINDS as ReadonlyArray<ArchNodeKind>).includes(kind)
+  return OPTIONAL_ARCH_KINDS.some((k) => k === kind)
 }
 
 export type ArchAllowTarget = {
@@ -547,7 +547,7 @@ function pushEdge(
   edges.push({ id, from, to, kind, proof })
 }
 
-function buildNodes(
+export function buildNodes(
   topo: Omit<
     AccountTopology,
     'nodes' | 'edges' | 'gaps' | 'fetchedAt' | 'fetchMs'
@@ -1165,7 +1165,7 @@ function buildNodes(
   return nodes
 }
 
-function buildEdges(
+export function buildEdges(
   topo: Omit<
     AccountTopology,
     'nodes' | 'edges' | 'gaps' | 'fetchedAt' | 'fetchMs'
