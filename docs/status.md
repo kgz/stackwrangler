@@ -121,7 +121,7 @@ Smoke: `./smokes/data/rds-smoke.sh` · sad: `./smokes/data/rds-authz-smoke.sh` (
 | Kinesis | put/get records | — | **Working** (CLI) · console list/create/detail/delete/put/retention/encryption/tags [#178](https://github.com/kgz/awsl/issues/178) / [#539](https://github.com/kgz/awsl/issues/539) / [#615](https://github.com/kgz/awsl/issues/615) |
 | MSK / SES / AppSync | — | — | **Backlog** |
 
-Smoke: `./smokes/messaging/sqs-smoke.sh` · `./smokes/messaging/sns-smoke.sh` · `./smokes/messaging/sns-max-message-size-smoke.sh` · `./smokes/messaging/sns-sqs-fanout-smoke.sh` · `./smokes/messaging/events-smoke.sh` · `./smokes/messaging/scheduler-smoke.sh` · `./smokes/messaging/sfn-smoke.sh` · `./smokes/messaging/kinesis-smoke.sh` · `./smokes/data/dynamodb-depth-smoke.sh` · `./smokes/messaging/events-schedule-smoke.sh` · `./smokes/lambda/sqs-lambda-dlq-smoke.sh` (+ `*-authz-smoke.sh`)
+Smoke: `./smokes/messaging/sqs-smoke.sh` · `./smokes/messaging/sns-smoke.sh` · `./smokes/messaging/sns-max-message-size-smoke.sh` · `./smokes/messaging/sns-sqs-fanout-smoke.sh` · `./smokes/messaging/events-smoke.sh` · `./smokes/messaging/scheduler-smoke.sh` · `./smokes/messaging/sfn-smoke.sh` · `./smokes/messaging/kinesis-smoke.sh` · `./smokes/data/dynamodb-depth-smoke.sh` · `./smokes/messaging/events-schedule-smoke.sh` · `./smokes/messaging/events-schedule-cadence-smoke.sh` · `./smokes/lambda/sqs-lambda-dlq-smoke.sh` (+ `*-authz-smoke.sh`)
 
 
 ## Security & identity

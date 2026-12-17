@@ -62,7 +62,7 @@ Slice status (parent + any `slices/*` present):
 | [api-keys](slices/api-keys/) | [#294](https://github.com/kgz/awsl/issues/294) | `./smokes/apigw/apigw-usage-plan-smoke.sh` |
 | [transfer-out](slices/transfer-out/) | [#295](https://github.com/kgz/awsl/issues/295) | `./smokes/transfer/transfer-connector-smoke.sh` |
 | [ddb](slices/ddb/) | [#296](https://github.com/kgz/awsl/issues/296) | `./smokes/data/dynamodb-depth-smoke.sh` |
-| [schedule](slices/schedule/) | [#297](https://github.com/kgz/awsl/issues/297) | `./smokes/messaging/events-schedule-smoke.sh` |
+| [schedule](slices/schedule/) | [#297](https://github.com/kgz/awsl/issues/297) | `./smokes/messaging/events-schedule-smoke.sh` · `./smokes/messaging/events-schedule-cadence-smoke.sh` |
 | [apigw-authz](slices/apigw-authz/) | [#190](https://github.com/kgz/awsl/issues/190) | `./smokes/apigw/apigw-rest-smoke.sh` |
 | [transfer-in](slices/transfer-in/) | [#141](https://github.com/kgz/awsl/issues/141) | `./smokes/transfer/transfer-key-smoke.sh` |
 | [waf](slices/waf/) | [#55](https://github.com/kgz/awsl/issues/55) | `./smokes/networking/waf-smoke.sh` |

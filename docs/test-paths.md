@@ -428,7 +428,11 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | EventBridge `rate(1 minute)` rule invokes Lambda target (CFN `Events::Rule`) | happy | covered | `./smokes/messaging/events-schedule-smoke.sh` |
 | EventBridge `disable-rule` stops scheduled invocations | happy | covered | `./smokes/messaging/events-schedule-smoke.sh` |
 | EventBridge rule → Lambda without `lambda:InvokeFunction` (`events.amazonaws.com`) → no invocation | sad/authz | covered | `./smokes/messaging/events-schedule-smoke.sh` |
-| EventBridge `cron(* * * * ? *)` rule invokes Lambda target (other cron/rate forms: [#317](https://github.com/kgz/awsl/issues/317)) | happy | covered | `./smokes/messaging/events-schedule-smoke.sh` |
+| EventBridge `cron(* * * * ? *)` rule invokes Lambda target | happy | covered | `./smokes/messaging/events-schedule-smoke.sh` |
+| EventBridge non-wildcard `cron(M H D MON ? YEAR)` and `cron(M H ? * <AWS weekday> *)` fire in their own minute, never early ([#317](https://github.com/kgz/awsl/issues/317)) | happy | covered | `./smokes/messaging/events-schedule-cadence-smoke.sh` |
+| EventBridge `cron()` with a different weekday (AWS 1-7 = SUN-SAT) → no invocation | sad/authz | covered | `./smokes/messaging/events-schedule-cadence-smoke.sh` |
+| EventBridge `rate(2 minutes)` fires ~120s apart | happy | covered | `./smokes/messaging/events-schedule-cadence-smoke.sh` |
+| EventBridge rule created `State=DISABLED` stays quiet, fires after `enable-rule` | happy | covered | `./smokes/messaging/events-schedule-cadence-smoke.sh` |
 | EventBridge console Rules list | happy | covered | console e2e `eventbridge-rules.spec.ts` · create/detail [#552](https://github.com/kgz/awsl/issues/552) · delete/edit/targets [#630](https://github.com/kgz/awsl/issues/630) |
 | EventBridge console Event buses list | happy | covered | console e2e `eventbridge-rules.spec.ts` (buses path) · create bus [#552](https://github.com/kgz/awsl/issues/552) |
 | EventBridge console delete / edit / put-targets | happy | covered | console e2e `eventbridge-rules.spec.ts` ([#630](https://github.com/kgz/awsl/issues/630)) |
