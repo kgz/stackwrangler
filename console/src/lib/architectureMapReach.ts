@@ -15,7 +15,7 @@ import type {
   LoadBalancer,
   TargetGroup,
 } from '@aws-sdk/client-elastic-load-balancing-v2'
-import type { ArchReach, ArchSgRule } from './topology'
+import type { ArchNode, ArchReach, ArchSgRule } from './topology'
 
 type TagList = Array<{ Key?: string; Value?: string }> | undefined
 
@@ -111,6 +111,20 @@ export function classifyDefaultRoute(target: string): DefaultRouteKind {
   return 'other'
 }
 
+export function metaValue(
+  node: ArchNode | undefined,
+  label: string,
+): string | null {
+  if (!node) return null
+  const row = node.meta.find((m) => m.label === label)
+  return row?.value ?? null
+}
+
+/** Egress kind of a subnet / compute node from its `Default route` row. */
+export function defaultRouteKind(node: ArchNode | undefined): DefaultRouteKind {
+  return classifyDefaultRoute(metaValue(node, 'Default route') ?? 'unknown')
+}
+
 function portOrNull(n: number | undefined): number | null {
   return typeof n === 'number' ? n : null
 }
@@ -180,6 +194,16 @@ export type SgSource = {
   cidrs: readonly string[] | null
   /** Public Internet: only a rule covering 0.0.0.0/0 is a definite yes. */
   internet?: boolean
+}
+
+/** SG / address facts of an EC2 node as a traffic source (the only compute with both). */
+export function ec2Source(node: ArchNode | undefined): SgSource | null {
+  if (!node || node.kind !== 'ec2' || !node.reach) return null
+  const ip = node.reach.privateIp
+  return {
+    groupIds: node.reach.securityGroupIds ?? [],
+    cidrs: ip ? [`${ip}/32`] : null,
+  }
 }
 
 function ruleCoversPort(

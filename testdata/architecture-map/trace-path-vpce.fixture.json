@@ -2679,6 +2679,1157 @@
       }
     },
     {
+      "id": "igw-sg-denied-plus-dns-off",
+      "description": "IGW-routed subnet: a private-DNS-on endpoint with a closed SG plus a private-DNS-off sibling for the same service. The DNS-on endpoint owns the default hostname, so its SG finding stands; the DNS-off sibling is undecided and reports nothing.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:igw-sg-denied-plus-dns-off-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "igw-sg-denied-plus-dns-off-bucket",
+          "href": "/buckets/igw-sg-denied-plus-dns-off-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "igw-sg-denied-plus-dns-off-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-igw-sg-denied-plus-dns-off",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-igw-sg-denied-plus-dns-off",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-igw-sg-denied-plus-dns-off",
+          "vpcId": "vpc-igw-sg-denied-plus-dns-off",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-igw-sg-denied-plus-dns-off-sqs",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": true,
+                "subnetIds": [
+                  "subnet-igw-sg-denied-plus-dns-off"
+                ],
+                "securityGroupIds": [
+                  "sg-igw-sg-denied-plus-dns-off-vpce"
+                ],
+                "sgIngress": [
+                  {
+                    "protocol": "tcp",
+                    "fromPort": 443,
+                    "toPort": 443,
+                    "cidrs": [],
+                    "groups": [
+                      "sg-someone-else"
+                    ],
+                    "prefixLists": []
+                  }
+                ],
+                "routeTableIds": []
+              },
+              {
+                "id": "vpce-igw-sg-denied-plus-dns-off-sqs-off",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": false,
+                "subnetIds": [
+                  "subnet-igw-sg-denied-plus-dns-off"
+                ],
+                "securityGroupIds": [
+                  "sg-igw-sg-denied-plus-dns-off-vpce"
+                ],
+                "sgIngress": [
+                  {
+                    "protocol": "tcp",
+                    "fromPort": 443,
+                    "toPort": 443,
+                    "cidrs": [],
+                    "groups": [
+                      "sg-someone-else"
+                    ],
+                    "prefixLists": []
+                  }
+                ],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-igw-sg-denied-plus-dns-off": "rtb-igw-sg-denied-plus-dns-off"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-igw-sg-denied-plus-dns-off"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-igw-sg-denied-plus-dns-off",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "igw-sg-denied-plus-dns-off-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-igw-sg-denied-plus-dns-off",
+          "vpcId": "vpc-igw-sg-denied-plus-dns-off",
+          "az": "us-east-1a",
+          "band": "public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-igw-sg-denied-plus-dns-off"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-igw-sg-denied-plus-dns-off"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "igw-igw-sg-denied-plus-dns-off"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-igw-sg-denied-plus-dns-off",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "igw-sg-denied-plus-dns-off-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-igw-sg-denied-plus-dns-off",
+          "vpcId": "vpc-igw-sg-denied-plus-dns-off",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-igw-sg-denied-plus-dns-off-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-igw-sg-denied-plus-dns-off"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "203.0.113.9"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-igw-sg-denied-plus-dns-off"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-igw-sg-denied-plus-dns-off"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-igw-sg-denied-plus-dns-off-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/igw-sg-denied-plus-dns-off-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "igw-sg-denied-plus-dns-off-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "igw-sg-denied-plus-dns-off-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/igw-sg-denied-plus-dns-off-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-igw-sg-denied-plus-dns-off->vpc:vpc-igw-sg-denied-plus-dns-off",
+          "from": "subnet:subnet-igw-sg-denied-plus-dns-off",
+          "to": "vpc:vpc-igw-sg-denied-plus-dns-off",
+          "kind": "attach",
+          "proof": "Subnet subnet-igw-sg-denied-plus-dns-off in VPC vpc-igw-sg-denied-plus-dns-off"
+        },
+        {
+          "id": "attach:ec2:i-igw-sg-denied-plus-dns-off->subnet:subnet-igw-sg-denied-plus-dns-off",
+          "from": "ec2:i-igw-sg-denied-plus-dns-off",
+          "to": "subnet:subnet-igw-sg-denied-plus-dns-off",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-igw-sg-denied-plus-dns-off"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-igw-sg-denied-plus-dns-off",
+          "destination": "sqs:http://sqs.local/000000000000/igw-sg-denied-plus-dns-off-jobs",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: VPC endpoint SG denies the caller on TCP/443"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "ec2:i-igw-sg-denied-plus-dns-off",
+            "checkId": "reachability.vpce_endpoint_sg"
+          },
+          {
+            "nodeId": "subnet:subnet-igw-sg-denied-plus-dns-off",
+            "checkId": "reachability.vpce_endpoint_sg"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "sg-denied-plus-dns-unknown",
+      "description": "Private-DNS-on endpoint with a closed SG plus a sibling whose PrivateDnsEnabled was not reported: the SG finding still stands.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:sg-denied-plus-dns-unknown-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "sg-denied-plus-dns-unknown-bucket",
+          "href": "/buckets/sg-denied-plus-dns-unknown-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "sg-denied-plus-dns-unknown-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-sg-denied-plus-dns-unknown",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-sg-denied-plus-dns-unknown",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-sg-denied-plus-dns-unknown",
+          "vpcId": "vpc-sg-denied-plus-dns-unknown",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-sg-denied-plus-dns-unknown-sqs",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": true,
+                "subnetIds": [
+                  "subnet-sg-denied-plus-dns-unknown"
+                ],
+                "securityGroupIds": [
+                  "sg-sg-denied-plus-dns-unknown-vpce"
+                ],
+                "sgIngress": [
+                  {
+                    "protocol": "tcp",
+                    "fromPort": 443,
+                    "toPort": 443,
+                    "cidrs": [],
+                    "groups": [
+                      "sg-someone-else"
+                    ],
+                    "prefixLists": []
+                  }
+                ],
+                "routeTableIds": []
+              },
+              {
+                "id": "vpce-sg-denied-plus-dns-unknown-sqs-unk",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [
+                  "subnet-sg-denied-plus-dns-unknown"
+                ],
+                "securityGroupIds": [
+                  "sg-sg-denied-plus-dns-unknown-vpce"
+                ],
+                "sgIngress": [
+                  {
+                    "protocol": "tcp",
+                    "fromPort": 443,
+                    "toPort": 443,
+                    "cidrs": [],
+                    "groups": [
+                      "sg-someone-else"
+                    ],
+                    "prefixLists": []
+                  }
+                ],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-sg-denied-plus-dns-unknown": "rtb-sg-denied-plus-dns-unknown"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-sg-denied-plus-dns-unknown"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-sg-denied-plus-dns-unknown",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "sg-denied-plus-dns-unknown-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-sg-denied-plus-dns-unknown",
+          "vpcId": "vpc-sg-denied-plus-dns-unknown",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-sg-denied-plus-dns-unknown"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-sg-denied-plus-dns-unknown"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-sg-denied-plus-dns-unknown"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-sg-denied-plus-dns-unknown",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-denied-plus-dns-unknown-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-sg-denied-plus-dns-unknown",
+          "vpcId": "vpc-sg-denied-plus-dns-unknown",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-sg-denied-plus-dns-unknown-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-denied-plus-dns-unknown"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-denied-plus-dns-unknown"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-sg-denied-plus-dns-unknown"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-sg-denied-plus-dns-unknown-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/sg-denied-plus-dns-unknown-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "sg-denied-plus-dns-unknown-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "sg-denied-plus-dns-unknown-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/sg-denied-plus-dns-unknown-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-sg-denied-plus-dns-unknown->vpc:vpc-sg-denied-plus-dns-unknown",
+          "from": "subnet:subnet-sg-denied-plus-dns-unknown",
+          "to": "vpc:vpc-sg-denied-plus-dns-unknown",
+          "kind": "attach",
+          "proof": "Subnet subnet-sg-denied-plus-dns-unknown in VPC vpc-sg-denied-plus-dns-unknown"
+        },
+        {
+          "id": "attach:ec2:i-sg-denied-plus-dns-unknown->subnet:subnet-sg-denied-plus-dns-unknown",
+          "from": "ec2:i-sg-denied-plus-dns-unknown",
+          "to": "subnet:subnet-sg-denied-plus-dns-unknown",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-sg-denied-plus-dns-unknown"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-sg-denied-plus-dns-unknown",
+          "destination": "sqs:http://sqs.local/000000000000/sg-denied-plus-dns-unknown-jobs",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: VPC endpoint SG denies the caller on TCP/443"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "ec2:i-sg-denied-plus-dns-unknown",
+            "checkId": "reachability.vpce_endpoint_sg"
+          },
+          {
+            "nodeId": "subnet:subnet-sg-denied-plus-dns-unknown",
+            "checkId": "reachability.vpce_endpoint_sg"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "sg-denied-routes-unread",
+      "description": "Closed endpoint SG while route tables were not read: the SG verdict needs no route, so the audit and Trace Path both report it.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:sg-denied-routes-unread-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "sg-denied-routes-unread-bucket",
+          "href": "/buckets/sg-denied-routes-unread-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "sg-denied-routes-unread-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-sg-denied-routes-unread",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-sg-denied-routes-unread",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-sg-denied-routes-unread",
+          "vpcId": "vpc-sg-denied-routes-unread",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-sg-denied-routes-unread-sqs",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": true,
+                "subnetIds": [
+                  "subnet-sg-denied-routes-unread"
+                ],
+                "securityGroupIds": [
+                  "sg-sg-denied-routes-unread-vpce"
+                ],
+                "sgIngress": [
+                  {
+                    "protocol": "tcp",
+                    "fromPort": 443,
+                    "toPort": 443,
+                    "cidrs": [],
+                    "groups": [
+                      "sg-someone-else"
+                    ],
+                    "prefixLists": []
+                  }
+                ],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {}
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-sg-denied-routes-unread"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-sg-denied-routes-unread",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "sg-denied-routes-unread-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-sg-denied-routes-unread",
+          "vpcId": "vpc-sg-denied-routes-unread",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-sg-denied-routes-unread"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-sg-denied-routes-unread"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "unknown"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-sg-denied-routes-unread",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-denied-routes-unread-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-sg-denied-routes-unread",
+          "vpcId": "vpc-sg-denied-routes-unread",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-sg-denied-routes-unread-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-denied-routes-unread"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-denied-routes-unread"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-sg-denied-routes-unread"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-sg-denied-routes-unread-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/sg-denied-routes-unread-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "sg-denied-routes-unread-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "sg-denied-routes-unread-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/sg-denied-routes-unread-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-sg-denied-routes-unread->vpc:vpc-sg-denied-routes-unread",
+          "from": "subnet:subnet-sg-denied-routes-unread",
+          "to": "vpc:vpc-sg-denied-routes-unread",
+          "kind": "attach",
+          "proof": "Subnet subnet-sg-denied-routes-unread in VPC vpc-sg-denied-routes-unread"
+        },
+        {
+          "id": "attach:ec2:i-sg-denied-routes-unread->subnet:subnet-sg-denied-routes-unread",
+          "from": "ec2:i-sg-denied-routes-unread",
+          "to": "subnet:subnet-sg-denied-routes-unread",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-sg-denied-routes-unread"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-sg-denied-routes-unread",
+          "destination": "sqs:http://sqs.local/000000000000/sg-denied-routes-unread-jobs",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: VPC endpoint SG denies the caller on TCP/443"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "ec2:i-sg-denied-routes-unread",
+            "checkId": "reachability.vpce_endpoint_sg"
+          },
+          {
+            "nodeId": "subnet:subnet-sg-denied-routes-unread",
+            "checkId": "reachability.vpce_endpoint_sg"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "s3-gateway-and-interface",
+      "description": "S3 has both kinds judged: a gateway endpoint missing from the route table and an S3 interface endpoint with private DNS off, on a subnet with no default route. Both are reported; the trace is blocked by the first.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:s3-gateway-and-interface-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "s3-gateway-and-interface-bucket",
+          "href": "/buckets/s3-gateway-and-interface-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "s3-gateway-and-interface-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-s3-gateway-and-interface",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-s3-gateway-and-interface",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-s3-gateway-and-interface",
+          "vpcId": "vpc-s3-gateway-and-interface",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-s3-gateway-and-interface-s3-gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-s3-gateway-and-interface-other"
+                ]
+              },
+              {
+                "id": "vpce-s3-gateway-and-interface-s3",
+                "type": "interface",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": false,
+                "subnetIds": [
+                  "subnet-s3-gateway-and-interface"
+                ],
+                "securityGroupIds": [
+                  "sg-s3-gateway-and-interface-vpce"
+                ],
+                "sgIngress": [],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-s3-gateway-and-interface": "rtb-s3-gateway-and-interface"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-s3-gateway-and-interface"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-s3-gateway-and-interface",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "s3-gateway-and-interface-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-s3-gateway-and-interface",
+          "vpcId": "vpc-s3-gateway-and-interface",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-s3-gateway-and-interface"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-s3-gateway-and-interface"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-s3-gateway-and-interface",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "s3-gateway-and-interface-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-s3-gateway-and-interface",
+          "vpcId": "vpc-s3-gateway-and-interface",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-s3-gateway-and-interface-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-s3-gateway-and-interface"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-s3-gateway-and-interface"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-s3-gateway-and-interface"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-s3-gateway-and-interface-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/s3-gateway-and-interface-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "s3-gateway-and-interface-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "s3-gateway-and-interface-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/s3-gateway-and-interface-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-s3-gateway-and-interface->vpc:vpc-s3-gateway-and-interface",
+          "from": "subnet:subnet-s3-gateway-and-interface",
+          "to": "vpc:vpc-s3-gateway-and-interface",
+          "kind": "attach",
+          "proof": "Subnet subnet-s3-gateway-and-interface in VPC vpc-s3-gateway-and-interface"
+        },
+        {
+          "id": "attach:ec2:i-s3-gateway-and-interface->subnet:subnet-s3-gateway-and-interface",
+          "from": "ec2:i-s3-gateway-and-interface",
+          "to": "subnet:subnet-s3-gateway-and-interface",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-s3-gateway-and-interface"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-s3-gateway-and-interface",
+          "destination": "s3:s3-gateway-and-interface-bucket",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: gateway endpoint not associated with the subnet route table"
+        }
+      ],
+      "expect": {
+        "alertCount": 6,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-s3-gateway-and-interface",
+            "checkId": "reachability.vpce_gateway_rtb"
+          },
+          {
+            "nodeId": "ec2:i-s3-gateway-and-interface",
+            "checkId": "reachability.vpce_gateway_rtb"
+          },
+          {
+            "nodeId": "subnet:subnet-s3-gateway-and-interface",
+            "checkId": "reachability.vpce_private_dns_off"
+          },
+          {
+            "nodeId": "ec2:i-s3-gateway-and-interface",
+            "checkId": "reachability.vpce_private_dns_off"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
       "id": "dns-on-sg-ok-private",
       "description": "Private DNS on, endpoint SG allows the caller, subnet has no default route: the endpoint is the only path and it works (the existing NAT blackhole badge is about internet egress, not this).",
       "nodes": [

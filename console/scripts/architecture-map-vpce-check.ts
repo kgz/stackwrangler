@@ -228,6 +228,9 @@ for (const c of cases) {
         fail(`${label}: hop claims a check that never ran: "${hop.reason}"`)
       }
     }
+    if (res.hops.some((h) => /no endpoint used/.test(h.reason)) && risks.some((r) => r.kind === 'endpoint-sg')) {
+      fail(`${label}: Trace Path says no endpoint used while the audit reports an endpoint SG block`)
+    }
     if (t.expectReachable && t.expectBlockReason === null) {
       const last = res.hops.at(-1)?.reason ?? ''
       if (res.hops.length === 3 && !/ · /.test(last)) fail(`${label}: service hop says nothing: "${last}"`)

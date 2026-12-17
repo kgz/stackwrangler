@@ -57,6 +57,14 @@
       {
         "file": "trace-path-vpce.fixture.json",
         "case": "dns-off-plus-sg-denied"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "igw-sg-denied-plus-dns-off"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "s3-gateway-and-interface"
       }
     ]
   },

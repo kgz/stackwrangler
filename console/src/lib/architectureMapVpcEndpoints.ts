@@ -19,11 +19,13 @@ import type {
   VpcEndpoint,
 } from '@aws-sdk/client-ec2'
 import {
-  classifyDefaultRoute,
+  defaultRouteKind,
+  ec2Source,
   sgAdmits,
   sgIngressRules,
   subnetRouteTable,
   type DefaultRouteKind,
+  type SgSource,
 } from './architectureMapReach'
 import type {
   ArchAlertSeverity,
@@ -143,15 +145,10 @@ export function vpcEndpointReach(
   return { vpcEndpoints: mine, rtbBySubnet }
 }
 
-/** Caller SG / IP facts, from an EC2 node (the only compute with both). */
-type Caller = { groupIds: readonly string[]; cidrs: readonly string[] | null }
-
-function callerOf(node: ArchNode): Caller | null {
-  if (node.kind !== 'ec2') return null
-  const ids = node.reach?.securityGroupIds
-  const ip = node.reach?.privateIp
-  if (!ids && !ip) return null
-  return { groupIds: ids ?? [], cidrs: ip ? [`${ip}/32`] : null }
+/** EC2 caller facts; null when neither its SGs nor its address were read. */
+function callerOf(node: ArchNode): SgSource | null {
+  const reach = node.reach
+  return reach?.securityGroupIds || reach?.privateIp ? ec2Source(node) : null
 }
 
 export type VpceContext = {
@@ -165,11 +162,6 @@ type Finding = Omit<VpceRisk, 'nodeId' | 'relatedId'>
 
 function subnetIdOf(subnet: ArchNode): string {
   return subnet.id.startsWith('subnet:') ? subnet.id.slice(7) : subnet.id
-}
-
-function egressOf(subnet: ArchNode): DefaultRouteKind {
-  const row = subnet.meta.find((m) => m.label === 'Default route')?.value
-  return classifyDefaultRoute(row ?? 'unknown')
 }
 
 function missingEndpointDetail(
@@ -190,7 +182,7 @@ function endpointFinding(
 ): Finding | null {
   if (!ep.awsService) return null
   const { subnet } = ctx
-  const egress = egressOf(subnet)
+  const egress = defaultRouteKind(subnet)
   const dies = egress === 'none'
   // Public / peered egress does not depend on the endpoint; unknown routes cannot be judged.
   const needsEndpoint = dies || egress === 'nat'
@@ -300,15 +292,22 @@ function serviceVerdict(
   return verdict
 }
 
-/** Findings to report: none when any endpoint serves, or when one is undecided. */
+/**
+ * Findings to report: none when any endpoint serves. An undecided sibling
+ * hides route / DNS findings, but not a private-DNS endpoint's SG finding: that
+ * endpoint owns the default hostname, so its verdict stands on its own.
+ */
 function unservedFindings(v: ServiceVerdict): Finding[] {
-  return v.serves || v.undecided ? [] : v.findings
+  if (v.serves) return []
+  return v.undecided
+    ? v.findings.filter((f) => f.kind === 'endpoint-sg')
+    : v.findings
 }
 
 /**
  * Compute → AWS service (S3 bucket / SQS queue node) from the caller's subnet.
  * Null when endpoints were not read, the caller has no subnet / VPC facts, or
- * the egress path is unknown — never a guess.
+ * the egress path is unknown (an SG finding does not need a route) — never a guess.
  */
 export function vpceServiceCheck(
   service: string,
@@ -316,21 +315,23 @@ export function vpceServiceCheck(
 ): VpceServiceCheck | null {
   const eps = ctx.vpc.reach?.vpcEndpoints
   if (!eps) return null
-  const egress = egressOf(ctx.subnet)
-  if (egress === 'unknown') return null
+  const egress = defaultRouteKind(ctx.subnet)
 
   const verdict = serviceVerdict(
     eps.filter((e) => e.service === service),
     ctx,
   )
+  const findings = unservedFindings(verdict)
+  const hard = findings.find((f) => f.severity === 'high')
+  if (egress === 'unknown') {
+    return hard ? { status: 'blocked', reason: hard.blockReason } : null
+  }
   if (verdict.serves) {
     return {
       status: 'ok',
       note: `${service} via ${verdict.serves} · IAM / resource policy not evaluated`,
     }
   }
-  const findings = unservedFindings(verdict)
-  const hard = findings.find((f) => f.severity === 'high')
   if (hard) return { status: 'blocked', reason: hard.blockReason }
   const soft = findings[0]
   if (soft) {

@@ -1,5 +1,7 @@
 import {
-  classifyDefaultRoute,
+  defaultRouteKind,
+  ec2Source,
+  metaValue,
   sgAdmits,
   type SgSource,
   type SgVerdict,
@@ -175,12 +177,6 @@ function isCompute(kind: ArchNodeKind | undefined): boolean {
     kind === 'lambda' ||
     kind === 'asg'
   )
-}
-
-function metaValue(node: ArchNode | undefined, label: string): string | null {
-  if (!node) return null
-  const row = node.meta.find((m) => m.label === label)
-  return row?.value ?? null
 }
 
 type LbKind = 'application' | 'network' | 'gateway'
@@ -374,15 +370,6 @@ function lbSource(lb: ArchNode): SgSource | null {
   return { groupIds: ids, cidrs: lb.reach?.lbSubnetCidrs ?? null }
 }
 
-function ec2Source(node: ArchNode | undefined): SgSource | null {
-  if (!node || node.kind !== 'ec2' || !node.reach) return null
-  const ip = node.reach.privateIp
-  return {
-    groupIds: node.reach.securityGroupIds ?? [],
-    cidrs: ip ? [`${ip}/32`] : null,
-  }
-}
-
 /** Ports the LB talks to on a target: traffic port, plus a numeric health-check port. */
 function tgPorts(tg: ArchNode | undefined): number[] {
   const traffic = tg?.reach?.trafficPort
@@ -509,10 +496,6 @@ export function detectLbPathRisks(
     }
   }
   return risks
-}
-
-function defaultRouteKind(node: ArchNode | undefined) {
-  return classifyDefaultRoute(metaValue(node, 'Default route') ?? 'unknown')
 }
 
 function claimsPublicSubnet(node: ArchNode | undefined): boolean {
