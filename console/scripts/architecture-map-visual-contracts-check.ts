@@ -39,6 +39,7 @@ import {
   polyHitsObstacles,
   RAIL_GUTTER,
   horizontalPiercesCards,
+  clampRailToGap,
   railXForSide,
   tipIntoVerticalRail,
   routeAllowFanIn,
@@ -589,6 +590,18 @@ function member(
     fail('12: top-side rail needs gutter offset')
   }
   ok('12 top/bottom rail sits beside the card')
+}
+
+// --- rail never lands inside the member cards (tips would point back out) ---
+{
+  // Hub stub at 100, member stubs at 108: the 28px lane would be inside them.
+  const r = clampRailToGap(128, 100, 'r', [108, 108])
+  if (!(r > 100 && r < 108)) fail(`13: right rail ${r} must sit in the 100..108 gap`)
+  const l = clampRailToGap(72, 100, 'l', [92, 92])
+  if (!(l < 100 && l > 92)) fail(`13: left rail ${l} must sit in the 92..100 gap`)
+  if (clampRailToGap(128, 100, 'r', [300]) !== 128) fail('13: roomy gap keeps the gutter lane')
+  if (clampRailToGap(128, 100, 'r', [50]) !== 128) fail('13: members behind the hub are ignored')
+  ok('13 rail clamps into a narrow gap, roomy gaps keep the gutter')
 }
 
 console.log('OK: architecture-map visual contracts (#950)')

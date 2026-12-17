@@ -867,6 +867,10 @@ function FavoritesFolders({
   onNavigate: () => void
 }) {
   const activeFolder = folderForApp(app)
+  // The bar scrolls horizontally, which clips an absolutely positioned menu.
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(
+    null,
+  )
   return (
     <nav className="aws-favorites" aria-label="Favorite service folders">
       {FAVORITE_FOLDERS.map((folder) => {
@@ -884,7 +888,11 @@ function FavoritesFolders({
               className={`aws-fav-folder-btn${containsActive ? ' active' : ''}`}
               aria-expanded={open}
               aria-controls={`fav-folder-${folder.id}`}
-              onClick={() => onToggle(folder.id)}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                setMenuPos({ top: r.bottom + 4, left: r.left })
+                onToggle(folder.id)
+              }}
             >
               <span>{folder.label}</span>
               <span className="aws-fav-folder-chev" aria-hidden="true">
@@ -896,6 +904,7 @@ function FavoritesFolders({
                 className="aws-fav-folder-menu"
                 id={`fav-folder-${folder.id}`}
                 role="menu"
+                style={menuPos ?? undefined}
               >
                 {items.map((svc) => (
                   <Link

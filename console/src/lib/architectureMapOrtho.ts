@@ -484,6 +484,32 @@ export function railXForSide(
   return stubX - RAIL_GUTTER
 }
 
+/**
+ * A local rail must sit in the air between the hub stub and the member stubs.
+ * When that gap is narrower than RAIL_GUTTER the default lane lands inside the
+ * member cards (arrows then point back out of the card), so use the gap middle.
+ */
+export function clampRailToGap(
+  preferredX: number,
+  hubStubX: number,
+  side: Side,
+  memberStubXs: readonly number[],
+): number {
+  if (side === 'r') {
+    const ahead = memberStubXs.filter((x) => x > hubStubX)
+    if (ahead.length === 0) return preferredX
+    const near = Math.min(...ahead)
+    return preferredX < near ? preferredX : hubStubX + (near - hubStubX) / 2
+  }
+  if (side === 'l') {
+    const ahead = memberStubXs.filter((x) => x < hubStubX)
+    if (ahead.length === 0) return preferredX
+    const near = Math.max(...ahead)
+    return preferredX > near ? preferredX : hubStubX - (hubStubX - near) / 2
+  }
+  return preferredX
+}
+
 /** True when a horizontal at y across [x0,x1] clips any card body. */
 export function horizontalPiercesCards(
   y: number,

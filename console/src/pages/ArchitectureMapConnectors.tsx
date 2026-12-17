@@ -36,6 +36,7 @@ import {
   splitFanInPath,
   splitFanOutPath,
   svgPathWithHumps,
+  clampRailToGap,
   tipFromVerticalRail,
   tipIntoVerticalRail,
   tipPathIntoPort,
@@ -451,7 +452,15 @@ export function ArchitectureMapConnectors({
       : preferredSplit
     const towardX =
       toStubs.reduce((s, t) => s + t.x, 0) / Math.max(1, toStubs.length)
-    const preferredTrunk = railXForSide(fromS.x, plan.fromSide, towardX)
+    const laneX = railXForSide(fromS.x, plan.fromSide, towardX)
+    const preferredTrunk = longAllowFan
+      ? laneX
+      : clampRailToGap(
+          laneX,
+          fromS.x,
+          plan.fromSide,
+          toStubs.map((t) => t.x),
+        )
     // Edges whose target has a fan-in plan draw as fan-in — exclude their
     // tip Y or the rail grows a dead overhang past the last real T.
     const fanInTargetIds = new Set(
@@ -482,12 +491,21 @@ export function ArchitectureMapConnectors({
       : hubRect
         ? [...foreign, hubRect]
         : foreign
-    const trunkX = pickVerticalHighway(
+    const pickedTrunk = pickVerticalHighway(
       longAllowFan ? fromS.y : railY0,
       longAllowFan ? splitY : railY1,
       preferredTrunk,
       vertObs,
     )
+    // The hub's own inflated rect can push the pick past the members.
+    const trunkX = longAllowFan
+      ? pickedTrunk
+      : clampRailToGap(
+          pickedTrunk,
+          fromS.x,
+          plan.fromSide,
+          toStubs.map((t) => t.x),
+        )
     fanOutGeom.set(fk, {
       style: longAllowFan ? 'bus' : 'rail',
       fromSide: plan.fromSide,
@@ -549,7 +567,15 @@ export function ArchitectureMapConnectors({
       : preferredJoin
     const towardX =
       fromStubs.reduce((s, t) => s + t.x, 0) / Math.max(1, fromStubs.length)
-    const preferredTrunk = railXForSide(toS.x, plan.toSide, towardX)
+    const laneX = railXForSide(toS.x, plan.toSide, towardX)
+    const preferredTrunk = longAllowFan
+      ? laneX
+      : clampRailToGap(
+          laneX,
+          toS.x,
+          plan.toSide,
+          fromStubs.map((t) => t.x),
+        )
     const stubYs = fromStubs.map((s) => s.y)
     // Include hub port Y — excluding it left the rail floating below/above the
     // port T (looked like a dead spur + tip-only highlight into the card).
@@ -560,12 +586,20 @@ export function ArchitectureMapConnectors({
       : hubRect
         ? [...foreign, hubRect]
         : foreign
-    const trunkX = pickVerticalHighway(
+    const pickedTrunk = pickVerticalHighway(
       longAllowFan ? joinY : railY0,
       longAllowFan ? toS.y : railY1,
       preferredTrunk,
       vertObs,
     )
+    const trunkX = longAllowFan
+      ? pickedTrunk
+      : clampRailToGap(
+          pickedTrunk,
+          toS.x,
+          plan.toSide,
+          fromStubs.map((t) => t.x),
+        )
     fanInGeom.set(tk, {
       style: longAllowFan ? 'bus' : 'rail',
       toSide: plan.toSide,
