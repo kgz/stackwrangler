@@ -9,7 +9,7 @@
  *  7    sibling pitch ≥ cardH + min gutter (no massive / crushed gaps)
  *  8    routed path never pierces a foreign card (no weird through-line)
  *  9    status-tall cards must not overlap after layout
- * 10    ECS attach fan-in is one bus — not a ladder of ±joinY detours
+ * 10    ECS attach fan-in shares one join (local fan, no outside-cloud grid)
  *
  * Run via: ./bin/architecture-map-ortho-smoke.sh
  */
@@ -50,7 +50,6 @@ import {
   tipPathIntoPort,
   type Rect,
 } from '../src/lib/architectureMapOrtho.ts'
-// tipIntoVerticalRail stays join-early (no mid-air detour)
 
 function fail(msg: string): never {
   console.error(`FAIL: ${msg}`)
@@ -191,7 +190,7 @@ function member(
   ok('8 no piercing fallback when a skirt exists')
 }
 
-// --- 8b: highway — move the bus into a clear corridor (continuous, no gaps) ---
+// --- 8b: highway — long-allow fan buses move into a clear corridor (continuous, no gaps) ---
 {
   const alb: Rect = { x: 200, y: 200, w: 120, h: 119 }
   const tg: Rect = { x: 360, y: 200, w: 120, h: 119 }
@@ -544,7 +543,7 @@ function member(
   ok('join-early rail tip: one Y into the trunk')
 }
 
-// --- horizontal bus must not paint across card faces (lambda screenshot) ---
+// --- pickHorizontalHighway clears card faces (long-allow bus pick; lambda screenshot) ---
 {
   const webhook: Rect = { x: 520, y: 312, w: 120, h: 119 }
   const ingest: Rect = { x: 660, y: 312, w: 120, h: 119 }
@@ -563,7 +562,7 @@ function member(
   ok(`12 horizontal highway clears card faces (Y=${clearY})`)
 }
 
-// --- tip→rail stays join-early (no mid-air highway detour) ---
+// --- tip→rail joins at stub Y; tips never detour onto a far highway ---
 {
   const fromB = { x: 640, y: 340 }
   const fromS = { x: 648, y: 340 }

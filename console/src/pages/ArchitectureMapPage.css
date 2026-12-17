@@ -95,10 +95,21 @@
   color: var(--awsbox-fg);
 }
 
-.arch-toggle[aria-pressed='true'] {
+.arch-toggle[aria-pressed='true'],
+.arch-toggle:has(> input:checked) {
   background: var(--awsbox-selected);
   border-color: color-mix(in srgb, var(--awsbox-accent) 45%, var(--awsbox-border));
   color: var(--awsbox-link);
+}
+
+.arch-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.arch-toggle:disabled:hover {
+  background: var(--awsbox-chrome);
+  color: var(--awsbox-body);
 }
 
 .arch-toggle input {

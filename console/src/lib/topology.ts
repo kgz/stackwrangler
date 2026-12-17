@@ -74,6 +74,9 @@ import {
   subnetNamedPublic,
   tgReach,
 } from './architectureMapReach'
+import { isAccountTopology } from './topologyGuard'
+
+export { isAccountTopology }
 
 const MAX_IAM_USERS = 400
 const MAX_ROLES = 300
@@ -151,7 +154,7 @@ export type OptionalArchKind = (typeof OPTIONAL_ARCH_KINDS)[number]
 export function isOptionalArchKind(
   kind: ArchNodeKind,
 ): kind is OptionalArchKind {
-  return (OPTIONAL_ARCH_KINDS as ReadonlyArray<ArchNodeKind>).includes(kind)
+  return OPTIONAL_ARCH_KINDS.some((k) => k === kind)
 }
 
 export type ArchAllowTarget = {
@@ -1888,24 +1891,6 @@ let topologyInflight: Promise<AccountTopology> | null = null
 let topologyCache: { at: number; value: AccountTopology } | null = null
 const TOPOLOGY_CACHE_MS = 5000
 
-function isTopologySource(v: unknown): v is TopologySource {
-  return v === 'server-snapshot' || v === 'client-fanout'
-}
-
-/** Narrow JSON from GET /_awsl/topology — no casts. */
-export function isAccountTopology(v: unknown): v is AccountTopology {
-  if (!v || typeof v !== 'object') return false
-  if (!('nodes' in v) || !Array.isArray(v.nodes)) return false
-  if (!('edges' in v) || !Array.isArray(v.edges)) return false
-  if (!('gaps' in v) || !Array.isArray(v.gaps)) return false
-  if (!('fetchedAt' in v) || typeof v.fetchedAt !== 'string') return false
-  if (!('fetchMs' in v) || typeof v.fetchMs !== 'number') return false
-  if ('source' in v && v.source !== undefined && !isTopologySource(v.source)) {
-    return false
-  }
-  return true
-}
-
 /**
  * Prefer console host snapshot (#913). Browser-only — SSR must not recurse
  * into /_awsl/topology while assembling it.
@@ -1968,6 +1953,14 @@ export async function fetchAccountTopology(opts?: {
   return topologyInflight
 }
 
+function tgHealthGap(names: string[]): TopologyGap {
+  return {
+    id: 'gap-tg-health',
+    label: `Target health unavailable for ${names.length} target group(s)`,
+    detail: `TG→instance edges omitted (DescribeTargetHealth timed out or failed): ${names.sort().join(', ')}`,
+  }
+}
+
 async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   const fromSnapshot = await fetchTopologySnapshot()
   if (fromSnapshot) {
@@ -2025,6 +2018,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
 
   const clusters = await describeClusters(clusterArns)
 
+  const tgHealthMisses: string[] = []
   const lbArns = loadBalancers
     .map((lb) => lb.LoadBalancerArn)
     .filter((arn): arn is string => Boolean(arn))
@@ -2066,6 +2060,10 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
           tgArns.map(async (arn) => {
             try {
               const health = await describeTargetHealthForMap(arn)
+              if (health === null) {
+                tgHealthMisses.push(arn.split('/')[1] ?? arn)
+                return
+              }
               const ids: string[] = []
               const states: Record<string, string> = {}
               for (const h of health) {
@@ -2198,6 +2196,8 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     source: 'client-fanout',
     nodes,
     edges,
-    gaps,
+    gaps: tgHealthMisses.length
+      ? [...gaps, tgHealthGap(tgHealthMisses)]
+      : gaps,
   }
 }

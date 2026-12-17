@@ -750,25 +750,14 @@ export function ArchitectureMapConnectors({
           })
         }
       }
-      if (hi.leaf === 'run') {
-        paths.push({
-          key: `${p.edge.id}:run`,
-          edge: p.edge,
-          pts: [fromB, ...mid, toB],
-          active: hi.leafActive,
-          trace,
-          marker: true,
-        })
-      } else {
-        paths.push({
-          key: p.edge.id,
-          edge: p.edge,
-          pts: tipPathIntoPort(fanOut.splitY, toS, toB, branchToSide),
-          active: hi.leafActive,
-          trace,
-          marker: true,
-        })
-      }
+      paths.push({
+        key: p.edge.id,
+        edge: p.edge,
+        pts: tipPathIntoPort(fanOut.splitY, toS, toB, branchToSide),
+        active: hi.leafActive,
+        trace,
+        marker: true,
+      })
       continue
     }
 
@@ -884,25 +873,14 @@ export function ArchitectureMapConnectors({
           marker: true,
         })
       }
-      if (hi.leaf === 'run') {
-        paths.push({
-          key: `${p.edge.id}:run`,
-          edge: p.edge,
-          pts: [fromB, ...mid, toB],
-          active: hi.leafActive,
-          trace,
-          marker: true,
-        })
-      } else {
-        paths.push({
-          key: p.edge.id,
-          edge: p.edge,
-          pts: [fromB, fromS, { x: fromS.x, y: junctionY }],
-          active: hi.leafActive,
-          trace,
-          marker: false,
-        })
-      }
+      paths.push({
+        key: p.edge.id,
+        edge: p.edge,
+        pts: [fromB, fromS, { x: fromS.x, y: junctionY }],
+        active: hi.leafActive,
+        trace,
+        marker: false,
+      })
       continue
     }
 

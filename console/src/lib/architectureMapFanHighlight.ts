@@ -6,17 +6,11 @@
  * Leaf focus: light shared trunk/bus + that one tip (whole path). Not tip-only.
  */
 
-export type FanMode = 'out' | 'in'
-
 export type FanEdgeHighlight = {
   edgeId: string
   /** Shared trunk/bus should use this when drawing the group once. */
   hubActive: boolean
-  /**
-   * `run` = full private polyline (leaf focus).
-   * `stub` = tip/spur only (idle or hub focus).
-   */
-  leaf: 'run' | 'stub'
+  /** Tip/spur emphasis (idle, hub focus or leaf focus). */
   leafActive: boolean
 }
 
@@ -38,27 +32,23 @@ export function planFanEdgeHighlight(
     return {
       edgeId,
       hubActive: true,
-      leaf: 'stub',
       leafActive: true,
     }
   }
   return {
     edgeId,
     hubActive: hubFocused,
-    leaf: 'stub',
     leafActive: edgeActive,
   }
 }
 
 /** Structural summary for a whole fan group under a focus set. */
 export function summarizeFanHighlights(
-  _mode: FanMode,
   hubId: string,
   edges: ReadonlyArray<{ id: string; active: boolean }>,
   focusIds: ReadonlySet<string>,
 ): {
   hubActive: boolean
-  runs: string[]
   stubs: Array<{ id: string; active: boolean }>
 } {
   const plans = edges.map((e) =>
@@ -66,9 +56,6 @@ export function summarizeFanHighlights(
   )
   return {
     hubActive: plans.some((p) => p.hubActive),
-    runs: plans.filter((p) => p.leaf === 'run').map((p) => p.edgeId),
-    stubs: plans
-      .filter((p) => p.leaf === 'stub')
-      .map((p) => ({ id: p.edgeId, active: p.leafActive })),
+    stubs: plans.map((p) => ({ id: p.edgeId, active: p.leafActive })),
   }
 }

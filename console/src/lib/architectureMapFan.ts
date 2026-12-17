@@ -74,11 +74,6 @@ export function inKey(kind: string, toId: string): string {
   return `${kind}|${toId}`
 }
 
-/** Every drawn edge kind may fan — same-kind only. */
-export function canFanKind(_kind: string): boolean {
-  return true
-}
-
 /**
  * Build fan-out / fan-in side plans. Callers place ports on plan.fromSide /
  * plan.toSide and compute trunk geometry with routeAllowFanOut/In.
@@ -91,7 +86,6 @@ export function planRibbonFans(members: readonly FanMember[]): FanPlans {
   const byFrom = new Map<string, FanMember[]>()
   const byTo = new Map<string, FanMember[]>()
   for (const m of members) {
-    if (!canFanKind(m.kind)) continue
     const fk = outKey(m.kind, m.fromId)
     const tk = inKey(m.kind, m.toId)
     const fl = byFrom.get(fk) ?? []

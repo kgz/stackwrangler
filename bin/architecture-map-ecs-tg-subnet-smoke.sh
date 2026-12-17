@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pure check: optional ECS service / TG / subnet nodes + hop preference (#914).
-# Imports preferDetailedHops from layout — no LocalEmu.
+# Hop preference + buildNodes/buildEdges/toggle filters on a fixture (Vite SSR) — no LocalEmu.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
