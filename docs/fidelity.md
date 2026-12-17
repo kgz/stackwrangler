@@ -33,3 +33,7 @@ Happy smokes prove bytes move. **Fidelity smokes** prove the *awkward* path matc
 | VPC Lambda security groups | Function traffic follows its groups via netns sidecar iptables | covered · `./smokes/networking/sg-enforcement-smoke.sh` · [#237](https://github.com/kgz/awsl/issues/237) |
 
 Add rows as Debts land; keep this file short.
+
+## Lambda-in-VPC modelling in the architecture map
+
+[#927](https://github.com/kgz/stackwrangler/issues/927): the passive audit and Trace Path read ListFunctions `VpcConfig` plus the subnet route / size / free-IP facts and the DescribeVpcEndpoints graph to catch a VPC-attached Lambda with no NAT route and no endpoint for the AWS APIs it uses (an IGW route does not count — Lambda ENIs never get public IPs), and a Lambda subnet too small for its ENIs. LocalEmu **enforces** VPC function routing and security groups (netns sidecar) but has **no real ENIs**: subnet free-IP counts are stored, never consumed, so exhaustion cannot be reproduced locally and the capacity check is a heuristic (subnet size / stored free IPs vs distinct subnet + SG combinations; ENIs do not follow concurrency; concurrency is not read). Not evaluated: IAM / endpoint policies, endpoint-specific DNS names, services other than S3 / SQS (inferred from the role Allow), non-VPC functions. Details: [architecture-map-org.md](architecture-map-org.md#trace-path--local-reachability-921).

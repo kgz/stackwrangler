@@ -758,6 +758,18 @@
   overflow-wrap: anywhere;
 }
 
+.arch-findings li p.arch-finding-fix {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--awsbox-border);
+  color: var(--awsbox-body);
+}
+
+.arch-finding-fix-label {
+  font-weight: 600;
+  color: var(--awsbox-fg);
+}
+
 .arch-finding-head {
   display: flex;
   flex-wrap: wrap;

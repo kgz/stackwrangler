@@ -5,6 +5,7 @@ import {
   DescribeRouteTablesCommand,
   DescribeSecurityGroupsCommand,
   DescribeSubnetsCommand,
+  DescribeVpcEndpointsCommand,
   DescribeVpcsCommand,
   EC2Client,
   type Instance,
@@ -15,6 +16,7 @@ import {
   type SecurityGroup,
   type Subnet,
   type Vpc,
+  type VpcEndpoint,
 } from '@aws-sdk/client-ec2'
 import { emuCreds } from './emu'
 
@@ -138,6 +140,11 @@ export async function listSecurityGroups(): Promise<SecurityGroup[]> {
   return out.SecurityGroups ?? []
 }
 
+export async function listVpcEndpoints(): Promise<VpcEndpoint[]> {
+  const out = await client().send(new DescribeVpcEndpointsCommand({}))
+  return out.VpcEndpoints ?? []
+}
+
 export function nameTag(
   tags: Array<{ Key?: string; Value?: string }> | undefined,
 ): string {
@@ -152,4 +159,5 @@ export type {
   SecurityGroup,
   Subnet,
   Vpc,
+  VpcEndpoint,
 }
