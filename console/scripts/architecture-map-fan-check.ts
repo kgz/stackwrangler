@@ -306,26 +306,23 @@ function member(
 
   // idle
   {
-    const s = summarizeFanHighlights('out', 'role', edges, new Set())
+    const s = summarizeFanHighlights('role', edges, new Set())
     if (s.hubActive) fail('idle: hub must be inactive')
-    if (s.runs.length) fail('idle: no :run overlays')
     if (s.stubs.some((t) => t.active)) fail('idle: stubs inactive')
-    ok('highlight idle: trunk off, stubs off, no runs')
+    ok('highlight idle: trunk off, stubs off')
   }
 
-  // hub (role) focused — all stubs active, no private runs
+  // hub (role) focused — all stubs active
   {
     const focused = edges.map((e) => ({ ...e, active: true }))
     const s = summarizeFanHighlights(
-      'out',
       'role',
       focused,
       new Set(['role']),
     )
     if (!s.hubActive) fail('hub focus: trunk/bus must be active')
-    if (s.runs.length) fail('hub focus: must not emit :run overlays')
     if (!s.stubs.every((t) => t.active)) fail('hub focus: all stubs active')
-    ok('highlight hub: trunk on, all stubs on, no runs')
+    ok('highlight hub: trunk on, all stubs on')
   }
 
   // leaf (rds) focused — whole path: rail lit + that tip, not tip-only
@@ -335,13 +332,11 @@ function member(
       active: e.id === 'a-rds',
     }))
     const s = summarizeFanHighlights(
-      'out',
       'role',
       focused,
       new Set(['rds']),
     )
     if (!s.hubActive) fail('leaf focus: shared trunk/bus must light (whole path)')
-    if (s.runs.length) fail('leaf focus: no private :run overlay')
     const tip = s.stubs.find((t) => t.id === 'a-rds')
     if (!tip?.active) fail('leaf focus: a-rds tip must be active')
     if (s.stubs.some((t) => t.id !== 'a-rds' && t.active)) {
@@ -357,7 +352,6 @@ function member(
       { id: 's-worker', active: false },
     ]
     const s = summarizeFanHighlights(
-      'in',
       'cluster',
       svcs,
       new Set(['svc-api']),

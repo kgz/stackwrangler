@@ -399,6 +399,8 @@ function freeCorridorValues(
  * Horizontal highway for span [x0,x1]: pick a Y in a free row
  * (gutter between cards, or above/below the whole cloud). Never a
  * mid-card Y that “almost” works — dense maps have no clear mid row.
+ * Only long-allow fan buses use this; local fans and tips keep their short
+ * join at stub Y and can still cross a card face.
  */
 export function pickHorizontalHighway(
   x0: number,

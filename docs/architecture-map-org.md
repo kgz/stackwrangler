@@ -103,7 +103,7 @@ LocalEmu itself answers in ~5–20ms; the budget is for **browser → topology I
 
 Mega-org density (`…-bkt-1/2`, `…-q-1/2`, border `…-proxy-N`) crowds ELK when siblings share kind + parent + edge topology.
 
-**Default:** collapse matching siblings into one card with an **×N** pill. Click the card to expand individuals. Findings on members **roll up** onto the stack badge. IAM roles / users never collapse; divergent Allow (or other) edge patterns keep siblings separate.
+**Default:** collapse matching siblings into one card with an **×N** pill. Click the card to expand individuals (in **Trace Path** the click picks the card as A/B instead — it stands in for its siblings). **Collapse stacks** in the toolbar, or **Collapse ×N stack** in the sheet of an expanded member, folds them back. Findings on members **roll up** onto the stack badge. IAM roles / users never collapse; divergent Allow (or other) edge patterns keep siblings separate.
 
 Logic: `console/src/lib/architectureMapCollapse.ts` · prove: `./bin/architecture-map-collapse-smoke.sh`. Stress seed names are the visual soak once LocalEmu is up.
 
@@ -180,7 +180,7 @@ Non-goals: separate reachability app; paid real-AWS Network Insights as the defa
 | Peering non-transitive / one-sided / overlapping CIDR | [#928](https://github.com/kgz/stackwrangler/issues/928) |
 | VPC DNS flags + resource-policy deny hop | [#929](https://github.com/kgz/stackwrangler/issues/929) |
 | Passive static network audits pack | **Shipped** [#930](https://github.com/kgz/stackwrangler/issues/930) — `source: reachability`; Trace Path detectors + Lab stubs; `./bin/architecture-map-network-audits-smoke.sh`; depth still on [#924](https://github.com/kgz/stackwrangler/issues/924)–[#929](https://github.com/kgz/stackwrangler/issues/929) |
-| Layout polish (pass-through edges / sibling pitch) | **In progress** [#950](https://github.com/kgz/stackwrangler/issues/950) — circuit-board highways (`pickHorizontalHighway` / `pickVerticalHighway`); ribbon fan + highlight; status-tall ELK heights. Prove: `./bin/architecture-map-ortho-smoke.sh`. **TDD:** failing assert first — do not iterate by eye alone. |
+| Layout polish (pass-through edges / sibling pitch) | **In progress** [#950](https://github.com/kgz/stackwrangler/issues/950) — circuit-board highways (`pickHorizontalHighway` / `pickVerticalHighway`) keep **long-allow** fan buses off card faces — local fans (ECS attach etc.) and tips join near their stubs at stub Y and may still cross a card face; ribbon fan + highlight; status-tall ELK heights. Prove: `./bin/architecture-map-ortho-smoke.sh`. **TDD:** failing assert first — do not iterate by eye alone. |
 | Draft Mode canvas (add/wire before code) | [#931](https://github.com/kgz/stackwrangler/issues/931) |
 | Draft intent JSON + `/api/draft/spec` for agents | [#932](https://github.com/kgz/stackwrangler/issues/932) |
 | MCP/agent tools (draft + verify) | [#933](https://github.com/kgz/stackwrangler/issues/933) |

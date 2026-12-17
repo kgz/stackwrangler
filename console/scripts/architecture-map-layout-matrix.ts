@@ -390,7 +390,8 @@ async function runSeed(fixture: Fixture): Promise<void> {
   assertHullContainsVpcKids(first, drawable, fixture.name)
 
   if (fixture.name === 'platform') {
-    for (const kind of ['ecs-service', 'target-group', 'subnet'] as const) {
+    const optionalKinds: ArchNodeKind[] = ['ecs-service', 'target-group', 'subnet']
+    for (const kind of optionalKinds) {
       if (!drawable.some((node) => node.kind === kind)) {
         throw new Error(`${fixture.name}: missing optional kind ${kind}`)
       }
