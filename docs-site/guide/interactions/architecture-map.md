@@ -2,14 +2,15 @@
 
 Live account topology in the local grey-rose console — VPC / compute / data nodes and edges for the stack you just created. Not the AWS Management Console.
 
-**Status:** shipped · Console page: [#389](https://github.com/kgz/stackwrangler/issues/389) · Guide: [Architecture map](../architecture-map).
+**Status:** shipped · Console page: [#389](https://github.com/kgz/stackwrangler/issues/389) · Guide: [Architecture map](../architecture-map) · Trace Path: [Trace Path / reachability](./architecture-map-trace-path).
 
 ## Sequence
 
 1. `./bin/stackwrangler up` then `./bin/stackwrangler console` — open http://127.0.0.1:3000 on the Linux host (ports bind on `127.0.0.1`).
 2. Open `/architecture` (nav: Architecture map).
-3. Optional dense demo graph: `./bin/architecture-map-seed.sh`.
-4. Capture: `./bin/docs-capture.sh` → `docs/assets/console/architecture-map.png`.
+3. Trace Path / hairpin lab: `./bin/architecture-map-trace-path-seed.sh` (remove with `--down`).
+4. Optional dense demo graph: `./bin/architecture-map-seed.sh`.
+5. Capture: `./bin/docs-capture.sh` → `docs/assets/console/architecture-map*.png`.
 
 ## Optional detail layers
 
@@ -31,14 +32,14 @@ Headless (no LocalEmu): alerts fixture + ELK layout matrix + sibling ×N collaps
 ./bin/architecture-map-node-tree-smoke.sh
 ./bin/architecture-map-collapse-smoke.sh
 ./bin/architecture-map-ecs-tg-subnet-smoke.sh
+./bin/architecture-map-trace-path-smoke.sh
 ```
 
-Live seed + screenshot (needs stack up; after #389 merges to `main`):
+Live Trace Path lab + screenshot (needs stack up):
 
 ```bash
-./bin/architecture-map-seed.sh
+./bin/architecture-map-trace-path-seed.sh
 ./bin/docs-capture.sh
-# or: yarn playwright test --project=docs-capture e2e/docs/capture.spec.ts
 ```
 
 Layout matrix + ×N collapse: [architecture-map-org.md](https://github.com/kgz/stackwrangler/blob/main/docs/architecture-map-org.md#testing-approach) · [#912](https://github.com/kgz/stackwrangler/issues/912) · [#917](https://github.com/kgz/stackwrangler/issues/917).
@@ -47,6 +48,6 @@ Layout matrix + ×N collapse: [architecture-map-org.md](https://github.com/kgz/s
 
 ![Architecture map](/assets/console/architecture-map.png)
 
-Registry row: [console-shots.md](https://github.com/kgz/stackwrangler/blob/main/docs/console-shots.md) · file `architecture-map.png` · URL `/architecture` · seed `architecture-map-seed.sh`.
+Registry: [console-shots.md](https://github.com/kgz/stackwrangler/blob/main/docs/console-shots.md) · Trace Path shots on [Trace Path / reachability](./architecture-map-trace-path).
 
 See also: [Console tour](../console-tour#architecture-map) · [Completeness](../completeness) · [Vision](../vision).

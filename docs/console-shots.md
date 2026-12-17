@@ -34,7 +34,14 @@ PNG paths are under `docs/assets/console/` (docs-site serves them via `public/as
 | `logs-create-log-group.png` | `/logs/create` | Committed PNG; capture test skipped until [#352](https://github.com/kgz/stackwrangler/issues/352) / [#604](https://github.com/kgz/stackwrangler/pull/604) |
 | `logs-log-group-detail.png` | `/logs/log-groups/:name` | Committed PNG; capture skipped until #604 + seed `/stackwrangler/docs-608` |
 | `logs-log-stream-events.png` | `/logs/log-groups/:name/log-streams/:stream` | Committed PNG; capture skipped until #604 + seed `docs-stream` |
-| `architecture-map.png` | `/architecture` | **Deferred** until [#389](https://github.com/kgz/stackwrangler/issues/389) on `main`. **Seed:** `./bin/architecture-map-seed.sh` (asserts `data-testid=architecture-map`). No PNG committed — do not use `design/**/refs/` |
+| `architecture-map.png` | `/architecture` | **Seed:** `./bin/architecture-map-trace-path-seed.sh` (asserts `data-testid=architecture-map` + Reachability risk banner). [#946](https://github.com/kgz/stackwrangler/issues/946) |
+| `architecture-map-reachability-banner.png` | `/architecture` | Same seed — risk banner + node badges before Trace Path |
+| `architecture-map-nlb-preserve-client-ip.png` | `/architecture` | Same seed — Trace Path A=B on `sw-trace-nlb-self` · `BLOCKED: NLB preserve_client_ip loopback` |
+| `architecture-map-trace-path-hairpin.png` | `/architecture` | Same seed — hairpin hop cards (network-blocked chip) |
+| `architecture-map-trace-path-sg-mismatch.png` | `/architecture` | Same seed — A=`sw-trace-sg-alb` B=`sw-trace-alb-bad` |
+| `architecture-map-trace-path-reachable.png` | `/architecture` | Same seed — A=`sw-trace-sg-alb` B=`sw-trace-alb-ok` |
+| `architecture-map-findings-drawer.png` | `/architecture` | Same seed — Findings only + click `sw-trace-alb-bad` |
+| `architecture-map-nacl-finding.png` | `/architecture` | Trace Path seed + ad-hoc NACL on `sw-trace-app-a` (return ephemeral deny). Fixture pack: `testdata/architecture-map/trace-path-nacl.fixture.json`. No live shot yet for VPC endpoint / Lambda-in-VPC / policy-deny UI (fixtures only) |
 
 ### Seed — `docs-demo-sfn` (Start execution modal)
 
