@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Assert server-side topology snapshot stays within console latency budget (#913).
 # Ideal ≤250ms p50 / hard ≤500ms p95 on platform seed (or current LocalEmu account).
-# Parks (exit 0 + note) when LocalEmu is down — script remains for live runs.
+# Needs a live LocalEmu: parks (exit 0 + note) when it is down, so a green run
+# without a stack proves nothing. Not in CI.
+# Also checks GET/HEAD/POST /_awsl/topology over HTTP when a console dev server
+# answers at ${CONSOLE_URL:-http://127.0.0.1:3000}; skipped with a note otherwise.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -103,3 +106,10 @@ if (( fail )); then
 	exit 1
 fi
 echo "ok architecture-map topology budget (server snapshot ≤${IDEAL_MS}ms p50 / ≤${HARD_MS}ms p95)"
+
+CONSOLE_URL="${CONSOLE_URL:-http://127.0.0.1:3000}"
+if curl -s -o /dev/null --max-time 2 "${CONSOLE_URL%/}/"; then
+	CONSOLE_URL="$CONSOLE_URL" node --experimental-strip-types "$ROOT/console/scripts/architecture-map-topology-http-check.ts"
+else
+	echo "skip: no console dev server at ${CONSOLE_URL} — GET /_awsl/topology HTTP check not run (start the console, or set CONSOLE_URL)"
+fi

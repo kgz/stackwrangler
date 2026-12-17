@@ -60,6 +60,9 @@ import {
   type FunctionConfiguration,
 } from '@aws-sdk/client-lambda'
 import { emuCreds, emuLimit } from './emu'
+import { isAccountTopology } from './topologyGuard'
+
+export { isAccountTopology }
 
 const MAX_IAM_USERS = 400
 const MAX_ROLES = 300
@@ -1876,24 +1879,6 @@ async function enrichServicesAndRoles(
 let topologyInflight: Promise<AccountTopology> | null = null
 let topologyCache: { at: number; value: AccountTopology } | null = null
 const TOPOLOGY_CACHE_MS = 5000
-
-function isTopologySource(v: unknown): v is TopologySource {
-  return v === 'server-snapshot' || v === 'client-fanout'
-}
-
-/** Narrow JSON from GET /_awsl/topology — no casts. */
-export function isAccountTopology(v: unknown): v is AccountTopology {
-  if (!v || typeof v !== 'object') return false
-  if (!('nodes' in v) || !Array.isArray(v.nodes)) return false
-  if (!('edges' in v) || !Array.isArray(v.edges)) return false
-  if (!('gaps' in v) || !Array.isArray(v.gaps)) return false
-  if (!('fetchedAt' in v) || typeof v.fetchedAt !== 'string') return false
-  if (!('fetchMs' in v) || typeof v.fetchMs !== 'number') return false
-  if ('source' in v && v.source !== undefined && !isTopologySource(v.source)) {
-    return false
-  }
-  return true
-}
 
 /**
  * Prefer console host snapshot (#913). Browser-only — SSR must not recurse
