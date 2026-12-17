@@ -731,6 +731,8 @@ function policyServiceTrace(
     (e) => e.kind === 'attach' && e.from === subnet.id && e.to === vpc.id,
   )
   const net = check.network
+  const networkCause: BlockedBy = 'network'
+  const policyCause: BlockedBy = 'policy'
   const hops: TraceHop[] = [
     {
       index: 1,
@@ -759,7 +761,7 @@ function policyServiceTrace(
         net.status === 'blocked'
           ? net.reason
           : `Network path open ${net.note} · SG / NACL not evaluated`,
-      ...(net.status === 'blocked' ? { blockedBy: 'network' as const } : {}),
+      ...(net.status === 'blocked' ? { blockedBy: networkCause } : {}),
       ...(toVpc ? { edgeId: toVpc.id } : {}),
     },
   ]
@@ -772,7 +774,7 @@ function policyServiceTrace(
       status: check.policy.status,
       reason: check.policy.reason,
       ...(check.policy.status === 'blocked'
-        ? { blockedBy: 'policy' as const }
+        ? { blockedBy: policyCause }
         : {}),
     })
   }

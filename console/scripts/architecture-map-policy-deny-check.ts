@@ -247,11 +247,12 @@ ok(`scenarios ×${SCENARIOS.length}: Describe* → verdicts match the fixture; e
 
 // --- reasons are the documented constants ---
 const reasons = SCENARIOS.map((s) => s.expect.blockReason ?? '')
-for (const [name, prefix] of [
+const denyPrefixes: ReadonlyArray<readonly [string, string]> = [
   ['bucket policy', BUCKET_POLICY_DENY_PREFIX],
   ['queue policy', QUEUE_POLICY_DENY_PREFIX],
   ['endpoint policy', ENDPOINT_POLICY_DENY_PREFIX],
-] as const) {
+]
+for (const [name, prefix] of denyPrefixes) {
   if (!reasons.some((r) => r.startsWith(prefix))) fail(`no scenario exercises the ${name} deny reason`)
 }
 if (!reasons.includes(DNS_SUPPORT_OFF_REASON)) fail('no scenario exercises DNS support off')

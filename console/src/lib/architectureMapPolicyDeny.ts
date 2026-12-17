@@ -627,8 +627,8 @@ export function dnsAlertsFromRisks(risks: readonly DnsRisk[]): ArchNodeAlert[] {
   const out: ArchNodeAlert[] = []
   for (const r of risks) {
     const meta = DNS_ALERT_META[r.kind]
-    const base = {
-      source: 'reachability' as const,
+    const base: Omit<ArchNodeAlert, 'id' | 'nodeId'> = {
+      source: 'reachability',
       severity: r.severity,
       title: meta.title,
       detail: r.detail,

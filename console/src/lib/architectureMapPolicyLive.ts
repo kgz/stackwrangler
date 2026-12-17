@@ -128,7 +128,10 @@ export async function collectPolicyFacts(
   const [dnsRows, endpoints, bucketRows, queueRows] = await Promise.all([
     Promise.all(
       vpcIds.map(
-        async (id) => [id, await limit(() => vpcDnsFlags(ec2, id))] as const,
+        async (id): Promise<[string, VpcDnsFlags]> => [
+          id,
+          await limit(() => vpcDnsFlags(ec2, id)),
+        ],
       ),
     ),
     limit(async (): Promise<VpcEndpoint[] | undefined> => {
