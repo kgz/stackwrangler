@@ -16,14 +16,15 @@ Milestones are categories, not versions. Prefer these names (no `v1 —` prefix 
 
 | Pillar | Owns |
 |--------|------|
-| **Platform** | Public OSS, install, docs-site, console chrome, architecture map, release engineering |
+| **Platform** | Public OSS, install, docs-site, console chrome, release engineering; architecture-map **shell** only when not path-analysis |
 | **Identity & authz** | IAM/STS, KMS, Secrets, Cognito, condition keys, resource policies, Simulate* |
 | **Compute** | Lambda, ECS, EC2, ECR, ASG |
 | **Object storage** | S3 |
 | **Data stores** | DynamoDB, RDS/Aurora, cache, files |
 | **Messaging** | SQS, SNS, EventBridge, Step Functions, Kinesis |
 | **API Gateway** | HTTP + REST |
-| **Networking** | VPC, ELB, WAF, DNS, CDN, ACM-on-listeners |
+| **Networking** | VPC, ELB, WAF, DNS, CDN, ACM-on-listeners (control-plane fidelity) |
+| **Topology & reachability** | Architecture-map **path trace / local Reachability Analyzer mode**, hairpinning & network honesty audits, map node-tree navigation, **Draft Mode → agent intent JSON/MCP** (not UI HCL AST rewrite). **In-map only** — not a separate product. Founding inspiration for stackwrangler |
 | **IaC** | CloudFormation, CDK, SAM, Terraform, Serverless samples |
 | **Observability** | Logs, Metrics, Alarms, X-Ray stubs |
 | **Data movement** | Transfer, Backup, DMS |
@@ -33,7 +34,7 @@ Milestones are categories, not versions. Prefer these names (no `v1 —` prefix 
 | **Delivery tools** | CodePipeline, CodeBuild, CodeDeploy |
 | **Stubs / out-of-footprint** | AI/ML, niche IaC, analytics lakes — almost never labelled |
 
-Assign by *where the behaviour lives*. Platform only for install/docs/chrome/release engineering.
+Assign by *where the behaviour lives*. Platform for install/docs/chrome/release; map **reachability / path honesty** → **Topology & reachability**.
 
 ---
 
@@ -151,13 +152,23 @@ ALB rule transforms, SG multi-ARN parity, Route 53 console/alias, awsvpc iptable
 
 WAFv2 console + CFN + rule evaluation; Network Firewall / Firewall Manager console + dataplane Debt. Gate: edge/security-cluster Debt scored for this cut. Score before implementing.
 
+### v0.1.9 — Architecture map / topology *(active — `CURRENT_RELEASE`)*
+
+Productize the live-account **honesty map** (land [#389](https://github.com/kgz/stackwrangler/issues/389) off experimental), mega-org UX, and **in-map** Trace Path / reachability (founding hairpin story) — not a separate Reachability Analyzer product.
+
+**Gate:** architecture-map / Topology & reachability surface; Impact ≥ 3 (Impact ≥ 4 for Trace Path core + hairpin). Soft WIP may exceed ~15 on purpose for a joint map batch — demote Draft Mode / deep check packs / BYO baseline if the cut bloats.
+
+**Ship bar (target):** stranger `up` + seed → `/architecture-map` usable; sidebar tree; Findings + hide-Allow / ×N usable on mega-org; Trace Path MVP with ≥1 hairpin lab; latency budget held or [#913](https://github.com/kgz/stackwrangler/issues/913) landed; docs in `architecture-map-org.md`. Draft→agent TF and remaining hop packs stay unlabelled until this cut ships (or a deliberate follow-on).
+
+**Next after ship:** `v1.0.0` hosting-company declaration (not catalogue dump).
+
 ### Unlabelled backlog
 
-Catalogue width (ElastiCache, Cognito, SES, Code*, FinOps, TGW, AI stubs, niche IaC, …). Milestone only. Do not pre-label `v1.0.0`.
+Catalogue width (ElastiCache, Cognito, SES, Code*, FinOps, TGW, AI stubs, niche IaC, …). Milestone only. Do not pre-label `v1.0.0`. Draft Mode / MCP / deep reachability children stay here until pulled into a cut.
 
-### v1.0.0 — Hosting-company ready *(active — `CURRENT_RELEASE`)*
+### v1.0.0 — Hosting-company ready *(next after v0.1.9)*
 
-Declaration cut after `v0.1.4`–`v0.1.8`. Open deliberately; do not park catalogue Debt here by default.
+Declaration cut after `v0.1.9` map productization (and prior `v0.1.4`–`v0.1.8`). Open deliberately; do not park catalogue Debt here by default.
 
 ---
 
@@ -189,15 +200,16 @@ Declaration cut after `v0.1.4`–`v0.1.8`. Open deliberately; do not park catalo
 | **v0.1.6** | `label:v0.1.6` | Impact ↓, Effort ↑ |
 | **v0.1.7** | `label:v0.1.7` | Impact ↓, Effort ↑ |
 | **v0.1.8** | `label:v0.1.8` | Impact ↓, Effort ↑ |
+| **v0.1.9** | `label:v0.1.9` | Impact ↓, Effort ↑ |
 | **v0.1.4–0.1.8** | `label:v0.1.4 OR … OR label:v0.1.8` | Impact ↓, Effort ↑ |
 | **High Impact** | Impact ≥ 4 (or `label:high-focus` until scored) | Impact ↓, Effort ↑ |
 | **Unscored** | Impact empty | Updated ↓ |
 | **No version** | open + no `v0.*` / `v1.*` release label | Impact ↓ |
 | **Default** | full board | Status |
 
-Hide premature views (`v1.0.0`, junk tabs) until those cuts reopen. Create the label + view together when opening a cut. Combined view `v0.1.4–0.1.8` is for orchestrating the five-cut sequence.
+Hide premature views (`v1.0.0`, junk tabs) until those cuts reopen. Create the label + view together when opening a cut. Combined view `v0.1.4–0.1.8` is historical for the five-cut sequence.
 
-**Orchestration:** implement/review may run across `v0.1.4`–`v0.1.8` in parallel. **Parity test and `release-tag.sh` for cut N require:** previous cut `N-1` already tagged/released, and those merges are on `main` (rebase/merge `main` into the cut’s batch tip before parity). Exception: a critical blocker on `N-1` waived explicitly in-session.
+**Orchestration:** **Parity test and `release-tag.sh` for cut N require:** previous cut `N-1` already tagged/released, and those merges are on `main`. Exception: a critical blocker on `N-1` waived explicitly in-session.
 
 ---
 
