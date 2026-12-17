@@ -1,3 +1,9 @@
+import {
+  classifyDefaultRoute,
+  sgAdmits,
+  type SgSource,
+  type SgVerdict,
+} from './architectureMapReach'
 import type {
   ArchEdge,
   ArchNode,
@@ -32,58 +38,72 @@ export type TracePathResult = {
   blockedHop: TraceHop | null
 }
 
-/** Same-host ALB hairpin vs NLB client-IP loopback (#922). */
-export type HairpinKind = 'alb-same-host' | 'nlb-preserve-client-ip'
+/**
+ * NLB self-connection (#922): a registered target connects to the NLB with
+ * client IP preservation on and the NLB picks that same target. ALBs use
+ * their own ENIs, so the same shape works there and is never flagged.
+ */
+export type HairpinKind = 'nlb-preserve-client-ip'
 
-export type HairpinColocation = 'same-host' | 'same-eni' | 'lab' | 'graph'
+export type HairpinColocation = 'same-instance'
 
 export type HairpinRisk = {
   kind: HairpinKind
+  /** The registered instance that would call its own NLB. */
   clientId: string
   loadBalancerId: string
+  targetGroupId: string | null
   blockReason: string
   colocation: HairpinColocation
+  /** A traffic edge shows this instance calling the NLB. */
+  confirmedCaller: boolean
+  /** Instances registered in the same target group. */
+  targetCount: number
 }
 
-export const ALB_HAIRPIN_REASON = 'BLOCKED: ALB hairpin'
 export const NLB_LOOPBACK_REASON = 'BLOCKED: NLB preserve_client_ip loopback'
-/** Target SG ingress lacks the LB SG (only 0.0.0.0/0 or a stale peer). */
+/** Target SG ingress does not admit the LB SG / subnet on the target port. */
 export const SG_MISMATCH_REASON = 'BLOCKED: target SG does not allow LB SG'
 /** Cross-zone off and an LB AZ has no healthy targets. */
 export const CROSS_ZONE_BLACKHOLE_REASON =
   'BLOCKED: cross-zone off · empty AZ blackhole'
-/** Named/tagged public subnet without IGW default route (#924). */
+/** Public-claiming subnet without a 0.0.0.0/0 → IGW route (#924). */
 export const FAKE_PUBLIC_REASON = 'BLOCKED: fake-public subnet'
-/** Public-looking path but instance/task has no public IP (#924). */
+/** Instance in a public-claiming subnet has no public IP (#924). */
 export const FAKE_PUBLIC_NO_IP_REASON = 'BLOCKED: fake-public · no public IP'
-/** Private subnet missing NAT/0.0.0.0/0, or NAT parked on a private RTB (#924). */
+/** Private subnet without any default route, or public NAT parked off an IGW route (#924). */
 export const NAT_BLACKHOLE_REASON = 'BLOCKED: private egress NAT blackhole'
+/** Public NAT gateway without an Elastic IP. */
+export const NAT_NO_EIP_REASON = 'BLOCKED: public NAT has no Elastic IP'
+export const DEST_SG_BLOCK_PREFIX = 'BLOCKED: destination SG ingress denies'
 
 export type LbPathRiskKind = 'sg-mismatch' | 'cross-zone-empty-az'
 
 export type LbPathRisk = {
   kind: LbPathRiskKind
   loadBalancerId: string
+  targetGroupId?: string
   /** Registered target with bad ingress (SG mismatch). */
   targetId?: string
+  /** Port the SG check failed on (SG mismatch). */
+  port?: number
   /** AZ on the LB with no healthy targets (cross-zone off). */
   emptyAz?: string
   blockReason: string
   detail: string
 }
 
-/** Fake-public subnet / no public IP / private NAT blackhole (#924). */
 export type SubnetEgressRiskKind =
   | 'fake-public'
   | 'fake-public-no-ip'
   | 'nat-blackhole'
   | 'nat-in-private'
+  | 'nat-no-eip'
 
 export type SubnetEgressRisk = {
   kind: SubnetEgressRiskKind
-  /** Subnet or NAT node carrying the finding. */
+  /** Subnet, NAT or compute node carrying the finding. */
   nodeId: string
-  /** Related compute (no public IP / private egress client). */
   relatedId?: string
   blockReason: string
   detail: string
@@ -94,10 +114,7 @@ export type TracePathOpts = {
   destId: string
   protocol?: TraceProtocol
   port?: number | null
-  /**
-   * When the walk returns to a same-host / same-ENI target via this LB
-   * (or TG under it), stamp the risk's blockReason.
-   */
+  /** Risk for the picked source; blocks the return leg of a self-connection. */
   hairpin?: HairpinRisk | null
 }
 
@@ -151,48 +168,15 @@ function metaValue(node: ArchNode | undefined, label: string): string | null {
   return row?.value ?? null
 }
 
-function metaHas(
-  node: ArchNode | undefined,
-  label: string,
-  value: string,
-): boolean {
-  const v = metaValue(node, label)
-  return v !== null && v.toLowerCase() === value.toLowerCase()
-}
+type LbKind = 'application' | 'network' | 'gateway'
 
-function isNetworkLoadBalancer(node: ArchNode | undefined): boolean {
-  if (!node || !isLoadBalancer(node.kind)) return false
+function lbKindOf(node: ArchNode | undefined): LbKind | null {
+  if (!node || !isLoadBalancer(node.kind)) return null
+  if (node.reach?.lbType) return node.reach.lbType
   const type = (metaValue(node, 'Type') ?? '').toLowerCase()
-  const name = (metaValue(node, 'Name') ?? node.label).toLowerCase()
-  return (
-    type.includes('network') ||
-    name.includes('nlb') ||
-    metaHas(node, 'Lab', 'nlb-preserve-client-ip') ||
-    metaHas(node, 'Lab', 'trace-path-nlb-loopback')
-  )
-}
-
-function preservesClientIp(node: ArchNode | undefined): boolean {
-  if (!node) return false
-  const raw = (
-    metaValue(node, 'Preserve client IP') ??
-    metaValue(node, 'preserve_client_ip') ??
-    ''
-  ).toLowerCase()
-  if (raw === 'true' || raw === 'yes' || raw === '1' || raw === 'enabled') {
-    return true
-  }
-  if (raw === 'false' || raw === 'no' || raw === '0' || raw === 'disabled') {
-    return false
-  }
-  // AWS default for instance/ip NLB targets is on; lab tags imply the sad path.
-  if (
-    metaHas(node, 'Lab', 'nlb-preserve-client-ip') ||
-    metaHas(node, 'Lab', 'trace-path-nlb-loopback')
-  ) {
-    return true
-  }
-  return isNetworkLoadBalancer(node)
+  if (type.startsWith('network')) return 'network'
+  if (type.startsWith('gateway')) return 'gateway'
+  return type ? 'application' : null
 }
 
 function portSuffix(protocol: TraceProtocol, port: number | null): string {
@@ -200,17 +184,55 @@ function portSuffix(protocol: TraceProtocol, port: number | null): string {
   return `${protocol}/${port}`
 }
 
-type Adj = Map<string, ArchEdge[]>
+function instanceIdOf(node: ArchNode): string | null {
+  if (node.id.startsWith('ec2:')) return node.id.slice(4)
+  return metaValue(node, 'ID')
+}
 
-function buildWalkGraph(edges: readonly ArchEdge[]): Adj {
+/** Node AZ, else the AZ of the subnet it sits in. Null when unknown. */
+function nodeAz(
+  node: ArchNode | undefined,
+  nodes: readonly ArchNode[],
+): string | null {
+  if (!node) return null
+  const fromField = node.az?.trim()
+  if (fromField) return fromField.toLowerCase()
+  const fromMeta = metaValue(node, 'AZ') ?? metaValue(node, 'Availability Zone')
+  if (fromMeta && fromMeta !== '—') return fromMeta.toLowerCase()
+  const sid = metaValue(node, 'Subnet')
+  if (sid && sid !== '—') {
+    const subnet = nodeById(nodes, `subnet:${sid}`)
+    const az = subnet?.az?.trim() ?? metaValue(subnet, 'AZ')
+    if (az && az !== '—') return az.toLowerCase()
+  }
+  return null
+}
+
+type WalkEdge = ArchEdge & {
+  /** Reverse of an attach edge: only usable once the walk starts descending. */
+  down?: boolean
+}
+type Adj = Map<string, WalkEdge[]>
+
+/**
+ * Attach edges are also walked in reverse, but only as a trailing descent
+ * (compute → subnet → VPC → subnet → compute), never after climbing again.
+ * VPC-level route edges are a summary of per-subnet routes and are skipped,
+ * so a subnet without its own default route does not borrow the VPC's.
+ */
+function buildWalkGraph(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): Adj {
   const adj: Adj = new Map()
-  const push = (from: string, edge: ArchEdge) => {
+  const push = (from: string, edge: WalkEdge) => {
     const list = adj.get(from) ?? []
     list.push(edge)
     adj.set(from, list)
   }
   for (const e of edges) {
     if (!WALK_KINDS.has(e.kind)) continue
+    if (e.kind === 'route' && nodeById(nodes, e.from)?.kind === 'vpc') continue
     push(e.from, e)
     if (e.kind === 'attach') {
       push(e.to, {
@@ -218,6 +240,7 @@ function buildWalkGraph(edges: readonly ArchEdge[]): Adj {
         id: `${e.id}~rev`,
         from: e.to,
         to: e.from,
+        down: true,
       })
     }
   }
@@ -230,27 +253,33 @@ function buildWalkGraph(edges: readonly ArchEdge[]): Adj {
   return adj
 }
 
-/** Deterministic shortest hop walk (BFS). Tie-break: edge rank, then edge id. */
+/** Deterministic shortest hop walk (BFS over node × ascending/descending phase). */
 function findEdgePath(
   adj: Adj,
   sourceId: string,
   destId: string,
-): ArchEdge[] | null {
+): WalkEdge[] | null {
   if (sourceId === destId) return []
-  const prev = new Map<string, { via: ArchEdge; from: string }>()
-  const seen = new Set<string>([sourceId])
-  const queue = [sourceId]
+  const key = (id: string, phase: 0 | 1) => `${id}|${phase}`
+  const prev = new Map<string, { via: WalkEdge; from: string }>()
+  const seen = new Set<string>([key(sourceId, 0)])
+  const queue: Array<{ id: string; phase: 0 | 1 }> = [
+    { id: sourceId, phase: 0 },
+  ]
   while (queue.length > 0) {
     const cur = queue.shift()
     if (!cur) break
-    for (const edge of adj.get(cur) ?? []) {
-      if (seen.has(edge.to)) continue
-      seen.add(edge.to)
-      prev.set(edge.to, { via: edge, from: cur })
+    for (const edge of adj.get(cur.id) ?? []) {
+      if (cur.phase === 1 && !edge.down) continue
+      const phase: 0 | 1 = edge.down ? 1 : cur.phase
+      const k = key(edge.to, phase)
+      if (seen.has(k)) continue
+      seen.add(k)
+      prev.set(k, { via: edge, from: key(cur.id, cur.phase) })
       if (edge.to === destId) {
-        const path: ArchEdge[] = []
-        let at = destId
-        while (at !== sourceId) {
+        const path: WalkEdge[] = []
+        let at = k
+        while (at !== key(sourceId, 0)) {
           const step = prev.get(at)
           if (!step) return null
           path.push(step.via)
@@ -259,7 +288,7 @@ function findEdgePath(
         path.reverse()
         return path
       }
-      queue.push(edge.to)
+      queue.push({ id: edge.to, phase })
     }
   }
   return null
@@ -269,248 +298,42 @@ function realEdgeId(id: string): string {
   return id.endsWith('~rev') ? id.slice(0, -4) : id
 }
 
-function splitMetaList(raw: string | null): string[] {
-  if (!raw) return []
-  return raw
-    .split(/[,;\s]+/)
-    .map((s) => s.trim())
-    .filter(Boolean)
+function sgProtocol(
+  tgProtocol: string | undefined,
+  fallback: TraceProtocol,
+): 'tcp' | 'udp' {
+  if (tgProtocol === 'UDP') return 'udp'
+  if (tgProtocol) return 'tcp'
+  return fallback === 'UDP' ? 'udp' : 'tcp'
 }
 
-function securityGroupsOf(node: ArchNode | undefined): string[] {
-  if (!node) return []
-  const fromMeta = [
-    ...splitMetaList(metaValue(node, 'Security groups')),
-    ...splitMetaList(metaValue(node, 'Security group')),
-    ...splitMetaList(metaValue(node, 'SG')),
-  ]
-  return [...new Set(fromMeta.map((s) => s.toLowerCase()))]
-}
+type LbTargetEntry = { targetId: string; tgId: string | null }
 
-/** Principals listed on target ingress (sg-… or CIDRs). */
-function sgIngressPrincipals(node: ArchNode | undefined): string[] {
-  if (!node) return []
-  const fromMeta = [
-    ...splitMetaList(metaValue(node, 'SG ingress')),
-    ...splitMetaList(metaValue(node, 'SG ingress allows')),
-    ...splitMetaList(metaValue(node, 'Ingress allows')),
-  ]
-  return [...new Set(fromMeta.map((s) => s.toLowerCase()))]
-}
-
-/**
- * Target must allow the LB SG explicitly. Open CIDR alone or a stale SG peer
- * is treated as mismatch when both sides publish SG metadata (#923).
- */
-function targetAllowsLbSg(
-  target: ArchNode | undefined,
-  lbSgs: readonly string[],
-): 'ok' | 'mismatch' | 'unknown' {
-  if (!target || lbSgs.length === 0) return 'unknown'
-  const ingress = sgIngressPrincipals(target)
-  if (ingress.length === 0) {
-    // Lab seed without ingress row still counts as mismatch.
-    if (
-      metaHas(target, 'Lab', 'trace-path-sg-mismatch') ||
-      metaHas(target, 'Lab', 'alb-sg-mismatch')
-    ) {
-      return 'mismatch'
-    }
-    return 'unknown'
-  }
-  const lbSet = new Set(lbSgs.map((s) => s.toLowerCase()))
-  if (ingress.some((p) => lbSet.has(p))) return 'ok'
-  return 'mismatch'
-}
-
-function crossZoneEnabled(lb: ArchNode | undefined): boolean | null {
-  if (!lb) return null
-  const raw = (
-    metaValue(lb, 'Cross-zone load balancing') ??
-    metaValue(lb, 'Cross zone') ??
-    metaValue(lb, 'cross_zone') ??
-    ''
-  ).toLowerCase()
-  if (
-    raw === 'false' ||
-    raw === 'disabled' ||
-    raw === 'off' ||
-    raw === '0' ||
-    raw === 'no'
-  ) {
-    return false
-  }
-  if (
-    raw === 'true' ||
-    raw === 'enabled' ||
-    raw === 'on' ||
-    raw === '1' ||
-    raw === 'yes'
-  ) {
-    return true
-  }
-  if (
-    metaHas(lb, 'Lab', 'trace-path-cross-zone') ||
-    metaHas(lb, 'Lab', 'cross-zone-empty-az')
-  ) {
-    return false
-  }
-  return null
-}
-
-function lbAvailabilityZones(lb: ArchNode | undefined): string[] {
-  if (!lb) return []
-  return [
-    ...new Set(
-      splitMetaList(
-        metaValue(lb, 'Availability zones') ?? metaValue(lb, 'AZs'),
-      ).map((z) => z.toLowerCase()),
-    ),
-  ]
-}
-
-function nodeAz(node: ArchNode | undefined): string | null {
-  if (!node) return null
-  const fromField = node.az?.trim()
-  if (fromField) return fromField.toLowerCase()
-  const fromMeta = metaValue(node, 'AZ') ?? metaValue(node, 'Availability Zone')
-  return fromMeta ? fromMeta.toLowerCase() : null
-}
-
-function targetIsHealthy(node: ArchNode | undefined): boolean {
-  if (!node) return false
-  const raw = (metaValue(node, 'Target health') ?? 'healthy').toLowerCase()
-  if (
-    raw === 'unhealthy' ||
-    raw === 'unused' ||
-    raw === 'draining' ||
-    raw === 'unavailable' ||
-    raw === 'initial'
-  ) {
-    return false
-  }
-  return true
-}
-
-function evaluateEdgeHop(
-  edge: ArchEdge,
-  from: ArchNode | undefined,
-  to: ArchNode | undefined,
-  protocol: TraceProtocol,
-  port: number | null,
-  sgNote?: string | null,
-): { status: TraceHopStatus; reason: string } {
-  const proto = portSuffix(protocol, port)
-  if (isLoadBalancer(from?.kind) && isCompute(to?.kind)) {
-    return {
-      status: 'ok',
-      reason: sgNote
-        ? `${sgNote} · ${proto}`
-        : `TG / target registration · ${proto}`,
-    }
-  }
-  if (isCompute(from?.kind) && isLoadBalancer(to?.kind)) {
-    return {
-      status: 'ok',
-      reason: `SG egress → LB listener · ${proto}`,
-    }
-  }
-  if (edge.kind === 'route') {
-    return { status: 'ok', reason: `Route / NACL forward · ${edge.proof}` }
-  }
-  if (edge.kind === 'attach') {
-    return { status: 'ok', reason: `Attachment · ${edge.proof}` }
-  }
-  if (to?.kind === 'target-group') {
-    return { status: 'ok', reason: `LB → TG · ${proto}` }
-  }
-  if (from?.kind === 'target-group' && isCompute(to?.kind)) {
-    return {
-      status: 'ok',
-      reason: sgNote
-        ? `${sgNote} · ${proto}`
-        : `TG / target registration · ${proto}`,
-    }
-  }
-  if (from?.kind === 'target-group') {
-    return {
-      status: 'ok',
-      reason: `TG / target registration · ${proto}`,
-    }
-  }
-  return {
-    status: 'ok',
-    reason: `Proven ${edge.kind} · ${edge.proof}`,
-  }
-}
-
-function colocationOf(
-  a: ArchNode | undefined,
-  b: ArchNode | undefined,
-): HairpinColocation | null {
-  if (!a || !b) return null
-  const eniA = metaValue(a, 'ENI') ?? metaValue(a, 'Network interface')
-  const eniB = metaValue(b, 'ENI') ?? metaValue(b, 'Network interface')
-  if (eniA && eniB && eniA === eniB) return 'same-eni'
-  const hostA = metaValue(a, 'Same host') ?? metaValue(a, 'Host')
-  const hostB = metaValue(b, 'Same host') ?? metaValue(b, 'Host')
-  if (hostA && hostB && hostA === hostB) return 'same-host'
-  if (
-    metaHas(a, 'Same host', 'yes') ||
-    metaHas(b, 'Same host', 'yes') ||
-    metaHas(a, 'Lab', 'trace-path-hairpin') ||
-    metaHas(b, 'Lab', 'trace-path-hairpin') ||
-    metaHas(a, 'Lab', 'nlb-preserve-client-ip') ||
-    metaHas(b, 'Lab', 'nlb-preserve-client-ip') ||
-    metaHas(a, 'Lab', 'trace-path-nlb-loopback') ||
-    metaHas(b, 'Lab', 'trace-path-nlb-loopback')
-  ) {
-    return 'lab'
-  }
-  return null
-}
-
-function isReturnTowardTarget(
-  edge: ArchEdge,
-  from: ArchNode | undefined,
-  hairpin: HairpinRisk,
-): boolean {
-  if (edge.to !== hairpin.clientId) return false
-  if (edge.from === hairpin.loadBalancerId) return true
-  if (isLoadBalancer(from?.kind)) return true
-  if (from?.kind === 'target-group') return true
-  return edge.proof.toLowerCase().includes('hairpin')
-}
-
-function hairpinBlockReason(
-  edge: ArchEdge,
-  from: ArchNode | undefined,
-  toId: string,
-  sourceId: string,
-  hairpin: HairpinRisk | null | undefined,
+/** Registered targets per target group; direct LB→compute edges only when no TG is drawn. */
+function lbTargetEntries(
   nodes: readonly ArchNode[],
-): string | null {
-  if (!hairpin) return null
-  const to = nodeById(nodes, toId)
-  const fromIsLbPath =
-    edge.from === hairpin.loadBalancerId ||
-    isLoadBalancer(from?.kind) ||
-    from?.kind === 'target-group'
-  if (!fromIsLbPath) return null
-
-  if (isReturnTowardTarget(edge, from, hairpin)) {
-    return hairpin.blockReason
+  edges: readonly ArchEdge[],
+  lbId: string,
+): LbTargetEntry[] {
+  const out: LbTargetEntry[] = []
+  const viaTg = new Set<string>()
+  for (const e of edges) {
+    if (e.kind !== 'traffic' || e.from !== lbId) continue
+    if (nodeById(nodes, e.to)?.kind !== 'target-group') continue
+    for (const t of edges) {
+      if (t.kind !== 'traffic' || t.from !== e.to) continue
+      if (!isCompute(nodeById(nodes, t.to)?.kind)) continue
+      out.push({ targetId: t.to, tgId: e.to })
+      viaTg.add(t.to)
+    }
   }
-
-  // Peer → VIP → colocated sibling on same host/ENI (NLB loopback class).
-  if (
-    toId !== sourceId &&
-    isCompute(to?.kind) &&
-    colocationOf(nodeById(nodes, sourceId), to)
-  ) {
-    return hairpin.blockReason
+  for (const e of edges) {
+    if (e.kind !== 'traffic' || e.from !== lbId) continue
+    if (!isCompute(nodeById(nodes, e.to)?.kind)) continue
+    if (viaTg.has(e.to)) continue
+    out.push({ targetId: e.to, tgId: null })
   }
-  return null
+  return out
 }
 
 function lbFeedingNode(
@@ -522,16 +345,76 @@ function lbFeedingNode(
   if (isLoadBalancer(from?.kind)) return from
   if (from?.kind !== 'target-group') return undefined
   for (const e of edges) {
-    if (e.kind !== 'traffic') continue
-    if (e.to !== fromId) continue
+    if (e.kind !== 'traffic' || e.to !== fromId) continue
     const lb = nodeById(nodes, e.from)
     if (isLoadBalancer(lb?.kind)) return lb
   }
   return undefined
 }
 
+function lbSource(lb: ArchNode): SgSource | null {
+  const ids = lb.reach?.securityGroupIds
+  if (!ids || ids.length === 0) return null
+  return { groupIds: ids, cidrs: lb.reach?.lbSubnetCidrs ?? null }
+}
+
+function ec2Source(node: ArchNode | undefined): SgSource | null {
+  if (!node || node.kind !== 'ec2' || !node.reach) return null
+  const ip = node.reach.privateIp
+  return {
+    groupIds: node.reach.securityGroupIds ?? [],
+    cidrs: ip ? [`${ip}/32`] : null,
+  }
+}
+
+/** Ports the LB talks to on a target: traffic port, plus a numeric health-check port. */
+function tgPorts(tg: ArchNode | undefined): number[] {
+  const traffic = tg?.reach?.trafficPort
+  if (traffic === undefined) return []
+  const out = [traffic]
+  const hc = Number.parseInt(tg?.reach?.healthCheckPort ?? '', 10)
+  if (Number.isInteger(hc) && hc !== traffic) out.push(hc)
+  return out
+}
+
 /**
- * Graph + meta checks for ALB/target SG mismatch and cross-zone empty AZ (#923).
+ * SG ingress on the target for LB traffic: real rules from
+ * DescribeSecurityGroups, LB SG or LB subnet CIDR as source.
+ */
+function lbToTargetVerdict(
+  lb: ArchNode,
+  tg: ArchNode | undefined,
+  target: ArchNode,
+): { verdict: SgVerdict; port: number } | null {
+  const rules = target.reach?.sgIngress
+  const source = lbSource(lb)
+  const ports = tgPorts(tg)
+  if (!rules || !source || ports.length === 0) return null
+  const protocol = sgProtocol(tg?.reach?.tgProtocol, 'TCP')
+  let unknown: number | null = null
+  for (const port of ports) {
+    const v = sgAdmits(rules, source, protocol, port)
+    if (v === 'no') return { verdict: 'no', port }
+    if (v === 'unknown') unknown = port
+  }
+  return unknown === null
+    ? { verdict: 'yes', port: ports[0] ?? 0 }
+    : { verdict: 'unknown', port: unknown }
+}
+
+function crossZoneEffective(
+  lb: ArchNode,
+  tg: ArchNode | undefined,
+): boolean | null {
+  const tgValue = tg?.reach?.tgCrossZone
+  if (tgValue === 'true') return true
+  if (tgValue === 'false') return false
+  return lb.reach?.lbCrossZone ?? null
+}
+
+/**
+ * Real-data checks for ALB/target SG mismatch and cross-zone empty AZ (#923).
+ * Missing facts (unknown AZ, SGs not read) skip the check instead of flagging.
  */
 export function detectLbPathRisks(
   nodes: readonly ArchNode[],
@@ -540,103 +423,94 @@ export function detectLbPathRisks(
   const risks: LbPathRisk[] = []
   const seen = new Set<string>()
   const push = (risk: LbPathRisk) => {
-    const key = `${risk.kind}|${risk.loadBalancerId}|${risk.targetId ?? ''}|${risk.emptyAz ?? ''}`
+    const key = [
+      risk.kind,
+      risk.loadBalancerId,
+      risk.targetGroupId ?? '',
+      risk.targetId ?? '',
+      risk.emptyAz ?? '',
+    ].join('|')
     if (seen.has(key)) return
     seen.add(key)
     risks.push(risk)
   }
 
-  const lbs = nodes.filter((n) => isLoadBalancer(n.kind))
-  for (const lb of lbs) {
-    const targets = lbTargets(nodes, edges, lb.id)
-    const lbSgs = securityGroupsOf(lb)
-    const labSg =
-      metaHas(lb, 'Lab', 'trace-path-sg-mismatch') ||
-      metaHas(lb, 'Lab', 'alb-sg-mismatch')
+  for (const lb of nodes.filter((n) => isLoadBalancer(n.kind))) {
+    const entries = lbTargetEntries(nodes, edges, lb.id)
 
-    for (const targetId of targets) {
+    for (const { targetId, tgId } of entries) {
       const target = nodeById(nodes, targetId)
-      const verdict = targetAllowsLbSg(target, lbSgs)
-      const targetLab =
-        metaHas(target, 'Lab', 'trace-path-sg-mismatch') ||
-        metaHas(target, 'Lab', 'alb-sg-mismatch')
-      if (verdict === 'mismatch' || (labSg && targetLab && verdict !== 'ok')) {
-        const ingress = sgIngressPrincipals(target).join(', ') || 'none'
+      if (!target || target.kind !== 'ec2') continue
+      const tg = tgId ? nodeById(nodes, tgId) : undefined
+      const res = lbToTargetVerdict(lb, tg, target)
+      if (res?.verdict !== 'no') continue
+      const lbSgs = lb.reach?.securityGroupIds ?? []
+      push({
+        kind: 'sg-mismatch',
+        loadBalancerId: lb.id,
+        ...(tgId ? { targetGroupId: tgId } : {}),
+        targetId,
+        port: res.port,
+        blockReason: SG_MISMATCH_REASON,
+        detail: `Target ${target.label} ingress admits neither LB SG (${lbSgs.join(', ')}) nor the LB subnets on TCP ${res.port} — checked against DescribeSecurityGroups rules.`,
+      })
+    }
+
+    const tgIds = [...new Set(entries.map((e) => e.tgId))]
+    for (const tgId of tgIds) {
+      const tg = tgId ? nodeById(nodes, tgId) : undefined
+      if (crossZoneEffective(lb, tg) !== false) continue
+      const zones = (lb.reach?.lbZones ?? []).map((z) => z.toLowerCase())
+      if (zones.length === 0) continue
+      const members = entries.filter((e) => e.tgId === tgId)
+      const healthyAz = new Set<string>()
+      let azUnknown = false
+      for (const { targetId } of members) {
+        const target = nodeById(nodes, targetId)
+        if (!target) continue
+        const iid = instanceIdOf(target)
+        const state = iid ? tg?.reach?.targetStates?.[iid] : undefined
+        if (state !== undefined && state !== 'healthy') continue
+        const az = nodeAz(target, nodes)
+        if (az) healthyAz.add(az)
+        else azUnknown = true
+      }
+      // No healthy target anywhere: the LB fails open across all targets.
+      if (azUnknown || members.length === 0 || healthyAz.size === 0) continue
+      for (const az of zones) {
+        if (healthyAz.has(az)) continue
         push({
-          kind: 'sg-mismatch',
+          kind: 'cross-zone-empty-az',
           loadBalancerId: lb.id,
-          targetId,
-          blockReason: SG_MISMATCH_REASON,
-          detail: `Target ingress (${ingress}) must allow LB SG (${lbSgs.join(', ') || 'unknown'}) — not only 0.0.0.0/0 or a stale peer.`,
+          ...(tgId ? { targetGroupId: tgId } : {}),
+          emptyAz: az,
+          blockReason: CROSS_ZONE_BLACKHOLE_REASON,
+          detail: `Cross-zone load balancing is off${tg ? ` for ${tg.label}` : ''} and AZ ${az} has no healthy targets — clients on that LB node blackhole.`,
         })
       }
     }
-
-    const cz = crossZoneEnabled(lb)
-    if (cz !== false) continue
-    const azs = lbAvailabilityZones(lb)
-    if (azs.length === 0) continue
-    const healthyByAz = new Set<string>()
-    for (const targetId of targets) {
-      const target = nodeById(nodes, targetId)
-      if (!targetIsHealthy(target)) continue
-      const az = nodeAz(target)
-      if (az) healthyByAz.add(az)
-    }
-    for (const az of azs) {
-      if (healthyByAz.has(az)) continue
-      push({
-        kind: 'cross-zone-empty-az',
-        loadBalancerId: lb.id,
-        emptyAz: az,
-        blockReason: CROSS_ZONE_BLACKHOLE_REASON,
-        detail: `Cross-zone load balancing is off and AZ ${az} has no healthy targets — clients hitting that LB node blackhole.`,
-      })
-    }
   }
-
   return risks
 }
 
-function defaultRouteOf(node: ArchNode | undefined): string {
-  return (metaValue(node, 'Default route') ?? 'none').trim().toLowerCase()
-}
-
-function hasIgwDefaultRoute(node: ArchNode | undefined): boolean {
-  const r = defaultRouteOf(node)
-  return r.startsWith('igw-') || r === 'igw'
-}
-
-function hasNatDefaultRoute(node: ArchNode | undefined): boolean {
-  const r = defaultRouteOf(node)
-  return r.startsWith('nat-') || r === 'nat'
+function defaultRouteKind(node: ArchNode | undefined) {
+  return classifyDefaultRoute(metaValue(node, 'Default route') ?? 'unknown')
 }
 
 function claimsPublicSubnet(node: ArchNode | undefined): boolean {
   if (!node || node.kind !== 'subnet') return false
-  if (metaHas(node, 'Named public', 'yes')) return true
-  if (metaHas(node, 'Map public IP', 'yes')) return true
-  if (node.band === 'public') return true
-  const label = node.label.toLowerCase()
-  if (label.includes('public')) return true
-  if (
-    metaHas(node, 'Lab', 'fake-public') ||
-    metaHas(node, 'Lab', 'trace-path-fake-public')
-  ) {
-    return true
-  }
-  return false
+  return (
+    metaValue(node, 'Named public') === 'yes' ||
+    metaValue(node, 'Map public IP') === 'yes'
+  )
 }
 
-function hasPublicIp(node: ArchNode | undefined): boolean {
-  if (!node) return false
-  const raw = (
-    metaValue(node, 'Public IP') ??
-    metaValue(node, 'PublicIpAddress') ??
-    ''
-  ).trim()
-  if (!raw || raw === '—' || raw.toLowerCase() === 'none') return false
-  return true
+/** Only EC2 reports a real public IP; other kinds are not judged. */
+function missingPublicIp(node: ArchNode): boolean {
+  if (node.kind !== 'ec2') return false
+  if (node.status && node.status !== 'running') return false
+  const raw = (metaValue(node, 'Public IP') ?? '').trim()
+  return !raw || raw === '—' || raw.toLowerCase() === 'none'
 }
 
 function subnetNodeForCompute(
@@ -689,7 +563,9 @@ function natHostSubnet(
 }
 
 /**
- * Graph + RTB/meta checks for fake-public subnets and private NAT blackholes (#924).
+ * Route-table / NAT / public-IP checks (#924). A private NAT gateway is valid
+ * without an IGW route or EIP; any non-blackhole default target (NAT, TGW,
+ * ENI, peering, …) counts as egress for a private subnet.
  */
 export function detectSubnetEgressRisks(
   nodes: readonly ArchNode[],
@@ -705,93 +581,70 @@ export function detectSubnetEgressRisks(
   }
 
   for (const subnet of nodes.filter((n) => n.kind === 'subnet')) {
-    const labFake =
-      metaHas(subnet, 'Lab', 'fake-public') ||
-      metaHas(subnet, 'Lab', 'trace-path-fake-public')
-    const labNat =
-      metaHas(subnet, 'Lab', 'nat-blackhole') ||
-      metaHas(subnet, 'Lab', 'trace-path-nat-blackhole')
-    const publicClaim = claimsPublicSubnet(subnet) || labFake
-    const igw = hasIgwDefaultRoute(subnet)
-    const nat = hasNatDefaultRoute(subnet)
+    const publicClaim = claimsPublicSubnet(subnet)
+    const route = defaultRouteKind(subnet)
 
-    if (publicClaim && !igw) {
+    if (publicClaim && route !== 'igw' && route !== 'unknown') {
       push({
         kind: 'fake-public',
         nodeId: subnet.id,
         blockReason: FAKE_PUBLIC_REASON,
-        detail:
-          'Subnet is named/tagged public (or MapPublicIpOnLaunch) but its route table has no 0.0.0.0/0 → IGW — classic fake-public timeout.',
+        detail: `Subnet is named/tagged public (or MapPublicIpOnLaunch) but its route table default is ${metaValue(subnet, 'Default route') ?? 'none'}, not an IGW — classic fake-public timeout.`,
       })
     }
 
-    if ((!publicClaim || labNat) && !nat && !igw) {
-      // Private (or lab) subnet with no egress route.
-      const attachedCompute = nodes.filter(
+    if (!publicClaim && route === 'none') {
+      const attached = nodes.filter(
         (n) =>
           isCompute(n.kind) &&
           subnetNodeForCompute(nodes, edges, n.id)?.id === subnet.id,
       )
-      if (attachedCompute.length > 0 || labNat) {
+      if (attached.length > 0) {
         push({
           kind: 'nat-blackhole',
           nodeId: subnet.id,
-          relatedId: attachedCompute[0]?.id,
+          relatedId: attached[0]?.id,
           blockReason: NAT_BLACKHOLE_REASON,
           detail:
-            'Private subnet has no 0.0.0.0/0 → NAT (and no IGW) — egress blackholes with a green deploy.',
+            'Private subnet has no usable 0.0.0.0/0 route (none, or a blackhole) — egress blackholes with a green deploy.',
         })
       }
     }
   }
 
   for (const nat of nodes.filter((n) => n.kind === 'nat')) {
+    if (nat.reach?.natConnectivity !== 'public') continue
     const host = natHostSubnet(nodes, edges, nat)
-    if (!host) continue
-    const lab =
-      metaHas(nat, 'Lab', 'nat-blackhole') ||
-      metaHas(nat, 'Lab', 'trace-path-nat-blackhole') ||
-      metaHas(host, 'Lab', 'nat-blackhole') ||
-      metaHas(host, 'Lab', 'trace-path-nat-blackhole')
-    const hostPublic = claimsPublicSubnet(host) && hasIgwDefaultRoute(host)
-    if (!hostPublic || lab) {
-      if (!hasIgwDefaultRoute(host) || lab) {
-        push({
-          kind: 'nat-in-private',
-          nodeId: nat.id,
-          relatedId: host.id,
-          blockReason: NAT_BLACKHOLE_REASON,
-          detail: `NAT ${nat.label} sits in subnet ${host.label} without an IGW default route — NAT stuck on a private RTB.`,
-        })
-        push({
-          kind: 'nat-blackhole',
-          nodeId: host.id,
-          relatedId: nat.id,
-          blockReason: NAT_BLACKHOLE_REASON,
-          detail: `NAT ${nat.label} is not in a public subnet (no IGW route on ${host.label}).`,
-        })
-      }
+    const hostRoute = host ? defaultRouteKind(host) : 'unknown'
+    if (host && hostRoute !== 'igw' && hostRoute !== 'unknown') {
+      push({
+        kind: 'nat-in-private',
+        nodeId: nat.id,
+        relatedId: host.id,
+        blockReason: NAT_BLACKHOLE_REASON,
+        detail: `Public NAT ${nat.label} sits in subnet ${host.label} without a 0.0.0.0/0 → IGW route — it cannot reach the Internet.`,
+      })
+    }
+    if (nat.reach.natHasEip === false) {
+      push({
+        kind: 'nat-no-eip',
+        nodeId: nat.id,
+        blockReason: NAT_NO_EIP_REASON,
+        detail: `Public NAT ${nat.label} has no Elastic IP address — it cannot source Internet traffic.`,
+      })
     }
   }
 
-  for (const compute of nodes.filter((n) => isCompute(n.kind))) {
+  for (const compute of nodes.filter((n) => missingPublicIp(n))) {
     const subnet = subnetNodeForCompute(nodes, edges, compute.id)
-    if (!subnet) continue
-    const publicClaim = claimsPublicSubnet(subnet)
-    const lab =
-      metaHas(compute, 'Lab', 'fake-public') ||
-      metaHas(compute, 'Lab', 'trace-path-fake-public') ||
-      metaHas(subnet, 'Lab', 'fake-public') ||
-      metaHas(subnet, 'Lab', 'trace-path-fake-public')
-    if ((publicClaim || lab) && !hasPublicIp(compute)) {
-      push({
-        kind: 'fake-public-no-ip',
-        nodeId: compute.id,
-        relatedId: subnet.id,
-        blockReason: FAKE_PUBLIC_NO_IP_REASON,
-        detail: `Workload in public-looking subnet ${subnet.label} has no public IP — inbound from the internet never lands.`,
-      })
-    }
+    if (!subnet || !claimsPublicSubnet(subnet)) continue
+    push({
+      kind: 'fake-public-no-ip',
+      nodeId: compute.id,
+      relatedId: subnet.id,
+      blockReason: FAKE_PUBLIC_NO_IP_REASON,
+      detail: `Instance in public-looking subnet ${subnet.label} has no public IP — inbound from the Internet never lands.`,
+    })
   }
 
   return risks
@@ -810,14 +663,9 @@ function isInternetHop(node: ArchNode | undefined): boolean {
 function preferEgressRisk(
   risks: readonly SubnetEgressRisk[],
 ): SubnetEgressRisk | undefined {
-  // Prefer subnet/NAT topology faults over the no-public-IP facet.
   return (
-    risks.find(
-      (r) =>
-        r.kind === 'fake-public' ||
-        r.kind === 'nat-blackhole' ||
-        r.kind === 'nat-in-private',
-    ) ?? risks.find((r) => r.kind === 'fake-public-no-ip')
+    risks.find((r) => r.kind !== 'fake-public-no-ip') ??
+    risks.find((r) => r.kind === 'fake-public-no-ip')
   )
 }
 
@@ -831,21 +679,15 @@ function subnetEgressBlockReason(
 ): string | null {
   if (risks.length === 0) return null
 
-  const sourceRisks = risks.filter(
-    (r) => r.nodeId === sourceId || r.relatedId === sourceId,
-  )
-  const fromRisks = risks.filter(
-    (r) => r.nodeId === fromId || r.relatedId === fromId,
-  )
-  const toRisks = risks.filter(
-    (r) => r.nodeId === toId || r.relatedId === toId,
-  )
+  const touches = (id: string) =>
+    risks.filter((r) => r.nodeId === id || r.relatedId === id)
+  const sourceRisks = touches(sourceId)
+  const fromRisks = touches(fromId)
+  const toRisks = touches(toId)
 
   // Entering a risked subnet — stamp the subnet finding (not the no-IP facet).
   if (to?.kind === 'subnet') {
-    const hit = preferEgressRisk(
-      toRisks.filter((r) => r.nodeId === toId),
-    )
+    const hit = preferEgressRisk(toRisks.filter((r) => r.nodeId === toId))
     if (
       hit &&
       (isCompute(from?.kind) || from?.kind === 'nat' || isInternetHop(from))
@@ -854,7 +696,7 @@ function subnetEgressBlockReason(
     }
   }
 
-  // Landing on a risked NAT from a private path.
+  // Landing on a risked NAT.
   if (to?.kind === 'nat') {
     const hit = preferEgressRisk([
       ...toRisks.filter((r) => r.nodeId === toId),
@@ -879,23 +721,15 @@ function subnetEgressBlockReason(
   }
 
   // Inbound Internet → compute with no public IP on a public-looking subnet.
-  if (hitIsNoIpInbound(from, to, toRisks)) {
+  if (
+    isInternetHop(from) &&
+    isCompute(to?.kind) &&
+    toRisks.some((r) => r.kind === 'fake-public-no-ip' && r.nodeId === toId)
+  ) {
     return FAKE_PUBLIC_NO_IP_REASON
   }
 
   return null
-}
-
-function hitIsNoIpInbound(
-  from: ArchNode | undefined,
-  to: ArchNode | undefined,
-  toRisks: readonly SubnetEgressRisk[],
-): boolean {
-  return (
-    isInternetHop(from) &&
-    isCompute(to?.kind) &&
-    toRisks.some((r) => r.kind === 'fake-public-no-ip' && r.nodeId === to?.id)
-  )
 }
 
 function lbPathBlockReason(
@@ -903,76 +737,168 @@ function lbPathBlockReason(
   to: ArchNode | undefined,
   toId: string,
   fromId: string,
-  sourceId: string,
+  source: ArchNode | undefined,
   nodes: readonly ArchNode[],
   edges: readonly ArchEdge[],
   risks: readonly LbPathRisk[],
 ): string | null {
   if (risks.length === 0) return null
 
-  const lb =
-    lbFeedingNode(nodes, edges, fromId) ??
-    (isLoadBalancer(to?.kind) ? to : undefined)
-  if (!lb) return null
-
-  // LB/TG → compute: SG mismatch on the registered target.
+  // LB / TG → target: SG mismatch on the registered target.
   if (
     (isLoadBalancer(from?.kind) || from?.kind === 'target-group') &&
     isCompute(to?.kind)
   ) {
+    const lb = lbFeedingNode(nodes, edges, fromId)
     const hit = risks.find(
       (r) =>
         r.kind === 'sg-mismatch' &&
-        r.loadBalancerId === lb.id &&
-        r.targetId === toId,
+        r.loadBalancerId === lb?.id &&
+        r.targetId === toId &&
+        (from?.kind !== 'target-group' || r.targetGroupId === fromId),
     )
     if (hit) return hit.blockReason
   }
 
-  // Traffic into an LB AZ with no healthy targets while cross-zone is off.
-  if (isLoadBalancer(to?.kind) || isLoadBalancer(from?.kind)) {
-    const sourceAz = nodeAz(nodeById(nodes, sourceId))
+  // Client lands on an LB node whose AZ has no healthy targets (cross-zone off).
+  if (isLoadBalancer(to?.kind)) {
+    const sourceAz = nodeAz(source, nodes)
     const hit = risks.find(
       (r) =>
         r.kind === 'cross-zone-empty-az' &&
-        r.loadBalancerId === lb.id &&
-        (sourceAz === null || r.emptyAz === sourceAz),
+        r.loadBalancerId === toId &&
+        sourceAz !== null &&
+        r.emptyAz === sourceAz,
     )
-    if (hit && (isLoadBalancer(to?.kind) || isCompute(to?.kind))) {
-      return hit.blockReason
-    }
+    if (hit) return hit.blockReason
   }
 
   return null
 }
 
-function sgOkNote(
-  edge: ArchEdge,
+/**
+ * SG ingress on the hop's destination, from real rules. Null = not evaluated
+ * (no rules read, no port, or the source's groups/IP are unknown).
+ */
+function destinationSgCheck(
   from: ArchNode | undefined,
   to: ArchNode | undefined,
-  nodes: readonly ArchNode[],
-  edges: readonly ArchEdge[],
-): string | null {
-  if (
-    !(
-      (isLoadBalancer(from?.kind) || from?.kind === 'target-group') &&
-      isCompute(to?.kind)
-    )
-  ) {
-    return null
+  isFinalHop: boolean,
+  source: ArchNode | undefined,
+  protocol: TraceProtocol,
+  port: number | null,
+): { verdict: SgVerdict; port: number; protocol: 'tcp' | 'udp' } | null {
+  if (!to || port === null) return null
+  const rules = to.reach?.sgIngress
+  if (!rules) return null
+  const proto = sgProtocol(undefined, protocol)
+
+  // Client → LB listener.
+  if (isLoadBalancer(to.kind) && isCompute(from?.kind)) {
+    const src = ec2Source(from)
+    return src
+      ? { verdict: sgAdmits(rules, src, proto, port), port, protocol: proto }
+      : null
   }
-  const lb = lbFeedingNode(nodes, edges, edge.from)
-  if (!lb) return null
-  const lbSgs = securityGroupsOf(lb)
-  if (targetAllowsLbSg(to, lbSgs) === 'ok') {
-    return 'Target SG allows LB SG'
+  if (isLoadBalancer(to.kind) && from?.kind === 'users') {
+    return {
+      verdict: sgAdmits(rules, { groupIds: [], cidrs: null, internet: true }, proto, port),
+      port,
+      protocol: proto,
+    }
+  }
+  // Local VPC delivery to the picked destination instance (LB legs use the TG port).
+  if (
+    to.kind === 'ec2' &&
+    isFinalHop &&
+    !isLoadBalancer(from?.kind) &&
+    from?.kind !== 'target-group'
+  ) {
+    const src = ec2Source(source)
+    return src
+      ? { verdict: sgAdmits(rules, src, proto, port), port, protocol: proto }
+      : null
   }
   return null
 }
 
 /**
+ * NLB self-connection candidates: registered targets whose target group
+ * preserves the client IP (attribute, else the AWS default for the target type).
+ */
+export function detectHairpinRisks(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): HairpinRisk[] {
+  const risks: HairpinRisk[] = []
+  for (const lb of nodes.filter((n) => lbKindOf(n) === 'network')) {
+    const entries = lbTargetEntries(nodes, edges, lb.id)
+    for (const { targetId, tgId } of entries) {
+      const target = nodeById(nodes, targetId)
+      if (target?.kind !== 'ec2') continue
+      const tg = tgId ? nodeById(nodes, tgId) : undefined
+      if (tg?.reach?.preserveClientIp !== true) continue
+      const confirmedCaller = edges.some(
+        (e) => e.kind === 'traffic' && e.from === targetId && e.to === lb.id,
+      )
+      risks.push({
+        kind: 'nlb-preserve-client-ip',
+        clientId: targetId,
+        loadBalancerId: lb.id,
+        targetGroupId: tgId,
+        blockReason: NLB_LOOPBACK_REASON,
+        colocation: 'same-instance',
+        confirmedCaller,
+        targetCount: entries.filter((e) => e.tgId === tgId).length,
+      })
+    }
+  }
+  return risks
+}
+
+/** Risk for the picked source instance, or null. */
+export function pickHairpinRisk(
+  risks: readonly HairpinRisk[],
+  sourceId: string | null,
+  destId: string | null,
+): HairpinRisk | null {
+  if (!sourceId) return null
+  const own = risks.filter((r) => r.clientId === sourceId)
+  return (
+    own.find((r) => destId !== null && r.clientId === destId) ??
+    own[0] ??
+    null
+  )
+}
+
+function describeHop(
+  edge: ArchEdge,
+  protocol: TraceProtocol,
+  port: number | null,
+  sg: { verdict: SgVerdict; port: number } | null,
+): string {
+  const proto = portSuffix(protocol, port)
+  const sgNote =
+    sg?.verdict === 'yes'
+      ? `destination SG ingress allows ${proto} · NACL not evaluated`
+      : sg?.verdict === 'unknown'
+        ? `destination SG undecidable (prefix list / partial CIDR) · NACL not evaluated`
+        : 'SG / NACL / port not evaluated'
+  switch (edge.kind) {
+    case 'route':
+      return `Route edge · ${sgNote} · ${edge.proof}`
+    case 'attach':
+      return `Attachment / local hop · ${sgNote} · ${edge.proof}`
+    default:
+      return `Graph link · ${sgNote} · ${edge.proof}`
+  }
+}
+
+/**
  * Trace Path over LocalEmu graph metadata already on the architecture map.
- * Does not call real-AWS Network Insights.
+ * It walks proven edges and evaluates only what is read from live data
+ * (destination SG ingress, LB/target SG, cross-zone, routes, NAT, hairpin);
+ * every other check is said to be not evaluated. Does not call Network Insights.
  */
 export function traceArchitecturePath(
   nodes: readonly ArchNode[],
@@ -985,12 +911,7 @@ export function traceArchitecturePath(
   const lbPathRisks = detectLbPathRisks(nodes, edges)
   const subnetEgressRisks = detectSubnetEgressRisks(nodes, edges)
 
-  const base = {
-    sourceId,
-    destId,
-    protocol,
-    port,
-  }
+  const base = { sourceId, destId, protocol, port }
 
   if (!sourceId || !destId) {
     return {
@@ -1003,18 +924,19 @@ export function traceArchitecturePath(
     }
   }
 
-  const adj = buildWalkGraph(edges)
-  let path: ArchEdge[] | null = null
+  const adj = buildWalkGraph(nodes, edges)
+  const src = nodeById(nodes, sourceId)
+  const selfConnect =
+    sourceId === destId && hairpin?.clientId === sourceId ? hairpin : null
 
-  // Same-node pick (A=B): vacuous unless a hairpin risk asks for client→LB→client.
-  if (sourceId === destId && hairpin && sourceId === hairpin.clientId) {
-    const toLb = findEdgePath(adj, sourceId, hairpin.loadBalancerId)
-    const fromLb = findEdgePath(adj, hairpin.loadBalancerId, sourceId)
-    if (toLb && fromLb) {
-      path = [...toLb, ...fromLb]
-    } else {
-      path = null
-    }
+  let path: WalkEdge[] | null
+  // The client → NLB leg is a call, not a topology edge, when no traffic edge exists.
+  let assumedCallerHop: string | null = null
+  if (selfConnect) {
+    const toLb = findEdgePath(adj, sourceId, selfConnect.loadBalancerId)
+    const fromLb = findEdgePath(adj, selfConnect.loadBalancerId, sourceId)
+    if (toLb === null) assumedCallerHop = selfConnect.loadBalancerId
+    path = fromLb ? [...(toLb ?? []), ...fromLb] : null
   } else if (sourceId === destId) {
     path = []
   } else {
@@ -1022,7 +944,6 @@ export function traceArchitecturePath(
   }
 
   if (path === null) {
-    const src = nodeById(nodes, sourceId)
     const dst = nodeById(nodes, destId)
     const hops: TraceHop[] = [
       {
@@ -1054,7 +975,6 @@ export function traceArchitecturePath(
 
   const hops: TraceHop[] = []
   let index = 1
-  const src = nodeById(nodes, sourceId)
   hops.push({
     index: index++,
     nodeId: sourceId,
@@ -1063,25 +983,45 @@ export function traceArchitecturePath(
     status: 'ok',
     reason: `Source · ${portSuffix(protocol, port)}`,
   })
+  if (assumedCallerHop) {
+    const lb = nodeById(nodes, assumedCallerHop)
+    hops.push({
+      index: index++,
+      nodeId: assumedCallerHop,
+      label: hopLabel(lb, assumedCallerHop),
+      kind: hopKind(lb),
+      status: 'ok',
+      reason: `Instance connects to its own NLB VIP · assumed caller, no traffic edge · ${portSuffix(protocol, port)}`,
+    })
+  }
 
-  for (const edge of path) {
+  for (const [i, edge] of path.entries()) {
     const from = nodeById(nodes, edge.from)
     const to = nodeById(nodes, edge.to)
+    const isFinalHop = i === path.length - 1
+
+    const selfLegBlocked =
+      selfConnect !== null &&
+      edge.to === selfConnect.clientId &&
+      (edge.from === selfConnect.loadBalancerId ||
+        from?.kind === 'target-group')
+        ? NLB_LOOPBACK_REASON
+        : null
+
+    const sg = destinationSgCheck(from, to, isFinalHop, src, protocol, port)
+    const sgBlocked =
+      sg?.verdict === 'no'
+        ? `${DEST_SG_BLOCK_PREFIX} ${sg.protocol.toUpperCase()}/${sg.port}`
+        : null
+
     const blockedReason =
-      hairpinBlockReason(
-        edge,
-        from,
-        edge.to,
-        sourceId,
-        hairpin,
-        nodes,
-      ) ??
+      selfLegBlocked ??
       lbPathBlockReason(
         from,
         to,
         edge.to,
         edge.from,
-        sourceId,
+        src,
         nodes,
         edges,
         lbPathRisks,
@@ -1093,23 +1033,33 @@ export function traceArchitecturePath(
         edge.to,
         sourceId,
         subnetEgressRisks,
-      )
-    const evaled = evaluateEdgeHop(
-      edge,
-      from,
-      to,
-      protocol,
-      port,
-      blockedReason ? null : sgOkNote(edge, from, to, nodes, edges),
-    )
-    const status: TraceHopStatus = blockedReason ? 'blocked' : evaled.status
+      ) ??
+      sgBlocked
+
+    const lbForTarget =
+      (isLoadBalancer(from?.kind) || from?.kind === 'target-group') &&
+      isCompute(to?.kind)
+        ? lbFeedingNode(nodes, edges, edge.from)
+        : undefined
+    const targetCheck =
+      lbForTarget && to?.kind === 'ec2'
+        ? lbToTargetVerdict(
+            lbForTarget,
+            from?.kind === 'target-group' ? from : undefined,
+            to,
+          )
+        : null
+
+    const status: TraceHopStatus = blockedReason ? 'blocked' : 'ok'
     hops.push({
       index: index++,
       nodeId: edge.to,
       label: hopLabel(to, edge.to),
       kind: hopKind(to),
       status,
-      reason: blockedReason ?? evaled.reason,
+      reason:
+        blockedReason ??
+        describeHop(edge, protocol, port, targetCheck ?? sg),
       edgeId: realEdgeId(edge.id),
     })
     if (status === 'blocked') break
@@ -1128,248 +1078,46 @@ export function traceArchitecturePath(
   }
 }
 
-function isHairpinLabMeta(node: ArchNode): boolean {
-  return node.meta.some(
-    (m) =>
-      (m.label === 'Lab' &&
-        (m.value === 'trace-path-hairpin' ||
-          m.value === 'alb-hairpin' ||
-          m.value === 'nlb-preserve-client-ip' ||
-          m.value === 'trace-path-nlb-loopback')) ||
-      (m.label === 'Name' &&
-        (m.value.includes('sw-trace-hairpin') ||
-          m.value.includes('sw-trace-nlb'))),
-  )
-}
-
-function lbTargets(
-  nodes: readonly ArchNode[],
-  edges: readonly ArchEdge[],
-  lbId: string,
-): string[] {
-  const targets = new Set<string>()
-  const tgs = new Set<string>()
-  for (const e of edges) {
-    if (e.kind !== 'traffic') continue
-    if (e.from === lbId) {
-      const to = nodeById(nodes, e.to)
-      if (to?.kind === 'target-group') tgs.add(e.to)
-      if (isCompute(to?.kind)) targets.add(e.to)
-    }
-  }
-  for (const e of edges) {
-    if (e.kind !== 'traffic') continue
-    if (!tgs.has(e.from)) continue
-    if (isCompute(nodeById(nodes, e.to)?.kind)) targets.add(e.to)
-  }
-  return [...targets]
-}
-
-function clientsCallingLb(
-  nodes: readonly ArchNode[],
-  edges: readonly ArchEdge[],
-  lbId: string,
-): string[] {
-  const clients = new Set<string>()
-  for (const e of edges) {
-    if (e.kind !== 'traffic') continue
-    if (e.to !== lbId) continue
-    if (isCompute(nodeById(nodes, e.from)?.kind)) clients.add(e.from)
-  }
-  return [...clients]
-}
-
-function classifyLbRisk(
-  lb: ArchNode,
-  clientId: string,
-  colocation: HairpinColocation,
-): HairpinRisk {
-  if (isNetworkLoadBalancer(lb) && preservesClientIp(lb)) {
-    return {
-      kind: 'nlb-preserve-client-ip',
-      clientId,
-      loadBalancerId: lb.id,
-      blockReason: NLB_LOOPBACK_REASON,
-      colocation,
-    }
-  }
-  return {
-    kind: 'alb-same-host',
-    clientId,
-    loadBalancerId: lb.id,
-    blockReason: ALB_HAIRPIN_REASON,
-    colocation,
-  }
-}
-
 /**
- * Graph check: same-host / same-ENI client↔LB↔target shapes, plus lab tags.
- * Covers ALB hairpin and NLB preserve_client_ip loopback (#922).
+ * Static badges only for confirmed callers (a traffic edge from the target to
+ * its own NLB). A registered target alone is common and harmless until it
+ * calls the VIP, so it is left to Trace Path (explicit A=B pick).
  */
-export function detectHairpinRisks(
-  nodes: readonly ArchNode[],
-  edges: readonly ArchEdge[],
-): HairpinRisk[] {
-  const risks: HairpinRisk[] = []
-  const seen = new Set<string>()
-  const push = (risk: HairpinRisk) => {
-    const key = `${risk.kind}|${risk.clientId}|${risk.loadBalancerId}`
-    if (seen.has(key)) return
-    seen.add(key)
-    risks.push(risk)
-  }
-
-  const lbs = nodes.filter((n) => isLoadBalancer(n.kind))
-  for (const lb of lbs) {
-    const targets = lbTargets(nodes, edges, lb.id)
-    const clients = clientsCallingLb(nodes, edges, lb.id)
-    const tagged = isHairpinLabMeta(lb)
-
-    for (const clientId of clients) {
-      const client = nodeById(nodes, clientId)
-      for (const targetId of targets) {
-        const target = nodeById(nodes, targetId)
-        if (clientId === targetId) {
-          push(
-            classifyLbRisk(
-              lb,
-              clientId,
-              colocationOf(client, target) ?? (tagged ? 'lab' : 'graph'),
-            ),
-          )
-          continue
-        }
-        const colo = colocationOf(client, target)
-        if (colo) {
-          // Peer hairpin: source and registered target share host/ENI.
-          push(classifyLbRisk(lb, targetId, colo))
-        }
-      }
-    }
-
-    // Lab-tagged LB: pair any Lab-tagged compute (seed may lack TG edges yet).
-    if (tagged) {
-      const taggedClients = nodes.filter(
-        (n) => isCompute(n.kind) && isHairpinLabMeta(n),
-      )
-      for (const c of taggedClients) {
-        push(classifyLbRisk(lb, c.id, 'lab'))
-      }
-    }
-  }
-
-  // Seed tags the instance; pair with lab-tagged LB or a proven traffic join.
-  const taggedCompute = nodes.filter(
-    (n) => isCompute(n.kind) && isHairpinLabMeta(n),
-  )
-  const taggedLbs = nodes.filter(
-    (n) => isLoadBalancer(n.kind) && isHairpinLabMeta(n),
-  )
-  for (const client of taggedCompute) {
-    if (risks.some((r) => r.clientId === client.id)) continue
-    for (const lb of taggedLbs) {
-      push(classifyLbRisk(lb, client.id, 'lab'))
-    }
-    for (const e of edges) {
-      if (e.kind !== 'traffic') continue
-      let lb: ArchNode | undefined
-      if (e.from === client.id && isLoadBalancer(nodeById(nodes, e.to)?.kind)) {
-        lb = nodeById(nodes, e.to)
-      } else if (
-        e.to === client.id &&
-        isLoadBalancer(nodeById(nodes, e.from)?.kind)
-      ) {
-        lb = nodeById(nodes, e.from)
-      }
-      if (lb) push(classifyLbRisk(lb, client.id, 'lab'))
-    }
-  }
-
-  for (const e of edges) {
-    if (!e.proof.toLowerCase().includes('hairpin')) continue
-    const from = nodeById(nodes, e.from)
-    const to = nodeById(nodes, e.to)
-    if (isCompute(from?.kind) && isLoadBalancer(to?.kind) && to) {
-      push(classifyLbRisk(to, e.from, 'graph'))
-    }
-    if (isLoadBalancer(from?.kind) && isCompute(to?.kind) && from) {
-      push(classifyLbRisk(from, e.to, 'graph'))
-    }
-  }
-
-  return risks
-}
-
-/** Prefer risk matching Trace Path A/B picks. */
-export function pickHairpinRisk(
-  risks: readonly HairpinRisk[],
-  sourceId: string | null,
-  destId: string | null,
-): HairpinRisk | null {
-  if (risks.length === 0) return null
-  if (sourceId) {
-    const hit = risks.find(
-      (r) =>
-        r.clientId === sourceId ||
-        r.loadBalancerId === sourceId ||
-        (destId !== null && r.clientId === destId),
-    )
-    if (hit) return hit
-  }
-  return risks[0] ?? null
-}
-
-/** Detect hairpin lab tags / graph shape on live topology (seed hook). */
-export function detectHairpinLabHook(
-  nodes: readonly ArchNode[],
-  edges: readonly ArchEdge[],
-): HairpinRisk | null {
-  return pickHairpinRisk(detectHairpinRisks(nodes, edges), null, null)
-}
-
-/** Optional static finding badges for hairpin-prone nodes (#922). */
 export function hairpinAlertsFromRisks(
   risks: readonly HairpinRisk[],
 ): ArchNodeAlert[] {
   const out: ArchNodeAlert[] = []
+  const byLb = new Map<string, HairpinRisk[]>()
   for (const r of risks) {
-    const title =
-      r.kind === 'nlb-preserve-client-ip'
-        ? 'NLB preserve_client_ip loopback'
-        : 'ALB same-host hairpin'
-    const detail =
-      r.kind === 'nlb-preserve-client-ip'
-        ? `Same-host/ENI path via NLB with client-IP preservation (${r.colocation}) — Trace Path stamps ${NLB_LOOPBACK_REASON}.`
-        : `Client is also a registered target of the ALB (${r.colocation}) — Trace Path stamps ${ALB_HAIRPIN_REASON}.`
+    if (!r.confirmedCaller) continue
+    const list = byLb.get(r.loadBalancerId) ?? []
+    list.push(r)
+    byLb.set(r.loadBalancerId, list)
     out.push({
-      id: `reachability:hairpin:${r.kind}:${r.clientId}:${r.loadBalancerId}`,
+      id: `reachability:hairpin:${r.clientId}:${r.loadBalancerId}`,
       source: 'reachability',
       severity: 'high',
-      title,
-      detail,
-      checkId:
-        r.kind === 'nlb-preserve-client-ip'
-          ? 'reachability.nlb_preserve_client_ip'
-          : 'reachability.alb_hairpin',
+      title: 'NLB self-connection drop',
+      detail: `Instance calls an NLB it is registered behind with client IP preservation on — when the NLB picks this same instance (${r.targetCount} target(s) in the group) the connection drops. Trace Path stamps ${NLB_LOOPBACK_REASON}.`,
+      checkId: 'reachability.nlb_preserve_client_ip',
       nodeId: r.clientId,
     })
+  }
+  for (const [lbId, list] of byLb) {
     out.push({
-      id: `reachability:hairpin-lb:${r.kind}:${r.loadBalancerId}:${r.clientId}`,
+      id: `reachability:hairpin-lb:${lbId}`,
       source: 'reachability',
       severity: 'high',
-      title,
-      detail,
-      checkId:
-        r.kind === 'nlb-preserve-client-ip'
-          ? 'reachability.nlb_preserve_client_ip'
-          : 'reachability.alb_hairpin',
-      nodeId: r.loadBalancerId,
+      title: 'NLB self-connection drop',
+      detail: `${list.length} registered instance(s) call this NLB with client IP preservation on.`,
+      checkId: 'reachability.nlb_preserve_client_ip',
+      nodeId: lbId,
     })
   }
   return out
 }
 
-/** Merge alerts onto nodes; one finding per (nodeId, checkId). */
+/** Merge alerts onto nodes; alerts are unique by `id` (several per checkId allowed). */
 export function mergeNodeAlerts(
   nodes: readonly ArchNode[],
   alerts: readonly ArchNodeAlert[],
@@ -1378,52 +1126,38 @@ export function mergeNodeAlerts(
   const byNode = new Map<string, ArchNodeAlert[]>()
   for (const a of alerts) {
     const list = byNode.get(a.nodeId) ?? []
-    const key = a.checkId ?? a.id
-    if (list.some((x) => (x.checkId ?? x.id) === key)) continue
     list.push(a)
     byNode.set(a.nodeId, list)
   }
   return nodes.map((n) => {
     const extra = byNode.get(n.id)
     if (!extra || extra.length === 0) return n
-    const existing = n.alerts ?? []
-    const merged = [...existing]
+    const merged = [...(n.alerts ?? [])]
     for (const a of extra) {
-      const key = a.checkId ?? a.id
-      if (merged.some((x) => (x.checkId ?? x.id) === key)) continue
+      if (merged.some((x) => x.id === a.id)) continue
       merged.push(a)
     }
     return { ...n, alerts: merged }
   })
 }
 
-/** Merge hairpin static badges onto topology nodes. */
-export function applyHairpinAlerts(
-  nodes: readonly ArchNode[],
-  edges: readonly ArchEdge[],
-): ArchNode[] {
-  return mergeNodeAlerts(
-    nodes,
-    hairpinAlertsFromRisks(detectHairpinRisks(nodes, edges)),
-  )
-}
-
-/** Optional static badges for SG mismatch + cross-zone empty AZ (#923). */
 export function lbPathAlertsFromRisks(
   risks: readonly LbPathRisk[],
 ): ArchNodeAlert[] {
   const out: ArchNodeAlert[] = []
   for (const r of risks) {
-    const title =
-      r.kind === 'sg-mismatch'
-        ? 'ALB/target SG mismatch'
-        : 'Cross-zone empty AZ blackhole'
-    const checkId =
-      r.kind === 'sg-mismatch'
-        ? 'reachability.alb_target_sg_mismatch'
-        : 'reachability.cross_zone_empty_az'
+    const mismatch = r.kind === 'sg-mismatch'
+    const title = mismatch
+      ? 'ALB/target SG mismatch'
+      : 'Cross-zone empty AZ blackhole'
+    const checkId = mismatch
+      ? 'reachability.alb_target_sg_mismatch'
+      : 'reachability.cross_zone_empty_az'
+    const unique = [r.targetGroupId ?? '', r.targetId ?? '', r.emptyAz ?? '']
+      .filter(Boolean)
+      .join(':')
     out.push({
-      id: `reachability:lb-path:${r.kind}:${r.loadBalancerId}:${r.targetId ?? r.emptyAz ?? ''}`,
+      id: `reachability:lb-path:${r.kind}:${r.loadBalancerId}:${unique}`,
       source: 'reachability',
       severity: 'high',
       title,
@@ -1433,7 +1167,7 @@ export function lbPathAlertsFromRisks(
     })
     if (r.targetId) {
       out.push({
-        id: `reachability:lb-path-tgt:${r.kind}:${r.targetId}:${r.loadBalancerId}`,
+        id: `reachability:lb-path-tgt:${r.kind}:${r.targetId}:${r.loadBalancerId}:${r.targetGroupId ?? ''}`,
         source: 'reachability',
         severity: 'high',
         title,
@@ -1446,48 +1180,28 @@ export function lbPathAlertsFromRisks(
   return out
 }
 
-/** Merge SG / cross-zone static badges onto topology nodes. */
-export function applyLbPathAlerts(
-  nodes: readonly ArchNode[],
-  edges: readonly ArchEdge[],
-): ArchNode[] {
-  return mergeNodeAlerts(
-    nodes,
-    lbPathAlertsFromRisks(detectLbPathRisks(nodes, edges)),
-  )
-}
-
-/** Optional static badges for fake-public + private NAT blackhole (#924). */
 export function subnetEgressAlertsFromRisks(
   risks: readonly SubnetEgressRisk[],
 ): ArchNodeAlert[] {
   const out: ArchNodeAlert[] = []
   for (const r of risks) {
-    const title =
-      r.kind === 'fake-public' || r.kind === 'fake-public-no-ip'
-        ? 'Fake-public subnet'
-        : 'Private egress NAT blackhole'
-    const checkId =
-      r.kind === 'fake-public' || r.kind === 'fake-public-no-ip'
-        ? 'reachability.fake_public_subnet'
-        : 'reachability.private_egress_nat_blackhole'
-    out.push({
-      id: `gap:subnet-egress:${r.kind}:${r.nodeId}:${r.relatedId ?? ''}`,
-      source: 'gap',
-      severity: 'high',
-      title,
+    const meta = egressAlertMeta(r.kind)
+    const base = {
+      source: 'reachability' as const,
+      severity: 'high' as const,
+      title: meta.title,
       detail: r.detail,
-      checkId,
+      checkId: meta.checkId,
+    }
+    out.push({
+      ...base,
+      id: `reachability:subnet-egress:${r.kind}:${r.nodeId}:${r.relatedId ?? ''}`,
       nodeId: r.nodeId,
     })
-    if (r.relatedId) {
+    if (r.relatedId && meta.alsoRelated) {
       out.push({
-        id: `gap:subnet-egress-rel:${r.kind}:${r.relatedId}:${r.nodeId}`,
-        source: 'gap',
-        severity: 'high',
-        title,
-        detail: r.detail,
-        checkId,
+        ...base,
+        id: `reachability:subnet-egress-rel:${r.kind}:${r.relatedId}:${r.nodeId}`,
         nodeId: r.relatedId,
       })
     }
@@ -1495,634 +1209,105 @@ export function subnetEgressAlertsFromRisks(
   return out
 }
 
-/** Merge fake-public / NAT blackhole badges onto topology nodes. */
-export function applySubnetEgressAlerts(
-  nodes: readonly ArchNode[],
-  edges: readonly ArchEdge[],
-): ArchNode[] {
-  return mergeNodeAlerts(
-    nodes,
-    subnetEgressAlertsFromRisks(detectSubnetEgressRisks(nodes, edges)),
-  )
+function egressAlertMeta(kind: SubnetEgressRiskKind): {
+  title: string
+  checkId: string
+  alsoRelated: boolean
+} {
+  switch (kind) {
+    case 'fake-public':
+      return {
+        title: 'Fake-public subnet',
+        checkId: 'reachability.fake_public_subnet',
+        alsoRelated: false,
+      }
+    case 'fake-public-no-ip':
+      return {
+        title: 'Public subnet, instance has no public IP',
+        checkId: 'reachability.fake_public_no_public_ip',
+        alsoRelated: false,
+      }
+    case 'nat-blackhole':
+      return {
+        title: 'Private egress NAT blackhole',
+        checkId: 'reachability.private_egress_nat_blackhole',
+        alsoRelated: true,
+      }
+    case 'nat-in-private':
+      return {
+        title: 'Public NAT not on an IGW route',
+        checkId: 'reachability.nat_in_private_subnet',
+        alsoRelated: true,
+      }
+    case 'nat-no-eip':
+      return {
+        title: 'Public NAT without Elastic IP',
+        checkId: 'reachability.nat_no_eip',
+        alsoRelated: false,
+      }
+  }
 }
 
-/**
- * Hairpin + SG/cross-zone + fake-public / NAT badges.
- * Full passive pack (Lab stubs) lives in `applyNetworkAuditAlerts` (#930).
- */
+/** Every reachability finding for the current graph, already `source: reachability`. */
+export function reachabilityAlerts(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): ArchNodeAlert[] {
+  return [
+    ...hairpinAlertsFromRisks(detectHairpinRisks(nodes, edges)),
+    ...lbPathAlertsFromRisks(detectLbPathRisks(nodes, edges)),
+    ...subnetEgressAlertsFromRisks(detectSubnetEgressRisks(nodes, edges)),
+  ]
+}
+
 export function applyReachabilityAlerts(
   nodes: readonly ArchNode[],
   edges: readonly ArchEdge[],
 ): ArchNode[] {
-  return applySubnetEgressAlerts(
-    applyLbPathAlerts(applyHairpinAlerts(nodes, edges), edges),
-    edges,
-  )
+  return mergeNodeAlerts(nodes, reachabilityAlerts(nodes, edges))
 }
 
-function baseNode(
-  partial: Pick<ArchNode, 'id' | 'kind' | 'layer' | 'label'> &
-    Partial<ArchNode>,
-): ArchNode {
-  return { meta: [], band: 'app', ...partial }
+export type RiskSummaryRow = {
+  key: string
+  label: string
+  count: number
+  blockReason: string
 }
 
-/** Fixture nodes/edges for the seedable ALB same-host hairpin lab. */
-export function hairpinLabFixture(): {
-  nodes: ArchNode[]
-  edges: ArchEdge[]
-  hairpin: HairpinRisk
-} {
-  const clientId = 'ec2:i-hairpin-client'
-  const lbId =
-    'alb:arn:aws:elasticloadbalancing:local:1:loadbalancer/app/hairpin-alb/1'
-  const tgId =
-    'tg:arn:aws:elasticloadbalancing:local:1:targetgroup/hairpin-tg/1'
-  const nodes: ArchNode[] = [
-    baseNode({
-      id: clientId,
-      kind: 'ec2',
-      layer: 'compute',
-      label: 'hairpin-client',
-      band: 'app',
-      meta: [
-        { label: 'Type', value: 'EC2' },
-        { label: 'Lab', value: 'trace-path-hairpin' },
-        { label: 'Same host', value: 'host-hairpin-1' },
-        { label: 'ENI', value: 'eni-hairpin-shared' },
-      ],
-    }),
-    baseNode({
-      id: lbId,
-      kind: 'alb',
-      layer: 'networking',
-      label: 'hairpin-alb',
-      band: 'public',
-      meta: [
-        { label: 'Type', value: 'application load balancer' },
-        { label: 'Lab', value: 'trace-path-hairpin' },
-        { label: 'Name', value: 'sw-trace-hairpin-alb' },
-      ],
-    }),
-    baseNode({
-      id: tgId,
-      kind: 'target-group',
-      layer: 'networking',
-      label: 'hairpin-tg',
-      band: 'public',
-      meta: [{ label: 'Type', value: 'Target group' }],
-    }),
-  ]
-  const edges: ArchEdge[] = [
-    {
-      id: 'traffic:hairpin-client>alb',
-      from: clientId,
-      to: lbId,
-      kind: 'traffic',
-      proof: 'Client calls ALB DNS (lab)',
-    },
-    {
-      id: 'traffic:alb>tg',
-      from: lbId,
-      to: tgId,
-      kind: 'traffic',
-      proof: 'Listener forward → hairpin-tg',
-    },
-    {
-      id: 'traffic:tg>client',
-      from: tgId,
-      to: clientId,
-      kind: 'traffic',
-      proof: 'Target group registers hairpin-client (same-host hairpin)',
-    },
-  ]
-  return {
-    nodes,
-    edges,
-    hairpin: {
-      kind: 'alb-same-host',
-      clientId,
-      loadBalancerId: lbId,
-      blockReason: ALB_HAIRPIN_REASON,
-      colocation: 'same-eni',
-    },
+function tally(
+  rows: Map<string, RiskSummaryRow>,
+  key: string,
+  label: string,
+  blockReason: string,
+) {
+  const hit = rows.get(key)
+  if (hit) hit.count += 1
+  else rows.set(key, { key, label, count: 1, blockReason })
+}
+
+/** One row per risk kind with its count — the banner lists every kind, not the first risk. */
+export function summarizeRisks(risks: {
+  hairpin: readonly HairpinRisk[]
+  lbPath: readonly LbPathRisk[]
+  egress: readonly SubnetEgressRisk[]
+}): RiskSummaryRow[] {
+  const rows = new Map<string, RiskSummaryRow>()
+  for (const r of risks.hairpin) {
+    if (!r.confirmedCaller) continue
+    tally(rows, 'hairpin-confirmed', 'NLB self-connection', r.blockReason)
   }
-}
-
-/** Fixture for NLB preserve_client_ip same-host loopback (#922). */
-export function nlbPreserveClientIpFixture(): {
-  nodes: ArchNode[]
-  edges: ArchEdge[]
-  hairpin: HairpinRisk
-} {
-  const clientId = 'ec2:i-nlb-loop-client'
-  const peerId = 'ec2:i-nlb-loop-peer'
-  const lbId =
-    'alb:arn:aws:elasticloadbalancing:local:1:loadbalancer/net/sw-trace-nlb/1'
-  const tgId =
-    'tg:arn:aws:elasticloadbalancing:local:1:targetgroup/sw-trace-nlb-tg/1'
-  const nodes: ArchNode[] = [
-    baseNode({
-      id: clientId,
-      kind: 'ec2',
-      layer: 'compute',
-      label: 'nlb-loop-client',
-      band: 'app',
-      meta: [
-        { label: 'Type', value: 'EC2' },
-        { label: 'Lab', value: 'nlb-preserve-client-ip' },
-        { label: 'Same host', value: 'host-nlb-1' },
-        { label: 'ENI', value: 'eni-nlb-shared' },
-      ],
-    }),
-    baseNode({
-      id: peerId,
-      kind: 'ec2',
-      layer: 'compute',
-      label: 'nlb-loop-peer',
-      band: 'app',
-      meta: [
-        { label: 'Type', value: 'EC2' },
-        { label: 'Lab', value: 'nlb-preserve-client-ip' },
-        { label: 'Same host', value: 'host-nlb-1' },
-        { label: 'ENI', value: 'eni-nlb-shared' },
-      ],
-    }),
-    baseNode({
-      id: lbId,
-      kind: 'alb',
-      layer: 'networking',
-      label: 'sw-trace-nlb',
-      band: 'public',
-      meta: [
-        { label: 'Type', value: 'network load balancer' },
-        { label: 'Lab', value: 'nlb-preserve-client-ip' },
-        { label: 'Name', value: 'sw-trace-nlb' },
-        { label: 'Preserve client IP', value: 'true' },
-      ],
-    }),
-    baseNode({
-      id: tgId,
-      kind: 'target-group',
-      layer: 'networking',
-      label: 'sw-trace-nlb-tg',
-      band: 'public',
-      meta: [
-        { label: 'Type', value: 'Target group' },
-        { label: 'Preserve client IP', value: 'true' },
-      ],
-    }),
-  ]
-  const edges: ArchEdge[] = [
-    {
-      id: 'traffic:nlb-client>nlb',
-      from: clientId,
-      to: lbId,
-      kind: 'traffic',
-      proof: 'Peer calls NLB VIP (preserve_client_ip lab)',
-    },
-    {
-      id: 'traffic:nlb>tg',
-      from: lbId,
-      to: tgId,
-      kind: 'traffic',
-      proof: 'Listener forward → sw-trace-nlb-tg',
-    },
-    {
-      id: 'traffic:tg>peer',
-      from: tgId,
-      to: peerId,
-      kind: 'traffic',
-      proof: 'NLB TG registers peer (same-host preserve_client_ip loopback)',
-    },
-  ]
-  return {
-    nodes,
-    edges,
-    hairpin: {
-      kind: 'nlb-preserve-client-ip',
-      clientId: peerId,
-      loadBalancerId: lbId,
-      blockReason: NLB_LOOPBACK_REASON,
-      colocation: 'same-eni',
-    },
+  for (const r of risks.lbPath) {
+    tally(
+      rows,
+      r.kind,
+      r.kind === 'sg-mismatch'
+        ? 'ALB/target SG mismatch'
+        : 'Cross-zone empty AZ blackhole',
+      r.blockReason,
+    )
   }
-}
-
-/** Fixture: target SG allows 0.0.0.0/0 (or stale SG) but not the ALB SG (#923). */
-export function sgMismatchFixture(): {
-  nodes: ArchNode[]
-  edges: ArchEdge[]
-  risk: LbPathRisk
-} {
-  const clientId = 'ec2:i-sg-client'
-  const targetId = 'ec2:i-sg-target'
-  const lbId =
-    'alb:arn:aws:elasticloadbalancing:local:1:loadbalancer/app/sw-trace-sg-alb/1'
-  const tgId =
-    'tg:arn:aws:elasticloadbalancing:local:1:targetgroup/sw-trace-sg-tg/1'
-  const lbSg = 'sg-alb-web'
-  const nodes: ArchNode[] = [
-    baseNode({
-      id: clientId,
-      kind: 'ec2',
-      layer: 'compute',
-      label: 'sg-client',
-      az: 'local-1a',
-      meta: [
-        { label: 'Type', value: 'EC2' },
-        { label: 'Lab', value: 'trace-path-sg-mismatch' },
-        { label: 'AZ', value: 'local-1a' },
-      ],
-    }),
-    baseNode({
-      id: targetId,
-      kind: 'ec2',
-      layer: 'compute',
-      label: 'sg-target',
-      az: 'local-1a',
-      meta: [
-        { label: 'Type', value: 'EC2' },
-        { label: 'Lab', value: 'trace-path-sg-mismatch' },
-        { label: 'AZ', value: 'local-1a' },
-        { label: 'Security groups', value: 'sg-target-stale' },
-        // Open CIDR / stale peer — missing sg-alb-web
-        { label: 'SG ingress', value: '0.0.0.0/0, sg-stale-9' },
-        { label: 'Target health', value: 'healthy' },
-      ],
-    }),
-    baseNode({
-      id: lbId,
-      kind: 'alb',
-      layer: 'networking',
-      label: 'sw-trace-sg-alb',
-      band: 'public',
-      meta: [
-        { label: 'Type', value: 'application load balancer' },
-        { label: 'Lab', value: 'trace-path-sg-mismatch' },
-        { label: 'Name', value: 'sw-trace-sg-alb' },
-        { label: 'Security groups', value: lbSg },
-        { label: 'Availability zones', value: 'local-1a' },
-      ],
-    }),
-    baseNode({
-      id: tgId,
-      kind: 'target-group',
-      layer: 'networking',
-      label: 'sw-trace-sg-tg',
-      band: 'public',
-      meta: [{ label: 'Type', value: 'Target group' }],
-    }),
-  ]
-  const edges: ArchEdge[] = [
-    {
-      id: 'traffic:sg-client>alb',
-      from: clientId,
-      to: lbId,
-      kind: 'traffic',
-      proof: 'Client calls ALB (SG mismatch lab)',
-    },
-    {
-      id: 'traffic:sg-alb>tg',
-      from: lbId,
-      to: tgId,
-      kind: 'traffic',
-      proof: 'Listener forward → sw-trace-sg-tg',
-    },
-    {
-      id: 'traffic:sg-tg>target',
-      from: tgId,
-      to: targetId,
-      kind: 'traffic',
-      proof: 'TG registers sg-target (ingress lacks LB SG)',
-    },
-  ]
-  return {
-    nodes,
-    edges,
-    risk: {
-      kind: 'sg-mismatch',
-      loadBalancerId: lbId,
-      targetId,
-      blockReason: SG_MISMATCH_REASON,
-      detail: `Target ingress (0.0.0.0/0, sg-stale-9) must allow LB SG (${lbSg}) — not only 0.0.0.0/0 or a stale peer.`,
-    },
+  for (const r of risks.egress) {
+    tally(rows, r.kind, egressAlertMeta(r.kind).title, r.blockReason)
   }
-}
-
-/**
- * Fixture: cross-zone disabled, healthy target only in local-1a;
- * LB also spans local-1b → blackhole for 1b clients (#923).
- */
-export function crossZoneBlackholeFixture(): {
-  nodes: ArchNode[]
-  edges: ArchEdge[]
-  risk: LbPathRisk
-} {
-  const clientId = 'ec2:i-cz-client-1b'
-  const targetId = 'ec2:i-cz-target-1a'
-  const lbId =
-    'alb:arn:aws:elasticloadbalancing:local:1:loadbalancer/app/sw-trace-cz-alb/1'
-  const tgId =
-    'tg:arn:aws:elasticloadbalancing:local:1:targetgroup/sw-trace-cz-tg/1'
-  const nodes: ArchNode[] = [
-    baseNode({
-      id: clientId,
-      kind: 'ec2',
-      layer: 'compute',
-      label: 'cz-client-1b',
-      az: 'local-1b',
-      meta: [
-        { label: 'Type', value: 'EC2' },
-        { label: 'Lab', value: 'trace-path-cross-zone' },
-        { label: 'AZ', value: 'local-1b' },
-      ],
-    }),
-    baseNode({
-      id: targetId,
-      kind: 'ec2',
-      layer: 'compute',
-      label: 'cz-target-1a',
-      az: 'local-1a',
-      meta: [
-        { label: 'Type', value: 'EC2' },
-        { label: 'Lab', value: 'trace-path-cross-zone' },
-        { label: 'AZ', value: 'local-1a' },
-        { label: 'Target health', value: 'healthy' },
-        { label: 'Security groups', value: 'sg-cz-target' },
-        { label: 'SG ingress', value: 'sg-cz-alb' },
-      ],
-    }),
-    baseNode({
-      id: lbId,
-      kind: 'alb',
-      layer: 'networking',
-      label: 'sw-trace-cz-alb',
-      band: 'public',
-      meta: [
-        { label: 'Type', value: 'application load balancer' },
-        { label: 'Lab', value: 'trace-path-cross-zone' },
-        { label: 'Name', value: 'sw-trace-cz-alb' },
-        { label: 'Cross-zone load balancing', value: 'disabled' },
-        { label: 'Availability zones', value: 'local-1a, local-1b' },
-        { label: 'Security groups', value: 'sg-cz-alb' },
-      ],
-    }),
-    baseNode({
-      id: tgId,
-      kind: 'target-group',
-      layer: 'networking',
-      label: 'sw-trace-cz-tg',
-      band: 'public',
-      meta: [{ label: 'Type', value: 'Target group' }],
-    }),
-  ]
-  const edges: ArchEdge[] = [
-    {
-      id: 'traffic:cz-client>alb',
-      from: clientId,
-      to: lbId,
-      kind: 'traffic',
-      proof: 'Client in empty AZ calls ALB node (cross-zone off)',
-    },
-    {
-      id: 'traffic:cz-alb>tg',
-      from: lbId,
-      to: tgId,
-      kind: 'traffic',
-      proof: 'Listener forward → sw-trace-cz-tg',
-    },
-    {
-      id: 'traffic:cz-tg>target',
-      from: tgId,
-      to: targetId,
-      kind: 'traffic',
-      proof: 'TG registers healthy target only in local-1a',
-    },
-  ]
-  return {
-    nodes,
-    edges,
-    risk: {
-      kind: 'cross-zone-empty-az',
-      loadBalancerId: lbId,
-      emptyAz: 'local-1b',
-      blockReason: CROSS_ZONE_BLACKHOLE_REASON,
-      detail:
-        'Cross-zone load balancing is off and AZ local-1b has no healthy targets — clients hitting that LB node blackhole.',
-    },
-  }
-}
-
-/**
- * Fixture: subnet named public + MapPublicIpOnLaunch, but no IGW default
- * route; instance has no public IP (#924).
- */
-export function fakePublicSubnetFixture(): {
-  nodes: ArchNode[]
-  edges: ArchEdge[]
-  risk: SubnetEgressRisk
-} {
-  const subnetId = 'subnet:subnet-fake-public'
-  const instanceId = 'ec2:i-fake-public'
-  const igwId = 'igw:igw-real'
-  const usersId = 'users'
-  const nodes: ArchNode[] = [
-    baseNode({
-      id: usersId,
-      kind: 'users',
-      layer: 'edge',
-      label: 'Internet',
-      band: 'public',
-    }),
-    baseNode({
-      id: igwId,
-      kind: 'igw',
-      layer: 'networking',
-      label: 'igw-real',
-      band: 'public',
-      meta: [{ label: 'Type', value: 'Internet Gateway' }],
-    }),
-    baseNode({
-      id: subnetId,
-      kind: 'subnet',
-      layer: 'networking',
-      label: 'sw-trace-fake-public',
-      band: 'public',
-      meta: [
-        { label: 'Type', value: 'Subnet' },
-        { label: 'Lab', value: 'trace-path-fake-public' },
-        { label: 'Map public IP', value: 'yes' },
-        { label: 'Named public', value: 'yes' },
-        { label: 'Default route', value: 'none' },
-      ],
-    }),
-    baseNode({
-      id: instanceId,
-      kind: 'ec2',
-      layer: 'compute',
-      label: 'fake-public-web',
-      band: 'public',
-      meta: [
-        { label: 'Type', value: 'EC2' },
-        { label: 'Lab', value: 'trace-path-fake-public' },
-        { label: 'Public IP', value: '—' },
-        { label: 'Subnet', value: 'subnet-fake-public' },
-      ],
-    }),
-  ]
-  const edges: ArchEdge[] = [
-    {
-      id: 'attach:fake-ec2>subnet',
-      from: instanceId,
-      to: subnetId,
-      kind: 'attach',
-      proof: 'EC2 in named public subnet (no IGW route)',
-    },
-    {
-      id: 'route:fake-subnet>igw',
-      from: subnetId,
-      to: igwId,
-      kind: 'route',
-      proof: 'Expected public egress via IGW (missing on RTB)',
-    },
-    {
-      id: 'attach:igw>users',
-      from: igwId,
-      to: usersId,
-      kind: 'attach',
-      proof: 'IGW fronts Internet',
-    },
-  ]
-  return {
-    nodes,
-    edges,
-    risk: {
-      kind: 'fake-public',
-      nodeId: subnetId,
-      blockReason: FAKE_PUBLIC_REASON,
-      detail:
-        'Subnet is named/tagged public (or MapPublicIpOnLaunch) but its route table has no 0.0.0.0/0 → IGW — classic fake-public timeout.',
-    },
-  }
-}
-
-/**
- * Fixture: private subnet with no NAT route; NAT parked on another private
- * subnet (no IGW) (#924).
- */
-export function natBlackholeFixture(): {
-  nodes: ArchNode[]
-  edges: ArchEdge[]
-  risk: SubnetEgressRisk
-} {
-  const privateId = 'subnet:subnet-private-app'
-  const natHostId = 'subnet:subnet-nat-private'
-  const natId = 'nat:nat-stuck'
-  const instanceId = 'ec2:i-private-app'
-  const usersId = 'users'
-  const nodes: ArchNode[] = [
-    baseNode({
-      id: usersId,
-      kind: 'users',
-      layer: 'edge',
-      label: 'Internet',
-      band: 'public',
-    }),
-    baseNode({
-      id: privateId,
-      kind: 'subnet',
-      layer: 'networking',
-      label: 'sw-trace-private-app',
-      band: 'app',
-      meta: [
-        { label: 'Type', value: 'Subnet' },
-        { label: 'Lab', value: 'trace-path-nat-blackhole' },
-        { label: 'Map public IP', value: 'no' },
-        { label: 'Named public', value: 'no' },
-        { label: 'Default route', value: 'none' },
-      ],
-    }),
-    baseNode({
-      id: natHostId,
-      kind: 'subnet',
-      layer: 'networking',
-      label: 'sw-trace-nat-host',
-      band: 'app',
-      meta: [
-        { label: 'Type', value: 'Subnet' },
-        { label: 'Lab', value: 'trace-path-nat-blackhole' },
-        { label: 'Map public IP', value: 'no' },
-        { label: 'Named public', value: 'no' },
-        { label: 'Default route', value: 'none' },
-      ],
-    }),
-    baseNode({
-      id: natId,
-      kind: 'nat',
-      layer: 'networking',
-      label: 'nat-stuck',
-      band: 'public',
-      meta: [
-        { label: 'Type', value: 'NAT Gateway' },
-        { label: 'Lab', value: 'trace-path-nat-blackhole' },
-        { label: 'Subnet', value: 'subnet-nat-private' },
-      ],
-    }),
-    baseNode({
-      id: instanceId,
-      kind: 'ec2',
-      layer: 'compute',
-      label: 'private-app',
-      band: 'app',
-      meta: [
-        { label: 'Type', value: 'EC2' },
-        { label: 'Lab', value: 'trace-path-nat-blackhole' },
-        { label: 'Public IP', value: '—' },
-        { label: 'Subnet', value: 'subnet-private-app' },
-      ],
-    }),
-  ]
-  const edges: ArchEdge[] = [
-    {
-      id: 'attach:priv-ec2>subnet',
-      from: instanceId,
-      to: privateId,
-      kind: 'attach',
-      proof: 'EC2 in private subnet (no NAT route)',
-    },
-    {
-      id: 'attach:nat>host',
-      from: natId,
-      to: natHostId,
-      kind: 'attach',
-      proof: 'NAT Gateway SubnetId=subnet-nat-private (private RTB)',
-    },
-    {
-      id: 'route:priv>nat',
-      from: privateId,
-      to: natId,
-      kind: 'route',
-      proof: 'Expected 0.0.0.0/0 → NAT (missing / NAT not public)',
-    },
-    {
-      id: 'attach:nat>users',
-      from: natId,
-      to: usersId,
-      kind: 'attach',
-      proof: 'NAT fronts Internet when in a public subnet',
-    },
-  ]
-  return {
-    nodes,
-    edges,
-    risk: {
-      kind: 'nat-blackhole',
-      nodeId: privateId,
-      relatedId: instanceId,
-      blockReason: NAT_BLACKHOLE_REASON,
-      detail:
-        'Private subnet has no 0.0.0.0/0 → NAT (and no IGW) — egress blackholes with a green deploy.',
-    },
-  }
+  return [...rows.values()]
 }

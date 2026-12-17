@@ -3,6 +3,7 @@ import {
   DescribeInternetGatewaysCommand,
   DescribeNatGatewaysCommand,
   DescribeRouteTablesCommand,
+  DescribeSecurityGroupsCommand,
   DescribeSubnetsCommand,
   DescribeVpcsCommand,
   EC2Client,
@@ -11,6 +12,7 @@ import {
   type NatGateway,
   type Reservation,
   type RouteTable,
+  type SecurityGroup,
   type Subnet,
   type Vpc,
 } from '@aws-sdk/client-ec2'
@@ -131,6 +133,11 @@ export async function listRouteTables(vpcId?: string): Promise<RouteTable[]> {
   return out.RouteTables ?? []
 }
 
+export async function listSecurityGroups(): Promise<SecurityGroup[]> {
+  const out = await client().send(new DescribeSecurityGroupsCommand({}))
+  return out.SecurityGroups ?? []
+}
+
 export function nameTag(
   tags: Array<{ Key?: string; Value?: string }> | undefined,
 ): string {
@@ -142,6 +149,7 @@ export type {
   InternetGateway,
   NatGateway,
   RouteTable,
+  SecurityGroup,
   Subnet,
   Vpc,
 }

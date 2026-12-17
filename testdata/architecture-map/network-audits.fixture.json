@@ -1,25 +1,102 @@
 {
   "lab": "passive-network-audits",
   "issue": 930,
-  "related": [921, 922, 923, 924, 926, 927, 929],
-  "description": "Always-on reachability nodeAlerts pack. Trace Path detectors (hairpin / SG / cross-zone) plus Lab-tag stubs for deeper checks.",
+  "related": [
+    921,
+    922,
+    923,
+    924
+  ],
+  "description": "Always-on reachability nodeAlerts pack: only the Trace Path detectors over real topology facts. The old Lab-tag stubs (Lambda VPC, VPC DNS, gateway-endpoint RTB) were removed \u2014 no topology data backs them.",
   "source": "reachability",
   "requiredBadgeTypes": [
-    "reachability.alb_hairpin",
-    "reachability.alb_target_sg_mismatch"
+    "reachability.nlb_preserve_client_ip",
+    "reachability.alb_target_sg_mismatch",
+    "reachability.cross_zone_empty_az",
+    "reachability.fake_public_subnet",
+    "reachability.private_egress_nat_blackhole"
   ],
-  "stubCheckIds": [
+  "pack": {
+    "include": [
+      {
+        "file": "trace-path-hairpin.fixture.json",
+        "case": "nlb-self-confirmed"
+      },
+      {
+        "file": "trace-path-sg-crosszone.fixture.json",
+        "case": "sg-mismatch"
+      },
+      {
+        "file": "trace-path-sg-crosszone.fixture.json",
+        "case": "cz-nlb-empty-az"
+      },
+      {
+        "file": "trace-path-fake-public-nat.fixture.json",
+        "case": "fake-public"
+      },
+      {
+        "file": "trace-path-fake-public-nat.fixture.json",
+        "case": "private-no-route"
+      }
+    ]
+  },
+  "clean": {
+    "include": [
+      {
+        "file": "trace-path-hairpin.fixture.json",
+        "case": "nlb-preserve-off"
+      },
+      {
+        "file": "trace-path-hairpin.fixture.json",
+        "case": "nlb-different-instance"
+      },
+      {
+        "file": "trace-path-hairpin.fixture.json",
+        "case": "alb-same-instance"
+      },
+      {
+        "file": "trace-path-sg-crosszone.fixture.json",
+        "case": "sg-open-cidr"
+      },
+      {
+        "file": "trace-path-sg-crosszone.fixture.json",
+        "case": "sg-allows-lb-sg"
+      },
+      {
+        "file": "trace-path-sg-crosszone.fixture.json",
+        "case": "cz-alb-always-on"
+      },
+      {
+        "file": "trace-path-sg-crosszone.fixture.json",
+        "case": "cz-unknown-target-az"
+      },
+      {
+        "file": "trace-path-fake-public-nat.fixture.json",
+        "case": "healthy-public"
+      },
+      {
+        "file": "trace-path-fake-public-nat.fixture.json",
+        "case": "route-facts-unknown"
+      },
+      {
+        "file": "trace-path-fake-public-nat.fixture.json",
+        "case": "public-nat-ok"
+      },
+      {
+        "file": "trace-path-fake-public-nat.fixture.json",
+        "case": "private-nat"
+      },
+      {
+        "file": "trace-path-fake-public-nat.fixture.json",
+        "case": "private-tgw"
+      }
+    ]
+  },
+  "removedStubCheckIds": [
     "reachability.lambda_vpc_blackhole",
     "reachability.vpc_dns_flags",
-    "reachability.gateway_endpoint_rtb",
-    "reachability.fake_public_subnet"
+    "reachability.gateway_endpoint_rtb"
   ],
-  "depthTickets": {
-    "reachability.fake_public_subnet": 924,
-    "reachability.gateway_endpoint_rtb": 926,
-    "reachability.lambda_vpc_blackhole": 927,
-    "reachability.vpc_dns_flags": 929
-  },
   "prove": "./bin/architecture-map-network-audits-smoke.sh",
   "seed": "./bin/architecture-map-trace-path-seed.sh"
 }

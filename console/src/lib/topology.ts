@@ -4,6 +4,7 @@ import {
   listInternetGateways,
   listNatGateways,
   listRouteTables,
+  listSecurityGroups,
   listSubnets,
   listVpcs,
   nameTag,
@@ -11,6 +12,7 @@ import {
   type InternetGateway,
   type NatGateway,
   type RouteTable,
+  type SecurityGroup,
   type Subnet,
   type Vpc,
 } from './ec2'
@@ -24,6 +26,9 @@ import {
   type Service,
 } from './ecs'
 import {
+  describeLoadBalancerAttributesForMap,
+  describeTagsForMap,
+  describeTargetGroupAttributesForMap,
   describeTargetHealthForMap,
   listLoadBalancers,
   listTargetGroups,
@@ -60,6 +65,15 @@ import {
   type FunctionConfiguration,
 } from '@aws-sdk/client-lambda'
 import { emuCreds, emuLimit } from './emu'
+import {
+  ec2Reach,
+  labFromTags,
+  lbReach,
+  natReach,
+  subnetDefaultRouteTarget,
+  subnetNamedPublic,
+  tgReach,
+} from './architectureMapReach'
 
 const MAX_IAM_USERS = 400
 const MAX_ROLES = 300
@@ -93,70 +107,6 @@ export function listTenantsFromNodes(nodes: ArchNode[]): string[] {
     if (n.tenant) set.add(n.tenant)
   }
   return [...set].sort()
-}
-
-/** Optional Lab=… tag for Trace Path seed hooks (#921). */
-function labMeta(
-  tags: Array<{ Key?: string; Value?: string }> | undefined,
-): Array<{ label: string; value: string }> {
-  const lab = tags?.find((t) => t.Key === 'Lab')?.Value
-  return lab ? [{ label: 'Lab', value: lab }] : []
-}
-
-/** True when Name / Tier / role tags claim a public subnet (#924). */
-function subnetNamedPublic(
-  label: string,
-  tags: Array<{ Key?: string; Value?: string }> | undefined,
-): boolean {
-  if (label.toLowerCase().includes('public')) return true
-  for (const t of tags ?? []) {
-    const key = (t.Key ?? '').toLowerCase()
-    const val = (t.Value ?? '').toLowerCase()
-    if (
-      (key === 'tier' || key === 'awsbox:subnet-role' || key === 'subnet-role') &&
-      val === 'public'
-    ) {
-      return true
-    }
-    if (
-      key === 'lab' &&
-      (val === 'fake-public' || val === 'trace-path-fake-public')
-    ) {
-      return true
-    }
-  }
-  return false
-}
-
-/**
- * Resolve 0.0.0.0/0 for a subnet via explicit RTB association, else VPC main.
- * Returns igw-… / nat-… / none for map meta + reachability (#924).
- */
-function subnetDefaultRouteTarget(
-  subnetId: string,
-  vpcId: string | undefined,
-  routeTables: readonly RouteTable[],
-): string {
-  let rtb =
-    routeTables.find((r) =>
-      (r.Associations ?? []).some((a) => a.SubnetId === subnetId),
-    ) ?? undefined
-  if (!rtb && vpcId) {
-    rtb = routeTables.find(
-      (r) =>
-        r.VpcId === vpcId &&
-        (r.Associations ?? []).some((a) => a.Main === true),
-    )
-  }
-  if (!rtb) return 'none'
-  const def = (rtb.Routes ?? []).find(
-    (route) => route.DestinationCidrBlock === '0.0.0.0/0',
-  )
-  if (!def) return 'none'
-  if (def.GatewayId?.startsWith('igw-')) return def.GatewayId
-  if (def.NatGatewayId) return def.NatGatewayId
-  if (def.GatewayId) return def.GatewayId
-  return 'none'
 }
 
 export type ArchLayer =
@@ -254,6 +204,46 @@ export type ArchNodeAlert = {
   nodeId: string
 }
 
+/** One SecurityGroup ingress permission, flattened for reachability checks. */
+export type ArchSgRule = {
+  /** `tcp` / `udp` / `icmp` / `-1` (all) as returned by DescribeSecurityGroups. */
+  protocol: string
+  fromPort: number | null
+  toPort: number | null
+  cidrs: string[]
+  groups: string[]
+  prefixLists: string[]
+}
+
+/**
+ * Facts read from live Describe* calls that Trace Path / reachability audits
+ * rely on. Absent field = not read, so detectors skip instead of guessing.
+ */
+export type ArchReach = {
+  securityGroupIds?: string[]
+  /** Union of ingress rules across the node's security groups. */
+  sgIngress?: ArchSgRule[]
+  privateIp?: string
+  lbType?: 'application' | 'network' | 'gateway'
+  lbZones?: string[]
+  lbSubnetCidrs?: string[]
+  /** Effective LB-level cross-zone (ALB is always on). */
+  lbCrossZone?: boolean
+  targetType?: string
+  tgProtocol?: string
+  trafficPort?: number
+  /** Number, or `traffic-port`. */
+  healthCheckPort?: string
+  /** Effective `preserve_client_ip.enabled` (attribute, else the AWS default). */
+  preserveClientIp?: boolean
+  /** Raw TG attribute: true / false / use_load_balancer_configuration. */
+  tgCrossZone?: string
+  /** Instance id → DescribeTargetHealth state. */
+  targetStates?: Record<string, string>
+  natConnectivity?: 'public' | 'private'
+  natHasEip?: boolean
+}
+
 export type ArchNode = {
   id: string
   kind: ArchNodeKind
@@ -274,6 +264,8 @@ export type ArchNode = {
   roleId?: string
   /** Scanner / policy findings for this resource (StackMap-style badges). */
   alerts?: ArchNodeAlert[]
+  /** Live network facts for Trace Path / reachability audits. */
+  reach?: ArchReach
 }
 
 export type TopologySource = 'server-snapshot' | 'client-fanout'
@@ -305,6 +297,15 @@ export type AccountTopology = {
   autoScalingGroups: AutoScalingGroup[]
   /** TG ARN → registered target instance ids (DescribeTargetHealth) */
   tgTargets: Record<string, string[]>
+  /** TG ARN → instance id → DescribeTargetHealth state */
+  tgTargetStates: Record<string, Record<string, string>>
+  securityGroups: SecurityGroup[]
+  /** LB ARN → DescribeTags */
+  lbTags: Record<string, Array<{ Key?: string; Value?: string }>>
+  /** LB ARN → DescribeLoadBalancerAttributes (absent when not read) */
+  lbAttributes: Record<string, Record<string, string>>
+  /** TG ARN → DescribeTargetGroupAttributes (absent when not read) */
+  tgAttributes: Record<string, Record<string, string>>
   nodes: ArchNode[]
   edges: ArchEdge[]
   gaps: TopologyGap[]
@@ -544,7 +545,7 @@ function pushEdge(
   edges.push({ id, from, to, kind, proof })
 }
 
-function buildNodes(
+export function buildNodes(
   topo: Omit<
     AccountTopology,
     'nodes' | 'edges' | 'gaps' | 'fetchedAt' | 'fetchMs'
@@ -656,13 +657,32 @@ function buildNodes(
         { label: 'State', value: nat.State ?? '—' },
         { label: 'Subnet', value: nat.SubnetId ?? '—' },
         { label: 'VPC', value: nat.VpcId ?? '—' },
+        {
+          label: 'Connectivity',
+          value: nat.ConnectivityType === 'private' ? 'private' : 'public',
+        },
+        ...labFromTags(nat.Tags),
       ],
+      reach: natReach(nat),
     })
   }
 
   for (const lb of topo.loadBalancers) {
     const arn = lb.LoadBalancerArn ?? lb.LoadBalancerName ?? 'alb'
+    const lbArn = lb.LoadBalancerArn
     const tenant = tenantFromTags(undefined, lb.LoadBalancerName)
+    const reach = lbReach(
+      lb,
+      lbArn ? topo.lbAttributes[lbArn] : undefined,
+      topo.securityGroups,
+      topo.subnets,
+    )
+    const crossZoneLabel =
+      reach.lbCrossZone === undefined
+        ? null
+        : reach.lbCrossZone
+          ? 'enabled'
+          : 'disabled'
     nodes.push({
       id: `alb:${arn}`,
       kind: 'alb',
@@ -674,6 +694,7 @@ function buildNodes(
       vpcId: lb.VpcId,
       band: 'public',
       tenant,
+      reach,
       meta: [
         { label: 'Type', value: `${lb.Type ?? 'application'} load balancer` },
         { label: 'Name', value: lb.LoadBalancerName ?? '—' },
@@ -701,33 +722,10 @@ function buildNodes(
               },
             ]
           : []),
-        // Name / Lab prefixes from Trace Path reachability seeds (#921–#923)
-        ...(lb.LoadBalancerName?.includes('nlb') &&
-        (lb.LoadBalancerName?.includes('hairpin') ||
-          lb.LoadBalancerName?.includes('sw-trace-nlb') ||
-          lb.LoadBalancerName?.includes('preserve'))
-          ? [
-              { label: 'Lab', value: 'nlb-preserve-client-ip' },
-              { label: 'Preserve client IP', value: 'true' },
-            ]
-          : lb.LoadBalancerName?.includes('sg-mismatch') ||
-              lb.LoadBalancerName?.includes('sw-trace-sg')
-            ? [{ label: 'Lab', value: 'trace-path-sg-mismatch' }]
-            : lb.LoadBalancerName?.includes('cross-zone') ||
-                lb.LoadBalancerName?.includes('sw-trace-cz')
-              ? [
-                  { label: 'Lab', value: 'trace-path-cross-zone' },
-                  {
-                    label: 'Cross-zone load balancing',
-                    value: 'disabled',
-                  },
-                ]
-              : lb.LoadBalancerName?.includes('hairpin') ||
-                  lb.LoadBalancerName?.includes('sw-trace-hairpin')
-                ? [{ label: 'Lab', value: 'trace-path-hairpin' }]
-                : lb.Type === 'network'
-                  ? [{ label: 'Preserve client IP', value: 'true' }]
-                  : []),
+        ...(lbArn ? labFromTags(topo.lbTags[lbArn]) : []),
+        ...(crossZoneLabel
+          ? [{ label: 'Cross-zone load balancing', value: crossZoneLabel }]
+          : []),
       ],
     })
   }
@@ -737,6 +735,7 @@ function buildNodes(
     if (!arn) continue
     const label = tg.TargetGroupName ?? arn
     const tenant = tenantFromTags(undefined, label)
+    const reach = tgReach(tg, topo.tgAttributes[arn], topo.tgTargetStates[arn])
     nodes.push({
       id: `tg:${arn}`,
       kind: 'target-group',
@@ -747,12 +746,21 @@ function buildNodes(
       vpcId: tg.VpcId,
       band: 'public',
       tenant,
+      reach,
       meta: [
         { label: 'Type', value: 'Target group' },
         { label: 'Name', value: label },
         { label: 'Protocol', value: tg.Protocol ?? '—' },
         { label: 'Port', value: String(tg.Port ?? '—') },
         { label: 'Target type', value: tg.TargetType ?? '—' },
+        ...(reach.preserveClientIp === undefined
+          ? []
+          : [
+              {
+                label: 'Preserve client IP',
+                value: reach.preserveClientIp ? 'true' : 'false',
+              },
+            ]),
         { label: 'VPC', value: tg.VpcId ?? '—' },
         {
           label: 'Load balancers',
@@ -799,7 +807,7 @@ function buildNodes(
         { label: 'Named public', value: namedPublic ? 'yes' : 'no' },
         { label: 'Default route', value: defaultRoute },
         { label: 'State', value: subnet.State ?? '—' },
-        ...labMeta(subnet.Tags),
+        ...labFromTags(subnet.Tags),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
       ],
     })
@@ -824,6 +832,7 @@ function buildNodes(
       az: inst.Placement?.AvailabilityZone,
       band: 'public',
       tenant,
+      reach: ec2Reach(inst, topo.securityGroups),
       meta: [
         { label: 'Type', value: 'EC2 instance' },
         { label: 'ID', value: id },
@@ -851,22 +860,7 @@ function buildNodes(
               },
             ]
           : []),
-        ...labMeta(inst.Tags),
-        ...(() => {
-          const sameHost = inst.Tags?.find(
-            (t) => t.Key === 'awsbox:same-host',
-          )?.Value
-          const eni = inst.Tags?.find((t) => t.Key === 'awsbox:eni')?.Value
-          const sgIngress = inst.Tags?.find(
-            (t) => t.Key === 'awsbox:sg-ingress',
-          )?.Value
-          const extra: Array<{ label: string; value: string }> = []
-          if (sameHost) extra.push({ label: 'Same host', value: sameHost })
-          if (eni) extra.push({ label: 'ENI', value: eni })
-          // Seed publishes intended ingress principals for Trace Path (#923)
-          if (sgIngress) extra.push({ label: 'SG ingress', value: sgIngress })
-          return extra
-        })(),
+        ...labFromTags(inst.Tags),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
       ],
     })
@@ -1162,7 +1156,7 @@ function buildNodes(
   return nodes
 }
 
-function buildEdges(
+export function buildEdges(
   topo: Omit<
     AccountTopology,
     'nodes' | 'edges' | 'gaps' | 'fetchedAt' | 'fetchMs'
@@ -1321,6 +1315,7 @@ function buildEdges(
   for (const rtb of topo.routeTables) {
     for (const route of rtb.Routes ?? []) {
       if (route.DestinationCidrBlock !== '0.0.0.0/0') continue
+      if (route.State === 'blackhole') continue
       const gwTarget = route.GatewayId?.startsWith('igw-')
         ? `igw:${route.GatewayId}`
         : route.NatGatewayId
@@ -1873,6 +1868,22 @@ async function enrichServicesAndRoles(
   return { services, roleAllows, taskRoleEdges }
 }
 
+async function collectAttributes(
+  arns: readonly string[],
+  read: (arn: string) => Promise<Record<string, string> | undefined>,
+): Promise<Record<string, Record<string, string>>> {
+  const out: Record<string, Record<string, string>> = {}
+  await Promise.all(
+    arns.map((arn) =>
+      emuLimit(async () => {
+        const attrs = await read(arn)
+        if (attrs) out[arn] = attrs
+      }),
+    ),
+  )
+  return out
+}
+
 let topologyInflight: Promise<AccountTopology> | null = null
 let topologyCache: { at: number; value: AccountTopology } | null = null
 const TOPOLOGY_CACHE_MS = 5000
@@ -1985,6 +1996,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     instances,
     hostedZones,
     autoScalingGroups,
+    securityGroups,
   ] = await Promise.all([
     emuLimit(() => listVpcs()),
     emuLimit(() => listSubnets()),
@@ -2003,6 +2015,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     emuLimit(() => listInstances()),
     emuLimit(() => listHostedZones()),
     emuLimit(() => listAutoScalingGroups()),
+    emuLimit(() => listSecurityGroups()),
   ])
 
   const queues: SqsQueue[] = queueRows.map((q) => ({
@@ -2012,8 +2025,21 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
 
   const clusters = await describeClusters(clusterArns)
 
-  const [{ services, roleAllows, taskRoleEdges }, zoneRecords, tgTargets] =
-    await Promise.all([
+  const lbArns = loadBalancers
+    .map((lb) => lb.LoadBalancerArn)
+    .filter((arn): arn is string => Boolean(arn))
+  const tgArns = targetGroups
+    .map((tg) => tg.TargetGroupArn)
+    .filter((arn): arn is string => Boolean(arn))
+
+  const [
+    { services, roleAllows, taskRoleEdges },
+    zoneRecords,
+    { tgTargets, tgTargetStates },
+    lbTags,
+    lbAttributes,
+    tgAttributes,
+  ] = await Promise.all([
       enrichServicesAndRoles(clusters, allRoles),
       Promise.all(
         hostedZones.map(async (zone) => {
@@ -2034,27 +2060,34 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
         ),
       ),
       (async () => {
-        const out: Record<string, string[]> = {}
+        const tgTargets: Record<string, string[]> = {}
+        const tgTargetStates: Record<string, Record<string, string>> = {}
         await Promise.all(
-          targetGroups
-            .map((tg) => tg.TargetGroupArn)
-            .filter((arn): arn is string => Boolean(arn))
-            .map(async (arn) => {
-              try {
-                const health = await describeTargetHealthForMap(arn)
-                const ids = health
-                  .map((h) => h.Target?.Id)
-                  .filter(
-                    (id): id is string => Boolean(id) && id.startsWith('i-'),
-                  )
-                if (ids.length > 0) out[arn] = ids
-              } catch {
-                /* TG health optional */
+          tgArns.map(async (arn) => {
+            try {
+              const health = await describeTargetHealthForMap(arn)
+              const ids: string[] = []
+              const states: Record<string, string> = {}
+              for (const h of health) {
+                const id = h.Target?.Id
+                if (!id || !id.startsWith('i-')) continue
+                ids.push(id)
+                if (h.TargetHealth?.State) states[id] = h.TargetHealth.State
               }
-            }),
+              if (ids.length > 0) {
+                tgTargets[arn] = ids
+                tgTargetStates[arn] = states
+              }
+            } catch {
+              /* TG health optional */
+            }
+          }),
         )
-        return out
+        return { tgTargets, tgTargetStates }
       })(),
+      emuLimit(() => describeTagsForMap(lbArns)),
+      collectAttributes(lbArns, describeLoadBalancerAttributesForMap),
+      collectAttributes(tgArns, describeTargetGroupAttributesForMap),
     ])
 
   const roleByArn = new Map<string, Role>()
@@ -2112,6 +2145,11 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     zoneRecords,
     autoScalingGroups,
     tgTargets,
+    tgTargetStates,
+    securityGroups,
+    lbTags,
+    lbAttributes,
+    tgAttributes,
   }
 
   const nodes = buildNodes(base)

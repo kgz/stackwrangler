@@ -41,7 +41,9 @@ import { idInVisibleNodes } from '../lib/architectureMapNodeTree'
 import {
   detectHairpinRisks,
   detectLbPathRisks,
+  detectSubnetEgressRisks,
   pickHairpinRisk,
+  summarizeRisks,
   traceArchitecturePath,
   type TraceHop,
   type TraceProtocol,
@@ -711,6 +713,22 @@ export function ArchitectureMapPage() {
     [nodes, edges],
   )
 
+  const egressRisks = useMemo(
+    () => detectSubnetEgressRisks(nodes, edges),
+    [nodes, edges],
+  )
+
+  const riskRows = useMemo(
+    () =>
+      summarizeRisks({
+        hairpin: hairpinRisks,
+        lbPath: lbPathRisks,
+        egress: egressRisks,
+      }),
+    [hairpinRisks, lbPathRisks, egressRisks],
+  )
+  const riskTotal = riskRows.reduce((n, r) => n + r.count, 0)
+
   const hairpinHook = useMemo(
     () => pickHairpinRisk(hairpinRisks, traceSourceId, traceDestId),
     [hairpinRisks, traceSourceId, traceDestId],
@@ -1032,51 +1050,17 @@ export function ArchitectureMapPage() {
         />
       </div>
 
-      {hairpinRisks.length > 0 ? (
+      {riskRows.length > 0 ? (
         <div
           className="arch-hairpin-banner"
-          data-testid="arch-hairpin-banner"
+          data-testid="arch-risk-banner"
           role="status"
         >
-          <strong>
-            Hairpin risk ×{hairpinRisks.length}
-          </strong>
+          <strong>Reachability risk ×{riskTotal}</strong>
           <span>
-            {hairpinRisks[0]?.kind === 'nlb-preserve-client-ip'
-              ? 'NLB preserve_client_ip loopback'
-              : 'ALB same-host / same-ENI hairpin'}{' '}
-            — red badges on the nodes; turn on Trace Path and pick A→B for{' '}
-            {hairpinRisks[0]?.blockReason ?? 'BLOCKED: ALB hairpin'}.
-          </span>
-          {!tracePathMode ? (
-            <button
-              type="button"
-              className="arch-hairpin-banner-link"
-              onClick={() => setTracePathMode(true)}
-            >
-              Enable Trace Path tool
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {lbPathRisks.length > 0 ? (
-        <div
-          className="arch-hairpin-banner"
-          data-testid="arch-lb-path-banner"
-          role="status"
-        >
-          <strong>
-            LB path risk ×{lbPathRisks.length}
-          </strong>
-          <span>
-            {lbPathRisks[0]?.kind === 'sg-mismatch'
-              ? 'ALB/target SG mismatch'
-              : 'Cross-zone empty AZ blackhole'}{' '}
-            — Trace Path hop cards stamp{' '}
-            {lbPathRisks[0]?.blockReason ??
-              'BLOCKED: target SG does not allow LB SG'}
-            .
+            {riskRows.map((r) => `${r.label} ×${r.count}`).join(' · ')} — badges
+            on the nodes; turn on Trace Path and pick A→B to see{' '}
+            {[...new Set(riskRows.map((r) => r.blockReason))].join(' / ')}.
           </span>
           {!tracePathMode ? (
             <button
@@ -1158,11 +1142,9 @@ export function ArchitectureMapPage() {
               ? traceResult.reachable
                 ? `Reachable · ${traceResult.hops.length} hops`
                 : `Blocked · ${traceResult.blockedHop?.reason ?? 'path failed'}`
-              : hairpinRisks.length > 0
-                ? `Hairpin risk ×${hairpinRisks.length} — pick A then B`
-                : lbPathRisks.length > 0
-                  ? `LB path risk ×${lbPathRisks.length} (SG / cross-zone) — pick A then B`
-                  : 'Pick A then B on the map · sheet opens for hops only'}
+              : riskTotal > 0
+                ? `Reachability risk ×${riskTotal} — pick A then B`
+                : 'Pick A then B on the map · sheet opens for hops only'}
           </span>
           <button
             type="button"

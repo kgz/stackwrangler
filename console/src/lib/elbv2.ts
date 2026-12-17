@@ -1,6 +1,9 @@
 import {
   DescribeListenersCommand,
+  DescribeLoadBalancerAttributesCommand,
   DescribeLoadBalancersCommand,
+  DescribeTagsCommand,
+  DescribeTargetGroupAttributesCommand,
   DescribeTargetGroupsCommand,
   DescribeTargetHealthCommand,
   ElasticLoadBalancingV2Client,
@@ -77,6 +80,74 @@ export async function describeTargetHealthForMap(
   } catch {
     return []
   }
+}
+
+export type ElbAttributes = Record<string, string>
+
+function attributesToMap(
+  rows: ReadonlyArray<{ Key?: string; Value?: string }> | undefined,
+): ElbAttributes {
+  const out: ElbAttributes = {}
+  for (const row of rows ?? []) {
+    if (row.Key !== undefined && row.Value !== undefined) out[row.Key] = row.Value
+  }
+  return out
+}
+
+/** Same latency cap as target health: omit the facts rather than stall the snapshot. */
+const MAP_ATTR_TIMEOUT_MS = 400
+
+export async function describeLoadBalancerAttributesForMap(
+  loadBalancerArn: string,
+): Promise<ElbAttributes | undefined> {
+  try {
+    const out = await client().send(
+      new DescribeLoadBalancerAttributesCommand({
+        LoadBalancerArn: loadBalancerArn,
+      }),
+      { abortSignal: AbortSignal.timeout(MAP_ATTR_TIMEOUT_MS) },
+    )
+    return attributesToMap(out.Attributes)
+  } catch {
+    return undefined
+  }
+}
+
+export async function describeTargetGroupAttributesForMap(
+  targetGroupArn: string,
+): Promise<ElbAttributes | undefined> {
+  try {
+    const out = await client().send(
+      new DescribeTargetGroupAttributesCommand({
+        TargetGroupArn: targetGroupArn,
+      }),
+      { abortSignal: AbortSignal.timeout(MAP_ATTR_TIMEOUT_MS) },
+    )
+    return attributesToMap(out.Attributes)
+  } catch {
+    return undefined
+  }
+}
+
+/** DescribeTags takes at most 20 ARNs per call. */
+export async function describeTagsForMap(
+  arns: readonly string[],
+): Promise<Record<string, Array<{ Key?: string; Value?: string }>>> {
+  const out: Record<string, Array<{ Key?: string; Value?: string }>> = {}
+  for (let i = 0; i < arns.length; i += 20) {
+    try {
+      const res = await client().send(
+        new DescribeTagsCommand({ ResourceArns: arns.slice(i, i + 20) }),
+        { abortSignal: AbortSignal.timeout(MAP_ATTR_TIMEOUT_MS) },
+      )
+      for (const row of res.TagDescriptions ?? []) {
+        if (row.ResourceArn) out[row.ResourceArn] = row.Tags ?? []
+      }
+    } catch {
+      /* tags optional */
+    }
+  }
+  return out
 }
 
 export type HealthByTargetGroup = ReadonlyArray<{

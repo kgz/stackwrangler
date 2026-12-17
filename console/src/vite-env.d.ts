@@ -10,6 +10,8 @@ interface ImportMetaEnv {
   readonly VITE_IAM_PROXY_TARGET: string
   readonly VITE_S3_PROXY_TARGET: string
   readonly VITE_AWS_REGION_LABEL: string
+  /** "1" shows synthetic Prowler sample findings on the architecture map. */
+  readonly VITE_ARCH_MAP_PROWLER_SAMPLE?: string
 }
 
 interface ImportMeta {
