@@ -475,7 +475,8 @@ export function detectLbPathRisks(
         if (az) healthyAz.add(az)
         else azUnknown = true
       }
-      if (azUnknown || members.length === 0) continue
+      // No healthy target anywhere: the LB fails open across all targets.
+      if (azUnknown || members.length === 0 || healthyAz.size === 0) continue
       for (const az of zones) {
         if (healthyAz.has(az)) continue
         push({
@@ -493,7 +494,7 @@ export function detectLbPathRisks(
 }
 
 function defaultRouteKind(node: ArchNode | undefined) {
-  return classifyDefaultRoute(metaValue(node, 'Default route') ?? 'none')
+  return classifyDefaultRoute(metaValue(node, 'Default route') ?? 'unknown')
 }
 
 function claimsPublicSubnet(node: ArchNode | undefined): boolean {
@@ -583,7 +584,7 @@ export function detectSubnetEgressRisks(
     const publicClaim = claimsPublicSubnet(subnet)
     const route = defaultRouteKind(subnet)
 
-    if (publicClaim && route !== 'igw') {
+    if (publicClaim && route !== 'igw' && route !== 'unknown') {
       push({
         kind: 'fake-public',
         nodeId: subnet.id,
@@ -614,7 +615,8 @@ export function detectSubnetEgressRisks(
   for (const nat of nodes.filter((n) => n.kind === 'nat')) {
     if (nat.reach?.natConnectivity !== 'public') continue
     const host = natHostSubnet(nodes, edges, nat)
-    if (host && defaultRouteKind(host) !== 'igw') {
+    const hostRoute = host ? defaultRouteKind(host) : 'unknown'
+    if (host && hostRoute !== 'igw' && hostRoute !== 'unknown') {
       push({
         kind: 'nat-in-private',
         nodeId: nat.id,

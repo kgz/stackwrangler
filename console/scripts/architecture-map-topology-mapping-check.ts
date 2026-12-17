@@ -47,7 +47,8 @@ eq('nat', subnetDefaultRouteTarget('subnet-nat', fx.VPC_ID, rt), 'nat-pub')
 eq('tgw', subnetDefaultRouteTarget('subnet-tgw', fx.VPC_ID, rt), 'tgw-1')
 eq('blackhole via main RTB → none', subnetDefaultRouteTarget('subnet-hole', fx.VPC_ID, rt), 'none')
 eq('unassociated subnet uses main', subnetDefaultRouteTarget('subnet-b', fx.VPC_ID, rt), 'none')
-eq('unknown subnet and vpc → none', subnetDefaultRouteTarget('subnet-x', undefined, rt), 'none')
+eq('no route table described → unknown (skip, not flag)', subnetDefaultRouteTarget('subnet-x', undefined, rt), 'unknown')
+eq('VPC without main RTB → unknown', subnetDefaultRouteTarget('subnet-x', 'vpc-other', rt), 'unknown')
 for (const [route, want] of [
   [{ DestinationCidrBlock: '0.0.0.0/0', NetworkInterfaceId: 'eni-1', State: 'active' }, 'eni-1'],
   [{ DestinationCidrBlock: '0.0.0.0/0', InstanceId: 'i-1', State: 'active' }, 'i-1'],
@@ -62,6 +63,7 @@ for (const [route, want] of [
 eq('classify igw', classifyDefaultRoute('igw-map'), 'igw')
 eq('classify tgw is egress, not none', classifyDefaultRoute('tgw-1'), 'other')
 eq('classify none', classifyDefaultRoute('none'), 'none')
+eq('classify unknown', classifyDefaultRoute('unknown'), 'unknown')
 ok('route table → default route target (igw/nat/tgw/eni/instance/pcx/eigw/vpce, blackhole, main RTB)')
 
 // --- Security group ingress (DescribeSecurityGroups) ---

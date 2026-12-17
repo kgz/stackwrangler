@@ -66,7 +66,9 @@ export function routeTarget(route: Route): string | null {
 
 /**
  * 0.0.0.0/0 target for a subnet via its explicit RTB association, else the
- * VPC main table. `none` when there is no route or it is a blackhole.
+ * VPC main table. `none` when there is no route or it is a blackhole;
+ * `unknown` when no route table was described for the subnet's VPC at all
+ * (real AWS always has a main table), so nothing can be concluded.
  */
 export function subnetDefaultRouteTarget(
   subnetId: string,
@@ -83,7 +85,7 @@ export function subnetDefaultRouteTarget(
         (r.Associations ?? []).some((a) => a.Main === true),
     )
   }
-  if (!rtb) return 'none'
+  if (!rtb) return 'unknown'
   const def = (rtb.Routes ?? []).find(
     (route) => route.DestinationCidrBlock === '0.0.0.0/0',
   )
@@ -91,11 +93,12 @@ export function subnetDefaultRouteTarget(
   return routeTarget(def) ?? 'none'
 }
 
-export type DefaultRouteKind = 'igw' | 'nat' | 'other' | 'none'
+export type DefaultRouteKind = 'igw' | 'nat' | 'other' | 'none' | 'unknown'
 
 export function classifyDefaultRoute(target: string): DefaultRouteKind {
   const t = target.trim().toLowerCase()
-  if (!t || t === 'none' || t === '—') return 'none'
+  if (!t || t === 'unknown' || t === '—') return 'unknown'
+  if (t === 'none') return 'none'
   if (t === 'igw' || t.startsWith('igw-')) return 'igw'
   if (t === 'nat' || t.startsWith('nat-')) return 'nat'
   return 'other'

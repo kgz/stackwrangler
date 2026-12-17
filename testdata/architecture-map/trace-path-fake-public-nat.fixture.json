@@ -414,6 +414,126 @@
       }
     },
     {
+      "id": "route-facts-unknown",
+      "description": "No route table was described for the VPC (emulator default VPC): route facts are unknown, so neither fake-public nor blackhole is claimed.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-route-facts-unknown-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "route-facts-unknown-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-route-facts-unknown-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "yes"
+            },
+            {
+              "label": "Default route",
+              "value": "unknown"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "public"
+        },
+        {
+          "id": "ec2:i-route-facts-unknown-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "route-facts-unknown-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-route-facts-unknown-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "203.0.113.13"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-route-facts-unknown-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-route-facts-unknown",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-route-facts-unknown",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-route-facts-unknown-web->subnet:subnet-route-facts-unknown-s",
+          "from": "ec2:i-route-facts-unknown-web",
+          "to": "subnet:subnet-route-facts-unknown-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-route-facts-unknown->users",
+          "from": "igw:igw-route-facts-unknown",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
       "id": "blackhole-igw",
       "description": "A blackhole 0.0.0.0/0 route reads as no route (default route none) on a public-claiming subnet.",
       "nodes": [

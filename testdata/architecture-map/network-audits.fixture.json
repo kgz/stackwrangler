@@ -76,6 +76,10 @@
       },
       {
         "file": "trace-path-fake-public-nat.fixture.json",
+        "case": "route-facts-unknown"
+      },
+      {
+        "file": "trace-path-fake-public-nat.fixture.json",
         "case": "public-nat-ok"
       },
       {

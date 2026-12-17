@@ -2828,6 +2828,148 @@
       }
     },
     {
+      "id": "cz-all-unhealthy",
+      "description": "Every target unhealthy: the LB fails open across all targets, no AZ blackhole is claimed.",
+      "nodes": [
+        {
+          "id": "alb:cz-all-unhealthy-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "cz-all-unhealthy-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "cz-all-unhealthy-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbZones": [
+              "us-east-1a",
+              "us-east-1b"
+            ],
+            "lbCrossZone": false
+          }
+        },
+        {
+          "id": "tg:cz-all-unhealthy-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "cz-all-unhealthy-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "targetStates": {
+              "i-cz-all-unhealthy-t1": "unhealthy",
+              "i-cz-all-unhealthy-t2": "unhealthy"
+            }
+          }
+        },
+        {
+          "id": "ec2:i-cz-all-unhealthy-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-all-unhealthy-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-all-unhealthy-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.41"
+          }
+        },
+        {
+          "id": "ec2:i-cz-all-unhealthy-t2",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-all-unhealthy-t2",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-all-unhealthy-t2"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.42"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:cz-all-unhealthy-lb->tg:cz-all-unhealthy-tg",
+          "from": "alb:cz-all-unhealthy-lb",
+          "to": "tg:cz-all-unhealthy-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:cz-all-unhealthy-tg->ec2:i-cz-all-unhealthy-t1",
+          "from": "tg:cz-all-unhealthy-tg",
+          "to": "ec2:i-cz-all-unhealthy-t1",
+          "kind": "traffic",
+          "proof": "TG registers"
+        },
+        {
+          "id": "traffic:tg:cz-all-unhealthy-tg->ec2:i-cz-all-unhealthy-t2",
+          "from": "tg:cz-all-unhealthy-tg",
+          "to": "ec2:i-cz-all-unhealthy-t2",
+          "kind": "traffic",
+          "proof": "TG registers"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
       "id": "cz-nlb-unread-attrs",
       "description": "NLB attributes not read (no lbCrossZone): skip.",
       "nodes": [
