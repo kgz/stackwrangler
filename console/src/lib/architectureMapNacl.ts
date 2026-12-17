@@ -165,15 +165,30 @@ export function naclPathCheck(args: PathArgs): NaclPathCheck | null {
   const src = `${srcIp}/32`
   const dst = `${dstIp}/32`
 
-  const out = naclPortRange(srcRules, true, proto, dst, port, port)
-  const into = naclPortRange(dstRules, false, proto, src, port, port)
-  const back = ephemeral(dstRules, true, proto, src)
-  const home = ephemeral(srcRules, false, proto, dst)
-  if ([out, into, back, home].includes('unknown')) return null
+  return naclLegsVerdict({
+    out: naclPortRange(srcRules, true, proto, dst, port, port),
+    into: naclPortRange(dstRules, false, proto, src, port, port),
+    back: ephemeral(dstRules, true, proto, src),
+    home: ephemeral(srcRules, false, proto, dst),
+  })
+}
 
-  if (out !== 'allow' || into !== 'allow') {
+export type NaclLegs = {
+  /** Source egress and destination ingress on the service port. */
+  out: NaclVerdict
+  into: NaclVerdict
+  /** Destination egress and source ingress on the ephemeral range. */
+  back: NaclVerdict
+  home: NaclVerdict
+}
+
+/** Combine the four legs; a definite forward deny holds even when a return leg is unknown. */
+export function naclLegsVerdict(legs: NaclLegs): NaclPathCheck | null {
+  const { out, into, back, home } = legs
+  if (out === 'deny' || into === 'deny') {
     return { status: 'blocked', reason: NACL_FORWARD_REASON }
   }
+  if ([out, into, back, home].includes('unknown')) return null
   if (back === 'deny') {
     return { status: 'blocked', reason: NACL_RETURN_EGRESS_REASON }
   }
@@ -219,7 +234,7 @@ function isReturnTrafficRule(rule: ArchNaclEntry): boolean {
 }
 
 function repPort(rule: ArchNaclEntry): number {
-  return rule.protocol === '-1' ? 1 : (rule.fromPort ?? 1)
+  return rule.fromPort ?? 1
 }
 
 /**

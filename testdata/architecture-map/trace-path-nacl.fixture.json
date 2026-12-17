@@ -1808,6 +1808,301 @@
       }
     },
     {
+      "id": "forward-denied-return-denied",
+      "description": "Server NACL denies the client on the service port and has no ephemeral egress either: the forward deny is what gets reported, not the return leg.",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-forward-denied-return-denied-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-forward-denied-return-denied-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-forward-denied-return-denied-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-forward-denied-return-denied-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-forward-denied-return-denied"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-forward-denied-return-denied-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-forward-denied-return-denied-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-forward-denied-return-denied-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-forward-denied-return-denied-b"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-forward-denied-return-denied"
+            ],
+            "privateIp": "10.0.2.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-forward-denied-return-denied-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-forward-denied-return-denied-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-forward-denied-return-denied-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-forward-denied-return-denied-a",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-forward-denied-return-denied-b",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-forward-denied-return-denied-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-forward-denied-return-denied-b"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-forward-denied-return-denied-b",
+            "naclEntries": [
+              {
+                "ruleNumber": 90,
+                "egress": false,
+                "protocol": "tcp",
+                "allow": false,
+                "cidr": "10.0.1.10/32",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-nacl-forward-denied-return-denied",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-forward-denied-return-denied",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-forward-denied-return-denied-client->subnet:subnet-nacl-forward-denied-return-denied-a",
+          "from": "ec2:i-nacl-forward-denied-return-denied-client",
+          "to": "subnet:subnet-nacl-forward-denied-return-denied-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-forward-denied-return-denied-server->subnet:subnet-nacl-forward-denied-return-denied-b",
+          "from": "ec2:i-nacl-forward-denied-return-denied-server",
+          "to": "subnet:subnet-nacl-forward-denied-return-denied-b",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-forward-denied-return-denied-a->vpc:vpc-nacl-forward-denied-return-denied",
+          "from": "subnet:subnet-nacl-forward-denied-return-denied-a",
+          "to": "vpc:vpc-nacl-forward-denied-return-denied",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-forward-denied-return-denied-b->vpc:vpc-nacl-forward-denied-return-denied",
+          "from": "subnet:subnet-nacl-forward-denied-return-denied-b",
+          "to": "vpc:vpc-nacl-forward-denied-return-denied",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-forward-denied-return-denied-client",
+          "destination": "ec2:i-nacl-forward-denied-return-denied-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: NACL denies forward traffic"
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
       "id": "rule-order",
       "description": "Lower-numbered egress deny shadows the later allow for 1024-65535: first match wins.",
       "nodes": [

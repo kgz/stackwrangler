@@ -2025,6 +2025,23 @@ function naclGap(): TopologyGap {
   }
 }
 
+/** Undefined when the read fails, so the map reports a gap instead of guessing. */
+export async function readNetworkAcls(
+  fetcher: () => Promise<NetworkAcl[]>,
+): Promise<NetworkAcl[] | undefined> {
+  try {
+    return await fetcher()
+  } catch {
+    return undefined
+  }
+}
+
+export function networkAclGaps(
+  networkAcls: readonly NetworkAcl[] | undefined,
+): TopologyGap[] {
+  return networkAcls ? [] : [naclGap()]
+}
+
 async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   const fromSnapshot = await fetchTopologySnapshot()
   if (fromSnapshot) {
@@ -2074,7 +2091,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     emuLimit(() => listHostedZones()),
     emuLimit(() => listAutoScalingGroups()),
     emuLimit(() => listSecurityGroups()),
-    emuLimit(() => listNetworkAcls().catch(() => undefined)),
+    emuLimit(() => readNetworkAcls(listNetworkAcls)),
   ])
 
   const queues: SqsQueue[] = queueRows.map((q) => ({
@@ -2244,7 +2261,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
       ...gaps,
       ...(tgHealthMisses.length ? [tgHealthGap(tgHealthMisses)] : []),
       ...(attrMisses.length ? [elbAttributeGap(attrMisses)] : []),
-      ...(networkAcls ? [] : [naclGap()]),
+      ...networkAclGaps(networkAcls),
     ],
   }
 }

@@ -16,6 +16,7 @@ import {
   NACL_FORWARD_REASON,
   NACL_RETURN_EGRESS_REASON,
   NACL_RETURN_INGRESS_REASON,
+  naclLegsVerdict,
   naclPortRange,
   naclReach,
 } from '../src/lib/architectureMapNacl'
@@ -28,6 +29,8 @@ import {
 import {
   buildEdges,
   buildNodes,
+  networkAclGaps,
+  readNetworkAcls,
   type AccountTopology,
   type ArchNaclEntry,
 } from '../src/lib/topology'
@@ -239,9 +242,57 @@ if (reachabilityAlerts(unread.nodes, unread.edges).some((a) => a.checkId === 're
 }
 ok('DescribeNetworkAcls unavailable → NACL not evaluated, audit quiet')
 
+const cases = loadCases('trace-path-nacl.fixture.json')
+
+// --- Hop copy for the quiet / partial fixture cases ---
+function hopCopy(caseId: string): { reachable: boolean; last: string } {
+  const c = cases.find((x) => x.id === caseId)
+  const t = c?.traces[0]
+  if (!c || !t) fail(`fixture case ${caseId} missing`)
+  const res = traceArchitecturePath(c.nodes, c.edges, {
+    sourceId: t.source,
+    destId: t.destination,
+    protocol: t.protocol,
+    port: t.port,
+  })
+  return { reachable: res.reachable, last: res.hops[res.hops.length - 1]?.reason ?? '' }
+}
+const partial = hopCopy('ephemeral-partial')
+if (!partial.reachable || !/only partly allowed/.test(partial.last)) {
+  fail(`ephemeral-partial hop must say "only partly allowed": ${partial.last}`)
+}
+const same = hopCopy('same-subnet')
+if (!same.reachable || !/NACL.*not evaluated/.test(same.last) || /NACL (allows|forward)/.test(same.last)) {
+  fail(`same-subnet hop must say NACL not evaluated: ${same.last}`)
+}
+const open = hopCopy('ephemeral-open')
+if (!/NACL allows forward and return ephemeral/.test(open.last)) {
+  fail(`ephemeral-open hop must claim the evaluated legs: ${open.last}`)
+}
+ok('hop copy: partial → "only partly allowed", same subnet → "NACL not evaluated", open → evaluated legs')
+
+// --- A definite forward deny is not hidden by an unknown return leg ---
+const fwd = naclLegsVerdict({ out: 'allow', into: 'deny', back: 'unknown', home: 'allow' })
+eq('forward deny beats unknown return', fwd, { status: 'blocked', reason: NACL_FORWARD_REASON })
+eq('forward deny beats unknown egress leg', naclLegsVerdict({ out: 'deny', into: 'unknown', back: 'allow', home: 'allow' }), { status: 'blocked', reason: NACL_FORWARD_REASON })
+eq('forward deny beats a return deny', naclLegsVerdict({ out: 'deny', into: 'allow', back: 'deny', home: 'deny' }), { status: 'blocked', reason: NACL_FORWARD_REASON })
+eq('unknown with no definite deny → not evaluated', naclLegsVerdict({ out: 'allow', into: 'allow', back: 'unknown', home: 'deny' }), null)
+ok('naclLegsVerdict: forward deny reported even when a return leg is unknown')
+
+// --- DescribeNetworkAcls read failure → gap, not a guess ---
+async function checkReadFailure() {
+  const failed = await readNetworkAcls(() => Promise.reject(new Error('NotImplemented')))
+  eq('failing fetch → undefined', failed, undefined)
+  eq('failing fetch → gap-network-acls', networkAclGaps(failed).map((g) => g.id), ['gap-network-acls'])
+  const read = await readNetworkAcls(() => Promise.resolve(trap))
+  eq('successful fetch passes the rules through', read?.length, 2)
+  eq('successful fetch → no gap', networkAclGaps(read), [])
+  eq('empty list is a read, not a failure', networkAclGaps([]), [])
+  ok('gap-network-acls: failing fetcher → undefined + gap; success → no gap')
+}
+
 // --- Fixture traces use the exported reasons ---
 const reasons = new Set([NACL_FORWARD_REASON, NACL_RETURN_EGRESS_REASON, NACL_RETURN_INGRESS_REASON])
-const cases = loadCases('trace-path-nacl.fixture.json')
 const expected = cases.flatMap((c) => c.traces.map((t) => t.expectBlockReason).filter((r): r is string => r !== null))
 for (const r of expected) {
   if (!reasons.has(r)) fail(`fixture expects an unknown NACL reason: ${r}`)
@@ -249,4 +300,6 @@ for (const r of expected) {
 for (const want of reasons) {
   if (!expected.includes(want)) fail(`fixture never exercises: ${want}`)
 }
-console.log(`OK: architecture map NACL ephemeral-port check (${cases.length} fixture cases)`)
+void checkReadFailure().then(() => {
+  console.log(`OK: architecture map NACL ephemeral-port check (${cases.length} fixture cases)`)
+})
