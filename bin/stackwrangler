@@ -1117,6 +1117,85 @@ cmd_sls() {
 	exec "${docker_run[@]}"
 }
 
+# Run Serverless Framework v3 on the host against LocalEmu without editing serverless.yml (#344).
+# v3's SDK v2 ignores AWS_ENDPOINT_URL; a NODE_OPTIONS preload applies it to every client.
+# Usage: stackwrangler sls3 [--cwd DIR] [--role-arn ARN] [--session-name NAME] [--use-session-env] [--] deploy|remove|package …
+cmd_sls3() {
+	load_root_env
+	local cwd="$PWD"
+	local role_arn=""
+	local session_name="stackwrangler-sls3"
+	local use_session_env=0
+	while [[ $# -gt 0 ]]; do
+		case "$1" in
+			--cwd)
+				cwd="$2"
+				shift 2
+				;;
+			--role-arn)
+				role_arn="$2"
+				shift 2
+				;;
+			--session-name)
+				session_name="$2"
+				shift 2
+				;;
+			--use-session-env)
+				use_session_env=1
+				shift
+				;;
+			--)
+				shift
+				break
+				;;
+			*)
+				break
+				;;
+		esac
+	done
+	if [[ -n "$role_arn" && "$use_session_env" -eq 1 ]]; then
+		echo "error: use either --role-arn or --use-session-env, not both" >&2
+		exit 1
+	fi
+	if [[ ! -d "$cwd" ]]; then
+		echo "error: sls3 cwd not a directory: ${cwd}" >&2
+		exit 1
+	fi
+	cwd="$(cd "$cwd" && pwd)"
+
+	local key secret session_token region endpoint
+	sls_resolve_aws_creds "$role_arn" "$session_name" "$use_session_env"
+	endpoint="${AWS_ENDPOINT_URL:-$(sw_env STACKWRANGLER_IAM_ENDPOINT AWSBOX_IAM_ENDPOINT "$IAM_ENDPOINT_DEFAULT")}"
+
+	local -a token_env=(-u AWS_SESSION_TOKEN)
+	[[ -n "$session_token" ]] && token_env=(AWS_SESSION_TOKEN="$session_token")
+
+	# Fail closed: never start Serverless (SDK v2 would fall back to real AWS) if the endpoint is down.
+	env -u AWS_PROFILE "${token_env[@]}" AWS_ACCESS_KEY_ID="$key" AWS_SECRET_ACCESS_KEY="$secret" AWS_MAX_ATTEMPTS=1 \
+		aws --endpoint-url "$endpoint" --region "$region" --cli-connect-timeout 5 --cli-read-timeout 15 sts get-caller-identity >/dev/null 2>&1 || {
+		echo "error: sls3 endpoint not reachable: ${endpoint} (./bin/stackwrangler up)" >&2
+		exit 1
+	}
+
+	local -a sls_cmd=(npx --yes serverless@3)
+	if [[ -x "$cwd/node_modules/.bin/serverless" ]]; then
+		sls_cmd=("$cwd/node_modules/.bin/serverless")
+	fi
+
+	cd "$cwd"
+	exec env \
+		-u AWS_PROFILE \
+		"${token_env[@]}" \
+		AWS_ACCESS_KEY_ID="$key" \
+		AWS_SECRET_ACCESS_KEY="$secret" \
+		AWS_DEFAULT_REGION="$region" \
+		AWS_REGION="$region" \
+		AWS_ENDPOINT_URL="$endpoint" \
+		NODE_OPTIONS="--require ${ROOT}/tools/sls-v3-endpoint/preload.js ${NODE_OPTIONS:-}" \
+		SLS_TELEMETRY_DISABLED=1 SLS_INTERACTIVE_SETUP_ENABLE=0 CI=1 \
+		"${sls_cmd[@]}" "$@"
+}
+
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
 case "${1:-}" in
 	up)
@@ -1148,6 +1227,10 @@ case "${1:-}" in
 		shift
 		cmd_sls "$@"
 		;;
+	sls3)
+		shift
+		cmd_sls3 "$@"
+		;;
 	hosts)
 		shift
 		exec "$ROOT/bin/stackwrangler-hosts" "$@"
@@ -1156,7 +1239,7 @@ case "${1:-}" in
 		exec "$ROOT/bin/awsl-mirror.sh" "$@"
 		;;
 	*)
-		echo "Usage: $0 up [--test|--dev] [--force] | down [--remove-profile] | reset | status | compose-config [test|dev] | console | calls […] | sls [--cwd DIR] [--role-arn ARN] [--session-name NAME] [--use-session-env] -- … | hosts … | mirror … | apply <fixture>" >&2
+		echo "Usage: $0 up [--test|--dev] [--force] | down [--remove-profile] | reset | status | compose-config [test|dev] | console | calls […] | sls [--cwd DIR] [--role-arn ARN] [--session-name NAME] [--use-session-env] -- … | sls3 [--cwd DIR] [--role-arn ARN] [--session-name NAME] [--use-session-env] -- … | hosts … | mirror … | apply <fixture>" >&2
 		exit 1
 		;;
 esac

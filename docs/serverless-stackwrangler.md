@@ -58,6 +58,23 @@ aws ssm put-parameter --name /demo/rest/dev/app-name --type String --value my-ap
   --overwrite --endpoint-url "$AWS_ENDPOINT_URL"
 ```
 
+### Without editing `serverless.yml`: `stackwrangler sls3`
+
+Serverless v3 bundles AWS SDK **v2**, which ignores `AWS_ENDPOINT_URL`. Projects without `serverless-localstack` (or with its `host`/`edgePort` pointing elsewhere) would otherwise reach real AWS. `sls3` runs the project's Serverless v3 on the host with `tools/sls-v3-endpoint/preload.js` loaded through `NODE_OPTIONS`, which applies `AWS_ENDPOINT_URL` (default: the LocalEmu endpoint) and path-style S3 to every SDK v2 client. No plugin, profile hook or `serverless.yml` change is needed.
+
+```bash
+./bin/stackwrangler up
+./bin/stackwrangler sls3 --cwd examples/serverless-v3-rest -- deploy --stage local
+# act as the deploy role instead of admin keys (admin keys skip IAM):
+./bin/stackwrangler sls3 --cwd examples/serverless-v3-rest \
+  --role-arn arn:aws:iam::000000000000:role/MyDeployRole --session-name ci-deploy -- deploy --stage local
+```
+
+- Credentials: admin keys by default, `--role-arn` (assumed on LocalEmu STS) or `--use-session-env`; the principal is printed as `sls: deploying as …`.
+- Fail closed: if the endpoint does not answer an STS call, `sls3` exits before starting Serverless.
+- Uses `node_modules/.bin/serverless` in `--cwd` when present, otherwise `npx serverless@3`. No licence key (v3). Set `AWS_ENDPOINT_URL` to override the endpoint.
+- Smoke: `./smokes/iac/serverless-v3-endpoint-override-smoke.sh` (as an assumed role: the fixture with `serverless-localstack` removed, then the fixture unmodified; sad: unreachable endpoint refused) [#344](https://github.com/kgz/awsl/issues/344)
+
 ## v4
 
 - Example: [examples/serverless-v4-sns-sqs](../examples/serverless-v4-sns-sqs/) (topic stack + SQS consumer)

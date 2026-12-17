@@ -36,6 +36,12 @@ export AWSBOX_SLSE_DEPLOY_BUCKET=awsbox-sls-deploy AWSBOX_SLSE_SUFFIX=dev
 npx serverless deploy --stage local
 ```
 
+Without editing `serverless.yml` (or for projects that lack `serverless-localstack`), run Serverless through the wrapper — see [docs/serverless-stackwrangler.md](../../docs/serverless-stackwrangler.md#without-editing-serverlessyml-stackwrangler-sls3) ([#344](https://github.com/kgz/awsl/issues/344)):
+
+```bash
+./bin/stackwrangler sls3 --cwd examples/serverless-v3-rest -- deploy --stage local
+```
+
 Smoke (creates deploy bucket + SSM param, deploy → invoke → redeploy → remove):
 
 ```bash
