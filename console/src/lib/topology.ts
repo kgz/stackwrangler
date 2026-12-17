@@ -1,4 +1,14 @@
+import { config } from './config'
 import { listBuckets } from './s3'
+import {
+  applyPolicyFacts,
+  type ArchPolicyVerdict,
+} from './architectureMapPolicyDeny'
+import {
+  collectPolicyFacts,
+  policyEvalGap,
+  simulateDecider,
+} from './architectureMapPolicyLive'
 import {
   listInstances,
   listInternetGateways,
@@ -256,6 +266,8 @@ export type ArchVpcEndpoint = {
   sgIngress?: ArchSgRule[]
   /** Route tables the (gateway) endpoint is associated with. */
   routeTableIds: string[]
+  /** Endpoint policy document (raw JSON, #929); absent = AWS default (full access). */
+  policyDocument?: string
 }
 
 /** Lambda VpcConfig (ListFunctions), flattened for reachability audits (#927). */
@@ -303,6 +315,12 @@ export type ArchReach = {
   rtbBySubnet?: Record<string, string>
   /** Lambda: VPC attachment (#927); absent when the function is not in a VPC. */
   lambdaVpc?: ArchLambdaVpc
+  /** VPC: DescribeVpcAttribute enableDnsSupport (#929); absent when not read. */
+  dnsSupport?: boolean
+  /** VPC: DescribeVpcAttribute enableDnsHostnames (#929); absent when not read. */
+  dnsHostnames?: boolean
+  /** S3 bucket / SQS queue: bucket / queue / endpoint policy verdicts per caller VPC path (#929). */
+  policyVerdicts?: ArchPolicyVerdict[]
 }
 
 export type ArchNode = {
@@ -2116,7 +2134,7 @@ function vpcEndpointGap(): TopologyGap {
     id: 'gap-vpc-endpoints',
     label: 'VPC endpoints unavailable',
     detail:
-      'DescribeVpcEndpoints failed — endpoint private DNS / SG / route-table checks skipped and Trace Path reports endpoints not evaluated',
+      'DescribeVpcEndpoints failed — endpoint private DNS / SG / route-table / policy checks skipped and Trace Path reports endpoints not evaluated',
   }
 }
 
@@ -2178,6 +2196,15 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     url: q.url,
     name: q.name,
   }))
+
+  const policyFactsRead = collectPolicyFacts({
+    vpcs,
+    buckets: bucketList
+      .map((b) => b.Name)
+      .filter((n): n is string => Boolean(n)),
+    queues,
+    limit: emuLimit,
+  })
 
   const clusters = await describeClusters(clusterArns)
 
@@ -2292,7 +2319,15 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     tgAttributes,
   }
 
-  const nodes = buildNodes(base)
+  const { facts: policyFacts, gaps: policyGaps } = await policyFactsRead
+  const withPolicy = await applyPolicyFacts(
+    buildNodes(base),
+    policyFacts,
+    { region: config.region, account: config.accountId },
+    simulateDecider(),
+    emuLimit,
+  )
+  const nodes = withPolicy.nodes
   const { edges, gaps } = buildEdges(base, nodes, roleAllows)
 
   const seen = new Set(edges.map((e) => e.id))
@@ -2344,6 +2379,10 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
       ...(attrMisses.length ? [elbAttributeGap(attrMisses)] : []),
       ...networkAclGaps(networkAcls),
       ...(vpcEndpoints ? [] : [vpcEndpointGap()]),
+      ...policyGaps,
+      ...(withPolicy.evalFailures > 0
+        ? [policyEvalGap(withPolicy.evalFailures)]
+        : []),
     ],
   }
 }

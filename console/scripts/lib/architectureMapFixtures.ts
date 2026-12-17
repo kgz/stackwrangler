@@ -80,6 +80,17 @@ function isNaclEntry(v: unknown): boolean {
   )
 }
 
+function isDecision(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    (v.decision === 'allowed' ||
+      v.decision === 'explicitDeny' ||
+      v.decision === 'implicitDeny') &&
+    isStringArray(v.missing) &&
+    isStringArray(v.sids)
+  )
+}
+
 function isVpcEndpoint(v: unknown): boolean {
   return (
     isRecord(v) &&
@@ -92,7 +103,20 @@ function isVpcEndpoint(v: unknown): boolean {
     isStringArray(v.securityGroupIds) &&
     isStringArray(v.routeTableIds) &&
     (v.sgIngress === undefined ||
-      (Array.isArray(v.sgIngress) && v.sgIngress.every(isSgRule)))
+      (Array.isArray(v.sgIngress) && v.sgIngress.every(isSgRule))) &&
+    (v.policyDocument === undefined || typeof v.policyDocument === 'string')
+  )
+}
+
+function isPolicyVerdict(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.vpcId === 'string' &&
+    (v.via === null || typeof v.via === 'string') &&
+    typeof v.action === 'string' &&
+    (v.resource === undefined || isDecision(v.resource)) &&
+    (v.endpoint === undefined || isDecision(v.endpoint)) &&
+    (v.notEvaluated === undefined || typeof v.notEvaluated === 'string')
   )
 }
 
@@ -117,6 +141,15 @@ function isReach(v: unknown): v is ArchReach {
   if (
     v.vpcEndpoints !== undefined &&
     !(Array.isArray(v.vpcEndpoints) && v.vpcEndpoints.every(isVpcEndpoint))
+  ) {
+    return false
+  }
+  for (const key of ['dnsSupport', 'dnsHostnames']) {
+    if (v[key] !== undefined && typeof v[key] !== 'boolean') return false
+  }
+  if (
+    v.policyVerdicts !== undefined &&
+    !(Array.isArray(v.policyVerdicts) && v.policyVerdicts.every(isPolicyVerdict))
   ) {
     return false
   }

@@ -1,0 +1,3497 @@
+{
+  "lab": "trace-path-policy-deny",
+  "issue": 929,
+  "related": [
+    921,
+    926
+  ],
+  "description": "VPC DNS flags and resource-policy deny on an otherwise open path. Nodes are generated from Describe* shapes (console/scripts/lib/policyDenyScenarios.ts) through topology.ts buildNodes / buildEdges and architectureMapPolicyDeny.applyPolicyFacts. `decisions` are the LocalEmu IAM evaluator answers (the 20-iam-simulate-policy patch, _evaluate_one) for every policy query the scenarios make; the check replays them.",
+  "decisions": [
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::deny-vpce-via-nat-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyNotFromVpce\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:*\\\",\\\"Resource\\\":[\\\"arn:aws:s3:::deny-vpce-via-nat-bkt\\\",\\\"arn:aws:s3:::deny-vpce-via-nat-bkt/*\\\"],\\\"Condition\\\":{\\\"StringNotEquals\\\":{\\\"aws:SourceVpce\\\":\\\"vpce-s3gw\\\"}}}]}\",[[\"aws:SourceVpc\",\"(absent)\"],[\"aws:SourceVpce\",\"(absent)\"],[\"aws:VpcSourceIp\",\"(absent)\"]]]",
+      "answer": {
+        "decision": "explicitDeny",
+        "missing": [],
+        "sids": [
+          "DenyNotFromVpce"
+        ]
+      }
+    },
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::deny-vpce-via-nat-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyNotFromVpce\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:*\\\",\\\"Resource\\\":[\\\"arn:aws:s3:::deny-vpce-via-nat-bkt\\\",\\\"arn:aws:s3:::deny-vpce-via-nat-bkt/*\\\"],\\\"Condition\\\":{\\\"StringNotEquals\\\":{\\\"aws:SourceVpce\\\":\\\"vpce-s3gw\\\"}}}]}\",[[\"aws:SourceIp\",\"(absent)\"],[\"aws:SourceVpc\",\"vpc-deny-vpce-via-nat\"],[\"aws:SourceVpce\",\"vpce-s3gw\"]]]",
+      "answer": {
+        "decision": "allowed",
+        "missing": [],
+        "sids": [
+          "PolicyInputList.0.Statement[0]"
+        ]
+      }
+    },
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::deny-vpce-via-endpoint-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyNotFromVpce\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:*\\\",\\\"Resource\\\":[\\\"arn:aws:s3:::deny-vpce-via-endpoint-bkt\\\",\\\"arn:aws:s3:::deny-vpce-via-endpoint-bkt/*\\\"],\\\"Condition\\\":{\\\"StringNotEquals\\\":{\\\"aws:SourceVpce\\\":\\\"vpce-s3gw\\\"}}}]}\",[[\"aws:SourceVpc\",\"(absent)\"],[\"aws:SourceVpce\",\"(absent)\"],[\"aws:VpcSourceIp\",\"(absent)\"]]]",
+      "answer": {
+        "decision": "explicitDeny",
+        "missing": [],
+        "sids": [
+          "DenyNotFromVpce"
+        ]
+      }
+    },
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::deny-vpce-via-endpoint-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyNotFromVpce\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:*\\\",\\\"Resource\\\":[\\\"arn:aws:s3:::deny-vpce-via-endpoint-bkt\\\",\\\"arn:aws:s3:::deny-vpce-via-endpoint-bkt/*\\\"],\\\"Condition\\\":{\\\"StringNotEquals\\\":{\\\"aws:SourceVpce\\\":\\\"vpce-s3gw\\\"}}}]}\",[[\"aws:SourceIp\",\"(absent)\"],[\"aws:SourceVpc\",\"vpc-deny-vpce-via-endpoint\"],[\"aws:SourceVpce\",\"vpce-s3gw\"]]]",
+      "answer": {
+        "decision": "allowed",
+        "missing": [],
+        "sids": [
+          "PolicyInputList.0.Statement[0]"
+        ]
+      }
+    },
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::deny-wrong-vpce-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyNotFromVpce\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:*\\\",\\\"Resource\\\":[\\\"arn:aws:s3:::deny-wrong-vpce-bkt\\\",\\\"arn:aws:s3:::deny-wrong-vpce-bkt/*\\\"],\\\"Condition\\\":{\\\"StringNotEquals\\\":{\\\"aws:SourceVpce\\\":\\\"vpce-other\\\"}}}]}\",[[\"aws:SourceVpc\",\"(absent)\"],[\"aws:SourceVpce\",\"(absent)\"],[\"aws:VpcSourceIp\",\"(absent)\"]]]",
+      "answer": {
+        "decision": "explicitDeny",
+        "missing": [],
+        "sids": [
+          "DenyNotFromVpce"
+        ]
+      }
+    },
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::deny-wrong-vpce-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyNotFromVpce\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:*\\\",\\\"Resource\\\":[\\\"arn:aws:s3:::deny-wrong-vpce-bkt\\\",\\\"arn:aws:s3:::deny-wrong-vpce-bkt/*\\\"],\\\"Condition\\\":{\\\"StringNotEquals\\\":{\\\"aws:SourceVpce\\\":\\\"vpce-other\\\"}}}]}\",[[\"aws:SourceIp\",\"(absent)\"],[\"aws:SourceVpc\",\"vpc-deny-wrong-vpce\"],[\"aws:SourceVpce\",\"vpce-s3gw\"]]]",
+      "answer": {
+        "decision": "explicitDeny",
+        "missing": [],
+        "sids": [
+          "DenyNotFromVpce"
+        ]
+      }
+    },
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::deny-other-vpc-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyOutsideTrustedVpc\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:GetObject\\\",\\\"Resource\\\":\\\"arn:aws:s3:::deny-other-vpc-bkt/*\\\",\\\"Condition\\\":{\\\"StringNotEquals\\\":{\\\"aws:SourceVpc\\\":\\\"vpc-trusted\\\"}}}]}\",[[\"aws:SourceVpc\",\"(absent)\"],[\"aws:SourceVpce\",\"(absent)\"],[\"aws:VpcSourceIp\",\"(absent)\"]]]",
+      "answer": {
+        "decision": "explicitDeny",
+        "missing": [],
+        "sids": [
+          "DenyOutsideTrustedVpc"
+        ]
+      }
+    },
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::deny-other-vpc-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyOutsideTrustedVpc\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:GetObject\\\",\\\"Resource\\\":\\\"arn:aws:s3:::deny-other-vpc-bkt/*\\\",\\\"Condition\\\":{\\\"StringNotEquals\\\":{\\\"aws:SourceVpc\\\":\\\"vpc-trusted\\\"}}}]}\",[[\"aws:SourceIp\",\"(absent)\"],[\"aws:SourceVpc\",\"vpc-deny-other-vpc\"],[\"aws:SourceVpce\",\"vpce-s3gw\"]]]",
+      "answer": {
+        "decision": "explicitDeny",
+        "missing": [],
+        "sids": [
+          "DenyOutsideTrustedVpc"
+        ]
+      }
+    },
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::endpoint-policy-deny-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:*\\\",\\\"Resource\\\":[\\\"arn:aws:s3:::someone-elses-bkt\\\",\\\"arn:aws:s3:::someone-elses-bkt/*\\\"]}]}\"],null,[[\"aws:SourceIp\",\"(absent)\"],[\"aws:SourceVpc\",\"vpc-endpoint-policy-deny\"],[\"aws:SourceVpce\",\"vpce-s3gw\"]]]",
+      "answer": {
+        "decision": "implicitDeny",
+        "missing": [],
+        "sids": []
+      }
+    },
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::endpoint-policy-allow-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:GetObject\\\",\\\"Resource\\\":\\\"arn:aws:s3:::endpoint-policy-allow-bkt/*\\\"}]}\"],null,[[\"aws:SourceIp\",\"(absent)\"],[\"aws:SourceVpc\",\"vpc-endpoint-policy-allow\"],[\"aws:SourceVpce\",\"vpce-s3gw\"]]]",
+      "answer": {
+        "decision": "allowed",
+        "missing": [],
+        "sids": [
+          "PolicyInputList.0.Statement[0]"
+        ]
+      }
+    },
+    {
+      "key": "[\"sqs:SendMessage\",\"arn:aws:sqs:us-east-1:000000000000:queue-deny-via-interface-q\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyNotFromVpce\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"sqs:*\\\",\\\"Resource\\\":[\\\"arn:aws:sqs:us-east-1:000000000000:queue-deny-via-interface-q\\\"],\\\"Condition\\\":{\\\"StringNotEquals\\\":{\\\"aws:SourceVpce\\\":\\\"vpce-trusted\\\"}}}]}\",[[\"aws:SourceVpc\",\"(absent)\"],[\"aws:SourceVpce\",\"(absent)\"],[\"aws:VpcSourceIp\",\"(absent)\"]]]",
+      "answer": {
+        "decision": "explicitDeny",
+        "missing": [],
+        "sids": [
+          "DenyNotFromVpce"
+        ]
+      }
+    },
+    {
+      "key": "[\"sqs:SendMessage\",\"arn:aws:sqs:us-east-1:000000000000:queue-deny-via-interface-q\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyNotFromVpce\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"sqs:*\\\",\\\"Resource\\\":[\\\"arn:aws:sqs:us-east-1:000000000000:queue-deny-via-interface-q\\\"],\\\"Condition\\\":{\\\"StringNotEquals\\\":{\\\"aws:SourceVpce\\\":\\\"vpce-trusted\\\"}}}]}\",[[\"aws:SourceIp\",\"(absent)\"],[\"aws:SourceVpc\",\"vpc-queue-deny-via-interface\"],[\"aws:SourceVpce\",\"vpce-sqsif\"]]]",
+      "answer": {
+        "decision": "explicitDeny",
+        "missing": [],
+        "sids": [
+          "DenyNotFromVpce"
+        ]
+      }
+    },
+    {
+      "key": "[\"s3:GetObject\",\"arn:aws:s3:::source-ip-unknown-bkt/*\",[\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Action\\\":\\\"*\\\",\\\"Resource\\\":\\\"*\\\"}]}\"],\"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Sid\\\":\\\"DenyOutsideOffice\\\",\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"*\\\",\\\"Action\\\":\\\"s3:GetObject\\\",\\\"Resource\\\":\\\"arn:aws:s3:::source-ip-unknown-bkt/*\\\",\\\"Condition\\\":{\\\"NotIpAddress\\\":{\\\"aws:SourceIp\\\":\\\"203.0.113.0/24\\\"}}}]}\",[[\"aws:SourceVpc\",\"(absent)\"],[\"aws:SourceVpce\",\"(absent)\"],[\"aws:VpcSourceIp\",\"(absent)\"]]]",
+      "answer": {
+        "decision": "allowed",
+        "missing": [
+          "aws:SourceIp"
+        ],
+        "sids": [
+          "PolicyInputList.0.Statement[0]"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "deny-vpce-via-nat",
+      "description": "Bucket policy Denies anything not from vpce-s3gw. The gateway endpoint exists but is not on the subnet route table, so the call leaves through the NAT: network path open, policy-blocked.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:deny-vpce-via-nat-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "deny-vpce-via-nat-bkt",
+          "href": "/buckets/deny-vpce-via-nat-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "deny-vpce-via-nat-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-deny-vpce-via-nat",
+                "via": null,
+                "action": "s3:GetObject",
+                "resource": {
+                  "decision": "explicitDeny",
+                  "missing": [],
+                  "sids": [
+                    "DenyNotFromVpce"
+                  ]
+                }
+              },
+              {
+                "vpcId": "vpc-deny-vpce-via-nat",
+                "via": "vpce-s3gw",
+                "action": "s3:GetObject",
+                "resource": {
+                  "decision": "allowed",
+                  "missing": [],
+                  "sids": [
+                    "PolicyInputList.0.Statement[0]"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-deny-vpce-via-nat",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-deny-vpce-via-nat",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-deny-vpce-via-nat",
+          "vpcId": "vpc-deny-vpce-via-nat",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-s3gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-deny-vpce-via-nat": "rtb-deny-vpce-via-nat"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-deny-vpce-via-nat"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-deny-vpce-via-nat",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-deny-vpce-via-nat",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-deny-vpce-via-nat",
+          "vpcId": "vpc-deny-vpce-via-nat",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-deny-vpce-via-nat"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-deny-vpce-via-nat"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-deny-vpce-via-nat",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-deny-vpce-via-nat",
+          "status": "running",
+          "href": "/ec2/instances/i-deny-vpce-via-nat",
+          "vpcId": "vpc-deny-vpce-via-nat",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-deny-vpce-via-nat"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-deny-vpce-via-nat"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-deny-vpce-via-nat"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-deny-vpce-via-nat->vpc:vpc-deny-vpce-via-nat",
+          "from": "subnet:subnet-deny-vpce-via-nat",
+          "to": "vpc:vpc-deny-vpce-via-nat",
+          "kind": "attach",
+          "proof": "Subnet subnet-deny-vpce-via-nat in VPC vpc-deny-vpce-via-nat"
+        },
+        {
+          "id": "attach:ec2:i-deny-vpce-via-nat->subnet:subnet-deny-vpce-via-nat",
+          "from": "ec2:i-deny-vpce-via-nat",
+          "to": "subnet:subnet-deny-vpce-via-nat",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-deny-vpce-via-nat"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-deny-vpce-via-nat",
+          "destination": "s3:deny-vpce-via-nat-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: bucket policy denies s3:GetObject from vpc-deny-vpce-via-nat via the public endpoint [DenyNotFromVpce]"
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "deny-vpce-via-endpoint",
+      "description": "Same bucket policy, gateway endpoint on the route table: the call carries aws:SourceVpce = vpce-s3gw, the Deny does not match, the path is reachable.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:deny-vpce-via-endpoint-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "deny-vpce-via-endpoint-bkt",
+          "href": "/buckets/deny-vpce-via-endpoint-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "deny-vpce-via-endpoint-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-deny-vpce-via-endpoint",
+                "via": null,
+                "action": "s3:GetObject",
+                "resource": {
+                  "decision": "explicitDeny",
+                  "missing": [],
+                  "sids": [
+                    "DenyNotFromVpce"
+                  ]
+                }
+              },
+              {
+                "vpcId": "vpc-deny-vpce-via-endpoint",
+                "via": "vpce-s3gw",
+                "action": "s3:GetObject",
+                "resource": {
+                  "decision": "allowed",
+                  "missing": [],
+                  "sids": [
+                    "PolicyInputList.0.Statement[0]"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-deny-vpce-via-endpoint",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-deny-vpce-via-endpoint",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-deny-vpce-via-endpoint",
+          "vpcId": "vpc-deny-vpce-via-endpoint",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-s3gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-deny-vpce-via-endpoint"
+                ]
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-deny-vpce-via-endpoint": "rtb-deny-vpce-via-endpoint"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-deny-vpce-via-endpoint"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-deny-vpce-via-endpoint",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-deny-vpce-via-endpoint",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-deny-vpce-via-endpoint",
+          "vpcId": "vpc-deny-vpce-via-endpoint",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-deny-vpce-via-endpoint"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-deny-vpce-via-endpoint"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-deny-vpce-via-endpoint",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-deny-vpce-via-endpoint",
+          "status": "running",
+          "href": "/ec2/instances/i-deny-vpce-via-endpoint",
+          "vpcId": "vpc-deny-vpce-via-endpoint",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-deny-vpce-via-endpoint"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-deny-vpce-via-endpoint"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-deny-vpce-via-endpoint"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-deny-vpce-via-endpoint->vpc:vpc-deny-vpce-via-endpoint",
+          "from": "subnet:subnet-deny-vpce-via-endpoint",
+          "to": "vpc:vpc-deny-vpce-via-endpoint",
+          "kind": "attach",
+          "proof": "Subnet subnet-deny-vpce-via-endpoint in VPC vpc-deny-vpce-via-endpoint"
+        },
+        {
+          "id": "attach:ec2:i-deny-vpce-via-endpoint->subnet:subnet-deny-vpce-via-endpoint",
+          "from": "ec2:i-deny-vpce-via-endpoint",
+          "to": "subnet:subnet-deny-vpce-via-endpoint",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-deny-vpce-via-endpoint"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-deny-vpce-via-endpoint",
+          "destination": "s3:deny-vpce-via-endpoint-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "deny-wrong-vpce",
+      "description": "Bucket policy only trusts another endpoint (vpce-other); the call goes through vpce-s3gw, which the StringNotEquals Deny does not exempt.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:deny-wrong-vpce-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "deny-wrong-vpce-bkt",
+          "href": "/buckets/deny-wrong-vpce-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "deny-wrong-vpce-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-deny-wrong-vpce",
+                "via": null,
+                "action": "s3:GetObject",
+                "resource": {
+                  "decision": "explicitDeny",
+                  "missing": [],
+                  "sids": [
+                    "DenyNotFromVpce"
+                  ]
+                }
+              },
+              {
+                "vpcId": "vpc-deny-wrong-vpce",
+                "via": "vpce-s3gw",
+                "action": "s3:GetObject",
+                "resource": {
+                  "decision": "explicitDeny",
+                  "missing": [],
+                  "sids": [
+                    "DenyNotFromVpce"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-deny-wrong-vpce",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-deny-wrong-vpce",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-deny-wrong-vpce",
+          "vpcId": "vpc-deny-wrong-vpce",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-s3gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-deny-wrong-vpce"
+                ]
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-deny-wrong-vpce": "rtb-deny-wrong-vpce"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-deny-wrong-vpce"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-deny-wrong-vpce",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-deny-wrong-vpce",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-deny-wrong-vpce",
+          "vpcId": "vpc-deny-wrong-vpce",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-deny-wrong-vpce"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-deny-wrong-vpce"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-deny-wrong-vpce",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-deny-wrong-vpce",
+          "status": "running",
+          "href": "/ec2/instances/i-deny-wrong-vpce",
+          "vpcId": "vpc-deny-wrong-vpce",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-deny-wrong-vpce"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-deny-wrong-vpce"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-deny-wrong-vpce"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-deny-wrong-vpce->vpc:vpc-deny-wrong-vpce",
+          "from": "subnet:subnet-deny-wrong-vpce",
+          "to": "vpc:vpc-deny-wrong-vpce",
+          "kind": "attach",
+          "proof": "Subnet subnet-deny-wrong-vpce in VPC vpc-deny-wrong-vpce"
+        },
+        {
+          "id": "attach:ec2:i-deny-wrong-vpce->subnet:subnet-deny-wrong-vpce",
+          "from": "ec2:i-deny-wrong-vpce",
+          "to": "subnet:subnet-deny-wrong-vpce",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-deny-wrong-vpce"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-deny-wrong-vpce",
+          "destination": "s3:deny-wrong-vpce-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: bucket policy denies s3:GetObject from vpc-deny-wrong-vpce via vpce-s3gw [DenyNotFromVpce]"
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "deny-other-vpc",
+      "description": "Bucket policy Denies anything whose aws:SourceVpc is not vpc-trusted; the call comes through the endpoint from this VPC.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:deny-other-vpc-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "deny-other-vpc-bkt",
+          "href": "/buckets/deny-other-vpc-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "deny-other-vpc-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-deny-other-vpc",
+                "via": null,
+                "action": "s3:GetObject",
+                "resource": {
+                  "decision": "explicitDeny",
+                  "missing": [],
+                  "sids": [
+                    "DenyOutsideTrustedVpc"
+                  ]
+                }
+              },
+              {
+                "vpcId": "vpc-deny-other-vpc",
+                "via": "vpce-s3gw",
+                "action": "s3:GetObject",
+                "resource": {
+                  "decision": "explicitDeny",
+                  "missing": [],
+                  "sids": [
+                    "DenyOutsideTrustedVpc"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-deny-other-vpc",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-deny-other-vpc",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-deny-other-vpc",
+          "vpcId": "vpc-deny-other-vpc",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-s3gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-deny-other-vpc"
+                ]
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-deny-other-vpc": "rtb-deny-other-vpc"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-deny-other-vpc"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-deny-other-vpc",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-deny-other-vpc",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-deny-other-vpc",
+          "vpcId": "vpc-deny-other-vpc",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-deny-other-vpc"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-deny-other-vpc"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "igw-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-deny-other-vpc",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-deny-other-vpc",
+          "status": "running",
+          "href": "/ec2/instances/i-deny-other-vpc",
+          "vpcId": "vpc-deny-other-vpc",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-deny-other-vpc"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-deny-other-vpc"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-deny-other-vpc"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-deny-other-vpc->vpc:vpc-deny-other-vpc",
+          "from": "subnet:subnet-deny-other-vpc",
+          "to": "vpc:vpc-deny-other-vpc",
+          "kind": "attach",
+          "proof": "Subnet subnet-deny-other-vpc in VPC vpc-deny-other-vpc"
+        },
+        {
+          "id": "attach:ec2:i-deny-other-vpc->subnet:subnet-deny-other-vpc",
+          "from": "ec2:i-deny-other-vpc",
+          "to": "subnet:subnet-deny-other-vpc",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-deny-other-vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-deny-other-vpc",
+          "destination": "s3:deny-other-vpc-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: bucket policy denies s3:GetObject from vpc-deny-other-vpc via vpce-s3gw [DenyOutsideTrustedVpc]"
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "endpoint-policy-deny",
+      "description": "The endpoint policy only allows another bucket, so the open endpoint path still says no for this one.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:endpoint-policy-deny-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "endpoint-policy-deny-bkt",
+          "href": "/buckets/endpoint-policy-deny-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "endpoint-policy-deny-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-endpoint-policy-deny",
+                "via": null,
+                "action": "s3:GetObject"
+              },
+              {
+                "vpcId": "vpc-endpoint-policy-deny",
+                "via": "vpce-s3gw",
+                "action": "s3:GetObject",
+                "endpoint": {
+                  "decision": "implicitDeny",
+                  "missing": [],
+                  "sids": []
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-endpoint-policy-deny",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-endpoint-policy-deny",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-endpoint-policy-deny",
+          "vpcId": "vpc-endpoint-policy-deny",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-s3gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-endpoint-policy-deny"
+                ],
+                "policyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:*\",\"Resource\":[\"arn:aws:s3:::someone-elses-bkt\",\"arn:aws:s3:::someone-elses-bkt/*\"]}]}"
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-endpoint-policy-deny": "rtb-endpoint-policy-deny"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-endpoint-policy-deny"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-endpoint-policy-deny",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-endpoint-policy-deny",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-endpoint-policy-deny",
+          "vpcId": "vpc-endpoint-policy-deny",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-endpoint-policy-deny"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-endpoint-policy-deny"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-endpoint-policy-deny",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-endpoint-policy-deny",
+          "status": "running",
+          "href": "/ec2/instances/i-endpoint-policy-deny",
+          "vpcId": "vpc-endpoint-policy-deny",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-endpoint-policy-deny"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-endpoint-policy-deny"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-endpoint-policy-deny"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-endpoint-policy-deny->vpc:vpc-endpoint-policy-deny",
+          "from": "subnet:subnet-endpoint-policy-deny",
+          "to": "vpc:vpc-endpoint-policy-deny",
+          "kind": "attach",
+          "proof": "Subnet subnet-endpoint-policy-deny in VPC vpc-endpoint-policy-deny"
+        },
+        {
+          "id": "attach:ec2:i-endpoint-policy-deny->subnet:subnet-endpoint-policy-deny",
+          "from": "ec2:i-endpoint-policy-deny",
+          "to": "subnet:subnet-endpoint-policy-deny",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-endpoint-policy-deny"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-endpoint-policy-deny",
+          "destination": "s3:endpoint-policy-deny-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: VPC endpoint policy denies s3:GetObject on vpce-s3gw (no Allow statement matches)"
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "endpoint-policy-allow",
+      "description": "Endpoint policy allows this bucket: reachable over the endpoint with no default route at all.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:endpoint-policy-allow-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "endpoint-policy-allow-bkt",
+          "href": "/buckets/endpoint-policy-allow-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "endpoint-policy-allow-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-endpoint-policy-allow",
+                "via": null,
+                "action": "s3:GetObject"
+              },
+              {
+                "vpcId": "vpc-endpoint-policy-allow",
+                "via": "vpce-s3gw",
+                "action": "s3:GetObject",
+                "endpoint": {
+                  "decision": "allowed",
+                  "missing": [],
+                  "sids": [
+                    "PolicyInputList.0.Statement[0]"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-endpoint-policy-allow",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-endpoint-policy-allow",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-endpoint-policy-allow",
+          "vpcId": "vpc-endpoint-policy-allow",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-s3gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-endpoint-policy-allow"
+                ],
+                "policyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::endpoint-policy-allow-bkt/*\"}]}"
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-endpoint-policy-allow": "rtb-endpoint-policy-allow"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-endpoint-policy-allow"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-endpoint-policy-allow",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-endpoint-policy-allow",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-endpoint-policy-allow",
+          "vpcId": "vpc-endpoint-policy-allow",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-endpoint-policy-allow"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-endpoint-policy-allow"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-endpoint-policy-allow",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-endpoint-policy-allow",
+          "status": "running",
+          "href": "/ec2/instances/i-endpoint-policy-allow",
+          "vpcId": "vpc-endpoint-policy-allow",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-endpoint-policy-allow"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-endpoint-policy-allow"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-endpoint-policy-allow"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-endpoint-policy-allow->vpc:vpc-endpoint-policy-allow",
+          "from": "subnet:subnet-endpoint-policy-allow",
+          "to": "vpc:vpc-endpoint-policy-allow",
+          "kind": "attach",
+          "proof": "Subnet subnet-endpoint-policy-allow in VPC vpc-endpoint-policy-allow"
+        },
+        {
+          "id": "attach:ec2:i-endpoint-policy-allow->subnet:subnet-endpoint-policy-allow",
+          "from": "ec2:i-endpoint-policy-allow",
+          "to": "subnet:subnet-endpoint-policy-allow",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-endpoint-policy-allow"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-endpoint-policy-allow",
+          "destination": "s3:endpoint-policy-allow-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "queue-deny-via-interface",
+      "description": "Queue policy Denies anything not from vpce-trusted; the call goes through the interface endpoint vpce-sqsif (private DNS on).",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-queue-deny-via-interface",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-queue-deny-via-interface",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-queue-deny-via-interface",
+          "vpcId": "vpc-queue-deny-via-interface",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-sqsif",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": true,
+                "subnetIds": [
+                  "subnet-queue-deny-via-interface"
+                ],
+                "securityGroupIds": [],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-queue-deny-via-interface": "rtb-queue-deny-via-interface"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-queue-deny-via-interface"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-queue-deny-via-interface",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-queue-deny-via-interface",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-queue-deny-via-interface",
+          "vpcId": "vpc-queue-deny-via-interface",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-queue-deny-via-interface"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-queue-deny-via-interface"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-queue-deny-via-interface",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-queue-deny-via-interface",
+          "status": "running",
+          "href": "/ec2/instances/i-queue-deny-via-interface",
+          "vpcId": "vpc-queue-deny-via-interface",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-queue-deny-via-interface"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-queue-deny-via-interface"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-queue-deny-via-interface"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/queue-deny-via-interface-q",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "queue-deny-via-interface-q",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "queue-deny-via-interface-q"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/queue-deny-via-interface-q"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-queue-deny-via-interface",
+                "via": null,
+                "action": "sqs:SendMessage",
+                "resource": {
+                  "decision": "explicitDeny",
+                  "missing": [],
+                  "sids": [
+                    "DenyNotFromVpce"
+                  ]
+                }
+              },
+              {
+                "vpcId": "vpc-queue-deny-via-interface",
+                "via": "vpce-sqsif",
+                "action": "sqs:SendMessage",
+                "resource": {
+                  "decision": "explicitDeny",
+                  "missing": [],
+                  "sids": [
+                    "DenyNotFromVpce"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-queue-deny-via-interface->vpc:vpc-queue-deny-via-interface",
+          "from": "subnet:subnet-queue-deny-via-interface",
+          "to": "vpc:vpc-queue-deny-via-interface",
+          "kind": "attach",
+          "proof": "Subnet subnet-queue-deny-via-interface in VPC vpc-queue-deny-via-interface"
+        },
+        {
+          "id": "attach:ec2:i-queue-deny-via-interface->subnet:subnet-queue-deny-via-interface",
+          "from": "ec2:i-queue-deny-via-interface",
+          "to": "subnet:subnet-queue-deny-via-interface",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-queue-deny-via-interface"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-queue-deny-via-interface",
+          "destination": "sqs:http://sqs.local/000000000000/queue-deny-via-interface-q",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: queue policy denies sqs:SendMessage from vpc-queue-deny-via-interface via vpce-sqsif [DenyNotFromVpce]"
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "dns-support-off",
+      "description": "enableDnsSupport off: nothing in the VPC resolves service hostnames. Network-blocked before any policy is looked at.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:dns-support-off-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "dns-support-off-bkt",
+          "href": "/buckets/dns-support-off-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "dns-support-off-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-dns-support-off",
+                "via": null,
+                "action": "s3:GetObject"
+              },
+              {
+                "vpcId": "vpc-dns-support-off",
+                "via": "vpce-s3gw",
+                "action": "s3:GetObject"
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-dns-support-off",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-dns-support-off",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-dns-support-off",
+          "vpcId": "vpc-dns-support-off",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-s3gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-dns-support-off"
+                ]
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-dns-support-off": "rtb-dns-support-off"
+            },
+            "dnsSupport": false,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-dns-support-off"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-dns-support-off",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-dns-support-off",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-dns-support-off",
+          "vpcId": "vpc-dns-support-off",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-dns-support-off"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-dns-support-off"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-dns-support-off",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-dns-support-off",
+          "status": "running",
+          "href": "/ec2/instances/i-dns-support-off",
+          "vpcId": "vpc-dns-support-off",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-dns-support-off"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-dns-support-off"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-dns-support-off"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-dns-support-off->vpc:vpc-dns-support-off",
+          "from": "subnet:subnet-dns-support-off",
+          "to": "vpc:vpc-dns-support-off",
+          "kind": "attach",
+          "proof": "Subnet subnet-dns-support-off in VPC vpc-dns-support-off"
+        },
+        {
+          "id": "attach:ec2:i-dns-support-off->subnet:subnet-dns-support-off",
+          "from": "ec2:i-dns-support-off",
+          "to": "subnet:subnet-dns-support-off",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-dns-support-off"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-dns-support-off",
+          "destination": "s3:dns-support-off-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: VPC DNS support off · service hostname does not resolve"
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [
+          {
+            "checkId": "reachability.vpc_dns_support_off",
+            "nodeId": "vpc:vpc-dns-support-off"
+          },
+          {
+            "checkId": "reachability.vpc_dns_support_off",
+            "nodeId": "ec2:i-dns-support-off"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "dns-hostnames-off",
+      "description": "enableDnsHostnames off with an interface endpoint whose private DNS is on: the endpoint name cannot resolve privately, so the call falls back to the public endpoint through the NAT (reachable, flagged).",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-dns-hostnames-off",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-dns-hostnames-off",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-dns-hostnames-off",
+          "vpcId": "vpc-dns-hostnames-off",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-sqsif",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": true,
+                "subnetIds": [
+                  "subnet-dns-hostnames-off"
+                ],
+                "securityGroupIds": [],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-dns-hostnames-off": "rtb-dns-hostnames-off"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": false
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-dns-hostnames-off"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-dns-hostnames-off",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-dns-hostnames-off",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-dns-hostnames-off",
+          "vpcId": "vpc-dns-hostnames-off",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-dns-hostnames-off"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-dns-hostnames-off"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-dns-hostnames-off",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-dns-hostnames-off",
+          "status": "running",
+          "href": "/ec2/instances/i-dns-hostnames-off",
+          "vpcId": "vpc-dns-hostnames-off",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-dns-hostnames-off"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-dns-hostnames-off"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-dns-hostnames-off"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/dns-hostnames-off-q",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "dns-hostnames-off-q",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "dns-hostnames-off-q"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/dns-hostnames-off-q"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-dns-hostnames-off",
+                "via": null,
+                "action": "sqs:SendMessage"
+              },
+              {
+                "vpcId": "vpc-dns-hostnames-off",
+                "via": "vpce-sqsif",
+                "action": "sqs:SendMessage"
+              }
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-dns-hostnames-off->vpc:vpc-dns-hostnames-off",
+          "from": "subnet:subnet-dns-hostnames-off",
+          "to": "vpc:vpc-dns-hostnames-off",
+          "kind": "attach",
+          "proof": "Subnet subnet-dns-hostnames-off in VPC vpc-dns-hostnames-off"
+        },
+        {
+          "id": "attach:ec2:i-dns-hostnames-off->subnet:subnet-dns-hostnames-off",
+          "from": "ec2:i-dns-hostnames-off",
+          "to": "subnet:subnet-dns-hostnames-off",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-dns-hostnames-off"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-dns-hostnames-off",
+          "destination": "sqs:http://sqs.local/000000000000/dns-hostnames-off-q",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [
+          {
+            "checkId": "reachability.vpc_dns_hostnames_off",
+            "nodeId": "vpc:vpc-dns-hostnames-off"
+          },
+          {
+            "checkId": "reachability.vpc_dns_hostnames_off",
+            "nodeId": "ec2:i-dns-hostnames-off"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "hostnames-off-nothing-needs-it",
+      "description": "enableDnsHostnames off but nothing in the VPC needs a private name (no private-DNS endpoint, no RDS): no badge.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:hostnames-off-nothing-needs-it-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "hostnames-off-nothing-needs-it-bkt",
+          "href": "/buckets/hostnames-off-nothing-needs-it-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "hostnames-off-nothing-needs-it-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-hostnames-off-nothing-needs-it",
+                "via": null,
+                "action": "s3:GetObject"
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-hostnames-off-nothing-needs-it",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-hostnames-off-nothing-needs-it",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-hostnames-off-nothing-needs-it",
+          "vpcId": "vpc-hostnames-off-nothing-needs-it",
+          "reach": {
+            "vpcEndpoints": [],
+            "rtbBySubnet": {
+              "subnet-hostnames-off-nothing-needs-it": "rtb-hostnames-off-nothing-needs-it"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": false
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-hostnames-off-nothing-needs-it"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-hostnames-off-nothing-needs-it",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-hostnames-off-nothing-needs-it",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-hostnames-off-nothing-needs-it",
+          "vpcId": "vpc-hostnames-off-nothing-needs-it",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-hostnames-off-nothing-needs-it"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-hostnames-off-nothing-needs-it"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-hostnames-off-nothing-needs-it",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-hostnames-off-nothing-needs-it",
+          "status": "running",
+          "href": "/ec2/instances/i-hostnames-off-nothing-needs-it",
+          "vpcId": "vpc-hostnames-off-nothing-needs-it",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-hostnames-off-nothing-needs-it"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-hostnames-off-nothing-needs-it"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-hostnames-off-nothing-needs-it"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-hostnames-off-nothing-needs-it->vpc:vpc-hostnames-off-nothing-needs-it",
+          "from": "subnet:subnet-hostnames-off-nothing-needs-it",
+          "to": "vpc:vpc-hostnames-off-nothing-needs-it",
+          "kind": "attach",
+          "proof": "Subnet subnet-hostnames-off-nothing-needs-it in VPC vpc-hostnames-off-nothing-needs-it"
+        },
+        {
+          "id": "attach:ec2:i-hostnames-off-nothing-needs-it->subnet:subnet-hostnames-off-nothing-needs-it",
+          "from": "ec2:i-hostnames-off-nothing-needs-it",
+          "to": "subnet:subnet-hostnames-off-nothing-needs-it",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-hostnames-off-nothing-needs-it"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-hostnames-off-nothing-needs-it",
+          "destination": "s3:hostnames-off-nothing-needs-it-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "source-ip-unknown",
+      "description": "Bucket policy Denies anything outside 203.0.113.0/24 by aws:SourceIp. The NAT address is not read, so the evaluator reports the key missing: reachable, and the hop says not decidable.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:source-ip-unknown-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "source-ip-unknown-bkt",
+          "href": "/buckets/source-ip-unknown-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "source-ip-unknown-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-source-ip-unknown",
+                "via": null,
+                "action": "s3:GetObject",
+                "resource": {
+                  "decision": "allowed",
+                  "missing": [
+                    "aws:SourceIp"
+                  ],
+                  "sids": [
+                    "PolicyInputList.0.Statement[0]"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-source-ip-unknown",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-source-ip-unknown",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-source-ip-unknown",
+          "vpcId": "vpc-source-ip-unknown",
+          "reach": {
+            "vpcEndpoints": [],
+            "rtbBySubnet": {
+              "subnet-source-ip-unknown": "rtb-source-ip-unknown"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-source-ip-unknown"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-source-ip-unknown",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-source-ip-unknown",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-source-ip-unknown",
+          "vpcId": "vpc-source-ip-unknown",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-source-ip-unknown"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-source-ip-unknown"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-source-ip-unknown",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-source-ip-unknown",
+          "status": "running",
+          "href": "/ec2/instances/i-source-ip-unknown",
+          "vpcId": "vpc-source-ip-unknown",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-source-ip-unknown"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-source-ip-unknown"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-source-ip-unknown"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-source-ip-unknown->vpc:vpc-source-ip-unknown",
+          "from": "subnet:subnet-source-ip-unknown",
+          "to": "vpc:vpc-source-ip-unknown",
+          "kind": "attach",
+          "proof": "Subnet subnet-source-ip-unknown in VPC vpc-source-ip-unknown"
+        },
+        {
+          "id": "attach:ec2:i-source-ip-unknown->subnet:subnet-source-ip-unknown",
+          "from": "ec2:i-source-ip-unknown",
+          "to": "subnet:subnet-source-ip-unknown",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-source-ip-unknown"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-source-ip-unknown",
+          "destination": "s3:source-ip-unknown-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "policy-unread",
+      "description": "GetBucketPolicy failed: the hop says the policy was not evaluated, never allowed.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:policy-unread-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "policy-unread-bkt",
+          "href": "/buckets/policy-unread-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "policy-unread-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-policy-unread",
+                "via": null,
+                "action": "s3:GetObject",
+                "notEvaluated": "resource policy could not be read"
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-policy-unread",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-policy-unread",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-policy-unread",
+          "vpcId": "vpc-policy-unread",
+          "reach": {
+            "vpcEndpoints": [],
+            "rtbBySubnet": {
+              "subnet-policy-unread": "rtb-policy-unread"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-policy-unread"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-policy-unread",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-policy-unread",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-policy-unread",
+          "vpcId": "vpc-policy-unread",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-policy-unread"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-policy-unread"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-policy-unread",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-policy-unread",
+          "status": "running",
+          "href": "/ec2/instances/i-policy-unread",
+          "vpcId": "vpc-policy-unread",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-policy-unread"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-policy-unread"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-policy-unread"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-policy-unread->vpc:vpc-policy-unread",
+          "from": "subnet:subnet-policy-unread",
+          "to": "vpc:vpc-policy-unread",
+          "kind": "attach",
+          "proof": "Subnet subnet-policy-unread in VPC vpc-policy-unread"
+        },
+        {
+          "id": "attach:ec2:i-policy-unread->subnet:subnet-policy-unread",
+          "from": "ec2:i-policy-unread",
+          "to": "subnet:subnet-policy-unread",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-policy-unread"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-policy-unread",
+          "destination": "s3:policy-unread-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "no-service-path",
+      "description": "No endpoint and no default route: network-blocked (a policy cannot be the reason).",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:no-service-path-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "no-service-path-bkt",
+          "href": "/buckets/no-service-path-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "no-service-path-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-no-service-path",
+                "via": null,
+                "action": "s3:GetObject"
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-no-service-path",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-no-service-path",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-no-service-path",
+          "vpcId": "vpc-no-service-path",
+          "reach": {
+            "vpcEndpoints": [],
+            "rtbBySubnet": {
+              "subnet-no-service-path": "rtb-no-service-path"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-no-service-path"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-no-service-path",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-no-service-path",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-no-service-path",
+          "vpcId": "vpc-no-service-path",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-no-service-path"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-no-service-path"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-no-service-path",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-no-service-path",
+          "status": "running",
+          "href": "/ec2/instances/i-no-service-path",
+          "vpcId": "vpc-no-service-path",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-no-service-path"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-no-service-path"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-no-service-path"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-no-service-path->vpc:vpc-no-service-path",
+          "from": "subnet:subnet-no-service-path",
+          "to": "vpc:vpc-no-service-path",
+          "kind": "attach",
+          "proof": "Subnet subnet-no-service-path in VPC vpc-no-service-path"
+        },
+        {
+          "id": "attach:ec2:i-no-service-path->subnet:subnet-no-service-path",
+          "from": "ec2:i-no-service-path",
+          "to": "subnet:subnet-no-service-path",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-no-service-path"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-no-service-path",
+          "destination": "s3:no-service-path-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: no VPC endpoint and no default route to reach the service"
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "clean",
+      "description": "No policies, healthy DNS, NAT route: reachable, zero badges.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:clean-bkt",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "clean-bkt",
+          "href": "/buckets/clean-bkt",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "clean-bkt"
+            }
+          ],
+          "reach": {
+            "policyVerdicts": [
+              {
+                "vpcId": "vpc-clean",
+                "via": null,
+                "action": "s3:GetObject"
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-clean",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-clean",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-clean",
+          "vpcId": "vpc-clean",
+          "reach": {
+            "vpcEndpoints": [],
+            "rtbBySubnet": {
+              "subnet-clean": "rtb-clean"
+            },
+            "dnsSupport": true,
+            "dnsHostnames": true
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-clean"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-clean",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-clean",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-clean",
+          "vpcId": "vpc-clean",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-clean"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-clean"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-1"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-clean",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "i-clean",
+          "status": "running",
+          "href": "/ec2/instances/i-clean",
+          "vpcId": "vpc-clean",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-clean"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-clean"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-clean"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-clean->vpc:vpc-clean",
+          "from": "subnet:subnet-clean",
+          "to": "vpc:vpc-clean",
+          "kind": "attach",
+          "proof": "Subnet subnet-clean in VPC vpc-clean"
+        },
+        {
+          "id": "attach:ec2:i-clean->subnet:subnet-clean",
+          "from": "ec2:i-clean",
+          "to": "subnet:subnet-clean",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-clean"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-clean",
+          "destination": "s3:clean-bkt",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    }
+  ]
+}

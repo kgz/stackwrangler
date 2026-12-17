@@ -1180,6 +1180,19 @@
   color: #fff;
 }
 
+.arch-hop-cause {
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--awsbox-border);
+  color: var(--awsbox-body);
+}
+
+.arch-hop-cause.is-policy {
+  border-color: var(--awsbox-accent, #a8737f);
+  color: var(--awsbox-accent, #a8737f);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .arch-stage {
     transition: none;

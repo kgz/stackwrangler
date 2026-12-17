@@ -132,6 +132,8 @@
     .arch-hop-status { text-transform:uppercase; letter-spacing:0.04em; font-weight:700; padding:1px 6px; border-radius:2px; background:color-mix(in srgb, var(--awsbox-success) 18%, var(--awsbox-chrome)); color:var(--awsbox-success); }
     .arch-hop-status.is-blocked { background:var(--awsbox-danger); color:#fff; }
     .arch-hop-idx { color:var(--awsbox-quiet); font-weight:600; }
+    .arch-hop-cause { font-weight:600; padding:1px 6px; border-radius:2px; border:1px solid var(--awsbox-border); color:var(--awsbox-body); }
+    .arch-hop-cause.is-policy { border-color:var(--awsbox-accent); color:var(--awsbox-accent); }
     .arch-hop-kind { color:var(--awsbox-quiet); }
     .arch-hops strong { display:block; font-size:13px; color:var(--awsbox-fg); margin-bottom:2px; }
     .arch-hops p { margin:0; font-size:12px; color:var(--awsbox-body); line-height:1.4; }
@@ -161,6 +163,8 @@
           <button type="button" class="arch-scenario-btn" data-scenario="nacl-ephemeral" data-od-id="mock-scenario-nacl-ephemeral" aria-pressed="false">NACL ephemeral trap</button>
           <button type="button" class="arch-scenario-btn" data-scenario="vpce" data-od-id="mock-scenario-vpce" aria-pressed="false">VPC endpoint traps</button>
           <button type="button" class="arch-scenario-btn" data-scenario="lambda-vpc" data-od-id="mock-scenario-lambda-vpc" aria-pressed="false">Lambda in VPC</button>
+          <button type="button" class="arch-scenario-btn" data-scenario="dns-flags" data-od-id="mock-scenario-dns-flags" aria-pressed="false">VPC DNS flags off</button>
+          <button type="button" class="arch-scenario-btn" data-scenario="policy-deny" data-od-id="mock-scenario-policy-deny" aria-pressed="false">Policy deny (path open)</button>
           <button type="button" class="arch-scenario-btn" data-scenario="reachable" data-od-id="mock-scenario-reachable" aria-pressed="false">Reachable (control)</button>
         </div>
 
@@ -396,6 +400,8 @@
               <li><strong>#923 SG mismatch:</strong> scenario "SG mismatch". Expand <code>web</code> stack to see <code>sg-target</code>. Both <code>sw-trace-sg-alb</code> and <code>sg-target</code> carry REACHABILITY badge + drawer finding (<code>reachability.alb_target_sg_mismatch</code>). Trace <code>sg-client</code> → <code>sg-target</code> for blocked hop <code>BLOCKED: target SG does not allow LB SG</code>.</li>
               <li><strong>#923 Cross-zone blackhole:</strong> scenario "Cross-zone blackhole". Badge on ALB only (<code>sw-trace-cz-alb</code>, <code>reachability.cross_zone_empty_az</code>). Trace <code>cz-client-1b</code> → <code>cz-target-1a</code> for <code>BLOCKED: cross-zone off · empty AZ blackhole</code>.</li>
               <li><strong>#927 Lambda in VPC:</strong> scenario "Lambda in VPC". No new controls — existing badges, banner, drawer and hop cards carry the new copy; the drawer shows a <em>Fix:</em> line under each Lambda finding. Badges: <code>orders-worker</code> (<code>reachability.lambda_vpc_no_egress</code>, high: subnet has no NAT route and no SQS endpoint) and <code>report-batch</code> (<code>reachability.lambda_vpc_subnet_small</code>, medium: /28 subnet); the subnet drawer lists both. Expand the SQS stack and trace <code>orders-worker</code> → <code>lab-jobs-1</code> for <code>BLOCKED: Lambda in VPC · no NAT route and no VPC endpoint for the service</code>; <code>report-batch</code> → <code>lab-jobs-1</code> is reachable through the NAT. An Internet gateway route does not count (Lambda ENIs never get public IPs). The ENI / subnet-size check is a heuristic and says so (concurrency is not read; ENIs follow distinct subnet + security-group combinations).</li>
+              <li><strong>#929 VPC DNS flags:</strong> scenario "VPC DNS flags off". No new controls — existing badge, banner, drawer and hop cards carry the new copy. Banner shows <code>VPC DNS risk ×2</code>; <code>orders-api</code> carries a high badge (<code>reachability.vpc_dns_support_off</code>) and <code>report-api</code> a medium one (<code>reachability.vpc_dns_hostnames_off</code>, only because an interface endpoint with private DNS depends on it). Expand the SQS stack and trace <code>orders-api</code> → <code>lab-jobs-1</code>: hop 3 (the VPC) is <code>BLOCKED: VPC DNS support off · service hostname does not resolve</code> with a <code>network-blocked</code> chip; <code>report-api</code> → <code>lab-jobs-1</code> is reachable through the NAT and says the endpoint's private DNS cannot resolve. The mock has no VPC node, so the VPC hop highlights the caller subnet.</li>
+              <li><strong>#929 Policy deny on an open path:</strong> scenario "Policy deny (path open)". No badge or banner (policy findings are Trace Path only). Trace <code>orders-api</code> → <code>lab-static-assets</code>: hops 1–3 ok (network path via the NAT to the public endpoint), hop 4 on the bucket is <code>BLOCKED: bucket policy denies s3:GetObject … via the public endpoint [DenyNotFromVpce]</code> with a <code>policy-blocked</code> chip and the strip / drawer header say <em>Policy-blocked</em>; <code>report-api</code> → <code>lab-static-assets</code> goes through the gateway endpoint and is reachable. Expand the SQS stack: <code>report-api</code> → <code>lab-jobs-1</code> is <code>policy-blocked</code> by the VPC endpoint policy. Network-blocked hops (any older scenario) show the <code>network-blocked</code> chip. The chip is a label, not a control.</li>
               <li><strong>#923 Reachable control:</strong> scenario "Reachable (control)". No risk banners. Expand <code>web</code> stack, pick <code>Users</code> → <code>web-1</code> to see all-ok hops including <code>Target SG allows LB SG · TCP/443</code>.</li>
               <li><strong>#926 VPC endpoint traps ("works with NAT, dies without"):</strong> scenario "VPC endpoint traps". No new controls — existing badges, banner and hop cards carry the new copy. Badges: <code>vpce-client</code> (<code>reachability.vpce_gateway_rtb</code> + <code>reachability.vpce_private_dns_off</code>) and <code>vpce-sg-client</code> (<code>reachability.vpce_endpoint_sg</code>); the subnet carries the same findings in its drawer. Expand the <code>web</code> stack, then trace <code>vpce-client</code> → <code>lab-static-assets</code> (S3) for <code>BLOCKED: gateway endpoint not associated with the subnet route table</code>; expand the SQS stack and trace <code>vpce-client</code> → <code>lab-jobs-1</code> for <code>BLOCKED: VPC endpoint private DNS off · service hostname resolves to the public IP</code>, and <code>vpce-sg-client</code> → <code>lab-jobs-1</code> for <code>BLOCKED: VPC endpoint SG denies the caller on TCP/443</code>. Behind a NAT the first two are medium findings and the hop is reachable ("reaches the public endpoint through the NAT, not the endpoint"). Endpoints not read → hop says "no proven route in topology"; endpoint SG not read → "endpoint SG not evaluated".</li>
               <li><strong>#921 Trace controls:</strong> Trace strip shows A/B slots, Protocol (TCP/UDP) + Port (default 443), status, <code>Clear</code> (disabled until A or B set; clears A/B, stays in Trace) and <code>Stop</code> (always enabled; exits Trace Path). 1st click sets A, 2nd sets B, 3rd resets to new A. Changing protocol/port re-evaluates. Drawer opens only when A and B are picked; <code>Clear path</code> and <code>Stop Trace Path</code> in drawer are enabled. X closes drawer and clears A/B.</li>
@@ -422,6 +428,8 @@
       vpce_endpoint_sg: { severity:'high', source:'reachability', check:'reachability.vpce_endpoint_sg', title:'VPC endpoint SG blocks caller', detail:'Interface endpoint vpce-0sqs2 (sqs) resolves privately, but its security group (sg-0vpce) has no inbound TCP/443 from vpce-sg-client\'s security group or address — the call times out even with a NAT.' },
       lambda_no_egress: { severity:'high', source:'reachability', check:'reachability.lambda_vpc_no_egress', title:'Lambda in VPC without NAT or endpoint', detail:'Lambda orders-worker is attached to subnet-app-a (no default route) and its role allows sqs, but the VPC has no path to it: no sqs endpoint in the VPC. With no NAT gateway route the subnet has no Internet. Those calls hang until the function times out. Which services it calls is inferred from the role\'s S3 / SQS Allow statements only.', fix:'Add an interface endpoint com.amazonaws.<region>.sqs with private DNS on, or route 0.0.0.0/0 to a NAT gateway in a public subnet. Interface endpoints need an inbound TCP/443 rule from the function\'s security group. Apply it to every subnet in the function\'s VpcConfig — Lambda uses any of them.' },
       lambda_subnet_small: { severity:'medium', source:'reachability', check:'reachability.lambda_vpc_subnet_small', title:'Lambda subnet too small', detail:'1 Lambda function (1 distinct subnet + security-group combination) use subnet subnet-batch-a (10.0.9.0/28): 10.0.9.0/28 has only 11 usable IPs after AWS reserves 5, so there is almost no headroom for new ENIs. Lambda attaches through shared ENIs per subnet + security-group combination, not per concurrent execution, so ENI count does not grow with concurrency — the limit you hit is free IPs in the subnet when a scale-out or new version needs another ENI. This is a heuristic: concurrency and live ENI counts are not read.', fix:'Give the function private subnets of /24 or larger (one per AZ), keep them dedicated to Lambda, and list at least two AZs in its VpcConfig. Fewer distinct security-group sets also means fewer ENIs.' },
+      dns_support_off: { severity:'high', source:'reachability', check:'reachability.vpc_dns_support_off', title:'VPC DNS support off', detail:'VPC vpc-0lab has enableDnsSupport off: the VPC resolver does not answer, so 2 compute resource(s) cannot resolve service hostnames, private hosted zones or endpoint names (unless a custom DNS server is set in the DHCP options, which are not read).' },
+      dns_hostnames_off: { severity:'medium', source:'reachability', check:'reachability.vpc_dns_hostnames_off', title:'VPC DNS hostnames off', detail:'VPC vpc-0lab has enableDnsHostnames off, so private names do not resolve inside it: interface endpoint vpce-0sqsif (sqs) private DNS, RDS lab-aurora. Callers fall back to the public hostname (through the NAT) or fail to connect by name.' },
       cross_zone: { severity:'high', source:'reachability', check:'reachability.cross_zone_empty_az', title:'Cross-zone empty AZ blackhole', detail:'Cross-zone load balancing is off and AZ local-1b has no healthy targets — clients hitting that LB node blackhole.' }
     };
 
@@ -644,6 +652,57 @@
           ], pathNodes:['web-2','subnet-app','lab-jobs-1'], pathEdges:[] }
         }
       },
+      'dns-flags': {
+        hairpin: null,
+        lb: { count:2, kind:'dns-flags' },
+        labels: { alb:'lab-alb', tg:'Target group · web', w1:'orders-api', w2:'report-api' },
+        nodeNames: { alb:'lab-alb', 'tg-web':'lab-tg-web', 'web-1':'orders-api', 'web-2':'report-api' },
+        findings: { 'web-1':[FINDING_DEFS.dns_support_off], 'web-2':[FINDING_DEFS.dns_hostnames_off] },
+        badges: { 'web-1':1, 'web-2':1 },
+        defaultTraceOn:false, defaultA:null, defaultB:null,
+        trace: {
+          'web-1|lab-jobs-1': { status:'blocked', hops:[
+            { idx:1, status:'ok', kind:'ECS', name:'orders-api', reason:'Source · {proto}/{port}' },
+            { idx:2, status:'ok', kind:'Subnet', name:'subnet-app-a', reason:'Caller subnet · default route nat-0az1lab · SG / NACL / port not evaluated' },
+            { idx:3, status:'blocked', cause:'network', kind:'VPC', name:'lab-vpc', reason:'BLOCKED: VPC DNS support off · service hostname does not resolve' }
+          ], pathNodes:['web-1','subnet-app'], pathEdges:[], blockedNode:'subnet-app' },
+          'web-2|lab-jobs-1': { status:'ok', hops:[
+            { idx:1, status:'ok', kind:'ECS', name:'report-api', reason:'Source · {proto}/{port}' },
+            { idx:2, status:'ok', kind:'Subnet', name:'subnet-app-a', reason:'Caller subnet · default route nat-0az1lab · SG / NACL / port not evaluated' },
+            { idx:3, status:'ok', kind:'VPC', name:'lab-vpc', reason:'Network path open via default route (nat) to the public endpoint · interface endpoint vpce-0sqsif private DNS cannot resolve (DNS hostnames off) · VPC DNS support on · SG / NACL not evaluated' },
+            { idx:4, status:'ok', kind:'SQS', name:'lab-jobs-1', reason:'no queue policy or endpoint policy to evaluate · IAM identity policy not evaluated' }
+          ], pathNodes:['web-2','subnet-app','lab-jobs-1'], pathEdges:[], blockedNode:null }
+        }
+      },
+      'policy-deny': {
+        hairpin: null,
+        lb: null,
+        labels: { alb:'lab-alb', tg:'Target group · web', w1:'orders-api', w2:'report-api' },
+        nodeNames: { alb:'lab-alb', 'tg-web':'lab-tg-web', 'web-1':'orders-api', 'web-2':'report-api' },
+        findings: {},
+        badges: {},
+        defaultTraceOn:false, defaultA:null, defaultB:null,
+        trace: {
+          'web-1|s3-static': { status:'blocked', hops:[
+            { idx:1, status:'ok', kind:'ECS', name:'orders-api', reason:'Source · {proto}/{port}' },
+            { idx:2, status:'ok', kind:'Subnet', name:'subnet-app-a', reason:'Caller subnet · default route nat-0az1lab · SG / NACL / port not evaluated' },
+            { idx:3, status:'ok', kind:'VPC', name:'lab-vpc', reason:'Network path open via default route (nat) to the public endpoint · VPC DNS support on · SG / NACL not evaluated' },
+            { idx:4, status:'blocked', cause:'policy', kind:'S3', name:'lab-static-assets', reason:'BLOCKED: bucket policy denies s3:GetObject from vpc-0lab via the public endpoint [DenyNotFromVpce]' }
+          ], pathNodes:['web-1','subnet-app','s3-static'], pathEdges:[], blockedNode:'s3-static' },
+          'web-2|s3-static': { status:'ok', hops:[
+            { idx:1, status:'ok', kind:'ECS', name:'report-api', reason:'Source · {proto}/{port}' },
+            { idx:2, status:'ok', kind:'Subnet', name:'subnet-app-a', reason:'Caller subnet · default route nat-0az1lab · SG / NACL / port not evaluated' },
+            { idx:3, status:'ok', kind:'VPC', name:'lab-vpc', reason:'Network path open via gateway endpoint vpce-0s3gw on route table rtb-0app · VPC DNS support on · SG / NACL not evaluated' },
+            { idx:4, status:'ok', kind:'S3', name:'lab-static-assets', reason:'bucket policy: no matching Deny for s3:GetObject · IAM identity policy not evaluated' }
+          ], pathNodes:['web-2','subnet-app','s3-static'], pathEdges:[], blockedNode:null },
+          'web-2|lab-jobs-1': { status:'blocked', hops:[
+            { idx:1, status:'ok', kind:'ECS', name:'report-api', reason:'Source · {proto}/{port}' },
+            { idx:2, status:'ok', kind:'Subnet', name:'subnet-app-a', reason:'Caller subnet · default route none · SG / NACL / port not evaluated' },
+            { idx:3, status:'ok', kind:'VPC', name:'lab-vpc', reason:'Network path open via interface endpoint vpce-0sqsif (private DNS) · VPC DNS support on · SG / NACL not evaluated' },
+            { idx:4, status:'blocked', cause:'policy', kind:'SQS', name:'lab-jobs-1', reason:'BLOCKED: VPC endpoint policy denies sqs:SendMessage on vpce-0sqsif (no Allow statement matches)' }
+          ], pathNodes:['web-2','subnet-app','lab-jobs-1'], pathEdges:[], blockedNode:'lab-jobs-1' }
+        }
+      },
       'reachable': {
         hairpin: null,
         lb: null,
@@ -821,6 +880,9 @@
         } else if (sc.lb.kind === 'lambda-vpc') {
           lTitle.textContent = 'Lambda VPC risk ×' + sc.lb.count;
           lText.textContent = 'Lambda in VPC without NAT or endpoint ×1 · subnet too small ×1 — badges on the function and its subnet; open the drawer for the fix.';
+        } else if (sc.lb.kind === 'dns-flags') {
+          lTitle.textContent = 'VPC DNS risk ×' + sc.lb.count;
+          lText.textContent = 'enableDnsSupport off ×1 · enableDnsHostnames off with a private-DNS endpoint ×1 — badges on the affected compute; Trace Path stamps BLOCKED: VPC DNS support off · service hostname does not resolve (network-blocked).';
         } else {
           lText.textContent = 'ALB/target SG mismatch — Trace Path hop cards stamp BLOCKED: target SG does not allow LB SG.';
         }
@@ -879,10 +941,11 @@
         if (res.status === 'ok') status.textContent = 'Reachable · ' + res.hops.length + ' hops';
         else {
           const firstBlocked = res.hops.find(function(h){ return h.status === 'blocked'; });
-          status.textContent = 'Blocked · ' + (firstBlocked ? firstBlocked.reason : 'blocked');
+          status.textContent = (firstBlocked && firstBlocked.cause === 'policy' ? 'Policy-blocked' : 'Network-blocked') + ' · ' + (firstBlocked ? firstBlocked.reason : 'blocked');
         }
       } else {
         if (sc.hairpin) status.textContent = 'Hairpin risk ×' + sc.hairpin.count + ' — pick A then B';
+        else if (sc.lb && sc.lb.kind === 'dns-flags') status.textContent = 'VPC DNS risk ×' + sc.lb.count + ' — pick A then B';
         else if (sc.lb) status.textContent = (sc.lb.kind === 'nacl' ? 'Reachability risk ×' + sc.lb.count + ' (NACL ephemeral) — pick A then B' : 'LB path risk ×' + sc.lb.count + ' (SG / cross-zone) — pick A then B');
         else status.textContent = 'Pick A then B on the map · sheet opens for hops only';
         if (!sc.hairpin && sc.lb && sc.lb.kind === 'vpce') status.textContent = 'Reachability risk ×' + sc.lb.count + ' (VPC endpoints) — pick A then B';
@@ -1014,7 +1077,7 @@
       document.getElementById('sheet-title').textContent = 'Trace Path';
       const proto = document.getElementById('trace-protocol').value || 'TCP';
       const port = document.getElementById('trace-port').value || '443';
-      document.getElementById('sheet-type').textContent = proto + '/' + port + ' · ' + (res.status === 'ok' ? 'reachable' : 'blocked');
+      document.getElementById('sheet-type').textContent = proto + '/' + port + ' · ' + (res.status === 'ok' ? 'reachable' : (res.hops.some(function(h){ return h.status === 'blocked' && h.cause === 'policy'; }) ? 'policy-blocked (network path open)' : 'network-blocked'));
       document.getElementById('sheet-empty').hidden = true;
       document.getElementById('sheet-findings').hidden = true;
       document.getElementById('sheet-kv').hidden = true;
@@ -1031,7 +1094,7 @@
       res.hops.forEach(function(h){
         const li = document.createElement('li'); li.setAttribute('data-status', h.status);
         const head = document.createElement('div'); head.className='arch-hop-head';
-        head.innerHTML = '<span class="arch-hop-idx">#'+h.idx+'</span><span class="arch-hop-status '+(h.status==='blocked'?'is-blocked':'')+'">'+h.status+'</span><span class="arch-hop-kind">'+h.kind+'</span>';
+        head.innerHTML = '<span class="arch-hop-idx">#'+h.idx+'</span><span class="arch-hop-status '+(h.status==='blocked'?'is-blocked':'')+'">'+h.status+'</span><span class="arch-hop-kind">'+h.kind+'</span>'+(h.status==='blocked' ? '<span class="arch-hop-cause is-'+(h.cause||'network')+'">'+(h.cause==='policy' ? 'policy-blocked' : 'network-blocked')+'</span>' : '');
         const strong = document.createElement('strong'); strong.textContent = h.name;
         const p = document.createElement('p'); p.textContent = h.reason;
         li.appendChild(head); li.appendChild(strong); li.appendChild(p); list.appendChild(li);

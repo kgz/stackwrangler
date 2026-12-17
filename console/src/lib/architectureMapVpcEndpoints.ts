@@ -47,6 +47,8 @@ export const VPCE_NO_ENDPOINT_REASON =
 
 const ENDPOINT_PORT = 443
 
+export const POLICY_NOT_EVALUATED = 'IAM / resource policy not evaluated'
+
 export type VpceRiskKind = 'private-dns-off' | 'endpoint-sg' | 'gateway-rtb'
 
 export type VpceRisk = {
@@ -134,6 +136,7 @@ export function vpcEndpointReach(
       securityGroupIds: sgIds,
       ...(rules ? { sgIngress: rules } : {}),
       routeTableIds: [...new Set([...(ep.RouteTableIds ?? []), ...viaRoutes])],
+      ...(ep.PolicyDocument ? { policyDocument: ep.PolicyDocument } : {}),
     })
   }
   const rtbBySubnet: Record<string, string> = {}
@@ -249,7 +252,14 @@ function endpointOk(ep: ArchVpcEndpoint, ctx: VpceContext): string | null {
 
 export type VpceServiceCheck =
   | { status: 'blocked'; reason: string }
-  | { status: 'ok'; note: string }
+  | {
+      status: 'ok'
+      /** The route taken, without the policy caveat. */
+      path: string
+      note: string
+      /** Endpoint carrying the call; null = the public endpoint via the default route. */
+      via: string | null
+    }
 
 /** Map node kinds to the AWS service short name an endpoint would carry. */
 const SERVICE_BY_KIND: Partial<Record<ArchNodeKind, string>> = {
@@ -262,8 +272,8 @@ export function serviceForNode(node: ArchNode | undefined): string | null {
 }
 
 type ServiceVerdict = {
-  /** Note for the first endpoint that carries the call. */
-  serves: string | null
+  /** First endpoint that carries the call, with its note. */
+  serves: { endpointId: string; note: string } | null
   findings: Finding[]
   /** An endpoint that is neither working nor failing on the facts read. */
   undecided: boolean
@@ -286,7 +296,7 @@ function serviceVerdict(
       continue
     }
     const note = endpointOk(ep, ctx)
-    if (note) verdict.serves ??= note
+    if (note) verdict.serves ??= { endpointId: ep.id, note }
     else verdict.undecided = true
   }
   return verdict
@@ -329,23 +339,31 @@ export function vpceServiceCheck(
   if (verdict.serves) {
     return {
       status: 'ok',
-      note: `${service} via ${verdict.serves} · IAM / resource policy not evaluated`,
+      path: `${service} via ${verdict.serves.note}`,
+      note: `${service} via ${verdict.serves.note} · ${POLICY_NOT_EVALUATED}`,
+      via: verdict.serves.endpointId,
     }
   }
   if (hard) return { status: 'blocked', reason: hard.blockReason }
   const soft = findings[0]
   if (soft) {
+    const path = `${service} reaches the public endpoint through the NAT, not the endpoint (${soft.kind === 'gateway-rtb' ? `gateway endpoint ${soft.endpointId} not on this route table` : `interface endpoint ${soft.endpointId} private DNS off`})`
     return {
       status: 'ok',
-      note: `${service} reaches the public endpoint through the NAT, not the endpoint (${soft.kind === 'gateway-rtb' ? `gateway endpoint ${soft.endpointId} not on this route table` : `interface endpoint ${soft.endpointId} private DNS off`}) · IAM / resource policy not evaluated`,
+      path,
+      note: `${path} · ${POLICY_NOT_EVALUATED}`,
+      via: null,
     }
   }
   if (egress === 'none' && !verdict.undecided) {
     return { status: 'blocked', reason: VPCE_NO_ENDPOINT_REASON }
   }
+  const path = `${service} via default route (${egress}), no endpoint used`
   return {
     status: 'ok',
-    note: `${service} via default route (${egress}), no endpoint used · IAM / resource policy not evaluated`,
+    path,
+    note: `${path} · ${POLICY_NOT_EVALUATED}`,
+    via: null,
   }
 }
 
