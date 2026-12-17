@@ -307,6 +307,8 @@ export function tgReach(
 }
 
 export function natReach(nat: NatGateway): ArchReach {
+  // Pending / failed gateways have no usable connectivity facts to judge.
+  if (nat.State && nat.State !== 'available') return {}
   const addrs = nat.NatGatewayAddresses ?? []
   return {
     natConnectivity: nat.ConnectivityType === 'private' ? 'private' : 'public',

@@ -36,6 +36,11 @@ check(
   isAccountTopology({ ...valid, source: undefined }),
 )
 check('guard: unknown source rejected', !isAccountTopology({ ...valid, source: 'x' }))
+check('guard: reach fact maps accepted', isAccountTopology({ ...valid, tgTargets: {}, tgTargetStates: {}, lbTags: {}, lbAttributes: {}, tgAttributes: {}, securityGroups: [] }))
+for (const key of ['tgTargets', 'tgTargetStates', 'lbTags', 'lbAttributes', 'tgAttributes']) {
+  check(`guard: ${key} must be an object`, !isAccountTopology({ ...valid, [key]: [] }))
+}
+check('guard: securityGroups must be an array', !isAccountTopology({ ...valid, securityGroups: {} }))
 check('guard: null', !isAccountTopology(null))
 check('guard: undefined', !isAccountTopology(undefined))
 check('guard: string', !isAccountTopology('topology'))

@@ -25,6 +25,7 @@ import {
 } from '../src/lib/topology'
 import { elbAttributeMisses } from '../src/lib/topology'
 import { collectTargetHealth } from '../src/lib/targetHealthCollect'
+import type { Route } from '@aws-sdk/client-ec2'
 import * as fx from './lib/topologyDescribeFixture'
 
 function fail(msg: string): never {
@@ -51,7 +52,7 @@ eq('blackhole via main RTB → none', subnetDefaultRouteTarget('subnet-hole', fx
 eq('unassociated subnet uses main', subnetDefaultRouteTarget('subnet-b', fx.VPC_ID, rt), 'none')
 eq('no route table described → unknown (skip, not flag)', subnetDefaultRouteTarget('subnet-x', undefined, rt), 'unknown')
 eq('VPC without main RTB → unknown', subnetDefaultRouteTarget('subnet-x', 'vpc-other', rt), 'unknown')
-for (const [route, want] of [
+const routeCases: Array<[Route, string | null]> = [
   [{ DestinationCidrBlock: '0.0.0.0/0', NetworkInterfaceId: 'eni-1', State: 'active' }, 'eni-1'],
   [{ DestinationCidrBlock: '0.0.0.0/0', InstanceId: 'i-1', State: 'active' }, 'i-1'],
   [{ DestinationCidrBlock: '0.0.0.0/0', VpcPeeringConnectionId: 'pcx-1', State: 'active' }, 'pcx-1'],
@@ -59,7 +60,8 @@ for (const [route, want] of [
   [{ DestinationCidrBlock: '0.0.0.0/0', GatewayId: 'vpce-1', State: 'active' }, 'vpce-1'],
   [{ DestinationCidrBlock: '0.0.0.0/0', GatewayId: 'local', State: 'active' }, null],
   [{ DestinationCidrBlock: '0.0.0.0/0', NatGatewayId: 'nat-1', State: 'blackhole' }, null],
-] as const) {
+]
+for (const [route, want] of routeCases) {
   eq(`routeTarget ${JSON.stringify(route)}`, routeTarget(route), want)
 }
 eq('classify igw', classifyDefaultRoute('igw-map'), 'igw')
@@ -170,7 +172,7 @@ const expected = [
   `reachability.alb_target_sg_mismatch@${lb}`,
   'reachability.alb_target_sg_mismatch@ec2:i-web',
   `reachability.cross_zone_empty_az@${nlb}`,
-  'reachability.fake_public_no_public_ip@ec2:i-web',
+  // i-web sits behind the ALB: no public IP is normal, so no fake_public_no_public_ip
   'reachability.nat_no_eip@nat:nat-noeip',
   'reachability.private_egress_nat_blackhole@ec2:i-hole',
   'reachability.private_egress_nat_blackhole@subnet:subnet-hole',
@@ -180,6 +182,14 @@ if (!alerts.every((a) => a.source === 'reachability')) fail('alerts must be stam
 const ids = new Set(alerts.map((a) => a.id))
 if (ids.size !== alerts.length) fail('duplicate alert ids')
 ok(`mapped topology alerts (${alerts.length}): healthy ALB/NLB/TGW/private-NAT/open-SG paths raise none`)
+
+// --- severities and NAT state ---
+const sev = new Map(alerts.map((a) => [a.checkId, a.severity]))
+eq('cross-zone empty AZ is medium', sev.get('reachability.cross_zone_empty_az'), 'medium')
+eq('NAT blackhole is medium', sev.get('reachability.private_egress_nat_blackhole'), 'medium')
+eq('SG mismatch stays high', sev.get('reachability.alb_target_sg_mismatch'), 'high')
+eq('pending NAT yields no connectivity facts', natReach({ NatGatewayId: 'nat-p', State: 'pending', ConnectivityType: 'public', NatGatewayAddresses: [] }), {})
+ok('alert severities + pending NAT skipped')
 
 // --- elb attribute / target health collection ---
 const nlbMisses = elbAttributeMisses(

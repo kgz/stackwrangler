@@ -7,6 +7,7 @@ import {
 import type {
   ArchEdge,
   ArchNode,
+  ArchAlertSeverity,
   ArchNodeAlert,
   ArchNodeKind,
 } from './topology'
@@ -304,13 +305,14 @@ function realEdgeId(id: string): string {
   return id.endsWith('~rev') ? id.slice(0, -4) : id
 }
 
-function sgProtocol(
+function sgProtocols(
   tgProtocol: string | undefined,
   fallback: TraceProtocol,
-): 'tcp' | 'udp' {
-  if (tgProtocol === 'UDP') return 'udp'
-  if (tgProtocol) return 'tcp'
-  return fallback === 'UDP' ? 'udp' : 'tcp'
+): Array<'tcp' | 'udp'> {
+  if (tgProtocol === 'TCP_UDP') return ['tcp', 'udp']
+  if (tgProtocol === 'UDP') return ['udp']
+  if (tgProtocol) return ['tcp']
+  return [fallback === 'UDP' ? 'udp' : 'tcp']
 }
 
 type LbTargetEntry = { targetId: string; tgId: string | null }
@@ -396,12 +398,14 @@ function lbToTargetVerdict(
   const source = lbSource(lb)
   const ports = tgPorts(tg)
   if (!rules || !source || ports.length === 0) return null
-  const protocol = sgProtocol(tg?.reach?.tgProtocol, 'TCP')
+  const protocols = sgProtocols(tg?.reach?.tgProtocol, 'TCP')
   let unknown: number | null = null
   for (const port of ports) {
-    const v = sgAdmits(rules, source, protocol, port)
-    if (v === 'no') return { verdict: 'no', port }
-    if (v === 'unknown') unknown = port
+    for (const protocol of protocols) {
+      const v = sgAdmits(rules, source, protocol, port)
+      if (v === 'no') return { verdict: 'no', port }
+      if (v === 'unknown') unknown = port
+    }
   }
   return unknown === null
     ? { verdict: 'yes', port: ports[0] ?? 0 }
@@ -491,7 +495,7 @@ export function detectLbPathRisks(
           ...(tgId ? { targetGroupId: tgId } : {}),
           emptyAz: az,
           blockReason: CROSS_ZONE_BLACKHOLE_REASON,
-          detail: `Cross-zone load balancing is off${tg ? ` for ${tg.label}` : ''} and AZ ${az} has no healthy targets — clients on that LB node blackhole.`,
+          detail: `Cross-zone load balancing is off${tg ? ` for ${tg.label}` : ''} and AZ ${az} has no healthy targets — clients still using that AZ's LB node (stale DNS, zonal endpoints) blackhole.`,
         })
       }
     }
@@ -644,6 +648,15 @@ export function detectSubnetEgressRisks(
   for (const compute of nodes.filter((n) => missingPublicIp(n))) {
     const subnet = subnetNodeForCompute(nodes, edges, compute.id)
     if (!subnet || !claimsPublicSubnet(subnet)) continue
+    // Targets behind an LB are reached over private IPs; no public IP is normal.
+    const behindLb = edges.some(
+      (e) =>
+        e.kind === 'traffic' &&
+        e.to === compute.id &&
+        (nodeById(nodes, e.from)?.kind === 'target-group' ||
+          isLoadBalancer(nodeById(nodes, e.from)?.kind)),
+    )
+    if (behindLb) continue
     push({
       kind: 'fake-public-no-ip',
       nodeId: compute.id,
@@ -797,7 +810,7 @@ function destinationSgCheck(
   if (!to || port === null) return null
   const rules = to.reach?.sgIngress
   if (!rules) return null
-  const proto = sgProtocol(undefined, protocol)
+  const proto = protocol === 'UDP' ? 'udp' : 'tcp'
 
   // Client → LB listener.
   if (isLoadBalancer(to.kind) && isCompute(from?.kind)) {
@@ -1157,6 +1170,8 @@ export function lbPathAlertsFromRisks(
   const out: ArchNodeAlert[] = []
   for (const r of risks) {
     const mismatch = r.kind === 'sg-mismatch'
+    // DNS normally stops answering for an empty AZ, so only stale clients blackhole.
+    const severity: ArchAlertSeverity = mismatch ? 'high' : 'medium'
     const title = mismatch
       ? 'ALB/target SG mismatch'
       : 'Cross-zone empty AZ blackhole'
@@ -1169,7 +1184,7 @@ export function lbPathAlertsFromRisks(
     out.push({
       id: `reachability:lb-path:${r.kind}:${r.loadBalancerId}:${unique}`,
       source: 'reachability',
-      severity: 'high',
+      severity,
       title,
       detail: r.detail,
       checkId,
@@ -1179,7 +1194,7 @@ export function lbPathAlertsFromRisks(
       out.push({
         id: `reachability:lb-path-tgt:${r.kind}:${r.targetId}:${r.loadBalancerId}:${r.targetGroupId ?? ''}`,
         source: 'reachability',
-        severity: 'high',
+        severity,
         title,
         detail: r.detail,
         checkId,
@@ -1196,9 +1211,12 @@ export function subnetEgressAlertsFromRisks(
   const out: ArchNodeAlert[] = []
   for (const r of risks) {
     const meta = egressAlertMeta(r.kind)
-    const base = {
-      source: 'reachability' as const,
-      severity: 'high' as const,
+    const base: Pick<
+      ArchNodeAlert,
+      'source' | 'severity' | 'title' | 'detail' | 'checkId'
+    > = {
+      source: 'reachability',
+      severity: meta.severity,
       title: meta.title,
       detail: r.detail,
       checkId: meta.checkId,
@@ -1223,36 +1241,42 @@ function egressAlertMeta(kind: SubnetEgressRiskKind): {
   title: string
   checkId: string
   alsoRelated: boolean
+  severity: ArchAlertSeverity
 } {
   switch (kind) {
     case 'fake-public':
       return {
         title: 'Fake-public subnet',
         checkId: 'reachability.fake_public_subnet',
+        severity: 'high',
         alsoRelated: false,
       }
     case 'fake-public-no-ip':
       return {
         title: 'Public subnet, instance has no public IP',
         checkId: 'reachability.fake_public_no_public_ip',
+        severity: 'high',
         alsoRelated: false,
       }
     case 'nat-blackhole':
       return {
         title: 'Private egress NAT blackhole',
         checkId: 'reachability.private_egress_nat_blackhole',
+        severity: 'medium',
         alsoRelated: true,
       }
     case 'nat-in-private':
       return {
         title: 'Public NAT not on an IGW route',
         checkId: 'reachability.nat_in_private_subnet',
+        severity: 'high',
         alsoRelated: true,
       }
     case 'nat-no-eip':
       return {
         title: 'Public NAT without Elastic IP',
         checkId: 'reachability.nat_no_eip',
+        severity: 'high',
         alsoRelated: false,
       }
   }
