@@ -17,6 +17,10 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    ignore:
+      # TypeScript 7 breaks `tsc -b` (MonacoEditor, cfn, ec2, s3, topologyGuard).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       console-deps:
         patterns: ["*"]
@@ -37,6 +41,10 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 3
+    ignore:
+      # This example exists to exercise Serverless v3; v4 is covered by the v4 examples.
+      - dependency-name: serverless
+        update-types: ["version-update:semver-major"]
     groups:
       examples-v3:
         patterns: ["*"]
