@@ -4,15 +4,21 @@
  * LocalEmu. No LocalEmu, no browser, no AWS.
  */
 import { readFileSync } from 'node:fs'
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import {
+  createServer,
+  request,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http'
+import { createServer as createViteServer } from 'vite'
 import { fileURLToPath } from 'node:url'
 import { draftSpecPlugin } from '../draftSpecPlugin.ts'
 import {
   baselineFromTopology,
   DEFAULT_GUARDRAILS,
-  isTopologyLike,
   parseDraftIntent,
 } from '../src/lib/draftSpec.ts'
+import { isAccountTopology } from '../src/lib/topologyGuard.ts'
 import { validateAgainstSchema } from './lib/miniJsonSchema.ts'
 
 let failed = 0
@@ -35,7 +41,7 @@ const schema = readJson('../../docs/schemas/architecture-map-draft-spec.schema.j
 const fixture = readJson('../../testdata/architecture-map/draft-spec.fixture.json')
 const topoFixture = readJson('../../testdata/architecture-map/draft-spec-topology.fixture.json')
 
-if (!isTopologyLike(topoFixture)) throw new Error('topology fixture malformed')
+if (!isAccountTopology(topoFixture)) throw new Error('topology fixture malformed')
 
 // --- parser ---
 const parsed = parseDraftIntent(fixture)
@@ -128,7 +134,7 @@ function installMiddleware(loadTopology: () => Promise<unknown>): Handler {
   const plugin = draftSpecPlugin({
     loadTopology: async () => {
       const topo = await loadTopology()
-      if (!isTopologyLike(topo)) throw new Error('fixture topology malformed')
+      if (!isAccountTopology(topo)) throw new Error('fixture topology malformed')
       return topo
     },
   })
@@ -142,7 +148,11 @@ function installMiddleware(loadTopology: () => Promise<unknown>): Handler {
       },
     },
   }
-  hook.call({}, fakeServer)
+  const afterInternals = hook.call({}, fakeServer)
+  if (typeof afterInternals !== 'function') {
+    throw new Error('middleware must be added after Vite internals')
+  }
+  afterInternals()
   if (!captured) throw new Error('plugin did not register middleware')
   return captured
 }
@@ -205,6 +215,16 @@ try {
 
   const badJson = await put('{nope')
   check('PUT invalid JSON 400', badJson.status === 400, String(badJson.status))
+  const textPlain = await fetch(url, {
+    method: 'PUT',
+    headers: { 'content-type': 'text/plain' },
+    body: JSON.stringify(fixture),
+  })
+  check('PUT non-JSON content-type 415', textPlain.status === 415, String(textPlain.status))
+  const noType = await fetch(url, { method: 'PUT', body: JSON.stringify(fixture) })
+  check('PUT without JSON content-type 415', noType.status === 415, String(noType.status))
+  const huge = await put(JSON.stringify({ name: 'x'.repeat(2 * 1024 * 1024) }))
+  check('PUT oversized body 413', huge.status === 413, String(huge.status))
   const badDraft = await put(JSON.stringify({ draft_delta: { added_resources: [{ kind: 'sqs' }] } }))
   check('PUT invalid draft 422', badDraft.status === 422, String(badDraft.status))
   const stillEmpty = await getSpec()
@@ -280,6 +300,72 @@ try {
   )
 } finally {
   server.close()
+}
+
+// --- real Vite dev server: bad Host must be refused like every other path ---
+function rawRequest(
+  port: number,
+  method: string,
+  path: string,
+  host: string,
+  body?: string,
+): Promise<number> {
+  return new Promise((resolve) => {
+    const req = request(
+      {
+        host: '127.0.0.1',
+        port,
+        method,
+        path,
+        headers: {
+          host,
+          ...(body ? { 'content-type': 'application/json' } : {}),
+        },
+      },
+      (res) => {
+        res.resume()
+        res.on('end', () => resolve(res.statusCode ?? 0))
+      },
+    )
+    req.setTimeout(5000, () => req.destroy(new Error('no response in 5s')))
+    req.on('error', () => resolve(0))
+    req.end(body)
+  })
+}
+
+const vite = await createViteServer({
+  configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
+  root: fileURLToPath(new URL('..', import.meta.url)),
+  logLevel: 'silent',
+  server: { port: 0, strictPort: false },
+})
+try {
+  await vite.listen()
+  const vaddr = vite.httpServer?.address()
+  if (!vaddr || typeof vaddr === 'string') throw new Error('vite has no address')
+  const evil = 'evil.example:3977'
+  const good = `127.0.0.1:${vaddr.port}`
+  const mainStatus = await rawRequest(vaddr.port, 'GET', '/src/main.tsx', evil)
+  check('vite: bad Host refused on other paths', mainStatus === 403, String(mainStatus))
+  const payload = JSON.stringify(fixture)
+  for (const method of ['PUT', 'GET', 'DELETE']) {
+    const status = await rawRequest(
+      vaddr.port,
+      method,
+      '/api/draft/spec',
+      evil,
+      method === 'PUT' ? payload : undefined,
+    )
+    check(`vite: bad Host ${method} refused`, status === mainStatus, String(status))
+  }
+  const afterEvil = await rawRequest(vaddr.port, 'GET', '/api/draft/spec', good)
+  check('vite: good Host GET 200', afterEvil === 200, String(afterEvil))
+  const putGood = await rawRequest(vaddr.port, 'PUT', '/api/draft/spec', good, payload)
+  check('vite: good Host PUT 200', putGood === 200, String(putGood))
+  const delGood = await rawRequest(vaddr.port, 'DELETE', '/api/draft/spec', good)
+  check('vite: good Host DELETE 204', delGood === 204, String(delGood))
+} finally {
+  await vite.close()
 }
 
 // the shipped schema must reject a malformed spec

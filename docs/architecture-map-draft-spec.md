@@ -11,7 +11,7 @@ Served by the console dev server (`./bin/stackwrangler console`, `http://127.0.0
 | Method | Path | Behaviour |
 |--------|------|-----------|
 | `GET` / `HEAD` | `/api/draft/spec` | The spec. **Empty** (`draft.active: false`, no baseline, delta or guardrails) when Draft Mode is off or nothing was pushed — LocalEmu is not queried. |
-| `PUT` | `/api/draft/spec` | The canvas (or a script) pushes the current draft. `200` on success, `400` invalid JSON, `422` with `details[]` when the draft is malformed. |
+| `PUT` | `/api/draft/spec` | The canvas (or a script) pushes the current draft; needs `Content-Type: application/json`. `200` on success, `400` invalid JSON, `413` body over 1 MiB, `415` not JSON, `422` with `details[]` when the draft is malformed. |
 | `DELETE` | `/api/draft/spec` | Clears the draft (Draft Mode turned off / discarded). `204`. |
 
 The draft is held **in the console server process** — nothing is written to disk. Restarting the console clears it; the canvas re-pushes on change. Until Draft Mode lands ([#931](https://github.com/kgz/stackwrangler/issues/931)) use `PUT` directly:
@@ -285,4 +285,5 @@ Validates every response against the shipped JSON Schema using fixtures under `t
 
 - No canvas UI yet — Draft Mode is [#931](https://github.com/kgz/stackwrangler/issues/931); until then the draft comes from `PUT`.
 - Dev server only (`yarn dev` / `./bin/stackwrangler console`); a static `vite preview` build has no `/api/draft/spec`.
-- Single draft per console process; no auth (loopback-only, like `/_awsl/topology`).
+- Single draft per console process; no auth (loopback-only, like `/_awsl/topology`). The route runs after Vite's own Host / CORS checks, so a request with a foreign `Host` (DNS rebinding) is refused with the same `403` as every other console path.
+- With LocalEmu down, `GET` of an active draft waits on the baseline fan-out (no timeout yet, same as `/_awsl/topology`).

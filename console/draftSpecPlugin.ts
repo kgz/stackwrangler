@@ -1,21 +1,21 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugin, ViteDevServer } from 'vite'
+import type { Plugin } from 'vite'
 import {
   baselineFromTopology,
   buildDraftSpec,
   emptyBaseline,
-  isTopologyLike,
   parseDraftIntent,
   type CurrentBaseline,
   type StoredDraft,
-  type TopologyLike,
 } from './src/lib/draftSpec.ts'
+import type { AccountTopology } from './src/lib/topology.ts'
+import { loadTopologySnapshot } from './topologySnapshotPlugin.ts'
 
 const SPEC_PATH = '/api/draft/spec'
 const MAX_BODY_BYTES = 1024 * 1024
 const ALLOWED = 'GET, HEAD, PUT, DELETE'
 
-type TopologyLoader = () => Promise<TopologyLike>
+type TopologyLoader = () => Promise<AccountTopology>
 
 type Next = (err?: unknown) => void
 
@@ -30,39 +30,35 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body))
 }
 
+class BodyTooLargeError extends Error {}
+
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0
+    let tooLarge = false
     req.on('data', (chunk: Buffer) => {
+      if (tooLarge) return
       size += chunk.length
       if (size > MAX_BODY_BYTES) {
-        reject(new Error('body too large'))
-        req.destroy()
+        // Keep draining so the 413 reaches the client instead of a reset.
+        tooLarge = true
+        chunks.length = 0
         return
       }
       chunks.push(chunk)
     })
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    req.on('end', () => {
+      if (tooLarge) reject(new BodyTooLargeError('body too large'))
+      else resolve(Buffer.concat(chunks).toString('utf8'))
+    })
     req.on('error', reject)
   })
 }
 
-function viteTopologyLoader(server: ViteDevServer): TopologyLoader {
-  return async () => {
-    const mod = await server.ssrLoadModule('/src/lib/topology.ts')
-    if (
-      !mod ||
-      typeof mod !== 'object' ||
-      !('fetchAccountTopology' in mod) ||
-      typeof mod.fetchAccountTopology !== 'function'
-    ) {
-      throw new Error('topology module missing fetchAccountTopology')
-    }
-    const topo: unknown = await mod.fetchAccountTopology({ force: true })
-    if (!isTopologyLike(topo)) throw new Error('topology snapshot malformed')
-    return topo
-  }
+function isJsonContentType(req: IncomingMessage): boolean {
+  const type = (req.headers['content-type'] ?? '').split(';')[0]?.trim()
+  return type?.toLowerCase() === 'application/json'
 }
 
 async function loadBaseline(load: TopologyLoader): Promise<CurrentBaseline> {
@@ -118,10 +114,21 @@ function draftSpecMiddleware(load: TopologyLoader) {
     }
 
     if (method === 'PUT') {
+      if (!isJsonContentType(req)) {
+        sendJson(res, 415, { error: 'content-type must be application/json' })
+        return
+      }
       let parsedBody: unknown
       try {
         parsedBody = JSON.parse(await readBody(req))
       } catch (err) {
+        if (err instanceof BodyTooLargeError) {
+          res.setHeader('connection', 'close')
+          sendJson(res, 413, {
+            error: `body exceeds ${MAX_BODY_BYTES} bytes`,
+          })
+          return
+        }
         const message = err instanceof Error ? err.message : String(err)
         sendJson(res, 400, { error: `invalid JSON: ${message}` })
         return
@@ -148,13 +155,20 @@ function draftSpecMiddleware(load: TopologyLoader) {
   }
 }
 
-/** Local draft intent spec for agents: GET/PUT/DELETE /api/draft/spec (#932). */
+/**
+ * Local draft intent spec for agents: GET/PUT/DELETE /api/draft/spec (#932).
+ * The middleware is added from the returned function so it runs after Vite's
+ * own host / CORS checks; registering it directly would let a rebound DNS
+ * name write the draft and read the baseline.
+ */
 export function draftSpecPlugin(opts?: { loadTopology?: TopologyLoader }): Plugin {
   return {
     name: 'awsbox-draft-spec',
     configureServer(server) {
-      const load = opts?.loadTopology ?? viteTopologyLoader(server)
-      server.middlewares.use(draftSpecMiddleware(load))
+      const load = opts?.loadTopology ?? (() => loadTopologySnapshot(server))
+      return () => {
+        server.middlewares.use(draftSpecMiddleware(load))
+      }
     },
   }
 }

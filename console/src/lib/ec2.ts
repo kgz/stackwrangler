@@ -88,7 +88,7 @@ export async function listSubnets(vpcId?: string): Promise<Subnet[]> {
     new DescribeSubnetsCommand(
       vpcId
         ? { Filters: [{ Name: 'vpc-id', Values: [vpcId] }] }
-        : undefined,
+        : {},
     ),
   )
   return out.Subnets ?? []
@@ -103,7 +103,7 @@ export async function listInternetGateways(
         ? {
             Filters: [{ Name: 'attachment.vpc-id', Values: [vpcId] }],
           }
-        : undefined,
+        : {},
     ),
   )
   return out.InternetGateways ?? []
@@ -114,7 +114,7 @@ export async function listNatGateways(vpcId?: string): Promise<NatGateway[]> {
     new DescribeNatGatewaysCommand(
       vpcId
         ? { Filter: [{ Name: 'vpc-id', Values: [vpcId] }] }
-        : undefined,
+        : {},
     ),
   )
   return (out.NatGateways ?? []).filter(
@@ -127,7 +127,7 @@ export async function listRouteTables(vpcId?: string): Promise<RouteTable[]> {
     new DescribeRouteTablesCommand(
       vpcId
         ? { Filters: [{ Name: 'vpc-id', Values: [vpcId] }] }
-        : undefined,
+        : {},
     ),
   )
   return out.RouteTables ?? []

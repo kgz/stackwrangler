@@ -5,6 +5,8 @@
  * JSON Schema: docs/schemas/architecture-map-draft-spec.schema.json
  */
 
+import type { AccountTopology } from './topology.ts'
+
 export const DRAFT_SPEC_SCHEMA_VERSION = 1
 
 export type DraftRelation = 'attach' | 'route' | 'traffic' | 'identity' | 'allow'
@@ -129,31 +131,6 @@ export type DraftSpec = {
   guardrail_requirements: GuardrailRequirement[]
 }
 
-/** The slice of the architecture-map IR the baseline is derived from. */
-export type TopologyLike = {
-  fetchedAt: string
-  nodes: Array<{
-    id: string
-    kind: string
-    label: string
-    arn?: string
-    vpcId?: string
-    az?: string
-    band?: DraftBand
-    meta: Array<{ label: string; value: string }>
-  }>
-  edges: Array<{ from: string; to: string; kind: string }>
-}
-
-export function isTopologyLike(v: unknown): v is TopologyLike {
-  return (
-    isRecord(v) &&
-    typeof v.fetchedAt === 'string' &&
-    Array.isArray(v.nodes) &&
-    Array.isArray(v.edges)
-  )
-}
-
 /** Default rules every draft is held to; the canvas may add more. */
 export const DEFAULT_GUARDRAILS: readonly GuardrailRequirement[] = [
   {
@@ -238,7 +215,7 @@ function metaValue(
   return hit.value
 }
 
-export function baselineFromTopology(topo: TopologyLike): CurrentBaseline {
+export function baselineFromTopology(topo: AccountTopology): CurrentBaseline {
   const resources: BaselineResource[] = []
   const roles: BaselineRole[] = []
   const ids = new Set<string>()
@@ -254,7 +231,7 @@ export function baselineFromTopology(topo: TopologyLike): CurrentBaseline {
       ...(n.arn ? { arn: n.arn } : {}),
       ...(n.vpcId ? { vpc_id: n.vpcId } : {}),
       ...(n.az ? { az: n.az } : {}),
-      ...(n.band && isBand(n.band) ? { band: n.band } : {}),
+      ...(n.band ? { band: n.band } : {}),
       ...(subnetId ? { subnet_id: subnetId } : {}),
     })
     if (n.kind === 'iam-role') {
