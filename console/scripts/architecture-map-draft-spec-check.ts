@@ -302,15 +302,21 @@ try {
   server.close()
 }
 
-// --- real Vite dev server: bad Host must be refused like every other path ---
+// --- real Vite dev servers ---
+type RawResponse = {
+  status: number
+  contentType: string
+  body: string
+}
+
 function rawRequest(
   port: number,
   method: string,
   path: string,
-  host: string,
-  body?: string,
-): Promise<number> {
+  opts: { host?: string; accept?: string | null; body?: string } = {},
+): Promise<RawResponse> {
   return new Promise((resolve) => {
+    const fail: RawResponse = { status: 0, contentType: '', body: '' }
     const req = request(
       {
         host: '127.0.0.1',
@@ -318,54 +324,143 @@ function rawRequest(
         method,
         path,
         headers: {
-          host,
-          ...(body ? { 'content-type': 'application/json' } : {}),
+          ...(opts.host ? { host: opts.host } : {}),
+          ...(opts.accept ? { accept: opts.accept } : {}),
+          ...(opts.body ? { 'content-type': 'application/json' } : {}),
         },
       },
       (res) => {
-        res.resume()
-        res.on('end', () => resolve(res.statusCode ?? 0))
+        const chunks: Buffer[] = []
+        res.on('data', (c: Buffer) => chunks.push(c))
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode ?? 0,
+            contentType: res.headers['content-type'] ?? '',
+            body: Buffer.concat(chunks).toString('utf8'),
+          }),
+        )
       },
     )
     req.setTimeout(5000, () => req.destroy(new Error('no response in 5s')))
-    req.on('error', () => resolve(0))
-    req.end(body)
+    req.on('error', () => resolve(fail))
+    req.end(opts.body)
   })
 }
 
-const vite = await createViteServer({
+function tryJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+const ACCEPTS: Array<string | null> = [null, '*/*', 'text/html', 'application/json']
+const label = (a: string | null) => (a === null ? 'no Accept' : `Accept ${a}`)
+
+function listeningPort(server: Awaited<ReturnType<typeof createViteServer>>): number {
+  const a = server.httpServer?.address()
+  if (!a || typeof a === 'string') throw new Error('vite has no address')
+  return a.port
+}
+
+const evil = 'evil.example:3977'
+const payload = JSON.stringify(fixture)
+
+// Console's own vite.config.ts: plugin is registered, Host is enforced.
+const viteApp = await createViteServer({
   configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
   root: fileURLToPath(new URL('..', import.meta.url)),
   logLevel: 'silent',
   server: { port: 0, strictPort: false },
 })
 try {
-  await vite.listen()
-  const vaddr = vite.httpServer?.address()
-  if (!vaddr || typeof vaddr === 'string') throw new Error('vite has no address')
-  const evil = 'evil.example:3977'
-  const good = `127.0.0.1:${vaddr.port}`
-  const mainStatus = await rawRequest(vaddr.port, 'GET', '/src/main.tsx', evil)
-  check('vite: bad Host refused on other paths', mainStatus === 403, String(mainStatus))
-  const payload = JSON.stringify(fixture)
-  for (const method of ['PUT', 'GET', 'DELETE']) {
-    const status = await rawRequest(
-      vaddr.port,
-      method,
-      '/api/draft/spec',
-      evil,
-      method === 'PUT' ? payload : undefined,
-    )
-    check(`vite: bad Host ${method} refused`, status === mainStatus, String(status))
+  await viteApp.listen()
+  const port = listeningPort(viteApp)
+  const main = await rawRequest(port, 'GET', '/src/main.tsx', { host: evil })
+  check('vite: bad Host refused on other paths', main.status === 403, String(main.status))
+  for (const method of ['PUT', 'GET', 'HEAD', 'DELETE']) {
+    for (const accept of ACCEPTS) {
+      const r = await rawRequest(port, method, '/api/draft/spec', {
+        host: evil,
+        accept,
+        body: method === 'PUT' ? payload : undefined,
+      })
+      check(`vite: bad Host ${method} (${label(accept)}) 403`, r.status === 403, String(r.status))
+    }
   }
-  const afterEvil = await rawRequest(vaddr.port, 'GET', '/api/draft/spec', good)
-  check('vite: good Host GET 200', afterEvil === 200, String(afterEvil))
-  const putGood = await rawRequest(vaddr.port, 'PUT', '/api/draft/spec', good, payload)
-  check('vite: good Host PUT 200', putGood === 200, String(putGood))
-  const delGood = await rawRequest(vaddr.port, 'DELETE', '/api/draft/spec', good)
-  check('vite: good Host DELETE 204', delGood === 204, String(delGood))
+  for (const method of ['GET', 'HEAD']) {
+    for (const accept of ACCEPTS) {
+      const r = await rawRequest(port, method, '/api/draft/spec', { accept })
+      check(`vite config: ${method} (${label(accept)}) 200`, r.status === 200, String(r.status))
+      check(
+        `vite config: ${method} (${label(accept)}) is JSON`,
+        r.contentType.startsWith('application/json'),
+        r.contentType,
+      )
+      if (method === 'GET') {
+        const body = tryJson(r.body)
+        check(
+          `vite config: GET (${label(accept)}) empty spec`,
+          isRecord(body) && isRecord(body.draft) && body.draft.active === false,
+          r.body.slice(0, 60),
+        )
+      }
+    }
+  }
 } finally {
-  await vite.close()
+  await viteApp.close()
+}
+
+// Same plugin on a real server with a fixture baseline: PUT then GET.
+const viteFixture = await createViteServer({
+  configFile: false,
+  root: fileURLToPath(new URL('..', import.meta.url)),
+  logLevel: 'silent',
+  plugins: [
+    draftSpecPlugin({
+      loadTopology: async () => {
+        if (!isAccountTopology(topoFixture)) throw new Error('fixture malformed')
+        return topoFixture
+      },
+    }),
+  ],
+  server: { host: '127.0.0.1', port: 0, strictPort: false },
+})
+try {
+  await viteFixture.listen()
+  const port = listeningPort(viteFixture)
+  const put = await rawRequest(port, 'PUT', '/api/draft/spec', { body: payload })
+  check('vite fixture: PUT 200', put.status === 200, String(put.status))
+  for (const method of ['GET', 'HEAD']) {
+    for (const accept of ACCEPTS) {
+      const r = await rawRequest(port, method, '/api/draft/spec', { accept })
+      check(`vite fixture: ${method} (${label(accept)}) 200`, r.status === 200, String(r.status))
+      check(
+        `vite fixture: ${method} (${label(accept)}) is JSON`,
+        r.contentType.startsWith('application/json'),
+        r.contentType,
+      )
+      if (method === 'GET') {
+        const body = tryJson(r.body)
+        check(
+          `vite fixture: GET (${label(accept)}) carries the draft`,
+          isRecord(body) &&
+            isRecord(body.draft) &&
+            body.draft.active === true &&
+            JSON.stringify(body.draft_delta) === JSON.stringify(delta) &&
+            validateAgainstSchema(schema, body).length === 0,
+          r.body.slice(0, 60),
+        )
+      }
+    }
+  }
+  const evilGet = await rawRequest(port, 'GET', '/api/draft/spec', { host: evil })
+  check('vite fixture: bad Host GET 403', evilGet.status === 403, String(evilGet.status))
+  const del = await rawRequest(port, 'DELETE', '/api/draft/spec')
+  check('vite fixture: DELETE 204', del.status === 204, String(del.status))
+} finally {
+  await viteFixture.close()
 }
 
 // the shipped schema must reject a malformed spec

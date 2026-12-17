@@ -156,9 +156,27 @@ function draftSpecMiddleware(load: TopologyLoader) {
 }
 
 /**
+ * Vite's HTML fallback rewrites any extensionless GET/HEAD that takes
+ * any media type (curl, fetch, no Accept header) to /index.html, and our route has to sit after
+ * Vite's host/CORS checks. Marking the request as JSON-only before those
+ * run makes the fallback skip it; the host check still sees the request.
+ */
+function preferJsonForSpec(
+  req: IncomingMessage,
+  _res: ServerResponse,
+  next: Next,
+): void {
+  const method = req.method ?? 'GET'
+  if (pathOnly(req.url) === SPEC_PATH && (method === 'GET' || method === 'HEAD')) {
+    req.headers.accept = 'application/json'
+  }
+  next()
+}
+
+/**
  * Local draft intent spec for agents: GET/PUT/DELETE /api/draft/spec (#932).
- * The middleware is added from the returned function so it runs after Vite's
- * own host / CORS checks; registering it directly would let a rebound DNS
+ * The route is added from the returned function so it runs after Vite's own
+ * host / CORS checks; registering it directly would let a rebound DNS
  * name write the draft and read the baseline.
  */
 export function draftSpecPlugin(opts?: { loadTopology?: TopologyLoader }): Plugin {
@@ -166,6 +184,7 @@ export function draftSpecPlugin(opts?: { loadTopology?: TopologyLoader }): Plugi
     name: 'awsbox-draft-spec',
     configureServer(server) {
       const load = opts?.loadTopology ?? (() => loadTopologySnapshot(server))
+      server.middlewares.use(preferJsonForSpec)
       return () => {
         server.middlewares.use(draftSpecMiddleware(load))
       }
