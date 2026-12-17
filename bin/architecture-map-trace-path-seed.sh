@@ -10,7 +10,9 @@
 # the real shapes. Expected findings on /architecture:
 #   NLB self-connection : Trace Path A=B on a registered target (preserve on)
 #   SG mismatch         : sw-trace-sg-alb → target SG lacks the LB SG / port
-#   cross-zone empty AZ : sw-trace-cz-nlb has a zone with no targets
+#   cross-zone empty AZ : sw-trace-cz-nlb has a zone with no targets — only flagged
+#                         once some target is healthy; LocalEmu targets stay unhealthy
+#                         (AWS fails open), so fixtures cover this one, not the live lab
 #   fake-public subnet  : named public, no IGW route; instance has no public IP
 #   NAT blackhole       : private subnet with an instance and no 0.0.0.0/0 route
 #   NAT no EIP          : public NAT without an Elastic IP
