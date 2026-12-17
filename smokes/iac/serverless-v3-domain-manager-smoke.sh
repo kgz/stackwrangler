@@ -2,10 +2,16 @@
 # serverless-domain-manager against LocalEmu (#329): `serverless deploy --stage local` creates the
 # API Gateway custom domain + base-path mapping, then curl via Host header + base path.
 #
-# Runs as an assumed deploy role with service-scoped permissions (not admin keys).
+# Runs as an assumed deploy role, not admin keys. Its policy is narrowed where the services
+# support it: iam only on role/awsbox-dm-* (specific actions), s3 only on the deploy bucket.
+# cloudformation:*, apigateway:*, lambda:* and logs:* stay on Resource "*" (Serverless + the plugin
+# touch many ARNs; logs:DescribeLogGroups has no resource-level scoping), plus acm read-only
+# and ecr:DescribeRepositories (Serverless v3 `remove`).
 # Happy: deploy → domain + mapping exist → Host + base path → 200, other base path / host → 403,
 #        remove → mapping + domain gone (autoDomain), stack deleted.
-# Sad:   no ACM certificate for the domain → deploy fails, no "Service deployed", no domain.
+# Authz: as that role, iam:CreateRole outside role/awsbox-dm-* is AccessDenied.
+# Sad:   no ACM certificate for the domain → deploy fails with the plugin's
+#        "Could not find an in-date certificate" error, no "Service deployed", no domain.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -121,9 +127,9 @@ fi
 ACCT="$(aws sts get-caller-identity --query Account --output text)"
 ROLE_ARN="arn:aws:iam::${ACCT}:role/${ROLE}"
 
-python3 - "$OUT" "$ACCT" <<'PY'
+python3 - "$OUT" "$ACCT" "$DEPLOY_BUCKET" <<'PY'
 import json, sys
-out, acct = sys.argv[1], sys.argv[2]
+out, acct, bucket = sys.argv[1], sys.argv[2], sys.argv[3]
 json.dump({
     "Version": "2012-10-17",
     "Statement": [{"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{acct}:root"}, "Action": "sts:AssumeRole"}],
@@ -133,8 +139,22 @@ json.dump({
     "Statement": [
         {
             "Effect": "Allow",
-            "Action": ["cloudformation:*", "apigateway:*", "lambda:*", "iam:*", "s3:*", "logs:*", "ecr:DescribeRepositories"],
+            "Action": ["cloudformation:*", "apigateway:*", "lambda:*", "logs:*", "ecr:DescribeRepositories"],
             "Resource": "*",
+        },
+        {
+            "Effect": "Allow",
+            "Action": [
+                "iam:CreateRole", "iam:DeleteRole", "iam:GetRole", "iam:PassRole", "iam:TagRole", "iam:UntagRole",
+                "iam:PutRolePolicy", "iam:GetRolePolicy", "iam:DeleteRolePolicy", "iam:ListRolePolicies",
+                "iam:ListAttachedRolePolicies", "iam:AttachRolePolicy", "iam:DetachRolePolicy",
+            ],
+            "Resource": f"arn:aws:iam::{acct}:role/awsbox-dm-*",
+        },
+        {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": [f"arn:aws:s3:::{bucket}", f"arn:aws:s3:::{bucket}/*"],
         },
         {"Effect": "Allow", "Action": ["acm:ListCertificates", "acm:DescribeCertificate", "acm:GetCertificate"], "Resource": "*"},
     ],
@@ -158,6 +178,21 @@ CERT_ARN="$(aws acm request-certificate --domain-name "$DOMAIN" --query Certific
 export AWSBOX_SLSE_DM_SERVICE="$SERVICE" AWSBOX_SLSE_DM_DEPLOY_BUCKET="$DEPLOY_BUCKET" \
 	AWSBOX_SLSE_DM_DOMAIN="$DOMAIN" AWSBOX_SLSE_DM_BASE_PATH="$BASE_PATH"
 
+echo "==> authz: the deploy role cannot create an IAM role outside role/awsbox-dm-*"
+if AWS_ACCESS_KEY_ID="$SESSION_KEY" AWS_SECRET_ACCESS_KEY="$SESSION_SECRET" AWS_SESSION_TOKEN="$SESSION_TOKEN" \
+	command aws --endpoint-url "$EP" --region "$REGION" iam create-role --role-name "outside-${TS}" \
+	--assume-role-policy-document "file://${OUT}/trust.json" >"$OUT/outside.log" 2>&1; then
+	echo "FAIL deploy role created role/outside-${TS}" >&2
+	aws iam delete-role --role-name "outside-${TS}" >/dev/null 2>&1 || true
+	FAILS=$((FAILS + 1))
+elif grep -q 'AccessDenied\|not authorized' "$OUT/outside.log"; then
+	echo "ok   iam:CreateRole outside the role prefix denied as the deploy role"
+else
+	echo "FAIL expected AccessDenied for outside role" >&2
+	cat "$OUT/outside.log" >&2
+	FAILS=$((FAILS + 1))
+fi
+
 echo "==> sad: no ACM certificate for ${SAD_DOMAIN} → deploy fails, no domain"
 if AWSBOX_SLSE_DM_SERVICE="awsbox-dm-sad-${TS}" AWSBOX_SLSE_DM_DOMAIN="$SAD_DOMAIN" \
 	sls_run 'Service deployed' "$OUT/sad-deploy.log" deploy; then
@@ -165,6 +200,12 @@ if AWSBOX_SLSE_DM_SERVICE="awsbox-dm-sad-${TS}" AWSBOX_SLSE_DM_DOMAIN="$SAD_DOMA
 	FAILS=$((FAILS + 1))
 else
 	echo "ok   sad deploy without a certificate did not report Service deployed"
+fi
+if grep -q "Could not find an in-date certificate for '${SAD_DOMAIN}'" "$OUT/sad-deploy.log"; then
+	echo "ok   sad failure is the plugin's missing-certificate error"
+else
+	echo "FAIL sad deploy failed for another reason (expected 'Could not find an in-date certificate for ${SAD_DOMAIN}')" >&2
+	FAILS=$((FAILS + 1))
 fi
 if aws apigateway get-domain-name --domain-name "$SAD_DOMAIN" >/dev/null 2>&1; then
 	echo "FAIL sad domain ${SAD_DOMAIN} exists" >&2

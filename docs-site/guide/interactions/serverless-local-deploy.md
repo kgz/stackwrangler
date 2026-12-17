@@ -2,7 +2,7 @@
 
 Developer runs Serverless Framework (v3 or v4) against the local account: package → deploy → invoke. v4 goes through `./bin/stackwrangler sls` (DNS + TLS redirect); do not point SDK v2 at real AWS.
 
-**Status:** partial · Gaps: REQUEST authorizer [#328](https://github.com/kgz/stackwrangler/issues/328) · `serverless-domain-manager` [#329](https://github.com/kgz/stackwrangler/issues/329)
+**Status:** partial · Gaps: REQUEST authorizer [#328](https://github.com/kgz/stackwrangler/issues/328) · Shipped: `serverless-domain-manager` slice [#329](https://github.com/kgz/stackwrangler/issues/329)
 
 Full runbook: [serverless-stackwrangler.md](https://github.com/kgz/stackwrangler/blob/main/docs/serverless-stackwrangler.md).
 
