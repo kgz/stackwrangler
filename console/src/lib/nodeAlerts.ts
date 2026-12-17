@@ -241,12 +241,15 @@ export function countAlerts(nodes: ArchNode[]): number {
 }
 
 /** Pure assert helper for smokes / local checks (no DOM). */
-export function summarizeAlerts(topo: AccountTopology): {
+export function summarizeAlerts(
+  topo: AccountTopology,
+  collectors: AlertCollector[] = DEFAULT_ALERT_COLLECTORS,
+): {
   total: number
   bySource: Record<string, number>
   nodeIds: string[]
 } {
-  const withAlerts = attachNodeAlerts(topo)
+  const withAlerts = attachNodeAlerts(topo, collectors)
   const bySource: Record<string, number> = {}
   const nodeIds: string[] = []
   let total = 0

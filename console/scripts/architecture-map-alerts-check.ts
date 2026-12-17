@@ -7,9 +7,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   attachNodeAlerts,
+  defaultAlertCollectors,
   summarizeAlerts,
 } from '../src/lib/nodeAlerts'
 import type { AccountTopology, ArchNode } from '../src/lib/topology'
+import { isRecord } from './lib/architectureMapFixtures'
 import { PROWLER_FINDINGS_FIXTURE } from '../src/lib/prowlerFindingsFixture'
 
 function emptyTopo(nodes: ArchNode[]): AccountTopology {
@@ -36,6 +38,11 @@ function emptyTopo(nodes: ArchNode[]): AccountTopology {
     zoneRecords: [],
     autoScalingGroups: [],
     tgTargets: {},
+    tgTargetStates: {},
+    securityGroups: [],
+    lbTags: {},
+    lbAttributes: {},
+    tgAttributes: {},
     nodes,
     edges: [],
     gaps: [],
@@ -95,13 +102,28 @@ const fixturePath = join(
   root,
   'testdata/architecture-map/prowler-findings.fixture.json',
 )
-const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as {
-  findings: Array<{ CheckID: string; Status: string; ResourceName: string }>
+const fixtureDoc: unknown = JSON.parse(readFileSync(fixturePath, 'utf8'))
+const findings: Array<{ CheckID: string; Status: string; ResourceName: string }> = []
+if (isRecord(fixtureDoc) && Array.isArray(fixtureDoc.findings)) {
+  for (const f of fixtureDoc.findings) {
+    if (
+      isRecord(f) &&
+      typeof f.CheckID === 'string' &&
+      typeof f.Status === 'string' &&
+      typeof f.ResourceName === 'string'
+    ) {
+      findings.push({
+        CheckID: f.CheckID,
+        Status: f.Status,
+        ResourceName: f.ResourceName,
+      })
+    }
+  }
 }
-if (!Array.isArray(fixture.findings) || fixture.findings.length < 4) {
+if (findings.length < 4) {
   fail('fixture: expected ≥4 findings')
 }
-const fails = fixture.findings.filter((f) => f.Status === 'FAIL')
+const fails = findings.filter((f) => f.Status === 'FAIL')
 for (const need of ['arch-map-alb', 'arch-map-task-role', 'arch-map-jobs']) {
   if (!fails.some((f) => f.ResourceName === need)) {
     fail(`fixture missing ResourceName ${need}`)
@@ -176,7 +198,21 @@ const starTopo = emptyTopo([
   }),
 ])
 
-const starSummary = summarizeAlerts(starTopo)
+const sampleCollectors = defaultAlertCollectors({ prowlerSample: true })
+const starSummary = summarizeAlerts(starTopo, sampleCollectors)
+if ((summarizeAlerts(starTopo).bySource.prowler ?? 0) !== 0) {
+  fail('prowler sample findings must be off by default (VITE_ARCH_MAP_PROWLER_SAMPLE)')
+}
+const sampleAlerts = attachNodeAlerts(starTopo, sampleCollectors).nodes.flatMap(
+  (n) => n.alerts ?? [],
+)
+if (
+  !sampleAlerts
+    .filter((a) => a.source === 'prowler')
+    .every((a) => a.title.startsWith('Sample') && /not a live scan/.test(a.detail))
+) {
+  fail('prowler fixture alerts must be labelled as sample data')
+}
 const starAttached = attachNodeAlerts(starTopo)
 const starRole = starAttached.nodes.find((n) => n.id === `role:${starName}`)
 if (!starRole?.alerts?.some((a) => a.checkId === 'iam.action_star')) {

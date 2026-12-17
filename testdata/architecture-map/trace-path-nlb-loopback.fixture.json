@@ -1,24 +1,181 @@
 {
   "lab": "nlb-preserve-client-ip",
   "issue": 922,
-  "related": [921, 181],
-  "description": "NLB preserve_client_ip same-host / same-ENI loopback for Trace Path mode.",
-  "source": "ec2:i-nlb-loop-client",
-  "destination": "ec2:i-nlb-loop-peer",
-  "protocol": "TCP",
-  "port": 80,
-  "expectedBlockReason": "BLOCKED: NLB preserve_client_ip loopback",
-  "colocation": { "host": "host-nlb-1", "eni": "eni-nlb-shared" },
-  "nodes": [
-    { "id": "ec2:i-nlb-loop-client", "kind": "ec2", "label": "nlb-loop-client" },
-    { "id": "ec2:i-nlb-loop-peer", "kind": "ec2", "label": "nlb-loop-peer" },
-    { "id": "alb:sw-trace-nlb", "kind": "alb", "label": "sw-trace-nlb" },
-    { "id": "tg:sw-trace-nlb-tg", "kind": "target-group", "label": "sw-trace-nlb-tg" }
+  "related": [
+    921,
+    181
   ],
-  "path": [
-    "ec2:i-nlb-loop-client",
-    "alb:sw-trace-nlb",
-    "tg:sw-trace-nlb-tg",
-    "ec2:i-nlb-loop-peer"
+  "description": "Shape created by bin/architecture-map-trace-path-seed.sh: two instances behind one NLB (instance targets, preserve_client_ip on). self\u2192self drops; self\u2192other does not.",
+  "cases": [
+    {
+      "id": "nlb-loopback-lab",
+      "description": "Seeded NLB lab",
+      "nodes": [
+        {
+          "id": "ec2:i-sw-trace-nlb-self",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sw-trace-nlb-self",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sw-trace-nlb-self"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.20"
+          }
+        },
+        {
+          "id": "ec2:i-sw-trace-nlb-other",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sw-trace-nlb-other",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sw-trace-nlb-other"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.21"
+          }
+        },
+        {
+          "id": "alb:sw-trace-nlb-nlb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sw-trace-nlb-nlb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sw-trace-nlb-nlb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbCrossZone": false
+          }
+        },
+        {
+          "id": "tg:sw-trace-nlb-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sw-trace-nlb-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "preserveClientIp": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:tg:sw-trace-nlb-tg->ec2:i-sw-trace-nlb-self",
+          "from": "tg:sw-trace-nlb-tg",
+          "to": "ec2:i-sw-trace-nlb-self",
+          "kind": "traffic",
+          "proof": "TG registers self"
+        },
+        {
+          "id": "traffic:tg:sw-trace-nlb-tg->ec2:i-sw-trace-nlb-other",
+          "from": "tg:sw-trace-nlb-tg",
+          "to": "ec2:i-sw-trace-nlb-other",
+          "kind": "traffic",
+          "proof": "TG registers other"
+        },
+        {
+          "id": "traffic:alb:sw-trace-nlb-nlb->tg:sw-trace-nlb-tg",
+          "from": "alb:sw-trace-nlb-nlb",
+          "to": "tg:sw-trace-nlb-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:ec2:i-sw-trace-nlb-self->alb:sw-trace-nlb-nlb",
+          "from": "ec2:i-sw-trace-nlb-self",
+          "to": "alb:sw-trace-nlb-nlb",
+          "kind": "traffic",
+          "proof": "self calls the NLB VIP"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-sw-trace-nlb-self",
+          "destination": "ec2:i-sw-trace-nlb-self",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: NLB preserve_client_ip loopback"
+        },
+        {
+          "source": "ec2:i-sw-trace-nlb-self",
+          "destination": "ec2:i-sw-trace-nlb-other",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "ec2:i-sw-trace-nlb-self",
+            "checkId": "reachability.nlb_preserve_client_ip"
+          },
+          {
+            "nodeId": "alb:sw-trace-nlb-nlb",
+            "checkId": "reachability.nlb_preserve_client_ip"
+          }
+        ]
+      }
+    }
   ]
 }

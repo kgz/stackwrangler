@@ -1,72 +1,2931 @@
 {
   "lab": "trace-path-sg-crosszone",
   "issue": 923,
-  "related": [921, 922],
-  "description": "ALB/target SG mismatch (ingress must allow LB SG, not only 0.0.0.0/0 or a stale peer) + cross-zone disabled with an empty AZ blackhole for Trace Path.",
+  "related": [
+    921,
+    922
+  ],
+  "description": "ALB/target SG rules judged on port (traffic + health-check) against the LB SG / LB subnet CIDRs, and cross-zone empty-AZ blackholes judged on the effective cross-zone setting. Includes the shapes that must stay quiet.",
   "cases": [
     {
-      "id": "alb-target-sg-mismatch",
-      "source": "ec2:i-sg-client",
-      "destination": "ec2:i-sg-target",
-      "protocol": "TCP",
-      "port": 80,
-      "expectedBlockReason": "BLOCKED: target SG does not allow LB SG",
-      "drawerCopy": "Hop to the target shows BLOCKED: target SG does not allow LB SG — target ingress lists 0.0.0.0/0 / sg-stale-9 while the ALB uses sg-alb-web.",
+      "id": "sg-mismatch",
+      "description": "Target SG only admits a stale peer SG and another CIDR on port 80: the ALB cannot reach it.",
       "nodes": [
-        { "id": "ec2:i-sg-client", "kind": "ec2", "label": "sg-client" },
-        { "id": "alb:sw-trace-sg-alb", "kind": "alb", "label": "sw-trace-sg-alb" },
-        { "id": "tg:sw-trace-sg-tg", "kind": "target-group", "label": "sw-trace-sg-tg" },
-        { "id": "ec2:i-sg-target", "kind": "ec2", "label": "sg-target" }
+        {
+          "id": "ec2:i-sg-mismatch-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-mismatch-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-mismatch-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-mismatch-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-client"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.9.9"
+          }
+        },
+        {
+          "id": "ec2:i-sg-mismatch-target",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-mismatch-target",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-mismatch-target"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-target"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "203.0.113.0/24"
+                ],
+                "groups": [
+                  "sg-stale-9"
+                ],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.1.30"
+          }
+        },
+        {
+          "id": "alb:sg-mismatch-alb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sg-mismatch-alb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sg-mismatch-alb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "securityGroupIds": [
+              "sg-alb"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "0.0.0.0/0"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbSubnetCidrs": [
+              "10.0.1.0/24"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:sg-mismatch-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-mismatch-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        }
       ],
-      "path": [
-        "ec2:i-sg-client",
-        "alb:sw-trace-sg-alb",
-        "tg:sw-trace-sg-tg",
-        "ec2:i-sg-target"
+      "edges": [
+        {
+          "id": "traffic:ec2:i-sg-mismatch-client->alb:sg-mismatch-alb",
+          "from": "ec2:i-sg-mismatch-client",
+          "to": "alb:sg-mismatch-alb",
+          "kind": "traffic",
+          "proof": "client calls ALB"
+        },
+        {
+          "id": "traffic:alb:sg-mismatch-alb->tg:sg-mismatch-tg",
+          "from": "alb:sg-mismatch-alb",
+          "to": "tg:sg-mismatch-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:sg-mismatch-tg->ec2:i-sg-mismatch-target",
+          "from": "tg:sg-mismatch-tg",
+          "to": "ec2:i-sg-mismatch-target",
+          "kind": "traffic",
+          "proof": "TG registers target"
+        }
       ],
-      "meta": {
-        "albSecurityGroups": ["sg-alb-web"],
-        "targetSgIngress": ["0.0.0.0/0", "sg-stale-9"]
+      "traces": [
+        {
+          "source": "ec2:i-sg-mismatch-client",
+          "destination": "ec2:i-sg-mismatch-target",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: target SG does not allow LB SG"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "alb:sg-mismatch-alb",
+            "checkId": "reachability.alb_target_sg_mismatch"
+          },
+          {
+            "nodeId": "ec2:i-sg-mismatch-target",
+            "checkId": "reachability.alb_target_sg_mismatch"
+          }
+        ]
       }
     },
     {
-      "id": "cross-zone-empty-az",
-      "source": "ec2:i-cz-client-1b",
-      "destination": "ec2:i-cz-target-1a",
-      "protocol": "TCP",
-      "port": 80,
-      "expectedBlockReason": "BLOCKED: cross-zone off · empty AZ blackhole",
-      "drawerCopy": "Hop onto the ALB shows BLOCKED: cross-zone off · empty AZ blackhole — LB spans local-1a+local-1b with cross-zone disabled; only local-1a has a healthy target.",
+      "id": "sg-allows-lb-sg",
+      "description": "Target SG references the ALB SG on the target port.",
       "nodes": [
-        { "id": "ec2:i-cz-client-1b", "kind": "ec2", "label": "cz-client-1b", "az": "local-1b" },
-        { "id": "alb:sw-trace-cz-alb", "kind": "alb", "label": "sw-trace-cz-alb" },
-        { "id": "tg:sw-trace-cz-tg", "kind": "target-group", "label": "sw-trace-cz-tg" },
-        { "id": "ec2:i-cz-target-1a", "kind": "ec2", "label": "cz-target-1a", "az": "local-1a" }
+        {
+          "id": "ec2:i-sg-allows-lb-sg-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-allows-lb-sg-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-allows-lb-sg-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-allows-lb-sg-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-client"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.9.9"
+          }
+        },
+        {
+          "id": "ec2:i-sg-allows-lb-sg-target",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-allows-lb-sg-target",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-allows-lb-sg-target"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-target"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [],
+                "groups": [
+                  "sg-alb"
+                ],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.1.30"
+          }
+        },
+        {
+          "id": "alb:sg-allows-lb-sg-alb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sg-allows-lb-sg-alb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sg-allows-lb-sg-alb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "securityGroupIds": [
+              "sg-alb"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "0.0.0.0/0"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbSubnetCidrs": [
+              "10.0.1.0/24"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:sg-allows-lb-sg-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-allows-lb-sg-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        }
       ],
-      "path": [
-        "ec2:i-cz-client-1b",
-        "alb:sw-trace-cz-alb",
-        "tg:sw-trace-cz-tg",
-        "ec2:i-cz-target-1a"
+      "edges": [
+        {
+          "id": "traffic:ec2:i-sg-allows-lb-sg-client->alb:sg-allows-lb-sg-alb",
+          "from": "ec2:i-sg-allows-lb-sg-client",
+          "to": "alb:sg-allows-lb-sg-alb",
+          "kind": "traffic",
+          "proof": "client calls ALB"
+        },
+        {
+          "id": "traffic:alb:sg-allows-lb-sg-alb->tg:sg-allows-lb-sg-tg",
+          "from": "alb:sg-allows-lb-sg-alb",
+          "to": "tg:sg-allows-lb-sg-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:sg-allows-lb-sg-tg->ec2:i-sg-allows-lb-sg-target",
+          "from": "tg:sg-allows-lb-sg-tg",
+          "to": "ec2:i-sg-allows-lb-sg-target",
+          "kind": "traffic",
+          "proof": "TG registers target"
+        }
       ],
-      "meta": {
-        "crossZoneLoadBalancing": "disabled",
-        "lbAvailabilityZones": ["local-1a", "local-1b"],
-        "healthyTargetAzs": ["local-1a"]
+      "traces": [
+        {
+          "source": "ec2:i-sg-allows-lb-sg-client",
+          "destination": "ec2:i-sg-allows-lb-sg-target",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "sg-open-cidr",
+      "description": "0.0.0.0/0 on the target port admits LB traffic: not a mismatch.",
+      "nodes": [
+        {
+          "id": "ec2:i-sg-open-cidr-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-open-cidr-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-open-cidr-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-open-cidr-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-client"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.9.9"
+          }
+        },
+        {
+          "id": "ec2:i-sg-open-cidr-target",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-open-cidr-target",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-open-cidr-target"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-target"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "0.0.0.0/0"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.1.30"
+          }
+        },
+        {
+          "id": "alb:sg-open-cidr-alb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sg-open-cidr-alb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sg-open-cidr-alb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "securityGroupIds": [
+              "sg-alb"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "0.0.0.0/0"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbSubnetCidrs": [
+              "10.0.1.0/24"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:sg-open-cidr-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-open-cidr-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-sg-open-cidr-client->alb:sg-open-cidr-alb",
+          "from": "ec2:i-sg-open-cidr-client",
+          "to": "alb:sg-open-cidr-alb",
+          "kind": "traffic",
+          "proof": "client calls ALB"
+        },
+        {
+          "id": "traffic:alb:sg-open-cidr-alb->tg:sg-open-cidr-tg",
+          "from": "alb:sg-open-cidr-alb",
+          "to": "tg:sg-open-cidr-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:sg-open-cidr-tg->ec2:i-sg-open-cidr-target",
+          "from": "tg:sg-open-cidr-tg",
+          "to": "ec2:i-sg-open-cidr-target",
+          "kind": "traffic",
+          "proof": "TG registers target"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-sg-open-cidr-client",
+          "destination": "ec2:i-sg-open-cidr-target",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "sg-subnet-cidr",
+      "description": "A CIDR covering the LB subnet admits LB traffic.",
+      "nodes": [
+        {
+          "id": "ec2:i-sg-subnet-cidr-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-subnet-cidr-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-subnet-cidr-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-subnet-cidr-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-client"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.9.9"
+          }
+        },
+        {
+          "id": "ec2:i-sg-subnet-cidr-target",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-subnet-cidr-target",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-subnet-cidr-target"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-target"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "10.0.0.0/16"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.1.30"
+          }
+        },
+        {
+          "id": "alb:sg-subnet-cidr-alb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sg-subnet-cidr-alb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sg-subnet-cidr-alb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "securityGroupIds": [
+              "sg-alb"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "0.0.0.0/0"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbSubnetCidrs": [
+              "10.0.1.0/24"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:sg-subnet-cidr-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-subnet-cidr-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-sg-subnet-cidr-client->alb:sg-subnet-cidr-alb",
+          "from": "ec2:i-sg-subnet-cidr-client",
+          "to": "alb:sg-subnet-cidr-alb",
+          "kind": "traffic",
+          "proof": "client calls ALB"
+        },
+        {
+          "id": "traffic:alb:sg-subnet-cidr-alb->tg:sg-subnet-cidr-tg",
+          "from": "alb:sg-subnet-cidr-alb",
+          "to": "tg:sg-subnet-cidr-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:sg-subnet-cidr-tg->ec2:i-sg-subnet-cidr-target",
+          "from": "tg:sg-subnet-cidr-tg",
+          "to": "ec2:i-sg-subnet-cidr-target",
+          "kind": "traffic",
+          "proof": "TG registers target"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "sg-all-traffic",
+      "description": "Protocol -1 from the LB SG admits every port.",
+      "nodes": [
+        {
+          "id": "ec2:i-sg-all-traffic-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-all-traffic-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-all-traffic-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-all-traffic-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-client"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.9.9"
+          }
+        },
+        {
+          "id": "ec2:i-sg-all-traffic-target",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-all-traffic-target",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-all-traffic-target"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-target"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "-1",
+                "fromPort": null,
+                "toPort": null,
+                "cidrs": [],
+                "groups": [
+                  "sg-alb"
+                ],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.1.30"
+          }
+        },
+        {
+          "id": "alb:sg-all-traffic-alb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sg-all-traffic-alb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sg-all-traffic-alb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "securityGroupIds": [
+              "sg-alb"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "0.0.0.0/0"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbSubnetCidrs": [
+              "10.0.1.0/24"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:sg-all-traffic-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-all-traffic-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-sg-all-traffic-client->alb:sg-all-traffic-alb",
+          "from": "ec2:i-sg-all-traffic-client",
+          "to": "alb:sg-all-traffic-alb",
+          "kind": "traffic",
+          "proof": "client calls ALB"
+        },
+        {
+          "id": "traffic:alb:sg-all-traffic-alb->tg:sg-all-traffic-tg",
+          "from": "alb:sg-all-traffic-alb",
+          "to": "tg:sg-all-traffic-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:sg-all-traffic-tg->ec2:i-sg-all-traffic-target",
+          "from": "tg:sg-all-traffic-tg",
+          "to": "ec2:i-sg-all-traffic-target",
+          "kind": "traffic",
+          "proof": "TG registers target"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "sg-wrong-port",
+      "description": "LB SG is allowed, but only on port 22 while the TG sends to 80.",
+      "nodes": [
+        {
+          "id": "ec2:i-sg-wrong-port-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-wrong-port-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-wrong-port-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-wrong-port-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-client"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.9.9"
+          }
+        },
+        {
+          "id": "ec2:i-sg-wrong-port-target",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-wrong-port-target",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-wrong-port-target"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-target"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 22,
+                "toPort": 22,
+                "cidrs": [],
+                "groups": [
+                  "sg-alb"
+                ],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.1.30"
+          }
+        },
+        {
+          "id": "alb:sg-wrong-port-alb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sg-wrong-port-alb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sg-wrong-port-alb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "securityGroupIds": [
+              "sg-alb"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "0.0.0.0/0"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbSubnetCidrs": [
+              "10.0.1.0/24"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:sg-wrong-port-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-wrong-port-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-sg-wrong-port-client->alb:sg-wrong-port-alb",
+          "from": "ec2:i-sg-wrong-port-client",
+          "to": "alb:sg-wrong-port-alb",
+          "kind": "traffic",
+          "proof": "client calls ALB"
+        },
+        {
+          "id": "traffic:alb:sg-wrong-port-alb->tg:sg-wrong-port-tg",
+          "from": "alb:sg-wrong-port-alb",
+          "to": "tg:sg-wrong-port-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:sg-wrong-port-tg->ec2:i-sg-wrong-port-target",
+          "from": "tg:sg-wrong-port-tg",
+          "to": "ec2:i-sg-wrong-port-target",
+          "kind": "traffic",
+          "proof": "TG registers target"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "alb:sg-wrong-port-alb",
+            "checkId": "reachability.alb_target_sg_mismatch"
+          },
+          {
+            "nodeId": "ec2:i-sg-wrong-port-target",
+            "checkId": "reachability.alb_target_sg_mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sg-health-port",
+      "description": "Traffic port 80 is open but the health-check port 8081 is not.",
+      "nodes": [
+        {
+          "id": "ec2:i-sg-health-port-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-health-port-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-health-port-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-health-port-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-client"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.9.9"
+          }
+        },
+        {
+          "id": "ec2:i-sg-health-port-target",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-health-port-target",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-health-port-target"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-target"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [],
+                "groups": [
+                  "sg-alb"
+                ],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.1.30"
+          }
+        },
+        {
+          "id": "alb:sg-health-port-alb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sg-health-port-alb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sg-health-port-alb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "securityGroupIds": [
+              "sg-alb"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "0.0.0.0/0"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbSubnetCidrs": [
+              "10.0.1.0/24"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:sg-health-port-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-health-port-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "8081"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-sg-health-port-client->alb:sg-health-port-alb",
+          "from": "ec2:i-sg-health-port-client",
+          "to": "alb:sg-health-port-alb",
+          "kind": "traffic",
+          "proof": "client calls ALB"
+        },
+        {
+          "id": "traffic:alb:sg-health-port-alb->tg:sg-health-port-tg",
+          "from": "alb:sg-health-port-alb",
+          "to": "tg:sg-health-port-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:sg-health-port-tg->ec2:i-sg-health-port-target",
+          "from": "tg:sg-health-port-tg",
+          "to": "ec2:i-sg-health-port-target",
+          "kind": "traffic",
+          "proof": "TG registers target"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "alb:sg-health-port-alb",
+            "checkId": "reachability.alb_target_sg_mismatch"
+          },
+          {
+            "nodeId": "ec2:i-sg-health-port-target",
+            "checkId": "reachability.alb_target_sg_mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sg-prefix-list",
+      "description": "A prefix-list rule on the port is undecidable: skip, not flag.",
+      "nodes": [
+        {
+          "id": "ec2:i-sg-prefix-list-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-prefix-list-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-prefix-list-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-prefix-list-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-client"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.9.9"
+          }
+        },
+        {
+          "id": "ec2:i-sg-prefix-list-target",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-prefix-list-target",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-prefix-list-target"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-target"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [],
+                "groups": [],
+                "prefixLists": [
+                  "pl-123"
+                ]
+              }
+            ],
+            "privateIp": "10.0.1.30"
+          }
+        },
+        {
+          "id": "alb:sg-prefix-list-alb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sg-prefix-list-alb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sg-prefix-list-alb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "securityGroupIds": [
+              "sg-alb"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "0.0.0.0/0"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbSubnetCidrs": [
+              "10.0.1.0/24"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:sg-prefix-list-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-prefix-list-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-sg-prefix-list-client->alb:sg-prefix-list-alb",
+          "from": "ec2:i-sg-prefix-list-client",
+          "to": "alb:sg-prefix-list-alb",
+          "kind": "traffic",
+          "proof": "client calls ALB"
+        },
+        {
+          "id": "traffic:alb:sg-prefix-list-alb->tg:sg-prefix-list-tg",
+          "from": "alb:sg-prefix-list-alb",
+          "to": "tg:sg-prefix-list-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:sg-prefix-list-tg->ec2:i-sg-prefix-list-target",
+          "from": "tg:sg-prefix-list-tg",
+          "to": "ec2:i-sg-prefix-list-target",
+          "kind": "traffic",
+          "proof": "TG registers target"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "sg-rules-unread",
+      "description": "Target SG rules were not read (no sgIngress): skip.",
+      "nodes": [
+        {
+          "id": "ec2:i-sg-rules-unread-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-rules-unread-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-rules-unread-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-sg-rules-unread-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-client"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.9.9"
+          }
+        },
+        {
+          "id": "ec2:i-sg-rules-unread-target",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-rules-unread-target",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-rules-unread-target"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-target"
+            ],
+            "privateIp": "10.0.1.30"
+          }
+        },
+        {
+          "id": "alb:sg-rules-unread-alb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sg-rules-unread-alb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sg-rules-unread-alb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "securityGroupIds": [
+              "sg-alb"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [
+                  "0.0.0.0/0"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbSubnetCidrs": [
+              "10.0.1.0/24"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:sg-rules-unread-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-rules-unread-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-sg-rules-unread-client->alb:sg-rules-unread-alb",
+          "from": "ec2:i-sg-rules-unread-client",
+          "to": "alb:sg-rules-unread-alb",
+          "kind": "traffic",
+          "proof": "client calls ALB"
+        },
+        {
+          "id": "traffic:alb:sg-rules-unread-alb->tg:sg-rules-unread-tg",
+          "from": "alb:sg-rules-unread-alb",
+          "to": "tg:sg-rules-unread-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:sg-rules-unread-tg->ec2:i-sg-rules-unread-target",
+          "from": "tg:sg-rules-unread-tg",
+          "to": "ec2:i-sg-rules-unread-target",
+          "kind": "traffic",
+          "proof": "TG registers target"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "sg-two-tgs",
+      "description": "Two target groups with a mismatched target each: the LB carries two distinct alerts (no dedupe by checkId).",
+      "nodes": [
+        {
+          "id": "ec2:i-sg-two-tgs-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-two-tgs-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-two-tgs-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-t1"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [],
+                "groups": [
+                  "sg-stale"
+                ],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.1.31"
+          }
+        },
+        {
+          "id": "ec2:i-sg-two-tgs-t2",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sg-two-tgs-t2",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sg-two-tgs-t2"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-t2"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 81,
+                "toPort": 81,
+                "cidrs": [],
+                "groups": [
+                  "sg-stale"
+                ],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.1.32"
+          }
+        },
+        {
+          "id": "alb:sg-two-tgs-alb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sg-two-tgs-alb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sg-two-tgs-alb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "securityGroupIds": [
+              "sg-alb"
+            ],
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbSubnetCidrs": [
+              "10.0.1.0/24"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:sg-two-tgs-tg1",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-two-tgs-tg1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        },
+        {
+          "id": "tg:sg-two-tgs-tg2",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sg-two-tgs-tg2",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 81,
+            "healthCheckPort": "traffic-port"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:sg-two-tgs-alb->tg:sg-two-tgs-tg1",
+          "from": "alb:sg-two-tgs-alb",
+          "to": "tg:sg-two-tgs-tg1",
+          "kind": "traffic",
+          "proof": "fwd 1"
+        },
+        {
+          "id": "traffic:alb:sg-two-tgs-alb->tg:sg-two-tgs-tg2",
+          "from": "alb:sg-two-tgs-alb",
+          "to": "tg:sg-two-tgs-tg2",
+          "kind": "traffic",
+          "proof": "fwd 2"
+        },
+        {
+          "id": "traffic:tg:sg-two-tgs-tg1->ec2:i-sg-two-tgs-t1",
+          "from": "tg:sg-two-tgs-tg1",
+          "to": "ec2:i-sg-two-tgs-t1",
+          "kind": "traffic",
+          "proof": "reg"
+        },
+        {
+          "id": "traffic:tg:sg-two-tgs-tg2->ec2:i-sg-two-tgs-t2",
+          "from": "tg:sg-two-tgs-tg2",
+          "to": "ec2:i-sg-two-tgs-t2",
+          "kind": "traffic",
+          "proof": "reg"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 4,
+        "alerts": [
+          {
+            "nodeId": "alb:sg-two-tgs-alb",
+            "checkId": "reachability.alb_target_sg_mismatch"
+          },
+          {
+            "nodeId": "ec2:i-sg-two-tgs-t1",
+            "checkId": "reachability.alb_target_sg_mismatch"
+          },
+          {
+            "nodeId": "ec2:i-sg-two-tgs-t2",
+            "checkId": "reachability.alb_target_sg_mismatch"
+          }
+        ],
+        "perNodeCheck": [
+          {
+            "nodeId": "alb:sg-two-tgs-alb",
+            "checkId": "reachability.alb_target_sg_mismatch",
+            "count": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "cz-nlb-empty-az",
+      "description": "NLB cross-zone off, target only in 1a, LB also in 1b.",
+      "nodes": [
+        {
+          "id": "alb:cz-nlb-empty-az-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "cz-nlb-empty-az-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "cz-nlb-empty-az-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbZones": [
+              "us-east-1a",
+              "us-east-1b"
+            ],
+            "lbCrossZone": false
+          }
+        },
+        {
+          "id": "tg:cz-nlb-empty-az-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "cz-nlb-empty-az-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        },
+        {
+          "id": "ec2:i-cz-nlb-empty-az-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-nlb-empty-az-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-nlb-empty-az-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.41"
+          }
+        },
+        {
+          "id": "ec2:i-cz-nlb-empty-az-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-nlb-empty-az-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-nlb-empty-az-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1b"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1b",
+          "reach": {
+            "privateIp": "10.0.2.9"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:cz-nlb-empty-az-lb->tg:cz-nlb-empty-az-tg",
+          "from": "alb:cz-nlb-empty-az-lb",
+          "to": "tg:cz-nlb-empty-az-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:cz-nlb-empty-az-tg->ec2:i-cz-nlb-empty-az-t1",
+          "from": "tg:cz-nlb-empty-az-tg",
+          "to": "ec2:i-cz-nlb-empty-az-t1",
+          "kind": "traffic",
+          "proof": "TG registers"
+        },
+        {
+          "id": "traffic:ec2:i-cz-nlb-empty-az-client->alb:cz-nlb-empty-az-lb",
+          "from": "ec2:i-cz-nlb-empty-az-client",
+          "to": "alb:cz-nlb-empty-az-lb",
+          "kind": "traffic",
+          "proof": "client in 1b calls NLB"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-cz-nlb-empty-az-client",
+          "destination": "ec2:i-cz-nlb-empty-az-t1",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: cross-zone off \u00b7 empty AZ blackhole"
+        }
+      ],
+      "expect": {
+        "alertCount": 1,
+        "alerts": [
+          {
+            "nodeId": "alb:cz-nlb-empty-az-lb",
+            "checkId": "reachability.cross_zone_empty_az"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cz-two-empty-azs",
+      "description": "Two LB AZs empty: two distinct alerts on the LB.",
+      "nodes": [
+        {
+          "id": "alb:cz-two-empty-azs-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "cz-two-empty-azs-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "cz-two-empty-azs-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbZones": [
+              "us-east-1a",
+              "us-east-1b",
+              "us-east-1c"
+            ],
+            "lbCrossZone": false
+          }
+        },
+        {
+          "id": "tg:cz-two-empty-azs-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "cz-two-empty-azs-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        },
+        {
+          "id": "ec2:i-cz-two-empty-azs-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-two-empty-azs-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-two-empty-azs-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.41"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:cz-two-empty-azs-lb->tg:cz-two-empty-azs-tg",
+          "from": "alb:cz-two-empty-azs-lb",
+          "to": "tg:cz-two-empty-azs-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:cz-two-empty-azs-tg->ec2:i-cz-two-empty-azs-t1",
+          "from": "tg:cz-two-empty-azs-tg",
+          "to": "ec2:i-cz-two-empty-azs-t1",
+          "kind": "traffic",
+          "proof": "TG registers"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "alb:cz-two-empty-azs-lb",
+            "checkId": "reachability.cross_zone_empty_az"
+          }
+        ],
+        "perNodeCheck": [
+          {
+            "nodeId": "alb:cz-two-empty-azs-lb",
+            "checkId": "reachability.cross_zone_empty_az",
+            "count": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "cz-alb-always-on",
+      "description": "ALB cross-zone is always on at the LB: empty AZ is fine.",
+      "nodes": [
+        {
+          "id": "alb:cz-alb-always-on-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "cz-alb-always-on-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "cz-alb-always-on-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "lbZones": [
+              "us-east-1a",
+              "us-east-1b"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:cz-alb-always-on-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "cz-alb-always-on-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        },
+        {
+          "id": "ec2:i-cz-alb-always-on-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-alb-always-on-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-alb-always-on-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.41"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:cz-alb-always-on-lb->tg:cz-alb-always-on-tg",
+          "from": "alb:cz-alb-always-on-lb",
+          "to": "tg:cz-alb-always-on-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:cz-alb-always-on-tg->ec2:i-cz-alb-always-on-t1",
+          "from": "tg:cz-alb-always-on-tg",
+          "to": "ec2:i-cz-alb-always-on-t1",
+          "kind": "traffic",
+          "proof": "TG registers"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "cz-alb-tg-off",
+      "description": "ALB with the TG attribute load_balancing.cross_zone.enabled=false: empty AZ blackholes for that TG.",
+      "nodes": [
+        {
+          "id": "alb:cz-alb-tg-off-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "cz-alb-tg-off-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "cz-alb-tg-off-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "lbZones": [
+              "us-east-1a",
+              "us-east-1b"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:cz-alb-tg-off-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "cz-alb-tg-off-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "tgCrossZone": "false"
+          }
+        },
+        {
+          "id": "ec2:i-cz-alb-tg-off-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-alb-tg-off-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-alb-tg-off-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.41"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:cz-alb-tg-off-lb->tg:cz-alb-tg-off-tg",
+          "from": "alb:cz-alb-tg-off-lb",
+          "to": "tg:cz-alb-tg-off-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:cz-alb-tg-off-tg->ec2:i-cz-alb-tg-off-t1",
+          "from": "tg:cz-alb-tg-off-tg",
+          "to": "ec2:i-cz-alb-tg-off-t1",
+          "kind": "traffic",
+          "proof": "TG registers"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 1,
+        "alerts": [
+          {
+            "nodeId": "alb:cz-alb-tg-off-lb",
+            "checkId": "reachability.cross_zone_empty_az"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cz-nlb-tg-on",
+      "description": "NLB off at LB level but TG attribute true overrides.",
+      "nodes": [
+        {
+          "id": "alb:cz-nlb-tg-on-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "cz-nlb-tg-on-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "cz-nlb-tg-on-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbZones": [
+              "us-east-1a",
+              "us-east-1b"
+            ],
+            "lbCrossZone": false
+          }
+        },
+        {
+          "id": "tg:cz-nlb-tg-on-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "cz-nlb-tg-on-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "tgCrossZone": "true"
+          }
+        },
+        {
+          "id": "ec2:i-cz-nlb-tg-on-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-nlb-tg-on-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-nlb-tg-on-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.41"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:cz-nlb-tg-on-lb->tg:cz-nlb-tg-on-tg",
+          "from": "alb:cz-nlb-tg-on-lb",
+          "to": "tg:cz-nlb-tg-on-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:cz-nlb-tg-on-tg->ec2:i-cz-nlb-tg-on-t1",
+          "from": "tg:cz-nlb-tg-on-tg",
+          "to": "ec2:i-cz-nlb-tg-on-t1",
+          "kind": "traffic",
+          "proof": "TG registers"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "cz-nlb-both-azs",
+      "description": "Healthy targets in every LB AZ.",
+      "nodes": [
+        {
+          "id": "alb:cz-nlb-both-azs-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "cz-nlb-both-azs-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "cz-nlb-both-azs-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbZones": [
+              "us-east-1a",
+              "us-east-1b"
+            ],
+            "lbCrossZone": false
+          }
+        },
+        {
+          "id": "tg:cz-nlb-both-azs-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "cz-nlb-both-azs-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        },
+        {
+          "id": "ec2:i-cz-nlb-both-azs-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-nlb-both-azs-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-nlb-both-azs-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.41"
+          }
+        },
+        {
+          "id": "ec2:i-cz-nlb-both-azs-t2",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-nlb-both-azs-t2",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-nlb-both-azs-t2"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1b"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1b",
+          "reach": {
+            "privateIp": "10.0.1.42"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:cz-nlb-both-azs-lb->tg:cz-nlb-both-azs-tg",
+          "from": "alb:cz-nlb-both-azs-lb",
+          "to": "tg:cz-nlb-both-azs-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:cz-nlb-both-azs-tg->ec2:i-cz-nlb-both-azs-t1",
+          "from": "tg:cz-nlb-both-azs-tg",
+          "to": "ec2:i-cz-nlb-both-azs-t1",
+          "kind": "traffic",
+          "proof": "TG registers"
+        },
+        {
+          "id": "traffic:tg:cz-nlb-both-azs-tg->ec2:i-cz-nlb-both-azs-t2",
+          "from": "tg:cz-nlb-both-azs-tg",
+          "to": "ec2:i-cz-nlb-both-azs-t2",
+          "kind": "traffic",
+          "proof": "TG registers"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "cz-unknown-target-az",
+      "description": "A target with unknown AZ must not make every LB AZ look empty.",
+      "nodes": [
+        {
+          "id": "alb:cz-unknown-target-az-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "cz-unknown-target-az-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "cz-unknown-target-az-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbZones": [
+              "us-east-1a",
+              "us-east-1b"
+            ],
+            "lbCrossZone": false
+          }
+        },
+        {
+          "id": "tg:cz-unknown-target-az-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "cz-unknown-target-az-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        },
+        {
+          "id": "ec2:i-cz-unknown-target-az-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-unknown-target-az-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-unknown-target-az-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "reach": {
+            "privateIp": "10.0.1.41"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:cz-unknown-target-az-lb->tg:cz-unknown-target-az-tg",
+          "from": "alb:cz-unknown-target-az-lb",
+          "to": "tg:cz-unknown-target-az-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:cz-unknown-target-az-tg->ec2:i-cz-unknown-target-az-t1",
+          "from": "tg:cz-unknown-target-az-tg",
+          "to": "ec2:i-cz-unknown-target-az-t1",
+          "kind": "traffic",
+          "proof": "TG registers"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "cz-unhealthy-target",
+      "description": "Target in 1b is unhealthy: 1b has no healthy target.",
+      "nodes": [
+        {
+          "id": "alb:cz-unhealthy-target-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "cz-unhealthy-target-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "cz-unhealthy-target-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbZones": [
+              "us-east-1a",
+              "us-east-1b"
+            ],
+            "lbCrossZone": false
+          }
+        },
+        {
+          "id": "tg:cz-unhealthy-target-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "cz-unhealthy-target-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "targetStates": {
+              "i-cz-unhealthy-target-t1": "healthy",
+              "i-cz-unhealthy-target-t2": "unhealthy"
+            }
+          }
+        },
+        {
+          "id": "ec2:i-cz-unhealthy-target-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-unhealthy-target-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-unhealthy-target-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.41"
+          }
+        },
+        {
+          "id": "ec2:i-cz-unhealthy-target-t2",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-unhealthy-target-t2",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-unhealthy-target-t2"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1b"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1b",
+          "reach": {
+            "privateIp": "10.0.1.42"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:cz-unhealthy-target-lb->tg:cz-unhealthy-target-tg",
+          "from": "alb:cz-unhealthy-target-lb",
+          "to": "tg:cz-unhealthy-target-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:cz-unhealthy-target-tg->ec2:i-cz-unhealthy-target-t1",
+          "from": "tg:cz-unhealthy-target-tg",
+          "to": "ec2:i-cz-unhealthy-target-t1",
+          "kind": "traffic",
+          "proof": "TG registers"
+        },
+        {
+          "id": "traffic:tg:cz-unhealthy-target-tg->ec2:i-cz-unhealthy-target-t2",
+          "from": "tg:cz-unhealthy-target-tg",
+          "to": "ec2:i-cz-unhealthy-target-t2",
+          "kind": "traffic",
+          "proof": "TG registers"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 1,
+        "alerts": [
+          {
+            "nodeId": "alb:cz-unhealthy-target-lb",
+            "checkId": "reachability.cross_zone_empty_az"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cz-nlb-unread-attrs",
+      "description": "NLB attributes not read (no lbCrossZone): skip.",
+      "nodes": [
+        {
+          "id": "alb:cz-nlb-unread-attrs-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "cz-nlb-unread-attrs-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "cz-nlb-unread-attrs-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbZones": [
+              "us-east-1a",
+              "us-east-1b"
+            ]
+          }
+        },
+        {
+          "id": "tg:cz-nlb-unread-attrs-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "cz-nlb-unread-attrs-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        },
+        {
+          "id": "ec2:i-cz-nlb-unread-attrs-t1",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "cz-nlb-unread-attrs-t1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-cz-nlb-unread-attrs-t1"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.41"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:cz-nlb-unread-attrs-lb->tg:cz-nlb-unread-attrs-tg",
+          "from": "alb:cz-nlb-unread-attrs-lb",
+          "to": "tg:cz-nlb-unread-attrs-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:cz-nlb-unread-attrs-tg->ec2:i-cz-nlb-unread-attrs-t1",
+          "from": "tg:cz-nlb-unread-attrs-tg",
+          "to": "ec2:i-cz-nlb-unread-attrs-t1",
+          "kind": "traffic",
+          "proof": "TG registers"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
       }
     }
-  ],
-  "seed": {
-    "script": "./bin/architecture-map-trace-path-seed.sh",
-    "pureProve": "./bin/architecture-map-trace-path-smoke.sh",
-    "fixtures": [
-      "sgMismatchFixture()",
-      "crossZoneBlackholeFixture()"
-    ],
-    "notes": [
-      "When LocalEmu is down the seed prints fixture-only mode and exits 0.",
-      "Live seed tags Lab=trace-path-sg-mismatch / Lab=trace-path-cross-zone and awsbox:sg-ingress on targets.",
-      "Topology maps LB SecurityGroups + AvailabilityZones and instance awsbox:sg-ingress → SG ingress meta for detectLbPathRisks."
-    ]
-  }
+  ]
 }

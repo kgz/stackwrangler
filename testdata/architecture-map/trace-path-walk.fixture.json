@@ -1,0 +1,420 @@
+{
+  "lab": "trace-path-walk",
+  "issue": 921,
+  "related": [],
+  "description": "Trace Path hop honesty: only evaluated checks are claimed; destination SG ingress is judged from real rules; attach edges are walked as an ascent then a descent.",
+  "cases": [
+    {
+      "id": "walk-same-subnet",
+      "description": "Two instances in one subnet: reachable on 22 (rule covers /32 of A), blocked on 80 by B ingress.",
+      "nodes": [
+        {
+          "id": "ec2:i-walk-same-subnet-a",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "walk-same-subnet-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-walk-same-subnet-a"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-walk-same-subnet-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-a"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.4"
+          }
+        },
+        {
+          "id": "ec2:i-walk-same-subnet-b",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "walk-same-subnet-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-walk-same-subnet-b"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-walk-same-subnet-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-b"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 22,
+                "toPort": 22,
+                "cidrs": [
+                  "10.0.1.0/24"
+                ],
+                "groups": [],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.1.5"
+          }
+        },
+        {
+          "id": "subnet:subnet-walk-same-subnet-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "walk-same-subnet-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-walk-same-subnet-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0walk"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "vpc:vpc-walk-same-subnet",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-walk-same-subnet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-walk-same-subnet-a->subnet:subnet-walk-same-subnet-s",
+          "from": "ec2:i-walk-same-subnet-a",
+          "to": "subnet:subnet-walk-same-subnet-s",
+          "kind": "attach",
+          "proof": "a in subnet"
+        },
+        {
+          "id": "attach:ec2:i-walk-same-subnet-b->subnet:subnet-walk-same-subnet-s",
+          "from": "ec2:i-walk-same-subnet-b",
+          "to": "subnet:subnet-walk-same-subnet-s",
+          "kind": "attach",
+          "proof": "b in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-walk-same-subnet-s->vpc:vpc-walk-same-subnet",
+          "from": "subnet:subnet-walk-same-subnet-s",
+          "to": "vpc:vpc-walk-same-subnet",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-walk-same-subnet-a",
+          "destination": "ec2:i-walk-same-subnet-b",
+          "protocol": "TCP",
+          "port": 22,
+          "expectReachable": true,
+          "note": "SG ingress allows"
+        },
+        {
+          "source": "ec2:i-walk-same-subnet-a",
+          "destination": "ec2:i-walk-same-subnet-b",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: destination SG ingress denies TCP/80"
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "walk-other-subnet",
+      "description": "Cross-subnet in one VPC walks subnet \u2192 VPC \u2192 subnet; B admits sg-a on 80.",
+      "nodes": [
+        {
+          "id": "ec2:i-walk-other-subnet-a",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "walk-other-subnet-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-walk-other-subnet-a"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-walk-other-subnet-s1"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-a"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.4"
+          }
+        },
+        {
+          "id": "ec2:i-walk-other-subnet-b",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "walk-other-subnet-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-walk-other-subnet-b"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-walk-other-subnet-s2"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1b"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1b",
+          "reach": {
+            "securityGroupIds": [
+              "sg-b"
+            ],
+            "sgIngress": [
+              {
+                "protocol": "tcp",
+                "fromPort": 80,
+                "toPort": 80,
+                "cidrs": [],
+                "groups": [
+                  "sg-a"
+                ],
+                "prefixLists": []
+              }
+            ],
+            "privateIp": "10.0.2.5"
+          }
+        },
+        {
+          "id": "subnet:subnet-walk-other-subnet-s1",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "walk-other-subnet-s1",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-walk-other-subnet-s1"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0walk"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "subnet:subnet-walk-other-subnet-s2",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "walk-other-subnet-s2",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-walk-other-subnet-s2"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1b"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0walk"
+            }
+          ],
+          "az": "us-east-1b",
+          "band": "app"
+        },
+        {
+          "id": "vpc:vpc-walk-other-subnet",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-walk-other-subnet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-walk-other-subnet-a->subnet:subnet-walk-other-subnet-s1",
+          "from": "ec2:i-walk-other-subnet-a",
+          "to": "subnet:subnet-walk-other-subnet-s1",
+          "kind": "attach",
+          "proof": "a in s1"
+        },
+        {
+          "id": "attach:ec2:i-walk-other-subnet-b->subnet:subnet-walk-other-subnet-s2",
+          "from": "ec2:i-walk-other-subnet-b",
+          "to": "subnet:subnet-walk-other-subnet-s2",
+          "kind": "attach",
+          "proof": "b in s2"
+        },
+        {
+          "id": "attach:subnet:subnet-walk-other-subnet-s1->vpc:vpc-walk-other-subnet",
+          "from": "subnet:subnet-walk-other-subnet-s1",
+          "to": "vpc:vpc-walk-other-subnet",
+          "kind": "attach",
+          "proof": "s1 in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-walk-other-subnet-s2->vpc:vpc-walk-other-subnet",
+          "from": "subnet:subnet-walk-other-subnet-s2",
+          "to": "vpc:vpc-walk-other-subnet",
+          "kind": "attach",
+          "proof": "s2 in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-walk-other-subnet-a",
+          "destination": "ec2:i-walk-other-subnet-b",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    }
+  ]
+}
