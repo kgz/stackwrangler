@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stackwrangler.dev/schemas/architecture-map-draft-spec.schema.json",
+  "title": "stackwrangler architecture-map draft spec",
+  "description": "Response of GET /api/draft/spec (#932): current baseline + draft delta + guardrails. Types live in console/src/lib/draftSpec.ts.",
+  "type": "object",
+  "required": ["schema_version", "generated_at", "draft", "current_baseline", "draft_delta", "guardrail_requirements"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1 },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "draft": {
+      "type": "object",
+      "required": ["active", "name", "updated_at"],
+      "additionalProperties": false,
+      "properties": {
+        "active": { "type": "boolean", "description": "False when Draft Mode is off or nothing was pushed." },
+        "name": { "type": ["string", "null"] },
+        "updated_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "current_baseline": { "$ref": "#/$defs/currentBaseline" },
+    "draft_delta": { "$ref": "#/$defs/draftDelta" },
+    "guardrail_requirements": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/guardrail" }
+    }
+  },
+  "$defs": {
+    "relation": { "enum": ["attach", "route", "traffic", "identity", "allow"] },
+    "band": { "enum": ["public", "app", "data", "side"] },
+    "ref": {
+      "type": "object",
+      "required": ["scope", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "scope": { "enum": ["baseline", "draft"], "description": "baseline = node id on the map; draft = a ref from added_resources." },
+        "id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "currentBaseline": {
+      "type": "object",
+      "required": ["source", "status", "fetched_at", "resources", "connections", "roles"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "enum": ["topology-snapshot", "none"] },
+        "status": { "enum": ["ok", "unavailable", "not-requested"] },
+        "error": { "type": "string" },
+        "fetched_at": { "type": ["string", "null"] },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "kind", "label"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "kind": { "type": "string" },
+              "label": { "type": "string" },
+              "arn": { "type": "string" },
+              "vpc_id": { "type": "string" },
+              "az": { "type": "string" },
+              "band": { "$ref": "#/$defs/band" },
+              "subnet_id": { "type": "string" }
+            }
+          }
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to", "relation"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "type": "string" },
+              "to": { "type": "string" },
+              "relation": { "$ref": "#/$defs/relation" }
+            }
+          }
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "arn": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "draftDelta": {
+      "type": "object",
+      "required": ["added_resources", "added_connections", "placement"],
+      "additionalProperties": false,
+      "properties": {
+        "added_resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ref", "kind", "name"],
+            "additionalProperties": false,
+            "properties": {
+              "ref": { "type": "string", "minLength": 1 },
+              "kind": { "type": "string", "minLength": 1 },
+              "name": { "type": "string", "minLength": 1 },
+              "properties": {
+                "type": "object",
+                "additionalProperties": { "type": ["string", "number", "boolean"] }
+              }
+            }
+          }
+        },
+        "added_connections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "from", "to", "relation", "suggested_actions"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "from": { "$ref": "#/$defs/ref" },
+              "to": { "$ref": "#/$defs/ref" },
+              "relation": { "$ref": "#/$defs/relation" },
+              "suggested_actions": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "placement": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ref"],
+            "additionalProperties": false,
+            "properties": {
+              "ref": { "type": "string", "minLength": 1 },
+              "vpc_id": { "type": "string" },
+              "subnet_ids": { "type": "array", "items": { "type": "string" } },
+              "az": { "type": "string" },
+              "band": { "$ref": "#/$defs/band" }
+            }
+          }
+        }
+      }
+    },
+    "guardrail": {
+      "type": "object",
+      "required": ["id", "rule", "severity", "applies_to", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "rule": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["must", "should"] },
+        "applies_to": { "type": "array", "items": { "type": "string" }, "description": "Resource kinds; empty = every added resource." },
+        "description": { "type": "string" }
+      }
+    }
+  }
+}

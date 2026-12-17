@@ -67,6 +67,59 @@ function isSgRule(v: unknown): boolean {
   )
 }
 
+function isNaclEntry(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.ruleNumber === 'number' &&
+    typeof v.egress === 'boolean' &&
+    typeof v.protocol === 'string' &&
+    typeof v.allow === 'boolean' &&
+    typeof v.cidr === 'string' &&
+    (v.fromPort === null || typeof v.fromPort === 'number') &&
+    (v.toPort === null || typeof v.toPort === 'number')
+  )
+}
+
+function isDecision(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    (v.decision === 'allowed' ||
+      v.decision === 'explicitDeny' ||
+      v.decision === 'implicitDeny') &&
+    isStringArray(v.missing) &&
+    isStringArray(v.sids)
+  )
+}
+
+function isVpcEndpoint(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.id === 'string' &&
+    (v.type === 'interface' || v.type === 'gateway') &&
+    typeof v.service === 'string' &&
+    typeof v.awsService === 'boolean' &&
+    (v.privateDns === null || typeof v.privateDns === 'boolean') &&
+    isStringArray(v.subnetIds) &&
+    isStringArray(v.securityGroupIds) &&
+    isStringArray(v.routeTableIds) &&
+    (v.sgIngress === undefined ||
+      (Array.isArray(v.sgIngress) && v.sgIngress.every(isSgRule))) &&
+    (v.policyDocument === undefined || typeof v.policyDocument === 'string')
+  )
+}
+
+function isPolicyVerdict(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.vpcId === 'string' &&
+    (v.via === null || typeof v.via === 'string') &&
+    typeof v.action === 'string' &&
+    (v.resource === undefined || isDecision(v.resource)) &&
+    (v.endpoint === undefined || isDecision(v.endpoint)) &&
+    (v.notEvaluated === undefined || typeof v.notEvaluated === 'string')
+  )
+}
+
 function isReach(v: unknown): v is ArchReach {
   if (!isRecord(v)) return false
   if (v.securityGroupIds !== undefined && !isStringArray(v.securityGroupIds)) {
@@ -77,6 +130,39 @@ function isReach(v: unknown): v is ArchReach {
     !(Array.isArray(v.sgIngress) && v.sgIngress.every(isSgRule))
   ) {
     return false
+  }
+  if (
+    v.naclEntries !== undefined &&
+    !(Array.isArray(v.naclEntries) && v.naclEntries.every(isNaclEntry))
+  ) {
+    return false
+  }
+  if (v.naclId !== undefined && typeof v.naclId !== 'string') return false
+  if (
+    v.vpcEndpoints !== undefined &&
+    !(Array.isArray(v.vpcEndpoints) && v.vpcEndpoints.every(isVpcEndpoint))
+  ) {
+    return false
+  }
+  for (const key of ['dnsSupport', 'dnsHostnames']) {
+    if (v[key] !== undefined && typeof v[key] !== 'boolean') return false
+  }
+  if (
+    v.policyVerdicts !== undefined &&
+    !(Array.isArray(v.policyVerdicts) && v.policyVerdicts.every(isPolicyVerdict))
+  ) {
+    return false
+  }
+  if (v.rtbBySubnet !== undefined && !isRecord(v.rtbBySubnet)) return false
+  if (v.lambdaVpc !== undefined) {
+    if (
+      !isRecord(v.lambdaVpc) ||
+      !isStringArray(v.lambdaVpc.subnetIds) ||
+      !isStringArray(v.lambdaVpc.securityGroupIds) ||
+      (v.lambdaVpc.vpcId !== undefined && typeof v.lambdaVpc.vpcId !== 'string')
+    ) {
+      return false
+    }
   }
   if (v.lbZones !== undefined && !isStringArray(v.lbZones)) return false
   if (v.lbSubnetCidrs !== undefined && !isStringArray(v.lbSubnetCidrs)) {

@@ -84,7 +84,7 @@ Do **not** treat the parent as finished until gaps are absorbed, ticketed, or ex
 
 ## Verify as the live principal
 
-When you use StackWrangler to check a stack, a policy or a workload, **act as the principal that runs it live**: the CI deploy role for deploys, the task or execution role for workloads. Admin keys skip IAM, so a check run with them can't fail on permissions and proves nothing about them. If an emulator gap forces you to loosen a statement, loosen only that one and say so. See [docs/serverless-StackWrangler.md](docs/serverless-StackWrangler.md#deploy-as-the-deploy-role-admin-keys-skip-iam).
+When you use StackWrangler to check a stack, a policy or a workload, **act as the principal that runs it live**: the CI deploy role for deploys, the task or execution role for workloads. Admin keys skip IAM, so a check run with them can't fail on permissions and proves nothing about them. If an emulator gap forces you to loosen a statement, loosen only that one and say so. See [docs/serverless-stackwrangler.md](docs/serverless-stackwrangler.md#deploy-as-the-deploy-role-admin-keys-skip-iam).
 
 ## Maintainers
 

@@ -5,7 +5,10 @@
     921,
     922,
     923,
-    924
+    924,
+    925,
+    926,
+    927
   ],
   "description": "Always-on reachability nodeAlerts pack: only the Trace Path detectors over real topology facts. The old Lab-tag stubs (Lambda VPC, VPC DNS, gateway-endpoint RTB) were removed \u2014 no topology data backs them.",
   "source": "reachability",
@@ -14,7 +17,14 @@
     "reachability.alb_target_sg_mismatch",
     "reachability.cross_zone_empty_az",
     "reachability.fake_public_subnet",
-    "reachability.private_egress_nat_blackhole"
+    "reachability.private_egress_nat_blackhole",
+    "reachability.nacl_ephemeral_return",
+    "reachability.vpce_private_dns_off",
+    "reachability.vpce_endpoint_sg",
+    "reachability.vpce_gateway_rtb",
+    "reachability.lambda_vpc_no_egress",
+    "reachability.lambda_vpc_subnet_small",
+    "reachability.lambda_vpc_subnet_exhausted"
   ],
   "pack": {
     "include": [
@@ -37,6 +47,46 @@
       {
         "file": "trace-path-fake-public-nat.fixture.json",
         "case": "private-no-route"
+      },
+      {
+        "file": "trace-path-nacl.fixture.json",
+        "case": "return-egress-denied"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "dns-off-private"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "endpoint-sg-denied"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "gateway-rtb-missing-private"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "dns-off-plus-sg-denied"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "igw-sg-denied-plus-dns-off"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "s3-gateway-and-interface"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "no-nat-no-endpoint"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "subnet-small"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "subnet-exhausted"
       }
     ]
   },
@@ -89,6 +139,110 @@
       {
         "file": "trace-path-fake-public-nat.fixture.json",
         "case": "private-tgw"
+      },
+      {
+        "file": "trace-path-nacl.fixture.json",
+        "case": "ephemeral-open"
+      },
+      {
+        "file": "trace-path-nacl.fixture.json",
+        "case": "allow-all-default"
+      },
+      {
+        "file": "trace-path-nacl.fixture.json",
+        "case": "rules-unread"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "dns-on-sg-ok"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "sg-cidr-ok"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "gateway-associated"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "gateway-public-subnet"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "sg-dns-off-quiet"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "sg-unread"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "privatelink-service"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "endpoints-unread"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "routes-unread"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "privatelink-real-name"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "gateway-two-one-ok"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "dns-on-plus-dns-off"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "gateway-main-rtb-ok"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "endpoint-states-ignored"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "nat-ok"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "iface-endpoint-ok"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "gateway-endpoint-ok"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "unknown-use-has-endpoints"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "endpoints-unread"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "not-in-vpc"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "tgw-route"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "subnet-roomy"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "subnet-boundary"
       }
     ]
   },

@@ -2,19 +2,23 @@ import {
   DescribeInstancesCommand,
   DescribeInternetGatewaysCommand,
   DescribeNatGatewaysCommand,
+  DescribeNetworkAclsCommand,
   DescribeRouteTablesCommand,
   DescribeSecurityGroupsCommand,
   DescribeSubnetsCommand,
+  DescribeVpcEndpointsCommand,
   DescribeVpcsCommand,
   EC2Client,
   type Instance,
   type InternetGateway,
   type NatGateway,
   type Reservation,
+  type NetworkAcl,
   type RouteTable,
   type SecurityGroup,
   type Subnet,
   type Vpc,
+  type VpcEndpoint,
 } from '@aws-sdk/client-ec2'
 import { emuCreds } from './emu'
 
@@ -88,7 +92,7 @@ export async function listSubnets(vpcId?: string): Promise<Subnet[]> {
     new DescribeSubnetsCommand(
       vpcId
         ? { Filters: [{ Name: 'vpc-id', Values: [vpcId] }] }
-        : undefined,
+        : {},
     ),
   )
   return out.Subnets ?? []
@@ -103,7 +107,7 @@ export async function listInternetGateways(
         ? {
             Filters: [{ Name: 'attachment.vpc-id', Values: [vpcId] }],
           }
-        : undefined,
+        : {},
     ),
   )
   return out.InternetGateways ?? []
@@ -114,7 +118,7 @@ export async function listNatGateways(vpcId?: string): Promise<NatGateway[]> {
     new DescribeNatGatewaysCommand(
       vpcId
         ? { Filter: [{ Name: 'vpc-id', Values: [vpcId] }] }
-        : undefined,
+        : {},
     ),
   )
   return (out.NatGateways ?? []).filter(
@@ -127,7 +131,7 @@ export async function listRouteTables(vpcId?: string): Promise<RouteTable[]> {
     new DescribeRouteTablesCommand(
       vpcId
         ? { Filters: [{ Name: 'vpc-id', Values: [vpcId] }] }
-        : undefined,
+        : {},
     ),
   )
   return out.RouteTables ?? []
@@ -136,6 +140,16 @@ export async function listRouteTables(vpcId?: string): Promise<RouteTable[]> {
 export async function listSecurityGroups(): Promise<SecurityGroup[]> {
   const out = await client().send(new DescribeSecurityGroupsCommand({}))
   return out.SecurityGroups ?? []
+}
+
+export async function listNetworkAcls(): Promise<NetworkAcl[]> {
+  const out = await client().send(new DescribeNetworkAclsCommand({}))
+  return out.NetworkAcls ?? []
+}
+
+export async function listVpcEndpoints(): Promise<VpcEndpoint[]> {
+  const out = await client().send(new DescribeVpcEndpointsCommand({}))
+  return out.VpcEndpoints ?? []
 }
 
 export function nameTag(
@@ -148,8 +162,10 @@ export type {
   Instance,
   InternetGateway,
   NatGateway,
+  NetworkAcl,
   RouteTable,
   SecurityGroup,
   Subnet,
   Vpc,
+  VpcEndpoint,
 }

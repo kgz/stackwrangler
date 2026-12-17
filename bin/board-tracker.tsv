@@ -222,7 +222,7 @@
 313	in-review	Debt: Transfer connectors console UI (from #295)
 314	backlog	Debt: Transfer connectors: RetrieveFilePaths and AS2 (from #295)
 315	done	Debt: Transfer connectors need paramiko installed at boot (from #295)
-317	backlog	Debt: EventBridge schedule cadence beyond rate(1 minute) and non-wildcard cron (from #297)
+317	in-review	Debt: EventBridge schedule cadence beyond rate(1 minute) and non-wildcard cron (from #297)
 319	done	Design: built console services via Open Design web-clone
 321	backlog	Debt: Transfer console user+key (from #141)
 322	backlog	Debt: Transfer LOGICAL/IdP/SFTP-byte authz (from #141)
@@ -230,7 +230,7 @@
 325	backlog	Debt: CFN AWS::WAFv2 (from #55)
 326	backlog	Debt: WAFv2 rule evaluation (from #55)
 328	backlog	Debt: Serverless http authorizer CFN PutMethod (from #185)
-329	backlog	Debt: serverless-domain-manager (from #185)
+329	in-review	Debt: serverless-domain-manager (from #185)
 330	backlog	Debt: Serverless v3 smoke sad path (from #185)
 333	in-review	Debt: ACM console (from #74)
 334	backlog	Debt: Batch/Beanstalk/App Runner/ASG authz (from #83)
@@ -239,7 +239,7 @@
 339	in-review	Debt: ACM DNS validation automation (from #74)
 340	backlog	Debt: CodeDeploy Lambda canary alias weight (from #98)
 341	backlog	Debt: CodeDeploy authz smoke + console (from #98)
-344	backlog	Debt: Serverless endpoint override without editing serverless.yml (from #185)
+344	in-review	Debt: Serverless endpoint override without editing serverless.yml (from #185)
 347	done	Implement S3 console from #304 OD mocks
 349	done	Implement built console services from #319 OD mocks
 350	backlog	Epic: console full UI create/detail

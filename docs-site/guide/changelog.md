@@ -2,9 +2,30 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
+## DRAFT — next cut (Trace Path hop packs) — unreleased
+
+**Do not treat as shipped.** Copy for the cut that lands the Trace Path hop packs on `main` after v0.1.9. Does not bump `docs/CURRENT_RELEASE` and does not cut a tag.
+
+The map already told the founding story in v0.1.9: an internal NLB with `preserve_client_ip` drops a target that calls itself — Trace Path A=B shows `BLOCKED: NLB preserve_client_ip loopback` with green hops into the VIP and a red **network-blocked** card on the way out. This cut extends that same sheet to the traps operators actually hit next.
+
+### Reachability hop packs
+
+- **NACL ephemeral return** — NACLs are stateless; SGs are not. Forward port open, return 1024–65535 denied → badge + Trace Path return-leg hop ([#925](https://github.com/kgz/stackwrangler/issues/925))
+- **VPC endpoint traps** — private DNS off, endpoint SG closed on 443, gateway endpoint missing from the caller route table ([#926](https://github.com/kgz/stackwrangler/issues/926))
+- **Lambda in VPC · no egress** — no NAT and no usable endpoint for the services the role needs; subnet capacity heuristic in the drawer ([#927](https://github.com/kgz/stackwrangler/issues/927))
+- **DNS flags + policy deny** — `enableDnsSupport` / hostnames off, and **network-blocked** vs **policy-blocked** chips when a bucket / queue / endpoint policy says no on an open path ([#929](https://github.com/kgz/stackwrangler/issues/929))
+
+### Docs / promo
+
+- Interactions page + console shots for banner, hairpin, SG mismatch, Findings drawer, NACL finding ([#946](https://github.com/kgz/stackwrangler/issues/946))
+- Lab: `./bin/architecture-map-trace-path-seed.sh` · fixtures under `testdata/architecture-map/trace-path-*.fixture.json`
+
+See [Architecture map](/guide/architecture-map) · [Trace Path / reachability](/guide/interactions/architecture-map-trace-path).
+
+
 ## v0.1.9 — Architecture map / topology (2026-12-17)
 
-A live map of the local account that finds networking mistakes on its own. Open **Architecture** in the console: the graph draws from what is deployed, badges the nodes that would break on real AWS, and **Trace Path** shows the hop that blocks a route. See [Architecture map](/guide/architecture-map).
+A live map of the local account that finds networking mistakes on its own. Open **Architecture** in the console: the graph draws from what is deployed, badges the nodes that would break on real AWS, and **Trace Path** shows the hop that blocks a route — including the NLB hairpin that started it all (`preserve_client_ip` loopback). See [Architecture map](/guide/architecture-map).
 
 ### Architecture map
 
@@ -16,10 +37,11 @@ A live map of the local account that finds networking mistakes on its own. Open 
 ### Auto-detected errors
 
 - Trace Path: pick A → B, see the blocking hop ([#921](https://github.com/kgz/stackwrangler/issues/921))
-- NLB self-connection (preserve client IP) ([#922](https://github.com/kgz/stackwrangler/issues/922))
+- **NLB self-connection (hairpin)** — internal NLB + `preserve_client_ip`: a registered target calling its own VIP is dropped; Trace Path A=B shows the loopback block ([#922](https://github.com/kgz/stackwrangler/issues/922))
 - ALB / target SG mismatch and cross-zone empty-AZ blackhole ([#923](https://github.com/kgz/stackwrangler/issues/923))
 - Fake-public subnet and NAT blackhole / public NAT without Elastic IP ([#924](https://github.com/kgz/stackwrangler/issues/924))
 - Passive network audits surfaced as node badges ([#930](https://github.com/kgz/stackwrangler/issues/930))
+- Lab seed: `./bin/architecture-map-trace-path-seed.sh`
 
 ### Fidelity
 

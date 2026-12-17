@@ -1,7 +1,7 @@
 const { DynamoDBClient, ScanCommand, DeleteItemCommand } = require("@aws-sdk/client-dynamodb");
 
-exports.handler = async () => {
-  console.log("sweep-tick");
+exports.handler = async (event) => {
+  console.log("sweep-tick", JSON.stringify(event));
   const table = process.env.TABLE_NAME;
   if (!table) return { swept: 0 };
   const ddb = new DynamoDBClient({});

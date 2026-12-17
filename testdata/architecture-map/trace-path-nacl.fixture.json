@@ -1,0 +1,2826 @@
+{
+  "lab": "trace-path-nacl",
+  "issue": 925,
+  "related": [
+    921,
+    923,
+    924
+  ],
+  "description": "Stateless NACL return leg: forward + return ephemeral (1024-65535) evaluated per hop from DescribeNetworkAcls rules (first match by rule number), and a passive audit on subnets with compute. Includes the shapes that must stay quiet (allow-all default, same subnet, rules not read).",
+  "cases": [
+    {
+      "id": "return-egress-denied",
+      "description": "Server subnet admits 443 inbound but its egress is default-deny: the SG-stateful connection opens, the answer dies leaving the server NACL.",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-return-egress-denied-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-return-egress-denied-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-return-egress-denied-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-return-egress-denied-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-return-egress-denied"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-return-egress-denied-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-return-egress-denied-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-return-egress-denied-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-return-egress-denied-b"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-return-egress-denied"
+            ],
+            "privateIp": "10.0.2.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-return-egress-denied-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-return-egress-denied-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-return-egress-denied-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-return-egress-denied-a",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-return-egress-denied-b",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-return-egress-denied-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-return-egress-denied-b"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-return-egress-denied-b",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-nacl-return-egress-denied",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-return-egress-denied",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-return-egress-denied-client->subnet:subnet-nacl-return-egress-denied-a",
+          "from": "ec2:i-nacl-return-egress-denied-client",
+          "to": "subnet:subnet-nacl-return-egress-denied-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-return-egress-denied-server->subnet:subnet-nacl-return-egress-denied-b",
+          "from": "ec2:i-nacl-return-egress-denied-server",
+          "to": "subnet:subnet-nacl-return-egress-denied-b",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-return-egress-denied-a->vpc:vpc-nacl-return-egress-denied",
+          "from": "subnet:subnet-nacl-return-egress-denied-a",
+          "to": "vpc:vpc-nacl-return-egress-denied",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-return-egress-denied-b->vpc:vpc-nacl-return-egress-denied",
+          "from": "subnet:subnet-nacl-return-egress-denied-b",
+          "to": "vpc:vpc-nacl-return-egress-denied",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-return-egress-denied-client",
+          "destination": "ec2:i-nacl-return-egress-denied-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: NACL return leg · ephemeral ports denied on egress"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-nacl-return-egress-denied-b",
+            "checkId": "reachability.nacl_ephemeral_return"
+          },
+          {
+            "nodeId": "ec2:i-nacl-return-egress-denied-server",
+            "checkId": "reachability.nacl_ephemeral_return"
+          }
+        ],
+        "perNodeCheck": [
+          {
+            "nodeId": "subnet:subnet-nacl-return-egress-denied-b",
+            "checkId": "reachability.nacl_ephemeral_return",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "return-ingress-denied",
+      "description": "Client subnet may call out on 443 but its ingress is default-deny: the answer is dropped arriving back (outbound succeeds, inbound fails).",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-return-ingress-denied-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-return-ingress-denied-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-return-ingress-denied-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-return-ingress-denied-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-return-ingress-denied"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-return-ingress-denied-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-return-ingress-denied-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-return-ingress-denied-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-return-ingress-denied-b"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-return-ingress-denied"
+            ],
+            "privateIp": "10.0.2.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-return-ingress-denied-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-return-ingress-denied-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-return-ingress-denied-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-return-ingress-denied-a",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-return-ingress-denied-b",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-return-ingress-denied-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-return-ingress-denied-b"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-return-ingress-denied-b",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-nacl-return-ingress-denied",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-return-ingress-denied",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-return-ingress-denied-client->subnet:subnet-nacl-return-ingress-denied-a",
+          "from": "ec2:i-nacl-return-ingress-denied-client",
+          "to": "subnet:subnet-nacl-return-ingress-denied-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-return-ingress-denied-server->subnet:subnet-nacl-return-ingress-denied-b",
+          "from": "ec2:i-nacl-return-ingress-denied-server",
+          "to": "subnet:subnet-nacl-return-ingress-denied-b",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-return-ingress-denied-a->vpc:vpc-nacl-return-ingress-denied",
+          "from": "subnet:subnet-nacl-return-ingress-denied-a",
+          "to": "vpc:vpc-nacl-return-ingress-denied",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-return-ingress-denied-b->vpc:vpc-nacl-return-ingress-denied",
+          "from": "subnet:subnet-nacl-return-ingress-denied-b",
+          "to": "vpc:vpc-nacl-return-ingress-denied",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-return-ingress-denied-client",
+          "destination": "ec2:i-nacl-return-ingress-denied-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: NACL return leg · ephemeral ports denied on ingress"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-nacl-return-ingress-denied-a",
+            "checkId": "reachability.nacl_ephemeral_return"
+          },
+          {
+            "nodeId": "ec2:i-nacl-return-ingress-denied-client",
+            "checkId": "reachability.nacl_ephemeral_return"
+          }
+        ],
+        "perNodeCheck": [
+          {
+            "nodeId": "subnet:subnet-nacl-return-ingress-denied-a",
+            "checkId": "reachability.nacl_ephemeral_return",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ephemeral-open",
+      "description": "Both NACLs allow the service port forward and 1024-65535 back: clean.",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-ephemeral-open-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-ephemeral-open-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-ephemeral-open-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-ephemeral-open-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-ephemeral-open"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-ephemeral-open-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-ephemeral-open-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-ephemeral-open-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-ephemeral-open-b"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-ephemeral-open"
+            ],
+            "privateIp": "10.0.2.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-ephemeral-open-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-ephemeral-open-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-ephemeral-open-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-ephemeral-open-a",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 110,
+                "egress": false,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 1024,
+                "toPort": 65535
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-ephemeral-open-b",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-ephemeral-open-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-ephemeral-open-b"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-ephemeral-open-b",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 1024,
+                "toPort": 65535
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-nacl-ephemeral-open",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-ephemeral-open",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-ephemeral-open-client->subnet:subnet-nacl-ephemeral-open-a",
+          "from": "ec2:i-nacl-ephemeral-open-client",
+          "to": "subnet:subnet-nacl-ephemeral-open-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-ephemeral-open-server->subnet:subnet-nacl-ephemeral-open-b",
+          "from": "ec2:i-nacl-ephemeral-open-server",
+          "to": "subnet:subnet-nacl-ephemeral-open-b",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-ephemeral-open-a->vpc:vpc-nacl-ephemeral-open",
+          "from": "subnet:subnet-nacl-ephemeral-open-a",
+          "to": "vpc:vpc-nacl-ephemeral-open",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-ephemeral-open-b->vpc:vpc-nacl-ephemeral-open",
+          "from": "subnet:subnet-nacl-ephemeral-open-b",
+          "to": "vpc:vpc-nacl-ephemeral-open",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-ephemeral-open-client",
+          "destination": "ec2:i-nacl-ephemeral-open-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "allow-all-default",
+      "description": "Default NACL (allow all both ways): never flagged.",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-allow-all-default-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-allow-all-default-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-allow-all-default-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-allow-all-default-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-allow-all-default"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-allow-all-default-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-allow-all-default-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-allow-all-default-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-allow-all-default-b"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-allow-all-default"
+            ],
+            "privateIp": "10.0.2.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-allow-all-default-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-allow-all-default-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-allow-all-default-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-allow-all-default-a",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-allow-all-default-b",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-allow-all-default-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-allow-all-default-b"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-allow-all-default-b",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-nacl-allow-all-default",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-allow-all-default",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-allow-all-default-client->subnet:subnet-nacl-allow-all-default-a",
+          "from": "ec2:i-nacl-allow-all-default-client",
+          "to": "subnet:subnet-nacl-allow-all-default-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-allow-all-default-server->subnet:subnet-nacl-allow-all-default-b",
+          "from": "ec2:i-nacl-allow-all-default-server",
+          "to": "subnet:subnet-nacl-allow-all-default-b",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-allow-all-default-a->vpc:vpc-nacl-allow-all-default",
+          "from": "subnet:subnet-nacl-allow-all-default-a",
+          "to": "vpc:vpc-nacl-allow-all-default",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-allow-all-default-b->vpc:vpc-nacl-allow-all-default",
+          "from": "subnet:subnet-nacl-allow-all-default-b",
+          "to": "vpc:vpc-nacl-allow-all-default",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-allow-all-default-client",
+          "destination": "ec2:i-nacl-allow-all-default-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "ephemeral-partial",
+      "description": "Server egress only allows 32768-60999: fine for Linux clients, not for the 1024-65535 AWS recommends — medium finding, trace stays reachable.",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-ephemeral-partial-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-ephemeral-partial-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-ephemeral-partial-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-ephemeral-partial-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-ephemeral-partial"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-ephemeral-partial-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-ephemeral-partial-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-ephemeral-partial-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-ephemeral-partial-b"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-ephemeral-partial"
+            ],
+            "privateIp": "10.0.2.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-ephemeral-partial-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-ephemeral-partial-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-ephemeral-partial-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-ephemeral-partial-a",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-ephemeral-partial-b",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-ephemeral-partial-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-ephemeral-partial-b"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-ephemeral-partial-b",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 32768,
+                "toPort": 60999
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-nacl-ephemeral-partial",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-ephemeral-partial",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-ephemeral-partial-client->subnet:subnet-nacl-ephemeral-partial-a",
+          "from": "ec2:i-nacl-ephemeral-partial-client",
+          "to": "subnet:subnet-nacl-ephemeral-partial-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-ephemeral-partial-server->subnet:subnet-nacl-ephemeral-partial-b",
+          "from": "ec2:i-nacl-ephemeral-partial-server",
+          "to": "subnet:subnet-nacl-ephemeral-partial-b",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-ephemeral-partial-a->vpc:vpc-nacl-ephemeral-partial",
+          "from": "subnet:subnet-nacl-ephemeral-partial-a",
+          "to": "vpc:vpc-nacl-ephemeral-partial",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-ephemeral-partial-b->vpc:vpc-nacl-ephemeral-partial",
+          "from": "subnet:subnet-nacl-ephemeral-partial-b",
+          "to": "vpc:vpc-nacl-ephemeral-partial",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-ephemeral-partial-client",
+          "destination": "ec2:i-nacl-ephemeral-partial-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-nacl-ephemeral-partial-b",
+            "checkId": "reachability.nacl_ephemeral_return"
+          }
+        ],
+        "perNodeCheck": [
+          {
+            "nodeId": "ec2:i-nacl-ephemeral-partial-server",
+            "checkId": "reachability.nacl_ephemeral_return",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "forward-denied",
+      "description": "Explicit deny for the client on the server subnet ingress: forward leg, not the ephemeral trap.",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-forward-denied-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-forward-denied-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-forward-denied-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-forward-denied-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-forward-denied"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-forward-denied-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-forward-denied-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-forward-denied-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-forward-denied-b"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-forward-denied"
+            ],
+            "privateIp": "10.0.2.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-forward-denied-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-forward-denied-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-forward-denied-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-forward-denied-a",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-forward-denied-b",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-forward-denied-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-forward-denied-b"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-forward-denied-b",
+            "naclEntries": [
+              {
+                "ruleNumber": 90,
+                "egress": false,
+                "protocol": "tcp",
+                "allow": false,
+                "cidr": "10.0.1.10/32",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-nacl-forward-denied",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-forward-denied",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-forward-denied-client->subnet:subnet-nacl-forward-denied-a",
+          "from": "ec2:i-nacl-forward-denied-client",
+          "to": "subnet:subnet-nacl-forward-denied-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-forward-denied-server->subnet:subnet-nacl-forward-denied-b",
+          "from": "ec2:i-nacl-forward-denied-server",
+          "to": "subnet:subnet-nacl-forward-denied-b",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-forward-denied-a->vpc:vpc-nacl-forward-denied",
+          "from": "subnet:subnet-nacl-forward-denied-a",
+          "to": "vpc:vpc-nacl-forward-denied",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-forward-denied-b->vpc:vpc-nacl-forward-denied",
+          "from": "subnet:subnet-nacl-forward-denied-b",
+          "to": "vpc:vpc-nacl-forward-denied",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-forward-denied-client",
+          "destination": "ec2:i-nacl-forward-denied-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: NACL denies forward traffic"
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "forward-denied-return-denied",
+      "description": "Server NACL denies the client on the service port and has no ephemeral egress either: the forward deny is what gets reported, not the return leg.",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-forward-denied-return-denied-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-forward-denied-return-denied-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-forward-denied-return-denied-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-forward-denied-return-denied-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-forward-denied-return-denied"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-forward-denied-return-denied-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-forward-denied-return-denied-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-forward-denied-return-denied-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-forward-denied-return-denied-b"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-forward-denied-return-denied"
+            ],
+            "privateIp": "10.0.2.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-forward-denied-return-denied-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-forward-denied-return-denied-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-forward-denied-return-denied-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-forward-denied-return-denied-a",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-forward-denied-return-denied-b",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-forward-denied-return-denied-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-forward-denied-return-denied-b"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-forward-denied-return-denied-b",
+            "naclEntries": [
+              {
+                "ruleNumber": 90,
+                "egress": false,
+                "protocol": "tcp",
+                "allow": false,
+                "cidr": "10.0.1.10/32",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-nacl-forward-denied-return-denied",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-forward-denied-return-denied",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-forward-denied-return-denied-client->subnet:subnet-nacl-forward-denied-return-denied-a",
+          "from": "ec2:i-nacl-forward-denied-return-denied-client",
+          "to": "subnet:subnet-nacl-forward-denied-return-denied-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-forward-denied-return-denied-server->subnet:subnet-nacl-forward-denied-return-denied-b",
+          "from": "ec2:i-nacl-forward-denied-return-denied-server",
+          "to": "subnet:subnet-nacl-forward-denied-return-denied-b",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-forward-denied-return-denied-a->vpc:vpc-nacl-forward-denied-return-denied",
+          "from": "subnet:subnet-nacl-forward-denied-return-denied-a",
+          "to": "vpc:vpc-nacl-forward-denied-return-denied",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-forward-denied-return-denied-b->vpc:vpc-nacl-forward-denied-return-denied",
+          "from": "subnet:subnet-nacl-forward-denied-return-denied-b",
+          "to": "vpc:vpc-nacl-forward-denied-return-denied",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-forward-denied-return-denied-client",
+          "destination": "ec2:i-nacl-forward-denied-return-denied-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: NACL denies forward traffic"
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "rule-order",
+      "description": "Lower-numbered egress deny shadows the later allow for 1024-65535: first match wins.",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-rule-order-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-rule-order-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-rule-order-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-rule-order-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-rule-order"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-rule-order-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-rule-order-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-rule-order-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-rule-order-b"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-rule-order"
+            ],
+            "privateIp": "10.0.2.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-rule-order-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-rule-order-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-rule-order-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-rule-order-a",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-rule-order-b",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-rule-order-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-rule-order-b"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-rule-order-b",
+            "naclEntries": [
+              {
+                "ruleNumber": 50,
+                "egress": true,
+                "protocol": "tcp",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 1024,
+                "toPort": 65535
+              },
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 100,
+                "egress": true,
+                "protocol": "-1",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-nacl-rule-order",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-rule-order",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-rule-order-client->subnet:subnet-nacl-rule-order-a",
+          "from": "ec2:i-nacl-rule-order-client",
+          "to": "subnet:subnet-nacl-rule-order-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-rule-order-server->subnet:subnet-nacl-rule-order-b",
+          "from": "ec2:i-nacl-rule-order-server",
+          "to": "subnet:subnet-nacl-rule-order-b",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-rule-order-a->vpc:vpc-nacl-rule-order",
+          "from": "subnet:subnet-nacl-rule-order-a",
+          "to": "vpc:vpc-nacl-rule-order",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-rule-order-b->vpc:vpc-nacl-rule-order",
+          "from": "subnet:subnet-nacl-rule-order-b",
+          "to": "vpc:vpc-nacl-rule-order",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-rule-order-client",
+          "destination": "ec2:i-nacl-rule-order-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: NACL return leg · ephemeral ports denied on egress"
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "same-subnet",
+      "description": "Client and server share a subnet: NACLs do not apply inside a subnet, so the hop says not evaluated (the passive audit still flags the lopsided rules).",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-same-subnet-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-same-subnet-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-same-subnet-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-same-subnet-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-same-subnet"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-same-subnet-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-same-subnet-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-same-subnet-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-same-subnet-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-same-subnet"
+            ],
+            "privateIp": "10.0.1.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-same-subnet-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-same-subnet-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-same-subnet-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app",
+          "reach": {
+            "naclId": "acl-same-subnet-a",
+            "naclEntries": [
+              {
+                "ruleNumber": 100,
+                "egress": false,
+                "protocol": "tcp",
+                "allow": true,
+                "cidr": "0.0.0.0/0",
+                "fromPort": 443,
+                "toPort": 443
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": false,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              },
+              {
+                "ruleNumber": 32767,
+                "egress": true,
+                "protocol": "-1",
+                "allow": false,
+                "cidr": "0.0.0.0/0",
+                "fromPort": null,
+                "toPort": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "vpc:vpc-nacl-same-subnet",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-same-subnet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-same-subnet-client->subnet:subnet-nacl-same-subnet-a",
+          "from": "ec2:i-nacl-same-subnet-client",
+          "to": "subnet:subnet-nacl-same-subnet-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-same-subnet-server->subnet:subnet-nacl-same-subnet-a",
+          "from": "ec2:i-nacl-same-subnet-server",
+          "to": "subnet:subnet-nacl-same-subnet-a",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-same-subnet-a->vpc:vpc-nacl-same-subnet",
+          "from": "subnet:subnet-nacl-same-subnet-a",
+          "to": "vpc:vpc-nacl-same-subnet",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-same-subnet-client",
+          "destination": "ec2:i-nacl-same-subnet-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-nacl-same-subnet-a",
+            "checkId": "reachability.nacl_ephemeral_return"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "rules-unread",
+      "description": "No NACL rules read for the subnets: Trace Path says not evaluated and the audit stays quiet.",
+      "nodes": [
+        {
+          "id": "ec2:i-nacl-rules-unread-client",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-rules-unread-client",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-rules-unread-client"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-rules-unread-a"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-rules-unread"
+            ],
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nacl-rules-unread-server",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nacl-rules-unread-server",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nacl-rules-unread-server"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-nacl-rules-unread-b"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "securityGroupIds": [
+              "sg-rules-unread"
+            ],
+            "privateIp": "10.0.2.20"
+          }
+        },
+        {
+          "id": "subnet:subnet-nacl-rules-unread-a",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-rules-unread-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-rules-unread-a"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "subnet:subnet-nacl-rules-unread-b",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "nacl-rules-unread-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-nacl-rules-unread-b"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.2.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-0nacl"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "vpc:vpc-nacl-rules-unread",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-nacl-rules-unread",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-nacl-rules-unread-client->subnet:subnet-nacl-rules-unread-a",
+          "from": "ec2:i-nacl-rules-unread-client",
+          "to": "subnet:subnet-nacl-rules-unread-a",
+          "kind": "attach",
+          "proof": "client in subnet"
+        },
+        {
+          "id": "attach:ec2:i-nacl-rules-unread-server->subnet:subnet-nacl-rules-unread-b",
+          "from": "ec2:i-nacl-rules-unread-server",
+          "to": "subnet:subnet-nacl-rules-unread-b",
+          "kind": "attach",
+          "proof": "server in subnet"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-rules-unread-a->vpc:vpc-nacl-rules-unread",
+          "from": "subnet:subnet-nacl-rules-unread-a",
+          "to": "vpc:vpc-nacl-rules-unread",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        },
+        {
+          "id": "attach:subnet:subnet-nacl-rules-unread-b->vpc:vpc-nacl-rules-unread",
+          "from": "subnet:subnet-nacl-rules-unread-b",
+          "to": "vpc:vpc-nacl-rules-unread",
+          "kind": "attach",
+          "proof": "subnet in vpc"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nacl-rules-unread-client",
+          "destination": "ec2:i-nacl-rules-unread-server",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    }
+  ]
+}

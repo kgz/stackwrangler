@@ -36,6 +36,12 @@ export AWSBOX_SLSE_DEPLOY_BUCKET=awsbox-sls-deploy AWSBOX_SLSE_SUFFIX=dev
 npx serverless deploy --stage local
 ```
 
+Without editing `serverless.yml` (or for projects that lack `serverless-localstack`), run Serverless through the wrapper — see [docs/serverless-stackwrangler.md](../../docs/serverless-stackwrangler.md#without-editing-serverlessyml-stackwrangler-sls3) ([#344](https://github.com/kgz/stackwrangler/issues/344)):
+
+```bash
+./bin/stackwrangler sls3 --cwd examples/serverless-v3-rest -- deploy --stage local
+```
+
 Smoke (creates deploy bucket + SSM param, deploy → invoke → redeploy → remove):
 
 ```bash
@@ -62,11 +68,12 @@ Slice status (parent + any `slices/*` present):
 | [api-keys](slices/api-keys/) | [#294](https://github.com/kgz/awsl/issues/294) | `./smokes/apigw/apigw-usage-plan-smoke.sh` |
 | [transfer-out](slices/transfer-out/) | [#295](https://github.com/kgz/awsl/issues/295) | `./smokes/transfer/transfer-connector-smoke.sh` |
 | [ddb](slices/ddb/) | [#296](https://github.com/kgz/awsl/issues/296) | `./smokes/data/dynamodb-depth-smoke.sh` |
-| [schedule](slices/schedule/) | [#297](https://github.com/kgz/awsl/issues/297) | `./smokes/messaging/events-schedule-smoke.sh` |
+| [schedule](slices/schedule/) | [#297](https://github.com/kgz/awsl/issues/297) | `./smokes/messaging/events-schedule-smoke.sh` · `./smokes/messaging/events-schedule-cadence-smoke.sh` |
 | [apigw-authz](slices/apigw-authz/) | [#190](https://github.com/kgz/awsl/issues/190) | `./smokes/apigw/apigw-rest-smoke.sh` |
 | [transfer-in](slices/transfer-in/) | [#141](https://github.com/kgz/awsl/issues/141) | `./smokes/transfer/transfer-key-smoke.sh` |
 | [waf](slices/waf/) | [#55](https://github.com/kgz/awsl/issues/55) | `./smokes/networking/waf-smoke.sh` |
 | [dns](slices/dns/) | [#56](https://github.com/kgz/awsl/issues/56) | `./smokes/networking/route53-smoke.sh` |
+| [domain-manager](slices/domain-manager/) | [#329](https://github.com/kgz/awsl/issues/329) | `./smokes/iac/serverless-v3-domain-manager-smoke.sh` |
 | [acm](slices/acm/) | [#74](https://github.com/kgz/awsl/issues/74) | `./smokes/security/acm-smoke.sh` |
 | [asg](slices/asg/) | [#83](https://github.com/kgz/awsl/issues/83) | `./smokes/compute/autoscaling-smoke.sh` |
 | [codedeploy](slices/codedeploy/) | [#98](https://github.com/kgz/awsl/issues/98) | `./smokes/compute/codedeploy-smoke.sh` |

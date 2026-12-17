@@ -1,20 +1,34 @@
+import { config } from './config'
 import { listBuckets } from './s3'
+import {
+  applyPolicyFacts,
+  type ArchPolicyVerdict,
+} from './architectureMapPolicyDeny'
+import {
+  collectPolicyFacts,
+  policyEvalGap,
+  simulateDecider,
+} from './architectureMapPolicyLive'
 import {
   listInstances,
   listInternetGateways,
   listNatGateways,
+  listNetworkAcls,
   listRouteTables,
   listSecurityGroups,
   listSubnets,
+  listVpcEndpoints,
   listVpcs,
   nameTag,
   type Instance,
   type InternetGateway,
   type NatGateway,
+  type NetworkAcl,
   type RouteTable,
   type SecurityGroup,
   type Subnet,
   type Vpc,
+  type VpcEndpoint,
 } from './ec2'
 import {
   describeClusters,
@@ -35,6 +49,9 @@ import {
   type LoadBalancer,
   type TargetGroup,
 } from './elbv2'
+import { lambdaVpcReach } from './architectureMapLambdaVpc'
+import { naclReach } from './architectureMapNacl'
+import { vpcEndpointReach } from './architectureMapVpcEndpoints'
 import { collectTargetHealth } from './targetHealthCollect'
 import {
   listAutoScalingGroups,
@@ -205,7 +222,21 @@ export type ArchNodeAlert = {
   title: string
   detail: string
   checkId?: string
+  /** What to change to clear the finding; shown under the detail in the drawer. */
+  remediation?: string
   nodeId: string
+}
+
+/** One NetworkAcl entry (IPv4), flattened for the ephemeral-port check (#925). */
+export type ArchNaclEntry = {
+  ruleNumber: number
+  egress: boolean
+  /** `tcp` / `udp` / `icmp` / `-1` (all) / other raw value. */
+  protocol: string
+  allow: boolean
+  cidr: string
+  fromPort: number | null
+  toPort: number | null
 }
 
 /** One SecurityGroup ingress permission, flattened for reachability checks. */
@@ -217,6 +248,34 @@ export type ArchSgRule = {
   cidrs: string[]
   groups: string[]
   prefixLists: string[]
+}
+
+/** One VPC endpoint (interface or gateway), flattened for reachability (#926). */
+export type ArchVpcEndpoint = {
+  id: string
+  type: 'interface' | 'gateway'
+  /** Short AWS service name (`s3`, `sqs`, …); the full name for a PrivateLink service. */
+  service: string
+  /** `com.amazonaws.<region>.<service>` — false for a PrivateLink service. */
+  awsService: boolean
+  /** Interface endpoints only; null when not reported. */
+  privateDns: boolean | null
+  subnetIds: string[]
+  securityGroupIds: string[]
+  /** Ingress of the endpoint SGs; absent when a group was not described. */
+  sgIngress?: ArchSgRule[]
+  /** Route tables the (gateway) endpoint is associated with. */
+  routeTableIds: string[]
+  /** Endpoint policy document (raw JSON, #929); absent = AWS default (full access). */
+  policyDocument?: string
+}
+
+/** Lambda VpcConfig (ListFunctions), flattened for reachability audits (#927). */
+export type ArchLambdaVpc = {
+  /** Absent when the function configuration did not report it. */
+  vpcId?: string
+  subnetIds: string[]
+  securityGroupIds: string[]
 }
 
 /**
@@ -247,6 +306,21 @@ export type ArchReach = {
   targetStates?: Record<string, string>
   natConnectivity?: 'public' | 'private'
   natHasEip?: boolean
+  /** Subnet: associated NACL id + its IPv4 rules, ordered by rule number. */
+  naclId?: string
+  naclEntries?: ArchNaclEntry[]
+  /** VPC: endpoints in it (#926); absent when DescribeVpcEndpoints was not read. */
+  vpcEndpoints?: ArchVpcEndpoint[]
+  /** VPC: subnet id → route table id (association, else main). */
+  rtbBySubnet?: Record<string, string>
+  /** Lambda: VPC attachment (#927); absent when the function is not in a VPC. */
+  lambdaVpc?: ArchLambdaVpc
+  /** VPC: DescribeVpcAttribute enableDnsSupport (#929); absent when not read. */
+  dnsSupport?: boolean
+  /** VPC: DescribeVpcAttribute enableDnsHostnames (#929); absent when not read. */
+  dnsHostnames?: boolean
+  /** S3 bucket / SQS queue: bucket / queue / endpoint policy verdicts per caller VPC path (#929). */
+  policyVerdicts?: ArchPolicyVerdict[]
 }
 
 export type ArchNode = {
@@ -286,6 +360,10 @@ export type AccountTopology = {
   igws: InternetGateway[]
   nats: NatGateway[]
   routeTables: RouteTable[]
+  /** DescribeNetworkAcls; absent when the read failed (a gap is reported). */
+  networkAcls?: NetworkAcl[]
+  /** DescribeVpcEndpoints; absent when the read failed (a gap is reported). */
+  vpcEndpoints?: VpcEndpoint[]
   loadBalancers: LoadBalancer[]
   targetGroups: TargetGroup[]
   clusters: Cluster[]
@@ -608,6 +686,17 @@ export function buildNodes(
       href: `/ec2/vpcs/${encodeURIComponent(vpc.VpcId)}`,
       vpcId: vpc.VpcId,
       tenant,
+      ...(topo.vpcEndpoints
+        ? {
+            reach: vpcEndpointReach(
+              vpc.VpcId,
+              topo.vpcEndpoints,
+              topo.routeTables,
+              topo.subnets,
+              topo.securityGroups,
+            ),
+          }
+        : {}),
       meta: [
         { label: 'Type', value: 'VPC' },
         { label: 'VPC ID', value: vpc.VpcId },
@@ -789,6 +878,7 @@ export function buildNodes(
       topo.routeTables,
     )
     const looksPublic = mapPublic || namedPublic
+    const nacl = naclReach(id, topo.networkAcls)
     nodes.push({
       id: `subnet:${id}`,
       kind: 'subnet',
@@ -802,6 +892,7 @@ export function buildNodes(
       az: subnet.AvailabilityZone,
       band: looksPublic ? 'public' : 'app',
       tenant,
+      ...(nacl.naclEntries ? { reach: nacl } : {}),
       meta: [
         { label: 'Type', value: 'Subnet' },
         { label: 'Subnet ID', value: id },
@@ -811,6 +902,14 @@ export function buildNodes(
         { label: 'Map public IP', value: mapPublic ? 'yes' : 'no' },
         { label: 'Named public', value: namedPublic ? 'yes' : 'no' },
         { label: 'Default route', value: defaultRoute },
+        ...(nacl.naclId ? [{ label: 'Network ACL', value: nacl.naclId }] : []),
+        {
+          label: 'Free IPs',
+          value:
+            subnet.AvailableIpAddressCount === undefined
+              ? '—'
+              : String(subnet.AvailableIpAddressCount),
+        },
         { label: 'State', value: subnet.State ?? '—' },
         ...labFromTags(subnet.Tags),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
@@ -974,6 +1073,7 @@ export function buildNodes(
   for (const fn of topo.lambdas) {
     const name = fn.FunctionName ?? 'lambda'
     const tenant = tenantFromTags(undefined, name)
+    const lambdaVpc = lambdaVpcReach(fn)
     nodes.push({
       id: `lambda:${name}`,
       kind: 'lambda',
@@ -984,10 +1084,20 @@ export function buildNodes(
       href: `/lambda/functions/${encodeURIComponent(name)}`,
       band: 'app',
       tenant,
+      ...(lambdaVpc ? { reach: { lambdaVpc } } : {}),
       meta: [
         { label: 'Type', value: 'Lambda function' },
         { label: 'Name', value: name },
         { label: 'Runtime', value: fn.Runtime ?? '—' },
+        ...(lambdaVpc
+          ? [
+              { label: 'VPC subnets', value: lambdaVpc.subnetIds.join(', ') },
+              {
+                label: 'VPC security groups',
+                value: lambdaVpc.securityGroupIds.join(', ') || '—',
+              },
+            ]
+          : []),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
       ],
     })
@@ -1993,6 +2103,41 @@ function elbAttributeGap(names: string[]): TopologyGap {
   }
 }
 
+function naclGap(): TopologyGap {
+  return {
+    id: 'gap-network-acls',
+    label: 'Network ACLs unavailable',
+    detail:
+      'DescribeNetworkAcls failed — NACL ephemeral-port checks skipped and Trace Path reports NACL not evaluated',
+  }
+}
+
+/** Undefined when the read fails, so the map reports a gap instead of guessing. */
+export async function readNetworkAcls(
+  fetcher: () => Promise<NetworkAcl[]>,
+): Promise<NetworkAcl[] | undefined> {
+  try {
+    return await fetcher()
+  } catch {
+    return undefined
+  }
+}
+
+export function networkAclGaps(
+  networkAcls: readonly NetworkAcl[] | undefined,
+): TopologyGap[] {
+  return networkAcls ? [] : [naclGap()]
+}
+
+function vpcEndpointGap(): TopologyGap {
+  return {
+    id: 'gap-vpc-endpoints',
+    label: 'VPC endpoints unavailable',
+    detail:
+      'DescribeVpcEndpoints failed — endpoint private DNS / SG / route-table / policy checks skipped and Trace Path reports endpoints not evaluated',
+  }
+}
+
 async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   const fromSnapshot = await fetchTopologySnapshot()
   if (fromSnapshot) {
@@ -2022,6 +2167,8 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     hostedZones,
     autoScalingGroups,
     securityGroups,
+    networkAcls,
+    vpcEndpoints,
   ] = await Promise.all([
     emuLimit(() => listVpcs()),
     emuLimit(() => listSubnets()),
@@ -2041,12 +2188,23 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     emuLimit(() => listHostedZones()),
     emuLimit(() => listAutoScalingGroups()),
     emuLimit(() => listSecurityGroups()),
+    emuLimit(() => readNetworkAcls(listNetworkAcls)),
+    emuLimit(() => listVpcEndpoints().catch(() => undefined)),
   ])
 
   const queues: SqsQueue[] = queueRows.map((q) => ({
     url: q.url,
     name: q.name,
   }))
+
+  const policyFactsRead = collectPolicyFacts({
+    vpcs,
+    buckets: bucketList
+      .map((b) => b.Name)
+      .filter((n): n is string => Boolean(n)),
+    queues,
+    limit: emuLimit,
+  })
 
   const clusters = await describeClusters(clusterArns)
 
@@ -2137,6 +2295,8 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     igws,
     nats,
     routeTables,
+    ...(networkAcls ? { networkAcls } : {}),
+    ...(vpcEndpoints ? { vpcEndpoints } : {}),
     loadBalancers,
     targetGroups,
     clusters,
@@ -2159,7 +2319,15 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     tgAttributes,
   }
 
-  const nodes = buildNodes(base)
+  const { facts: policyFacts, gaps: policyGaps } = await policyFactsRead
+  const withPolicy = await applyPolicyFacts(
+    buildNodes(base),
+    policyFacts,
+    { region: config.region, account: config.accountId },
+    simulateDecider(),
+    emuLimit,
+  )
+  const nodes = withPolicy.nodes
   const { edges, gaps } = buildEdges(base, nodes, roleAllows)
 
   const seen = new Set(edges.map((e) => e.id))
@@ -2209,6 +2377,12 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
       ...gaps,
       ...(tgHealthMisses.length ? [tgHealthGap(tgHealthMisses)] : []),
       ...(attrMisses.length ? [elbAttributeGap(attrMisses)] : []),
+      ...networkAclGaps(networkAcls),
+      ...(vpcEndpoints ? [] : [vpcEndpointGap()]),
+      ...policyGaps,
+      ...(withPolicy.evalFailures > 0
+        ? [policyEvalGap(withPolicy.evalFailures)]
+        : []),
     ],
   }
 }
