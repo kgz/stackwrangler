@@ -4,7 +4,7 @@
 #
 # Runs as an assumed deploy role with service-scoped permissions (not admin keys).
 # Happy: deploy → domain + mapping exist → Host + base path → 200, other base path / host → 403,
-#        remove → mapping gone, delete_domain → domain gone.
+#        remove → mapping + domain gone (autoDomain), stack deleted.
 # Sad:   no ACM certificate for the domain → deploy fails, no "Service deployed", no domain.
 set -euo pipefail
 
@@ -133,7 +133,7 @@ json.dump({
     "Statement": [
         {
             "Effect": "Allow",
-            "Action": ["cloudformation:*", "apigateway:*", "lambda:*", "iam:*", "s3:*", "logs:*"],
+            "Action": ["cloudformation:*", "apigateway:*", "lambda:*", "iam:*", "s3:*", "logs:*", "ecr:DescribeRepositories"],
             "Resource": "*",
         },
         {"Effect": "Allow", "Action": ["acm:ListCertificates", "acm:DescribeCertificate", "acm:GetCertificate"], "Resource": "*"},
@@ -204,7 +204,7 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: unknown-${TS}.example.t
 check "unknown host with the mapped base path" 403 "$code"
 
 echo "==> serverless remove (mapping goes with the stack)"
-sls_run 'Service removed|Stack removal finished|Removing|removing' "$OUT/remove.log" remove --verbose || {
+sls_run 'successfully removed' "$OUT/remove.log" remove --verbose || {
 	echo "error: serverless remove did not complete" >&2
 	FAILS=$((FAILS + 1))
 }
@@ -215,13 +215,15 @@ else
 	echo "ok   base-path mapping removed"
 fi
 
-echo "==> serverless delete_domain"
-sls_run '' "$OUT/delete-domain.log" delete_domain || true
 if aws apigateway get-domain-name --domain-name "$DOMAIN" >/dev/null 2>&1; then
-	echo "FAIL domain still present after delete_domain" >&2
+	echo "FAIL domain still present after remove (autoDomain deletes it with the last mapping)" >&2
 	FAILS=$((FAILS + 1))
 else
 	echo "ok   domain removed"
+fi
+if aws cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then
+	st="$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].StackStatus' --output text)"
+	check "stack deleted" DELETE_COMPLETE "$st"
 fi
 
 if [[ "$FAILS" -ne 0 ]]; then

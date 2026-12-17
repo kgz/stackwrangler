@@ -6,4 +6,4 @@
 ./smokes/iac/serverless-v3-domain-manager-smoke.sh
 ```
 
-The smoke requests the ACM certificate the plugin looks up by name, deploys as an assumed role (not admin keys), curls `Host: <domain>` + `/v1/hello`, then runs `remove` and `delete_domain`. Docs: [serverless-stackwrangler.md](../../../../docs/serverless-stackwrangler.md#serverless-domain-manager-v3).
+The smoke requests the ACM certificate the plugin looks up by name, deploys as an assumed role (not admin keys), curls `Host: <domain>` + `/v1/hello`, then runs `remove` (drops mapping + domain). Docs: [serverless-stackwrangler.md](../../../../docs/serverless-stackwrangler.md#serverless-domain-manager-v3).

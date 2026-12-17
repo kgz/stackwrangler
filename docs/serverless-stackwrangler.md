@@ -72,7 +72,7 @@ curl -H 'Host: api.example.test' http://127.0.0.1:4566/v1/hello
 
 - The plugin uses AWS SDK v3, which honours `AWS_ENDPOINT_URL`; Serverless core still needs `serverless-localstack` (or `stackwrangler sls3`, [#344](https://github.com/kgz/awsl/issues/344)) for SDK v2.
 - The plugin looks the certificate up by `certificateName` (the domain), so request it first.
-- `serverless remove` drops the mapping, `serverless delete_domain` drops the domain.
+- `serverless remove` drops the mapping and, with `autoDomain`, the domain. The deploy role needs `ecr:DescribeRepositories` (Serverless v3 `remove` calls it).
 - Smoke: `./smokes/iac/serverless-v3-domain-manager-smoke.sh` — deploys as an assumed role with service-scoped permissions (not admin keys); sad: no certificate → deploy fails, no domain; unmapped base path / unknown host → 403 [#329](https://github.com/kgz/awsl/issues/329)
 
 ## v4
