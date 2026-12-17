@@ -292,6 +292,11 @@ const fixture = {
     },
   ],
   tgTargets: { [TG_EC2_ARN]: ['i-1', 'i-2'] },
+  tgTargetStates: {},
+  securityGroups: [],
+  lbTags: {},
+  lbAttributes: {},
+  tgAttributes: {},
 }
 
 const SVC = 'ecs-svc:c1/web'

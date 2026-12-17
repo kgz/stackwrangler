@@ -10,4 +10,16 @@ if [[ ! -d console/node_modules ]]; then
 	( cd console && yarn install --frozen-lockfile )
 fi
 
-node --experimental-strip-types console/scripts/architecture-map-collapse-check.ts
+ESBUILD="$ROOT/console/node_modules/.bin/esbuild"
+OUT="$(mktemp -d)/architecture-map-collapse-check.mjs"
+trap 'rm -rf "$(dirname "$OUT")"' EXIT
+
+"$ESBUILD" \
+	"$ROOT/console/scripts/architecture-map-collapse-check.ts" \
+	--bundle \
+	--platform=node \
+	--format=esm \
+	--outfile="$OUT" \
+	--log-level=warning
+
+node "$OUT"
