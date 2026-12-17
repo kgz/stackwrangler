@@ -485,6 +485,18 @@ export function railXForSide(
 }
 
 /**
+ * Blocks everything behind a hub's stub so a rail can't be picked on the far
+ * side of the hub, which would run the exit spine straight through its card.
+ * Only left/right stubs have a "behind"; top/bottom return null.
+ */
+export function wallBehindStub(hubStubX: number, side: Side): Rect | null {
+  const FAR = 1e6
+  if (side === 'r') return { x: -FAR, y: -FAR, w: FAR + hubStubX, h: 2 * FAR }
+  if (side === 'l') return { x: hubStubX, y: -FAR, w: FAR, h: 2 * FAR }
+  return null
+}
+
+/**
  * A local rail must sit in the air between the hub stub and the member stubs.
  * When that gap is narrower than RAIL_GUTTER the default lane lands inside the
  * member cards (arrows then point back out of the card), so use the gap middle.
@@ -508,6 +520,53 @@ export function clampRailToGap(
     return preferredX > near ? preferredX : hubStubX - (hubStubX - near) / 2
   }
   return preferredX
+}
+
+/**
+ * Clamp the picked rail into the hub gap. A card on the hub's row counts as
+ * a member (the exit run must not cross it); falls back to the picked rail
+ * if the clamped spine would land on a card.
+ */
+export function settleRail(
+  pickedX: number,
+  hubStubX: number,
+  side: Side,
+  memberStubXs: readonly number[],
+  y0: number,
+  y1: number,
+  cards: readonly Rect[],
+  rowY: number,
+): number {
+  const inRow = cards.filter((c) => rowY >= c.y && rowY <= c.y + c.h)
+  const rowEdges =
+    side === 'r'
+      ? inRow.filter((c) => c.x > hubStubX).map((c) => c.x)
+      : inRow.filter((c) => c.x + c.w < hubStubX).map((c) => c.x + c.w)
+  const clamped = clampRailToGap(pickedX, hubStubX, side, [
+    ...memberStubXs,
+    ...rowEdges,
+  ])
+  const lo = Math.min(y0, y1)
+  const hi = Math.max(y0, y1)
+  const slack = 4
+  const hits = (x: number) =>
+    cards.some(
+      (c) =>
+        x >= c.x - slack &&
+        x <= c.x + c.w + slack &&
+        hi >= c.y &&
+        lo <= c.y + c.h,
+    )
+  if (!hits(clamped)) return clamped
+  // Narrow gap with a card further down: slide along the gap to a free column.
+  const dir = side === 'r' ? 1 : -1
+  const gapEnd = hubStubX + dir * Math.abs(clamped - hubStubX) * 2
+  for (let step = 12; ; step += 4) {
+    const x = hubStubX + dir * step
+    if (dir * (x - gapEnd) >= 0) break
+    if (!hits(x)) return x
+  }
+  return pickedX
 }
 
 /** True when a horizontal at y across [x0,x1] clips any card body. */

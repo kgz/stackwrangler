@@ -40,6 +40,8 @@ import {
   RAIL_GUTTER,
   horizontalPiercesCards,
   clampRailToGap,
+  settleRail,
+  wallBehindStub,
   railXForSide,
   tipIntoVerticalRail,
   routeAllowFanIn,
@@ -602,6 +604,40 @@ function member(
   if (clampRailToGap(128, 100, 'r', [300]) !== 128) fail('13: roomy gap keeps the gutter lane')
   if (clampRailToGap(128, 100, 'r', [50]) !== 128) fail('13: members behind the hub are ignored')
   ok('13 rail clamps into a narrow gap, roomy gaps keep the gutter')
+}
+
+// --- rail is never picked behind the hub (spine would cross the hub card) ---
+{
+  const hub = { x: 100, y: 0, w: 120, h: 100 }
+  const stubX = hub.x + hub.w + 8
+  // Cards crowd the right side; left side is wide open.
+  const crowd = [{ x: stubX + 4, y: -50, w: 400, h: 300 }]
+  const wall = wallBehindStub(stubX, 'r')
+  if (!wall) fail('14: right side must have a wall')
+  const x = pickVerticalHighway(0, 100, stubX + 28, [...crowd, hub, wall])
+  if (x < stubX) fail(`14: rail ${x} picked behind the hub stub ${stubX}`)
+  if (wallBehindStub(stubX, 't') !== null) fail('14: top/bottom stubs have no wall')
+  ok('14 rail stays on the hub side (no spine through the hub card)')
+}
+
+// --- clamped rail never lands on a foreign card ---
+{
+  const card = { x: 140, y: -10, w: 120, h: 100 }
+  // Picked past the members: midpoint of 108..500 is 304 (free).
+  if (settleRail(600, 108, 'r', [500], 0, 80, [card], 500) !== 304) fail('15: free midpoint is used')
+  // near 280 -> midpoint 194 sits inside the card -> slides to the free column.
+  const hit = settleRail(300, 108, 'r', [280], 0, 80, [card], 500)
+  if (hit >= 136 && hit <= 264) fail(`15: rail ${hit} must not land on a card`)
+  // A card on the hub row caps the gap even when no member is nearer.
+  const rowCard = { x: 200, y: 0, w: 80, h: 100 }
+  const rr = settleRail(600, 100, 'r', [500], 0, 40, [rowCard], 50)
+  if (!(rr > 100 && rr < 200)) fail(`15: rail ${rr} must stay left of the row card`)
+  // Row card at 280, a lower card at 240 blocks the midpoint column.
+  const low = { x: 240, y: 300, w: 120, h: 100 }
+  const row = { x: 280, y: 0, w: 120, h: 100 }
+  const ss = settleRail(860, 200, 'r', [789, 440], 100, 600, [row, low], 50)
+  if (!(ss > 200 && ss < 236)) fail(`15: rail ${ss} must slide into the free column`)
+  ok('15 clamped rail avoids foreign cards')
 }
 
 console.log('OK: architecture-map visual contracts (#950)')

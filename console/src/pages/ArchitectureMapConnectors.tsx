@@ -37,6 +37,8 @@ import {
   splitFanOutPath,
   svgPathWithHumps,
   clampRailToGap,
+  settleRail,
+  wallBehindStub,
   tipFromVerticalRail,
   tipIntoVerticalRail,
   tipPathIntoPort,
@@ -486,11 +488,10 @@ export function ArchitectureMapConnectors({
     // Long-allow: clear all faces. Always block the hub card for t/b so the
     // spine can’t run through it.
     const hubRect = allRects.get(p0.edge.from)
+    const wall = wallBehindStub(fromS.x, plan.fromSide)
     const vertObs = longAllowFan
       ? cardsAll
-      : hubRect
-        ? [...foreign, hubRect]
-        : foreign
+      : [...foreign, ...(hubRect ? [hubRect] : []), ...(wall ? [wall] : [])]
     const pickedTrunk = pickVerticalHighway(
       longAllowFan ? fromS.y : railY0,
       longAllowFan ? splitY : railY1,
@@ -500,11 +501,15 @@ export function ArchitectureMapConnectors({
     // The hub's own inflated rect can push the pick past the members.
     const trunkX = longAllowFan
       ? pickedTrunk
-      : clampRailToGap(
+      : settleRail(
           pickedTrunk,
           fromS.x,
           plan.fromSide,
           toStubs.map((t) => t.x),
+          railY0,
+          railY1,
+          foreign,
+          fromS.y,
         )
     fanOutGeom.set(fk, {
       style: longAllowFan ? 'bus' : 'rail',
@@ -581,11 +586,10 @@ export function ArchitectureMapConnectors({
     // port T (looked like a dead spur + tip-only highlight into the card).
     const { y0: railY0, y1: railY1 } = railYSpan([...stubYs, toS.y])
     const hubRect = allRects.get(p0.edge.to)
+    const wall = wallBehindStub(toS.x, plan.toSide)
     const vertObs = longAllowFan
       ? cardsAll
-      : hubRect
-        ? [...foreign, hubRect]
-        : foreign
+      : [...foreign, ...(hubRect ? [hubRect] : []), ...(wall ? [wall] : [])]
     const pickedTrunk = pickVerticalHighway(
       longAllowFan ? joinY : railY0,
       longAllowFan ? toS.y : railY1,
@@ -594,11 +598,15 @@ export function ArchitectureMapConnectors({
     )
     const trunkX = longAllowFan
       ? pickedTrunk
-      : clampRailToGap(
+      : settleRail(
           pickedTrunk,
           toS.x,
           plan.toSide,
           fromStubs.map((t) => t.x),
+          railY0,
+          railY1,
+          foreign,
+          toS.y,
         )
     fanInGeom.set(tk, {
       style: longAllowFan ? 'bus' : 'rail',
