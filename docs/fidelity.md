@@ -33,3 +33,7 @@ Happy smokes prove bytes move. **Fidelity smokes** prove the *awkward* path matc
 | VPC Lambda security groups | Function traffic follows its groups via netns sidecar iptables | covered · `./smokes/networking/sg-enforcement-smoke.sh` · [#237](https://github.com/kgz/awsl/issues/237) |
 
 Add rows as Debts land; keep this file short.
+
+## NACL modelling in the architecture map
+
+[#925](https://github.com/kgz/stackwrangler/issues/925): Trace Path and the passive audit read DescribeNetworkAcls **rules** (IPv4, first match by rule number) to catch the stateless return-leg trap (ephemeral ports 1024-65535). LocalEmu stores NACLs as metadata and does **not** enforce them on traffic, so a NACL that would drop the return leg in AWS still passes locally — the map is the only place it shows. Not evaluated: IPv6, ICMP type/code, same-subnet traffic, LB / Lambda / ENI legs. Details: [architecture-map-org.md](architecture-map-org.md#trace-path--local-reachability-921).

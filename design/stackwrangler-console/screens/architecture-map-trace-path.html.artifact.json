@@ -1,7 +1,7 @@
 {
   "title": "Architecture map — Trace Path",
   "issue": 921,
-  "issues": [921, 922, 923, 917],
+  "issues": [921, 922, 923, 917, 925],
   "entry": "architecture-map-trace-path.html",
   "notes": "Trace Path mode on existing architecture map canvas (not a separate reachability app). Scenarios (mock-only switcher) cover ALB hairpin, NLB preserve_client_ip loopback, mixed ×3 (ALB+NLB), ALB/target SG mismatch, cross-zone empty-AZ blackhole, and a reachable control. Trace Path toolbar/strip, hairpin + LB-path banners, blocked/ok hop overlays, findings drawer (inspect mode), and #917 stack expand-in-trace behavior.",
   "states": [

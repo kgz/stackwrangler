@@ -67,6 +67,19 @@ function isSgRule(v: unknown): boolean {
   )
 }
 
+function isNaclEntry(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.ruleNumber === 'number' &&
+    typeof v.egress === 'boolean' &&
+    typeof v.protocol === 'string' &&
+    typeof v.allow === 'boolean' &&
+    typeof v.cidr === 'string' &&
+    (v.fromPort === null || typeof v.fromPort === 'number') &&
+    (v.toPort === null || typeof v.toPort === 'number')
+  )
+}
+
 function isReach(v: unknown): v is ArchReach {
   if (!isRecord(v)) return false
   if (v.securityGroupIds !== undefined && !isStringArray(v.securityGroupIds)) {
@@ -78,6 +91,13 @@ function isReach(v: unknown): v is ArchReach {
   ) {
     return false
   }
+  if (
+    v.naclEntries !== undefined &&
+    !(Array.isArray(v.naclEntries) && v.naclEntries.every(isNaclEntry))
+  ) {
+    return false
+  }
+  if (v.naclId !== undefined && typeof v.naclId !== 'string') return false
   if (v.lbZones !== undefined && !isStringArray(v.lbZones)) return false
   if (v.lbSubnetCidrs !== undefined && !isStringArray(v.lbSubnetCidrs)) {
     return false

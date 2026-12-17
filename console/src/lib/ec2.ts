@@ -2,6 +2,7 @@ import {
   DescribeInstancesCommand,
   DescribeInternetGatewaysCommand,
   DescribeNatGatewaysCommand,
+  DescribeNetworkAclsCommand,
   DescribeRouteTablesCommand,
   DescribeSecurityGroupsCommand,
   DescribeSubnetsCommand,
@@ -11,6 +12,7 @@ import {
   type InternetGateway,
   type NatGateway,
   type Reservation,
+  type NetworkAcl,
   type RouteTable,
   type SecurityGroup,
   type Subnet,
@@ -138,6 +140,11 @@ export async function listSecurityGroups(): Promise<SecurityGroup[]> {
   return out.SecurityGroups ?? []
 }
 
+export async function listNetworkAcls(): Promise<NetworkAcl[]> {
+  const out = await client().send(new DescribeNetworkAclsCommand({}))
+  return out.NetworkAcls ?? []
+}
+
 export function nameTag(
   tags: Array<{ Key?: string; Value?: string }> | undefined,
 ): string {
@@ -148,6 +155,7 @@ export type {
   Instance,
   InternetGateway,
   NatGateway,
+  NetworkAcl,
   RouteTable,
   SecurityGroup,
   Subnet,

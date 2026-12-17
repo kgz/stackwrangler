@@ -4,6 +4,13 @@ import {
   type SgSource,
   type SgVerdict,
 } from './architectureMapReach'
+import {
+  detectNaclRisks,
+  naclAlertsFromRisks,
+  naclPathCheck,
+  type NaclPathCheck,
+  type NaclRisk,
+} from './architectureMapNacl'
 import type {
   ArchEdge,
   ArchNode,
@@ -669,6 +676,21 @@ export function detectSubnetEgressRisks(
   return risks
 }
 
+/** NACL ephemeral-port trap on subnets that have compute mapped into them (#925). */
+export function detectNaclPathRisks(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): NaclRisk[] {
+  if (!nodes.some((n) => n.kind === 'subnet' && n.reach?.naclEntries)) return []
+  const firstBySubnet = new Map<string, ArchNode>()
+  for (const n of nodes) {
+    if (!isCompute(n.kind)) continue
+    const sid = subnetNodeForCompute(nodes, edges, n.id)?.id
+    if (sid && !firstBySubnet.has(sid)) firstBySubnet.set(sid, n)
+  }
+  return detectNaclRisks(nodes, (subnet) => firstBySubnet.get(subnet.id))
+}
+
 function isInternetHop(node: ArchNode | undefined): boolean {
   if (!node) return false
   return (
@@ -898,14 +920,18 @@ function describeHop(
   protocol: TraceProtocol,
   port: number | null,
   sg: { verdict: SgVerdict; port: number } | null,
+  nacl: NaclPathCheck | null = null,
 ): string {
   const proto = portSuffix(protocol, port)
+  const naclNote = nacl?.status === 'ok' ? nacl.note : 'NACL not evaluated'
   const sgNote =
     sg?.verdict === 'yes'
-      ? `destination SG ingress allows ${proto} · NACL not evaluated`
+      ? `destination SG ingress allows ${proto} · ${naclNote}`
       : sg?.verdict === 'unknown'
-        ? `destination SG undecidable (prefix list / partial CIDR) · NACL not evaluated`
-        : 'SG / NACL / port not evaluated'
+        ? `destination SG undecidable (prefix list / partial CIDR) · ${naclNote}`
+        : nacl?.status === 'ok'
+          ? `SG / port not evaluated · ${naclNote}`
+          : 'SG / NACL / port not evaluated'
   switch (edge.kind) {
     case 'route':
       return `Route edge · ${sgNote} · ${edge.proof}`
@@ -1036,6 +1062,19 @@ export function traceArchitecturePath(
       sg?.verdict === 'no'
         ? `${DEST_SG_BLOCK_PREFIX} ${sg.protocol.toUpperCase()}/${sg.port}`
         : null
+    const nacl =
+      to?.kind === 'ec2' &&
+      isFinalHop &&
+      !isLoadBalancer(from?.kind) &&
+      from?.kind !== 'target-group'
+        ? naclPathCheck({
+            source: src,
+            dest: to,
+            subnetOf: (n) => subnetNodeForCompute(nodes, edges, n.id),
+            protocol,
+            port,
+          })
+        : null
 
     const blockedReason =
       selfLegBlocked ??
@@ -1057,7 +1096,8 @@ export function traceArchitecturePath(
         sourceId,
         subnetEgressRisks,
       ) ??
-      sgBlocked
+      sgBlocked ??
+      (nacl?.status === 'blocked' ? nacl.reason : null)
 
     const lbForTarget =
       (isLoadBalancer(from?.kind) || from?.kind === 'target-group') &&
@@ -1082,7 +1122,7 @@ export function traceArchitecturePath(
       status,
       reason:
         blockedReason ??
-        describeHop(edge, protocol, port, targetCheck ?? sg),
+        describeHop(edge, protocol, port, targetCheck ?? sg, nacl),
       edgeId: realEdgeId(edge.id),
     })
     if (status === 'blocked') break
@@ -1291,6 +1331,7 @@ export function reachabilityAlerts(
     ...hairpinAlertsFromRisks(detectHairpinRisks(nodes, edges)),
     ...lbPathAlertsFromRisks(detectLbPathRisks(nodes, edges)),
     ...subnetEgressAlertsFromRisks(detectSubnetEgressRisks(nodes, edges)),
+    ...naclAlertsFromRisks(detectNaclPathRisks(nodes, edges)),
   ]
 }
 
@@ -1324,6 +1365,7 @@ export function summarizeRisks(risks: {
   hairpin: readonly HairpinRisk[]
   lbPath: readonly LbPathRisk[]
   egress: readonly SubnetEgressRisk[]
+  nacl?: readonly NaclRisk[]
 }): RiskSummaryRow[] {
   const rows = new Map<string, RiskSummaryRow>()
   for (const r of risks.hairpin) {
@@ -1342,6 +1384,9 @@ export function summarizeRisks(risks: {
   }
   for (const r of risks.egress) {
     tally(rows, r.kind, egressAlertMeta(r.kind).title, r.blockReason)
+  }
+  for (const r of risks.nacl ?? []) {
+    tally(rows, 'nacl-ephemeral', 'NACL ephemeral-port trap', r.blockReason)
   }
   return [...rows.values()]
 }
