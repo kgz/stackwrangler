@@ -152,7 +152,7 @@ ALB rule transforms, SG multi-ARN parity, Route 53 console/alias, awsvpc iptable
 
 WAFv2 console + CFN + rule evaluation; Network Firewall / Firewall Manager console + dataplane Debt. Gate: edge/security-cluster Debt scored for this cut. Score before implementing.
 
-### v0.1.9 — Architecture map / topology *(active — `CURRENT_RELEASE`)*
+### v0.1.9 — Architecture map / topology *(shipped 2026-12-17)*
 
 Productize the live-account **honesty map** (land [#389](https://github.com/kgz/stackwrangler/issues/389) off experimental), mega-org UX, and **in-map** Trace Path / reachability (founding hairpin story) — not a separate Reachability Analyzer product.
 
@@ -166,7 +166,7 @@ Productize the live-account **honesty map** (land [#389](https://github.com/kgz/
 
 Catalogue width (ElastiCache, Cognito, SES, Code*, FinOps, TGW, AI stubs, niche IaC, …). Milestone only. Do not pre-label `v1.0.0`. Draft Mode / MCP / deep reachability children stay here until pulled into a cut.
 
-### v1.0.0 — Hosting-company ready *(next after v0.1.9)*
+### v1.0.0 — Hosting-company ready *(active — `CURRENT_RELEASE`)*
 
 Declaration cut after `v0.1.9` map productization (and prior `v0.1.4`–`v0.1.8`). Open deliberately; do not park catalogue Debt here by default.
 
