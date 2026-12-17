@@ -158,17 +158,28 @@ Productize the live-account **honesty map** (land [#389](https://github.com/kgz/
 
 **Gate:** architecture-map / Topology & reachability surface; Impact ≥ 3 (Impact ≥ 4 for Trace Path core + hairpin). Soft WIP may exceed ~15 on purpose for a joint map batch — demote Draft Mode / deep check packs / BYO baseline if the cut bloats.
 
-**Ship bar (target):** stranger `up` + seed → `/architecture-map` usable; sidebar tree; Findings + hide-Allow / ×N usable on mega-org; Trace Path MVP with ≥1 hairpin lab; latency budget held or [#913](https://github.com/kgz/stackwrangler/issues/913) landed; docs in `architecture-map-org.md`. Draft→agent TF and remaining hop packs stay unlabelled until this cut ships (or a deliberate follow-on).
+**Ship bar (target):** stranger `up` + seed → `/architecture-map` usable; sidebar tree; Findings + hide-Allow / ×N usable on mega-org; Trace Path MVP with ≥1 hairpin lab; latency budget held or [#913](https://github.com/kgz/stackwrangler/issues/913) landed; docs in `architecture-map-org.md`. Draft→agent TF and remaining hop packs moved to `v1.0.0` (Impact 4 items only).
 
 **Next after ship:** `v1.0.0` hosting-company declaration (not catalogue dump).
 
 ### Unlabelled backlog
 
-Catalogue width (ElastiCache, Cognito, SES, Code*, FinOps, TGW, AI stubs, niche IaC, …). Milestone only. Do not pre-label `v1.0.0`. Draft Mode / MCP / deep reachability children stay here until pulled into a cut.
+Catalogue width (ElastiCache, Cognito, SES, Code*, FinOps, TGW, AI stubs, niche IaC, …). Milestone only. Label `v1.0.0` only per the scope in that cut. Draft Mode / MCP / deep reachability children stay here until pulled into a cut.
 
 ### v1.0.0 — Hosting-company ready *(active — `CURRENT_RELEASE`)*
 
 Declaration cut after `v0.1.9` map productization (and prior `v0.1.4`–`v0.1.8`). Open deliberately; do not park catalogue Debt here by default.
+
+**Scope (deps + gate):**
+
+- Dependabot lane [#956](https://github.com/kgz/stackwrangler/issues/956): land #953, #804, #952, #936, #805, #954 (**without `typescript` 7** — breaks `tsc -b`), #862/#863; close #803 (serverless 3→4 in the v3 example); ignore `typescript` / `serverless` majors in `dependabot.yml`.
+- CI guard [#957](https://github.com/kgz/stackwrangler/issues/957): typecheck + build `console/` and `docs-site/` on PRs so dep bumps are actually gated.
+- High-focus Debt: [#344](https://github.com/kgz/stackwrangler/issues/344), [#329](https://github.com/kgz/stackwrangler/issues/329), [#317](https://github.com/kgz/stackwrangler/issues/317), [#302](https://github.com/kgz/stackwrangler/issues/302).
+- Reachability packs deferred from `v0.1.9` (Impact 4): #925 NACL ephemeral ports, #926 VPC endpoints, #927 Lambda-in-VPC, #929 DNS flags / resource-policy deny.
+- Agent intent: #932 draft intent JSON schema + `/api/draft/spec`.
+- Docs: #946 Trace Path / reachability screenshots + changelog.
+
+**Ship bar (target):** every open Dependabot PR merged or closed with reason; `smokes-ci` + `parity-free` + console build green on `main`; gap-check + `./bin/coverage-report.sh` held. Persona gaps (ElastiCache, SES, CW Metrics/Alarms, IAM console) stay unlabelled unless pulled in deliberately.
 
 ---
 
@@ -201,13 +212,14 @@ Declaration cut after `v0.1.9` map productization (and prior `v0.1.4`–`v0.1.8`
 | **v0.1.7** | `label:v0.1.7` | Impact ↓, Effort ↑ |
 | **v0.1.8** | `label:v0.1.8` | Impact ↓, Effort ↑ |
 | **v0.1.9** | `label:v0.1.9` | Impact ↓, Effort ↑ |
+| **v1.0.0** | `label:v1.0.0` | Impact ↓, Effort ↑ |
 | **v0.1.4–0.1.8** | `label:v0.1.4 OR … OR label:v0.1.8` | Impact ↓, Effort ↑ |
 | **High Impact** | Impact ≥ 4 (or `label:high-focus` until scored) | Impact ↓, Effort ↑ |
 | **Unscored** | Impact empty | Updated ↓ |
 | **No version** | open + no `v0.*` / `v1.*` release label | Impact ↓ |
 | **Default** | full board | Status |
 
-Hide premature views (`v1.0.0`, junk tabs) until those cuts reopen. Create the label + view together when opening a cut. Combined view `v0.1.4–0.1.8` is historical for the five-cut sequence.
+Hide premature views (junk tabs) until those cuts reopen. Create the label + view together when opening a cut. Combined view `v0.1.4–0.1.8` is historical for the five-cut sequence.
 
 **Orchestration:** **Parity test and `release-tag.sh` for cut N require:** previous cut `N-1` already tagged/released, and those merges are on `main`. Exception: a critical blocker on `N-1` waived explicitly in-session.
 

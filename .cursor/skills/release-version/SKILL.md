@@ -65,7 +65,7 @@ After publish, that cut’s board view should be empty (or only waived leftovers
 1. Confirm the next theme still matches [version-plan.md](docs/version-plan.md) (Public → Trust → Accuracy → Security/deps → Maturity/testing → Org path).
 2. From **No version** / **Unscored**, pull issues that now match that cut’s **theme + Impact gate**; add the next label + scores.
 3. Leave everything else **unlabelled** (milestone only).
-4. Ensure the board view for the new cut exists (filter `label:vX.Y.Z`, sort Impact ↓ Effort ↑). Create label + view together if opening a cut that was parked.
+4. Ensure the board view for the new cut exists (filter `label:vX.Y.Z`, sort Impact ↓ Effort ↑). Create label + view together if opening a cut that was parked. Views are scriptable: `createProjectV2View` (name, `BOARD_LAYOUT`) then `updateProjectV2View` (`filter`); the API can't set sort, so set Impact ↓ / Effort ↑ in the UI. Also add `-label:vX.Y.Z` to the **No version** view filter.
 5. Set work focus to the new `CURRENT_RELEASE` view and return to step 1.
 
 Soft WIP: if a cut grows past ~15 open labelled issues, deliberate demote pass — lowest Impact then highest Effort → next cut or unlabelled. Never auto-displace on Debt create.
@@ -103,8 +103,9 @@ Debt: absorb small gaps in-parent (`docs/gap-check.md`); else evaluate-and-place
 | `v0.1.7` | Networking polish | ELB / SG / R53 / ACM |
 | `v0.1.8` | WAF / Firewall edge | edge cluster (score first) |
 | `v0.1.9` | Architecture map / topology | Impact ≥ 3 map/reachability (≥ 4 Trace Path / hairpin) |
+| `v1.0.0` | Hosting-company ready | Dependabot lane, CI build guards, `high-focus` Debt |
 
-Declaration (`v1.0.0`) stays parked until deliberately opened after **v0.1.9** ships.
+`v1.0.0` is open (`CURRENT_RELEASE`).
 
 ## Branch & PR cleanup
 
