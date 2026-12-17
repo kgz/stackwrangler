@@ -375,8 +375,9 @@ export const FAVORITE_FOLDERS: FavoriteFolder[] = [
   {
     id: 'security',
     label: 'Security',
-    serviceIds: ['iam', 'kms', 'secretsmanager'],
+    serviceIds: ['iam', 'kms', 'secretsmanager', 'acm', 'wafv2', 'fms', 'networkfirewall'],
   },
+  { id: 'networking', label: 'Networking', serviceIds: ['route53'] },
   {
     id: 'integration',
     label: 'App Integration',

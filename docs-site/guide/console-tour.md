@@ -60,10 +60,6 @@ Specialty bucket types are **console chrome** only — empty states, not a fake 
 
 ![Specialty buckets empty state](/assets/console/empty-specialty-buckets.png)
 
-## Architecture map
-
-Experimental live topology at `/architecture` — [#389](https://github.com/kgz/stackwrangler/issues/389) (not on `main` yet). Product shot `architecture-map.png` is **deferred** (seed `./bin/architecture-map-seed.sh` on the #389 branch). Catalog: [architecture-map](./interactions/architecture-map). Do not substitute AWS recon PNGs from `design/.../refs/`.
-
 ## Try it
 
 ```bash

@@ -237,6 +237,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | EC2 instance-profile missing GetSecretValue → AccessDenied | sad/authz | covered | `./smokes/compute/ec2-imds-smoke.sh` |
 | SSM SendCommand AWS-RunShellScript returns stdout | happy | covered | `./smokes/compute/ec2-imds-smoke.sh` |
 | SSM SendCommand without ssm:SendCommand → AccessDenied | sad/authz | covered | `./smokes/compute/ec2-imds-smoke.sh` |
+| Default VPC has an attached IGW and a `0.0.0.0/0` route on its main route table | happy | covered | `./smokes/networking/ec2-default-vpc-igw-smoke.sh` |
 | Private subnet with no `0.0.0.0/0` cannot reach a public host | sad/other | covered | `./smokes/networking/vpc-routing-smoke.sh` · [vpc-routing.md](vpc-routing.md) |
 | Private subnet reaches a public host via an HTTP proxy over peering | happy | covered | `./smokes/networking/vpc-routing-smoke.sh` |
 | VPC peering both ways; deleting one route breaks that direction | sad/other | covered | `./smokes/networking/vpc-routing-smoke.sh` · Lambda: `./smokes/networking/vpc-egress-smoke.sh` |

@@ -107,21 +107,21 @@ Mega-org density (`…-bkt-1/2`, `…-q-1/2`, border `…-proxy-N`) crowds ELK w
 
 Logic: `console/src/lib/architectureMapCollapse.ts` · prove: `./bin/architecture-map-collapse-smoke.sh`. Stress seed names are the visual soak once LocalEmu is up.
 
-## IAM Allow edges (default hide — #916)
+## IAM Allow edges (dimmed — #916)
 
 Mega-org stress makes ~80% of the canvas yellow IAM Allow fan-out (task / chaos roles → every S3/SQS). That hurts blast-radius reading.
 
-**Default:** draw IAM role nodes, alert badges, and compute→role **identity** links; **do not** draw Allow joins.
+**Default:** every Allow edge is drawn, dimmed to 80%, so the structure stays readable without the fan-out dominating.
 
-**Reveal:** hover or click a role or an Allow target to show **only that node’s** Allow edges. Toolbar toggle **Show all IAM edges** forces the full fan-out (screenshots / debugging).
+**Reveal:** hover or click a role or an Allow target to show that node's Allow edges at full strength. Toolbar toggle **Full IAM edges** draws the whole fan-out at full strength (screenshots / debugging).
 
-Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architecture-map-allow-edges-smoke.sh`. Still valid against `./bin/architecture-map-stress-seed.sh` once LocalEmu is up — the seed is unchanged; the map stops painting the spaghetti until focus/toggle.
+Logic: `console/src/lib/architectureMapAllowEdges.ts` · prove: `./bin/architecture-map-allow-edges-smoke.sh`. Soak against `./bin/architecture-map-stress-seed.sh` once LocalEmu is up.
 
 ## Testing approach
 
-1. **Seed honesty** — `./bin/architecture-map-seed.sh` then open `/architecture-map`; expect lambdas, S3 (LocalEmu + Seaweed), finding badges on ALB / task role / queues.
+1. **Seed honesty** — `./bin/architecture-map-seed.sh` then open `/architecture`; expect lambdas, S3 (LocalEmu + Seaweed), finding badges on ALB / task role / queues.
 2. **Alert unit shape** — `summarizeAlerts()` in `nodeAlerts.ts` (pure; fixture + IAM heuristics). Run: `./bin/architecture-map-alerts-smoke.sh`.
-3. **Allow hide-until-focus** — `./bin/architecture-map-allow-edges-smoke.sh` (#916); visual soak with stress seed + toggle off.
+3. **Allow dimming / focus** — `./bin/architecture-map-allow-edges-smoke.sh` (#916); visual soak with stress seed.
 4. **ECS / TG / subnet layers** — optional toggles on Architecture map (`ECS services` / `Target groups` / `Subnets`). Pure hop preference: `./bin/architecture-map-ecs-tg-subnet-smoke.sh` (#914). Visual soak: seed + flip toggles on.
 5. **Layout matrix** — headless ELK over synthetic platform / classic / org graphs (no LocalEmu). Asserts no node-box overlap beyond 1px, VPC hull contains in-VPC kids, position fingerprint stable across two polls (guards zoom flicker from re-layout). Wide AZ counts on platform (3) + classic (2). Applies sibling ×N collapse before ELK (org CRM twins). Run: `./bin/architecture-map-layout-matrix.sh` · [#912](https://github.com/kgz/stackwrangler/issues/912).
 6. **Sidebar node tree** — VPC → layer grouping over the filtered visible set; expand-to-selection; `idInVisibleNodes` clears select/hover when a layer/tenant/findings filter hides the node. Run: `./bin/architecture-map-node-tree-smoke.sh` · [#920](https://github.com/kgz/stackwrangler/issues/920).
@@ -153,7 +153,7 @@ Non-goals: separate reachability app; paid real-AWS Network Insights as the defa
 
 - `describe-target-health` probes unreachable lab hosts for tens of seconds; the map's 100 ms health budget gives up, so SG / cross-zone findings that need target AZ and state do not appear live until targets answer. They are proven by fixtures and `architecture-map-topology-mapping-smoke.sh`.
 - Every instance gets a public IP, so the "no public IP" finding cannot fire live.
-- The default VPC has no IGW route but `MapPublicIpOnLaunch` subnets, so its subnets read as fake-public.
+- Older stacks created before the default-VPC IGW patch keep a default VPC with no IGW route until restarted; the patch repairs them on start.
 - `replace-route` drops the target; the seed deletes and re-creates routes instead.
 - The emulator ignores tag filters on `describe-nat-gateways`; deleted NATs linger in `deleted` state.
 
@@ -171,7 +171,7 @@ Non-goals: separate reachability app; paid real-AWS Network Insights as the defa
 | Layout matrix (platform / classic / org) | Shipped — `./bin/architecture-map-layout-matrix.sh` ([#912](https://github.com/kgz/stackwrangler/issues/912)) |
 | Server-side topology snapshot ≤250ms at scale | Shipped MVP — `GET /_awsl/topology` + CLI dump + budget smoke ([#913](https://github.com/kgz/stackwrangler/issues/913)); larger fixtures still watch p95 |
 | Export / AI board IR | Needed by [#918](https://github.com/kgz/stackwrangler/issues/918) |
-| Hide Allow fan-out until select/hover | **Shipped** [#916](https://github.com/kgz/stackwrangler/issues/916) — default hide; hover/click reveal; Show all IAM edges toggle |
+| Hide Allow fan-out until select/hover | **Shipped** [#916](https://github.com/kgz/stackwrangler/issues/916) — dimmed always; hover/click focus; Full IAM edges toggle |
 | Collapse sibling ×N stacks | **Shipped** [#917](https://github.com/kgz/stackwrangler/issues/917) — `./bin/architecture-map-collapse-smoke.sh`; layout matrix applies collapse |
 | Changes-only / baseline diff overlay | [#918](https://github.com/kgz/stackwrangler/issues/918) |
 | BYO company baseline (not shipped prod) | [#919](https://github.com/kgz/stackwrangler/issues/919) |
@@ -197,7 +197,7 @@ Non-goals: separate reachability app; paid real-AWS Network Insights as the defa
 
 ## Topology & reachability (cut **v0.1.9** — polish before v1.0.0)
 
-Pillar milestone **Topology & reachability** (#35). Product cut label **`v0.1.9`** (`docs/CURRENT_RELEASE`). Founding inspiration: ALB/ECS same-host hairpinning when Reachability Analyzer perms are gated. **Do not implement while another agent holds the stack** — tickets only until claimed.
+Pillar milestone **Topology & reachability** (#35). Product cut label **`v0.1.9`** (`docs/CURRENT_RELEASE`). Founding inspiration: ALB/ECS same-host hairpinning when Reachability Analyzer perms are gated.
 
 - **Nav:** ~~sidebar tree~~ shipped [#920](https://github.com/kgz/stackwrangler/issues/920)
 - **Active:** ~~Trace Path mode~~ shipped [#921](https://github.com/kgz/stackwrangler/issues/921); ~~NLB self-connection~~ shipped [#922](https://github.com/kgz/stackwrangler/issues/922); ~~ALB/target SG + cross-zone empty AZ~~ shipped [#923](https://github.com/kgz/stackwrangler/issues/923); ~~fake-public + NAT blackhole~~ shipped [#924](https://github.com/kgz/stackwrangler/issues/924); check children [#925](https://github.com/kgz/stackwrangler/issues/925)–[#929](https://github.com/kgz/stackwrangler/issues/929)

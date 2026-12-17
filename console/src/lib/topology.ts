@@ -1827,11 +1827,11 @@ async function enrichServicesAndRoles(
   }> = []
 
   const perCluster = await Promise.all(
-    clusters.map(async (cluster) => {
+    clusters.map(async (cluster): Promise<Service[]> => {
       const name = cluster.clusterName
-      if (!name) return [] as Service[]
+      if (!name) return []
       const arns = await listServiceArns(name)
-      if (arns.length === 0) return [] as Service[]
+      if (arns.length === 0) return []
       const described = await describeServices(name, arns)
       await Promise.all(
         described.map(async (svc) => {

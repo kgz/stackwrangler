@@ -28,6 +28,9 @@ run ./smokes/lambda/lambda-authz-smoke.sh
 
 # Core data + messaging (happy + authz)
 run ./smokes/messaging/sqs-smoke.sh
+
+# Networking defaults (default VPC IGW + route)
+run ./smokes/networking/ec2-default-vpc-igw-smoke.sh
 run ./smokes/messaging/sqs-authz-smoke.sh
 run ./smokes/messaging/sns-smoke.sh
 run ./smokes/messaging/sns-authz-smoke.sh

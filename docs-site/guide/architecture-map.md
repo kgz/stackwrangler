@@ -28,7 +28,7 @@ Turn on **Trace Path**, pick a source and a destination, and the map walks the r
 - VPCs, subnets, gateways, load balancers, target groups, ECS services, databases, queues and buckets, grouped by VPC and tier
 - Attachments, routes, targets, task roles and **IAM Allow** edges (dimmed until you hover or click a node, or switch on **Full IAM edges**)
 - A sidebar node tree for jumping around large accounts, and **Collapse stacks** to fold identical siblings into one `×N` node
-- Fast: topology comes from one server snapshot, not a fan-out of API calls from the browser
+- Topology is gathered server-side in one request (`GET /_awsl/topology`), with a browser fallback if that is unavailable
 
 ## Honest limits
 
