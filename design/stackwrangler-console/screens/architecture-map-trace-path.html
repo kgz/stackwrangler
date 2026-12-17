@@ -156,6 +156,7 @@
           <button type="button" class="arch-scenario-btn" data-scenario="mixed" data-od-id="mock-scenario-mixed" aria-pressed="false">Mixed ×3</button>
           <button type="button" class="arch-scenario-btn" data-scenario="sg-mismatch" data-od-id="mock-scenario-sg-mismatch" aria-pressed="false">SG mismatch</button>
           <button type="button" class="arch-scenario-btn" data-scenario="cross-zone" data-od-id="mock-scenario-cross-zone" aria-pressed="false">Cross-zone blackhole</button>
+          <button type="button" class="arch-scenario-btn" data-scenario="nacl-ephemeral" data-od-id="mock-scenario-nacl-ephemeral" aria-pressed="false">NACL ephemeral trap</button>
           <button type="button" class="arch-scenario-btn" data-scenario="reachable" data-od-id="mock-scenario-reachable" aria-pressed="false">Reachable (control)</button>
         </div>
 
@@ -393,6 +394,7 @@
               <li><strong>#923 Reachable control:</strong> scenario "Reachable (control)". No risk banners. Expand <code>web</code> stack, pick <code>Users</code> → <code>web-1</code> to see all-ok hops including <code>Target SG allows LB SG · TCP/443</code>.</li>
               <li><strong>#921 Trace controls:</strong> Trace strip shows A/B slots, Protocol (TCP/UDP) + Port (default 443), status, <code>Clear</code> (disabled until A or B set; clears A/B, stays in Trace) and <code>Stop</code> (always enabled; exits Trace Path). 1st click sets A, 2nd sets B, 3rd resets to new A. Changing protocol/port re-evaluates. Drawer opens only when A and B are picked; <code>Clear path</code> and <code>Stop Trace Path</code> in drawer are enabled. X closes drawer and clears A/B.</li>
               <li><strong>#917 Stack in Trace Path:</strong> clicking a stack card in Trace mode expands it only (never becomes A/B). Hairpin client is inside <code>web</code> stack — expand first, then pick member (default scenario).</li>
+              <li><strong>#925 NACL ephemeral trap:</strong> scenario "NACL ephemeral trap". No new controls — an existing badge and an existing hop card carry the new copy. Badge on <code>nacl-server</code> (first mapped compute; the subnet carries the same finding in its drawer, <code>reachability.nacl_ephemeral_return</code>). Trace <code>nacl-client</code> → <code>nacl-server</code> for blocked hop <code>BLOCKED: NACL return leg · ephemeral ports denied on egress</code> (the connection opens, the answer dies on the way out). Ingress variant: <code>BLOCKED: NACL return leg · ephemeral ports denied on ingress</code>; forward deny: <code>BLOCKED: NACL denies forward traffic</code>. Partial ephemeral allowance is a medium finding and a reachable hop. NACLs not read → hop says "NACL not evaluated".</li>
               <li><strong>Inspect mode (Trace off):</strong> clicking a node opens inspect drawer with Findings (REACHABILITY source labels) and scenario-correct Name/ID-ARN. Trace on suppresses inspect drawer.</li>
               <li><strong>Back to base map:</strong> <a href="architecture-map.html">Open architecture-map.html</a> (main map mock).</li>
             </ul>
@@ -408,6 +410,7 @@
       alb_hairpin: { severity:'high', source:'reachability', check:'reachability.alb_hairpin', title:'ALB same-host hairpin', detail:'Client is also a registered target of the ALB (same-eni) — Trace Path stamps BLOCKED: ALB hairpin.' },
       nlb_loop: { severity:'high', source:'reachability', check:'reachability.nlb_preserve_client_ip', title:'NLB preserve_client_ip loopback', detail:'Same-host/ENI path via NLB with client-IP preservation (same-eni) — Trace Path stamps BLOCKED: NLB preserve_client_ip loopback.' },
       sg_mismatch: { severity:'high', source:'reachability', check:'reachability.alb_target_sg_mismatch', title:'ALB/target SG mismatch', detail:'Target ingress (0.0.0.0/0, sg-stale-9) must allow LB SG (sg-alb-web) — not only 0.0.0.0/0 or a stale peer.' },
+      nacl_ephemeral: { severity:'high', source:'reachability', check:'reachability.nacl_ephemeral_return', title:'NACL blocks ephemeral return ports', detail:'NACLs are stateless: subnet subnet-data-a admits inbound service ports from 0.0.0.0/0 but its egress denies ephemeral ports 1024-65535 back. Connections open (SGs are stateful) then hang or reset with nothing in the app logs.' },
       cross_zone: { severity:'high', source:'reachability', check:'reachability.cross_zone_empty_az', title:'Cross-zone empty AZ blackhole', detail:'Cross-zone load balancing is off and AZ local-1b has no healthy targets — clients hitting that LB node blackhole.' }
     };
 
@@ -560,6 +563,24 @@
           ], pathNodes:['web-1','alb','tg-web','web-2'], pathEdges:[{id:'conn-alb-tg',cls:'is-trace-ok'},{id:'conn-tg-svc',cls:'is-trace-ok'}], blockedNode:'web-2' }
         }
       },
+      'nacl-ephemeral': {
+        hairpin: null,
+        lb: { count:1, kind:'nacl' },
+        labels: { alb:'lab-alb', tg:'Target group · web', w1:'nacl-client', w2:'nacl-server' },
+        nodeNames: { alb:'lab-alb', 'tg-web':'lab-tg-web', 'web-1':'nacl-client', 'web-2':'nacl-server' },
+        // Subnets are an optional layer (no badge slot): the finding is on the subnet drawer and the first mapped compute carries the badge.
+        findings: { 'subnet-data':[FINDING_DEFS.nacl_ephemeral], 'web-2':[FINDING_DEFS.nacl_ephemeral] },
+        badges: { 'web-2':1 },
+        defaultTraceOn:false, defaultA:null, defaultB:null,
+        trace: {
+          'web-1|web-2': { status:'blocked', hops:[
+            { idx:1, status:'ok', kind:'EC2', name:'nacl-client', reason:'Source · {proto}/{port}' },
+            { idx:2, status:'ok', kind:'Subnet', name:'subnet-app-a', reason:'Attachment / local hop · SG / NACL / port not evaluated' },
+            { idx:3, status:'ok', kind:'Subnet', name:'subnet-data-a', reason:'Attachment / local hop · SG / NACL / port not evaluated' },
+            { idx:4, status:'blocked', kind:'EC2', name:'nacl-server', reason:'BLOCKED: NACL return leg · ephemeral ports denied on egress' }
+          ], pathNodes:['web-1','subnet-app','subnet-data','web-2'], pathEdges:[], blockedNode:'web-2' }
+        }
+      },
       'reachable': {
         hairpin: null,
         lb: null,
@@ -662,6 +683,7 @@
           'hairpin-nlb': { alb:'arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:loadbalancer/net/nlb-loop/7f3a9b2c1d4e5f60', 'web-1':'arn:aws:ecs:ap-southeast-2:445772506418:task/awsbox-lab/nlb-loop-client', 'web-2':'arn:aws:ecs:ap-southeast-2:445772506418:task/awsbox-lab/nlb-loop-peer' },
           'sg-mismatch': { alb:'arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:loadbalancer/app/sw-trace-sg-alb/2a4b6c8d0e1f2233', 'web-1':'arn:aws:ecs:ap-southeast-2:445772506418:task/awsbox-lab/sg-client', 'web-2':'arn:aws:ecs:ap-southeast-2:445772506418:task/awsbox-lab/sg-target', 'tg-web':'arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:targetgroup/sw-trace-sg-tg/55aa66bb77cc88dd' },
           'cross-zone': { alb:'arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:loadbalancer/app/sw-trace-cz-alb/3c5d7e9f1a2b3344', 'web-1':'arn:aws:ecs:ap-southeast-2:445772506418:task/awsbox-lab/cz-client-1b', 'web-2':'arn:aws:ecs:ap-southeast-2:445772506418:task/awsbox-lab/cz-target-1a', 'tg-web':'arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:targetgroup/cz-tg/66bb77cc88dd99ee' },
+          'nacl-ephemeral': { alb:'arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:loadbalancer/app/lab-alb/50dc6c495c0c9188', 'web-1':'arn:aws:ec2:ap-southeast-2:445772506418:instance/i-0naclclient01a2b3', 'web-2':'arn:aws:ec2:ap-southeast-2:445772506418:instance/i-0naclserver01a2b3', 'tg-web':'arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:targetgroup/lab-tg-web/73e2d6cd' },
           'reachable': { alb:'arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:loadbalancer/app/lab-alb/50dc6c495c0c9188', 'web-1':'arn:aws:ecs:ap-southeast-2:445772506418:task/awsbox-lab/web-1', 'web-2':'arn:aws:ecs:ap-southeast-2:445772506418:task/awsbox-lab/web-2', 'tg-web':'arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:targetgroup/lab-tg-web/73e2d6cd' }
         };
         const m = arnMap[scenarioKey] || arnMap['hairpin-alb'];
@@ -727,8 +749,10 @@
       const lEnable = document.getElementById('lb-banner-enable');
       if (sc.lb) {
         lb.hidden = false;
-        lTitle.textContent = 'LB path risk ×' + sc.lb.count;
-        if (sc.lb.kind === 'cross-zone') {
+        lTitle.textContent = (sc.lb.kind === 'nacl' ? 'Reachability risk ×' : 'LB path risk ×') + sc.lb.count;
+        if (sc.lb.kind === 'nacl') {
+          lText.textContent = 'NACL ephemeral-port trap ×' + sc.lb.count + ' — badges on the mapped compute; Trace Path hop cards stamp BLOCKED: NACL return leg · ephemeral ports denied on egress.';
+        } else if (sc.lb.kind === 'cross-zone') {
           lText.textContent = 'Cross-zone empty AZ blackhole — Trace Path hop cards stamp BLOCKED: cross-zone off · empty AZ blackhole.';
         } else {
           lText.textContent = 'ALB/target SG mismatch — Trace Path hop cards stamp BLOCKED: target SG does not allow LB SG.';
@@ -788,7 +812,7 @@
         }
       } else {
         if (sc.hairpin) status.textContent = 'Hairpin risk ×' + sc.hairpin.count + ' — pick A then B';
-        else if (sc.lb) status.textContent = 'LB path risk ×' + sc.lb.count + ' (SG / cross-zone) — pick A then B';
+        else if (sc.lb) status.textContent = (sc.lb.kind === 'nacl' ? 'Reachability risk ×' + sc.lb.count + ' (NACL ephemeral) — pick A then B' : 'LB path risk ×' + sc.lb.count + ' (SG / cross-zone) — pick A then B');
         else status.textContent = 'Pick A then B on the map · sheet opens for hops only';
       }
     }

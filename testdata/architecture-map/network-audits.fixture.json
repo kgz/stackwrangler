@@ -5,7 +5,8 @@
     921,
     922,
     923,
-    924
+    924,
+    925
   ],
   "description": "Always-on reachability nodeAlerts pack: only the Trace Path detectors over real topology facts. The old Lab-tag stubs (Lambda VPC, VPC DNS, gateway-endpoint RTB) were removed \u2014 no topology data backs them.",
   "source": "reachability",
@@ -14,7 +15,8 @@
     "reachability.alb_target_sg_mismatch",
     "reachability.cross_zone_empty_az",
     "reachability.fake_public_subnet",
-    "reachability.private_egress_nat_blackhole"
+    "reachability.private_egress_nat_blackhole",
+    "reachability.nacl_ephemeral_return"
   ],
   "pack": {
     "include": [
@@ -37,6 +39,10 @@
       {
         "file": "trace-path-fake-public-nat.fixture.json",
         "case": "private-no-route"
+      },
+      {
+        "file": "trace-path-nacl.fixture.json",
+        "case": "return-egress-denied"
       }
     ]
   },
@@ -89,6 +95,18 @@
       {
         "file": "trace-path-fake-public-nat.fixture.json",
         "case": "private-tgw"
+      },
+      {
+        "file": "trace-path-nacl.fixture.json",
+        "case": "ephemeral-open"
+      },
+      {
+        "file": "trace-path-nacl.fixture.json",
+        "case": "allow-all-default"
+      },
+      {
+        "file": "trace-path-nacl.fixture.json",
+        "case": "rules-unread"
       }
     ]
   },

@@ -38,6 +38,7 @@ const FIXTURE_FILES = [
   'trace-path-sg-crosszone.fixture.json',
   'trace-path-fake-public-nat.fixture.json',
   'trace-path-walk.fixture.json',
+  'trace-path-nacl.fixture.json',
 ]
 
 const CLAIMS_NEVER_EVALUATED = [/SG egress/i, /Route \/ NACL forward/i, /LB listener/i]
@@ -73,7 +74,8 @@ function runTraces(file: string, c: FixtureCase) {
         const honest =
           /not evaluated/i.test(hop.reason) ||
           /SG ingress allows/i.test(hop.reason) ||
-          /assumed caller/i.test(hop.reason)
+          /assumed caller/i.test(hop.reason) ||
+          /NACL (allows|forward allowed)/i.test(hop.reason)
         if (!honest) fail(`${label}: ok hop is not honest about checks: "${hop.reason}"`)
       }
     }

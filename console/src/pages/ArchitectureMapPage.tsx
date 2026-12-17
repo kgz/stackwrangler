@@ -46,6 +46,7 @@ import { idInVisibleNodes } from '../lib/architectureMapNodeTree'
 import {
   detectHairpinRisks,
   detectLbPathRisks,
+  detectNaclPathRisks,
   detectSubnetEgressRisks,
   pickHairpinRisk,
   summarizeRisks,
@@ -734,14 +735,20 @@ export function ArchitectureMapPage() {
     [nodes, edges],
   )
 
+  const naclRisks = useMemo(
+    () => detectNaclPathRisks(nodes, edges),
+    [nodes, edges],
+  )
+
   const riskRows = useMemo(
     () =>
       summarizeRisks({
         hairpin: hairpinRisks,
         lbPath: lbPathRisks,
         egress: egressRisks,
+        nacl: naclRisks,
       }),
-    [hairpinRisks, lbPathRisks, egressRisks],
+    [hairpinRisks, lbPathRisks, egressRisks, naclRisks],
   )
   const riskTotal = riskRows.reduce((n, r) => n + r.count, 0)
 

@@ -3,6 +3,7 @@ import {
   listInstances,
   listInternetGateways,
   listNatGateways,
+  listNetworkAcls,
   listRouteTables,
   listSecurityGroups,
   listSubnets,
@@ -11,6 +12,7 @@ import {
   type Instance,
   type InternetGateway,
   type NatGateway,
+  type NetworkAcl,
   type RouteTable,
   type SecurityGroup,
   type Subnet,
@@ -35,6 +37,7 @@ import {
   type LoadBalancer,
   type TargetGroup,
 } from './elbv2'
+import { naclReach } from './architectureMapNacl'
 import { collectTargetHealth } from './targetHealthCollect'
 import {
   listAutoScalingGroups,
@@ -208,6 +211,18 @@ export type ArchNodeAlert = {
   nodeId: string
 }
 
+/** One NetworkAcl entry (IPv4), flattened for the ephemeral-port check (#925). */
+export type ArchNaclEntry = {
+  ruleNumber: number
+  egress: boolean
+  /** `tcp` / `udp` / `icmp` / `-1` (all) / other raw value. */
+  protocol: string
+  allow: boolean
+  cidr: string
+  fromPort: number | null
+  toPort: number | null
+}
+
 /** One SecurityGroup ingress permission, flattened for reachability checks. */
 export type ArchSgRule = {
   /** `tcp` / `udp` / `icmp` / `-1` (all) as returned by DescribeSecurityGroups. */
@@ -247,6 +262,9 @@ export type ArchReach = {
   targetStates?: Record<string, string>
   natConnectivity?: 'public' | 'private'
   natHasEip?: boolean
+  /** Subnet: associated NACL id + its IPv4 rules, ordered by rule number. */
+  naclId?: string
+  naclEntries?: ArchNaclEntry[]
 }
 
 export type ArchNode = {
@@ -286,6 +304,8 @@ export type AccountTopology = {
   igws: InternetGateway[]
   nats: NatGateway[]
   routeTables: RouteTable[]
+  /** DescribeNetworkAcls; absent when the read failed (a gap is reported). */
+  networkAcls?: NetworkAcl[]
   loadBalancers: LoadBalancer[]
   targetGroups: TargetGroup[]
   clusters: Cluster[]
@@ -789,6 +809,7 @@ export function buildNodes(
       topo.routeTables,
     )
     const looksPublic = mapPublic || namedPublic
+    const nacl = naclReach(id, topo.networkAcls)
     nodes.push({
       id: `subnet:${id}`,
       kind: 'subnet',
@@ -802,6 +823,7 @@ export function buildNodes(
       az: subnet.AvailabilityZone,
       band: looksPublic ? 'public' : 'app',
       tenant,
+      ...(nacl.naclEntries ? { reach: nacl } : {}),
       meta: [
         { label: 'Type', value: 'Subnet' },
         { label: 'Subnet ID', value: id },
@@ -811,6 +833,7 @@ export function buildNodes(
         { label: 'Map public IP', value: mapPublic ? 'yes' : 'no' },
         { label: 'Named public', value: namedPublic ? 'yes' : 'no' },
         { label: 'Default route', value: defaultRoute },
+        ...(nacl.naclId ? [{ label: 'Network ACL', value: nacl.naclId }] : []),
         { label: 'State', value: subnet.State ?? '—' },
         ...labFromTags(subnet.Tags),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
@@ -1993,6 +2016,32 @@ function elbAttributeGap(names: string[]): TopologyGap {
   }
 }
 
+function naclGap(): TopologyGap {
+  return {
+    id: 'gap-network-acls',
+    label: 'Network ACLs unavailable',
+    detail:
+      'DescribeNetworkAcls failed — NACL ephemeral-port checks skipped and Trace Path reports NACL not evaluated',
+  }
+}
+
+/** Undefined when the read fails, so the map reports a gap instead of guessing. */
+export async function readNetworkAcls(
+  fetcher: () => Promise<NetworkAcl[]>,
+): Promise<NetworkAcl[] | undefined> {
+  try {
+    return await fetcher()
+  } catch {
+    return undefined
+  }
+}
+
+export function networkAclGaps(
+  networkAcls: readonly NetworkAcl[] | undefined,
+): TopologyGap[] {
+  return networkAcls ? [] : [naclGap()]
+}
+
 async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   const fromSnapshot = await fetchTopologySnapshot()
   if (fromSnapshot) {
@@ -2022,6 +2071,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     hostedZones,
     autoScalingGroups,
     securityGroups,
+    networkAcls,
   ] = await Promise.all([
     emuLimit(() => listVpcs()),
     emuLimit(() => listSubnets()),
@@ -2041,6 +2091,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     emuLimit(() => listHostedZones()),
     emuLimit(() => listAutoScalingGroups()),
     emuLimit(() => listSecurityGroups()),
+    emuLimit(() => readNetworkAcls(listNetworkAcls)),
   ])
 
   const queues: SqsQueue[] = queueRows.map((q) => ({
@@ -2137,6 +2188,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     igws,
     nats,
     routeTables,
+    ...(networkAcls ? { networkAcls } : {}),
     loadBalancers,
     targetGroups,
     clusters,
@@ -2209,6 +2261,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
       ...gaps,
       ...(tgHealthMisses.length ? [tgHealthGap(tgHealthMisses)] : []),
       ...(attrMisses.length ? [elbAttributeGap(attrMisses)] : []),
+      ...networkAclGaps(networkAcls),
     ],
   }
 }
