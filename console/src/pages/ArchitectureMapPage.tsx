@@ -42,6 +42,7 @@ import {
   withStackCards,
 } from '../lib/architectureMapCollapse'
 import { filterMapEdges, filterMapNodes } from '../lib/architectureMapFilter'
+import { detectLambdaVpcRisks } from '../lib/architectureMapLambdaVpc'
 import { idInVisibleNodes } from '../lib/architectureMapNodeTree'
 import {
   detectHairpinRisks,
@@ -410,6 +411,11 @@ function FindingsList({ alerts }: { alerts: ArchNodeAlert[] }) {
             ) : null}
             <strong>{a.title}</strong>
             <p>{a.detail}</p>
+            {a.remediation ? (
+              <p className="arch-finding-fix" data-testid="arch-finding-fix">
+                <span className="arch-finding-fix-label">Fix:</span> {a.remediation}
+              </p>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -746,6 +752,11 @@ export function ArchitectureMapPage() {
     [nodes, edges],
   )
 
+  const lambdaVpcRisks = useMemo(
+    () => detectLambdaVpcRisks(nodes, edges),
+    [nodes, edges],
+  )
+
   const riskRows = useMemo(
     () =>
       summarizeRisks({
@@ -754,8 +765,9 @@ export function ArchitectureMapPage() {
         egress: egressRisks,
         nacl: naclRisks,
         vpce: vpceRisks,
+        lambdaVpc: lambdaVpcRisks,
       }),
-    [hairpinRisks, lbPathRisks, egressRisks, naclRisks, vpceRisks],
+    [hairpinRisks, lbPathRisks, egressRisks, naclRisks, vpceRisks, lambdaVpcRisks],
   )
   const riskTotal = riskRows.reduce((n, r) => n + r.count, 0)
 

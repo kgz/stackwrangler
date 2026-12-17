@@ -21,6 +21,13 @@ import {
   vpceServiceCheck,
   type VpceRisk,
 } from './architectureMapVpcEndpoints'
+import {
+  detectLambdaVpcRisks,
+  lambdaServiceCheck,
+  lambdaVpcAlertsFromRisks,
+  lambdaVpcRiskLabel,
+  type LambdaVpcRisk,
+} from './architectureMapLambdaVpc'
 import type {
   ArchEdge,
   ArchNode,
@@ -769,6 +776,62 @@ function vpceServiceTrace(
   }
 }
 
+/**
+ * VPC-attached Lambda → S3 bucket / SQS queue node has no topology edge; it is
+ * judged on the function's subnets: NAT route, else an endpoint (#927).
+ */
+function lambdaServiceTrace(
+  nodes: readonly ArchNode[],
+  src: ArchNode | undefined,
+  dst: ArchNode | undefined,
+  protocol: TraceProtocol,
+  port: number | null,
+): TracePathResult | null {
+  const service = serviceForNode(dst)
+  if (!src || !dst || !service || src.kind !== 'lambda') return null
+  const check = lambdaServiceCheck(nodes, src, service)
+  if (!check) return null
+  const { subnet } = check
+  const hops: TraceHop[] = [
+    {
+      index: 1,
+      nodeId: src.id,
+      label: hopLabel(src, src.id),
+      kind: hopKind(src),
+      status: 'ok',
+      reason: `Source · ${portSuffix(protocol, port)}`,
+    },
+    {
+      index: 2,
+      nodeId: subnet.id,
+      label: hopLabel(subnet, subnet.id),
+      kind: hopKind(subnet),
+      status: 'ok',
+      reason: `Lambda subnet · default route ${metaValue(subnet, 'Default route') ?? 'unknown'} · SG / NACL / port not evaluated`,
+    },
+    {
+      index: 3,
+      nodeId: dst.id,
+      label: hopLabel(dst, dst.id),
+      kind: hopKind(dst),
+      status: check.status,
+      reason: check.status === 'blocked' ? check.reason : check.note,
+    },
+  ]
+  const blockedHop = hops.find((h) => h.status === 'blocked') ?? null
+  return {
+    sourceId: src.id,
+    destId: dst.id,
+    protocol,
+    port,
+    reachable: !blockedHop,
+    hops,
+    pathNodeIds: new Set(hops.map((h) => h.nodeId)),
+    pathEdgeIds: new Set(),
+    blockedHop,
+  }
+}
+
 function isInternetHop(node: ArchNode | undefined): boolean {
   if (!node) return false
   return (
@@ -1072,8 +1135,13 @@ export function traceArchitecturePath(
 
   if (path === null) {
     const dst = nodeById(nodes, destId)
-    const viaService = vpceServiceTrace(nodes, edges, src, dst, protocol, port)
-    if (viaService) return viaService
+    const viaLambda = lambdaServiceTrace(nodes, src, dst, protocol, port)
+    if (viaLambda) return viaLambda
+    // A VPC-attached Lambda that lambdaServiceTrace cannot judge is not a plain caller.
+    if (!src?.reach?.lambdaVpc) {
+      const viaService = vpceServiceTrace(nodes, edges, src, dst, protocol, port)
+      if (viaService) return viaService
+    }
     const hops: TraceHop[] = [
       {
         index: 1,
@@ -1413,6 +1481,7 @@ export function reachabilityAlerts(
     ...subnetEgressAlertsFromRisks(detectSubnetEgressRisks(nodes, edges)),
     ...naclAlertsFromRisks(detectNaclPathRisks(nodes, edges)),
     ...vpceAlertsFromRisks(detectVpceRisksOnMap(nodes, edges)),
+    ...lambdaVpcAlertsFromRisks(detectLambdaVpcRisks(nodes, edges)),
   ]
 }
 
@@ -1448,6 +1517,7 @@ export function summarizeRisks(risks: {
   egress: readonly SubnetEgressRisk[]
   nacl?: readonly NaclRisk[]
   vpce?: readonly VpceRisk[]
+  lambdaVpc?: readonly LambdaVpcRisk[]
 }): RiskSummaryRow[] {
   const rows = new Map<string, RiskSummaryRow>()
   for (const r of risks.hairpin) {
@@ -1472,6 +1542,9 @@ export function summarizeRisks(risks: {
   }
   for (const r of risks.vpce ?? []) {
     tally(rows, `vpce-${r.kind}`, vpceRiskLabel(r.kind), r.blockReason)
+  }
+  for (const r of risks.lambdaVpc ?? []) {
+    tally(rows, `lambda-vpc-${r.kind}`, lambdaVpcRiskLabel(r.kind), r.blockReason)
   }
   return [...rows.values()]
 }

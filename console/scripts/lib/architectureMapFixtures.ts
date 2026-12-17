@@ -121,6 +121,16 @@ function isReach(v: unknown): v is ArchReach {
     return false
   }
   if (v.rtbBySubnet !== undefined && !isRecord(v.rtbBySubnet)) return false
+  if (v.lambdaVpc !== undefined) {
+    if (
+      !isRecord(v.lambdaVpc) ||
+      !isStringArray(v.lambdaVpc.subnetIds) ||
+      !isStringArray(v.lambdaVpc.securityGroupIds) ||
+      (v.lambdaVpc.vpcId !== undefined && typeof v.lambdaVpc.vpcId !== 'string')
+    ) {
+      return false
+    }
+  }
   if (v.lbZones !== undefined && !isStringArray(v.lbZones)) return false
   if (v.lbSubnetCidrs !== undefined && !isStringArray(v.lbSubnetCidrs)) {
     return false

@@ -1,8 +1,8 @@
 /**
  * Passive network audits for architecture-map nodeAlerts (#930): the Trace
  * Path detectors (NLB self-connection, ALB/target SG, cross-zone, subnet
- * egress, VPC endpoints) over real topology facts. Checks with no topology
- * data behind them (Lambda VPC egress, VPC DNS flags) are not shipped.
+ * egress, VPC endpoints, Lambda in VPC) over real topology facts. Checks with
+ * no topology data behind them (VPC DNS flags) are not shipped.
  */
 import { reachabilityAlerts } from './architectureMapTracePath'
 import type { AccountTopology, ArchEdge, ArchNode, ArchNodeAlert } from './topology'

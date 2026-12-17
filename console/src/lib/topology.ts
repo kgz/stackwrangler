@@ -39,6 +39,7 @@ import {
   type LoadBalancer,
   type TargetGroup,
 } from './elbv2'
+import { lambdaVpcReach } from './architectureMapLambdaVpc'
 import { naclReach } from './architectureMapNacl'
 import { vpcEndpointReach } from './architectureMapVpcEndpoints'
 import { collectTargetHealth } from './targetHealthCollect'
@@ -211,6 +212,8 @@ export type ArchNodeAlert = {
   title: string
   detail: string
   checkId?: string
+  /** What to change to clear the finding; shown under the detail in the drawer. */
+  remediation?: string
   nodeId: string
 }
 
@@ -255,6 +258,14 @@ export type ArchVpcEndpoint = {
   routeTableIds: string[]
 }
 
+/** Lambda VpcConfig (ListFunctions), flattened for reachability audits (#927). */
+export type ArchLambdaVpc = {
+  /** Absent when the function configuration did not report it. */
+  vpcId?: string
+  subnetIds: string[]
+  securityGroupIds: string[]
+}
+
 /**
  * Facts read from live Describe* calls that Trace Path / reachability audits
  * rely on. Absent field = not read, so detectors skip instead of guessing.
@@ -290,6 +301,8 @@ export type ArchReach = {
   vpcEndpoints?: ArchVpcEndpoint[]
   /** VPC: subnet id → route table id (association, else main). */
   rtbBySubnet?: Record<string, string>
+  /** Lambda: VPC attachment (#927); absent when the function is not in a VPC. */
+  lambdaVpc?: ArchLambdaVpc
 }
 
 export type ArchNode = {
@@ -872,6 +885,13 @@ export function buildNodes(
         { label: 'Named public', value: namedPublic ? 'yes' : 'no' },
         { label: 'Default route', value: defaultRoute },
         ...(nacl.naclId ? [{ label: 'Network ACL', value: nacl.naclId }] : []),
+        {
+          label: 'Free IPs',
+          value:
+            subnet.AvailableIpAddressCount === undefined
+              ? '—'
+              : String(subnet.AvailableIpAddressCount),
+        },
         { label: 'State', value: subnet.State ?? '—' },
         ...labFromTags(subnet.Tags),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
@@ -1035,6 +1055,7 @@ export function buildNodes(
   for (const fn of topo.lambdas) {
     const name = fn.FunctionName ?? 'lambda'
     const tenant = tenantFromTags(undefined, name)
+    const lambdaVpc = lambdaVpcReach(fn)
     nodes.push({
       id: `lambda:${name}`,
       kind: 'lambda',
@@ -1045,10 +1066,20 @@ export function buildNodes(
       href: `/lambda/functions/${encodeURIComponent(name)}`,
       band: 'app',
       tenant,
+      ...(lambdaVpc ? { reach: { lambdaVpc } } : {}),
       meta: [
         { label: 'Type', value: 'Lambda function' },
         { label: 'Name', value: name },
         { label: 'Runtime', value: fn.Runtime ?? '—' },
+        ...(lambdaVpc
+          ? [
+              { label: 'VPC subnets', value: lambdaVpc.subnetIds.join(', ') },
+              {
+                label: 'VPC security groups',
+                value: lambdaVpc.securityGroupIds.join(', ') || '—',
+              },
+            ]
+          : []),
         ...(tenant ? [{ label: 'Tenant', value: tenant }] : []),
       ],
     })

@@ -7,7 +7,8 @@
     923,
     924,
     925,
-    926
+    926,
+    927
   ],
   "description": "Always-on reachability nodeAlerts pack: only the Trace Path detectors over real topology facts. The old Lab-tag stubs (Lambda VPC, VPC DNS, gateway-endpoint RTB) were removed \u2014 no topology data backs them.",
   "source": "reachability",
@@ -20,7 +21,10 @@
     "reachability.nacl_ephemeral_return",
     "reachability.vpce_private_dns_off",
     "reachability.vpce_endpoint_sg",
-    "reachability.vpce_gateway_rtb"
+    "reachability.vpce_gateway_rtb",
+    "reachability.lambda_vpc_no_egress",
+    "reachability.lambda_vpc_subnet_small",
+    "reachability.lambda_vpc_subnet_exhausted"
   ],
   "pack": {
     "include": [
@@ -71,6 +75,18 @@
       {
         "file": "trace-path-vpce.fixture.json",
         "case": "s3-gateway-and-interface"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "no-nat-no-endpoint"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "subnet-small"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "subnet-exhausted"
       }
     ]
   },
@@ -191,6 +207,42 @@
       {
         "file": "trace-path-vpce.fixture.json",
         "case": "endpoint-states-ignored"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "nat-ok"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "iface-endpoint-ok"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "gateway-endpoint-ok"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "unknown-use-has-endpoints"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "endpoints-unread"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "not-in-vpc"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "tgw-route"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "subnet-roomy"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "subnet-boundary"
       }
     ]
   },

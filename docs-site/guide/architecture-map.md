@@ -16,6 +16,8 @@ No scan to run. Findings appear as badges on the nodes and a **Reachability risk
 | **Public NAT without Elastic IP** | A public NAT gateway that cannot reach the internet |
 | **NLB self-connection** | Internal NLB with client IP preservation: a target that calls its own load balancer is dropped |
 | **Cross-zone off, empty AZ** | Cross-zone load balancing off while an availability zone has no healthy targets |
+| **Lambda in VPC without NAT or endpoint** | A VPC-attached Lambda whose subnets have no NAT route (an Internet gateway route does not help: Lambda ENIs never get public IPs) and no VPC endpoint for the S3 / SQS its role uses; the drawer lists the fix |
+| **Lambda subnet too small** | A Lambda subnet of /28 or smaller, or with fewer free IPs than distinct subnet + security-group combinations. A heuristic: ENIs follow those combinations, not concurrency |
 
 Each finding names the node, says why, and is severity-ranked. Filter to **Findings only** to see just the problem nodes.
 
