@@ -10,6 +10,12 @@ General purpose buckets UI talks to **LocalEmu S3** (same org-path brain as `aws
 
 ![S3 buckets](/assets/console/home-s3-buckets.png)
 
+## Architecture map
+
+A live map of the account that flags networking mistakes automatically (fake-public subnets, NAT blackholes, SG mismatches, LB loopbacks) and traces a path hop by hop. Full page: [Architecture map](/guide/architecture-map).
+
+![Architecture map](/assets/console/architecture-map.png)
+
 ## Lambda
 
 Functions list against LocalEmu (`:4566`). Create and detail (Monaco) are wired for the happy path.

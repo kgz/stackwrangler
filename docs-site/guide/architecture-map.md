@@ -1,0 +1,46 @@
+# Architecture map
+
+A live map of your **local** account that finds networking mistakes for you. Open **Architecture** in the console (`http://localhost:3000/architecture`) and the graph draws itself from what is actually deployed — then flags the things that would break on real AWS.
+
+![Architecture map with reachability findings](/assets/console/architecture-map.png)
+
+## Auto-detected errors
+
+No scan to run. Findings appear as badges on the nodes and a **Reachability risk** banner as soon as the topology loads:
+
+| Finding | What it catches |
+|---------|-----------------|
+| **Target SG does not allow LB SG** | ALB / NLB targets whose security group never admits the load balancer |
+| **Fake-public subnet** | A subnet that claims to be public but has no `0.0.0.0/0 → IGW` route, or an instance in it with no public IP |
+| **Private egress NAT blackhole** | A private subnet with no default route, or a NAT gateway parked off an internet route |
+| **Public NAT without Elastic IP** | A public NAT gateway that cannot reach the internet |
+| **NLB self-connection** | Internal NLB with client IP preservation: a target that calls its own load balancer is dropped |
+| **Cross-zone off, empty AZ** | Cross-zone load balancing off while an availability zone has no healthy targets |
+
+Each finding names the node, says why, and is severity-ranked. Filter to **Findings only** to see just the problem nodes.
+
+## Trace Path
+
+Turn on **Trace Path**, pick a source and a destination, and the map walks the route hop by hop — route tables, gateways, security groups, load balancers, target groups — and either shows the path or stops at the hop that blocks it with a reason such as `BLOCKED: target SG does not allow LB SG`.
+
+## What the map shows
+
+- VPCs, subnets, gateways, load balancers, target groups, ECS services, databases, queues and buckets, grouped by VPC and tier
+- Attachments, routes, targets, task roles and **IAM Allow** edges (dimmed until you hover or click a node, or switch on **Full IAM edges**)
+- A sidebar node tree for jumping around large accounts, and **Collapse stacks** to fold identical siblings into one `×N` node
+- Fast: topology comes from one server snapshot, not a fan-out of API calls from the browser
+
+## Honest limits
+
+- Findings are **static checks over the local account's configuration**. The map does not send packets, and it is not AWS Reachability Analyzer.
+- It reports what it can prove from resources that exist locally. Paths it cannot prove are listed under **Honesty gaps** instead of being guessed.
+- Target-group health on LocalEmu is slow and often all-unhealthy; unhealthy-everywhere target groups fail open (as on AWS), so cross-zone findings need healthy targets to appear.
+- Reachability findings follow AWS behaviour, but LocalEmu fidelity bounds what is visible. See [Fidelity](/guide/fidelity).
+
+## Try it
+
+```bash
+./bin/stackwrangler up
+./bin/architecture-map-seed.sh   # lab with intentional mistakes
+./bin/stackwrangler console      # open /architecture
+```

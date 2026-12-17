@@ -2,6 +2,43 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
+## v0.1.9 — Architecture map / topology (2026-12-17)
+
+A live map of the local account that finds networking mistakes on its own. Open **Architecture** in the console: the graph draws from what is deployed, badges the nodes that would break on real AWS, and **Trace Path** shows the hop that blocks a route. See [Architecture map](/guide/architecture-map).
+
+### Architecture map
+
+- Live topology graph with VPC grouping, orthogonal connectors, sidebar node tree and `×N` stack collapse ([#389](https://github.com/kgz/stackwrangler/issues/389), [#912](https://github.com/kgz/stackwrangler/issues/912), [#917](https://github.com/kgz/stackwrangler/issues/917), [#920](https://github.com/kgz/stackwrangler/issues/920))
+- Server topology snapshot (≤250 ms) ([#913](https://github.com/kgz/stackwrangler/issues/913))
+- Optional ECS service / target group / subnet nodes ([#914](https://github.com/kgz/stackwrangler/issues/914))
+- IAM Allow edges, dimmed until hover / click ([#916](https://github.com/kgz/stackwrangler/issues/916))
+
+### Auto-detected errors
+
+- Trace Path: pick A → B, see the blocking hop ([#921](https://github.com/kgz/stackwrangler/issues/921))
+- NLB self-connection (preserve client IP) ([#922](https://github.com/kgz/stackwrangler/issues/922))
+- ALB / target SG mismatch and cross-zone empty-AZ blackhole ([#923](https://github.com/kgz/stackwrangler/issues/923))
+- Fake-public subnet and NAT blackhole / public NAT without Elastic IP ([#924](https://github.com/kgz/stackwrangler/issues/924))
+- Passive network audits surfaced as node badges ([#930](https://github.com/kgz/stackwrangler/issues/930))
+
+### Fidelity
+
+- ACM `DescribeCertificate` DNS-validation fix
+- Default VPC now gets an internet gateway and `0.0.0.0/0` route, as in AWS
+
+### Install this cut
+
+```bash
+mkdir -p ~/.stackwrangler ~/.aws
+docker pull ghcr.io/kgz/stackwrangler:v0.1.9
+docker run --rm --network host \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/.stackwrangler:/data" \
+  -v "$HOME/.aws:/root/.aws" \
+  ghcr.io/kgz/stackwrangler:v0.1.9 up
+```
+
+
 ## v0.1.8 — WAF / Firewall edge (2026-12-01)
 
 WAFv2 console + CFN + ByteMatch rule evaluation; Network Firewall console + local EvaluatePacket; Firewall Manager console + SECURITY_GROUPS_COMMON fan-out. Edge/security cluster for StackWrangler.
