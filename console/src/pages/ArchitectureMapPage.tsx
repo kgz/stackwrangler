@@ -896,10 +896,9 @@ export function ArchitectureMapPage() {
     <div className="arch-page" data-testid="architecture-map">
       <h1 className="aws-h1">Architecture map</h1>
       <p className="aws-desc">
-        Live topology from this local account (StackMap-style graph) — attachments,
-        routes, targets, task roles, IAM <code>Allow</code>s, plus finding badges
-        for IAM / gaps (Prowler &amp; Parliament collectors stubbed). Lab seed:{' '}
-        <code>./bin/architecture-map-seed.sh</code>.
+        Live topology of this local account: attachments, routes, targets, task
+        roles and IAM <code>Allow</code>s, with finding badges for reachability,
+        IAM and gaps. Lab seed: <code>./bin/architecture-map-seed.sh</code>.
       </p>
 
       <Notices error={error} />
@@ -1108,8 +1107,8 @@ export function ArchitectureMapPage() {
           <i className="lg-identity" /> identity (compute → IAM)
         </span>
         <span>
-          <i className="lg-allow" /> IAM Allow — all links at 80%; full on
-          hover/click (or Full IAM edges)
+          <i className="lg-allow" /> IAM Allow — dimmed; hover or click a node to
+          highlight (or turn on Full IAM edges)
         </span>
       </div>
 

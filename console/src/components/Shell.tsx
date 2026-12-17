@@ -949,6 +949,10 @@ export function Shell() {
   }, [query])
 
   useEffect(() => {
+    document.title = `${crumbFor(location.pathname)} — StackWrangler`
+  }, [location.pathname])
+
+  useEffect(() => {
     setMenu(null)
     setFavFolder(null)
     setMobileOpen(false)
@@ -1173,7 +1177,7 @@ export function Shell() {
               <div className="sep" />
               <DeadMenuButton>Info</DeadMenuButton>
               <a
-                href="https://docs.aws.amazon.com/"
+                href="https://stackwrangler.dev/"
                 target="_blank"
                 rel="noopener noreferrer"
               >
