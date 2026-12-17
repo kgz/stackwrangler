@@ -21,8 +21,10 @@ import {
 } from '@aws-sdk/client-rds'
 import { emuCreds } from './emu'
 
+let cached: RDSClient | undefined
 function client() {
-  return new RDSClient(emuCreds())
+  if (!cached) cached = new RDSClient(emuCreds())
+  return cached
 }
 
 export async function listDbInstances(): Promise<DBInstance[]> {

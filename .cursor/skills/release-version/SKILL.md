@@ -102,8 +102,9 @@ Debt: absorb small gaps in-parent (`docs/gap-check.md`); else evaluate-and-place
 | `v0.1.6` | Lambda / ESM / APIGW | compute + API fidelity |
 | `v0.1.7` | Networking polish | ELB / SG / R53 / ACM |
 | `v0.1.8` | WAF / Firewall edge | edge cluster (score first) |
+| `v0.1.9` | Architecture map / topology | Impact ≥ 3 map/reachability (≥ 4 Trace Path / hairpin) |
 
-Far-future / declaration (`v1.0.0`) stays parked until deliberately opened after `v0.1.4`–`v0.1.8`.
+Declaration (`v1.0.0`) stays parked until deliberately opened after **v0.1.9** ships.
 
 ## Branch & PR cleanup
 

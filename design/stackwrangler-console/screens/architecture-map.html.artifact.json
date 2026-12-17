@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "screens/architecture-map.html",
+  "entry": "screens/architecture-map.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "pdf",
+    "zip"
+  ],
+  "createdAt": "2026-10-27T07:23:13.541Z",
+  "updatedAt": "2026-10-27T07:23:13.541Z",
+  "metadata": {
+    "inferred": true,
+    "reconciled": true,
+    "issues": [
+      917,
+      914,
+      930,
+      922
+    ],
+    "states": [
+      "Default: stacks collapsed (web ×2, lab-jobs ×3) — only stack card visible, with rolled-up alert badges and stacked-shadow card",
+      "Expand stack by clicking a stack card (stack card hides, only members show; no drawer open; members show own badges; connectors reroute)",
+      "Reset stacks (mock-only) returns both to collapsed; re-collapse chips show only on expanded group and Collapse all stacks stays disabled (To implement, debt)",
+      "Layer/detail toggles: ECS services / Target groups / Subnets combinations update path caption and connectors",
+      "Findings only toggle hides nodes without findings",
+      "Live pill toggles Live/Paused; Refresh gives brief feedback",
+      "Node findings drawer: severity + SOURCE label + check id + title + detail (reachability/iam/prowler/gap); Stack/Members rows only for stack subject (never opened by click); single Open in console action",
+      "VPC dashed hull with 6px outset padding; label on stroke"
+    ]
+  }
+}

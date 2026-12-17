@@ -27,6 +27,10 @@ hero:
     type: tip
 
 features:
+  - title: Architecture map + auto errors
+    details: A live map of your local account that flags fake-public subnets, NAT blackholes, SG mismatches and LB loopbacks on its own — then traces a path hop by hop.
+    link: /guide/architecture-map
+    linkText: See the map
   - title: Not default-allow
     details: Most local stacks let bad IAM “succeed.” We run IAM_ENFORCEMENT=1 — AccessDenied when the policy is wrong, like AWS.
   - title: Authz that denies

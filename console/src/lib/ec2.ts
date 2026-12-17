@@ -1,17 +1,27 @@
 import {
   DescribeInstancesCommand,
+  DescribeInternetGatewaysCommand,
+  DescribeNatGatewaysCommand,
+  DescribeRouteTablesCommand,
+  DescribeSecurityGroupsCommand,
   DescribeSubnetsCommand,
   DescribeVpcsCommand,
   EC2Client,
   type Instance,
+  type InternetGateway,
+  type NatGateway,
   type Reservation,
+  type RouteTable,
+  type SecurityGroup,
   type Subnet,
   type Vpc,
 } from '@aws-sdk/client-ec2'
 import { emuCreds } from './emu'
 
+let cached: EC2Client | undefined
 function client() {
-  return new EC2Client(emuCreds())
+  if (!cached) cached = new EC2Client(emuCreds())
+  return cached
 }
 
 export async function listInstances(): Promise<Instance[]> {
@@ -73,13 +83,59 @@ export async function describeVpc(vpcId: string): Promise<Vpc | null> {
   return out.Vpcs?.[0] ?? null
 }
 
-export async function listSubnets(vpcId: string): Promise<Subnet[]> {
+export async function listSubnets(vpcId?: string): Promise<Subnet[]> {
   const out = await client().send(
-    new DescribeSubnetsCommand({
-      Filters: [{ Name: 'vpc-id', Values: [vpcId] }],
-    }),
+    new DescribeSubnetsCommand(
+      vpcId
+        ? { Filters: [{ Name: 'vpc-id', Values: [vpcId] }] }
+        : undefined,
+    ),
   )
   return out.Subnets ?? []
+}
+
+export async function listInternetGateways(
+  vpcId?: string,
+): Promise<InternetGateway[]> {
+  const out = await client().send(
+    new DescribeInternetGatewaysCommand(
+      vpcId
+        ? {
+            Filters: [{ Name: 'attachment.vpc-id', Values: [vpcId] }],
+          }
+        : undefined,
+    ),
+  )
+  return out.InternetGateways ?? []
+}
+
+export async function listNatGateways(vpcId?: string): Promise<NatGateway[]> {
+  const out = await client().send(
+    new DescribeNatGatewaysCommand(
+      vpcId
+        ? { Filter: [{ Name: 'vpc-id', Values: [vpcId] }] }
+        : undefined,
+    ),
+  )
+  return (out.NatGateways ?? []).filter(
+    (n) => n.State !== 'deleted' && n.State !== 'deleting',
+  )
+}
+
+export async function listRouteTables(vpcId?: string): Promise<RouteTable[]> {
+  const out = await client().send(
+    new DescribeRouteTablesCommand(
+      vpcId
+        ? { Filters: [{ Name: 'vpc-id', Values: [vpcId] }] }
+        : undefined,
+    ),
+  )
+  return out.RouteTables ?? []
+}
+
+export async function listSecurityGroups(): Promise<SecurityGroup[]> {
+  const out = await client().send(new DescribeSecurityGroupsCommand({}))
+  return out.SecurityGroups ?? []
 }
 
 export function nameTag(
@@ -88,4 +144,12 @@ export function nameTag(
   return tags?.find((t) => t.Key === 'Name')?.Value ?? '—'
 }
 
-export type { Instance, Subnet, Vpc }
+export type {
+  Instance,
+  InternetGateway,
+  NatGateway,
+  RouteTable,
+  SecurityGroup,
+  Subnet,
+  Vpc,
+}

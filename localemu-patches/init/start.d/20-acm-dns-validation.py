@@ -13,6 +13,7 @@ Moto already returns static DomainValidationOptions and flips PENDING_VALIDATION
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import logging
 import os
@@ -226,6 +227,7 @@ def _patch() -> None:
     original_check = acm_models.CertBundle.check
     original_request = acm_models.AWSCertificateManagerBackend.request_certificate
 
+    @functools.wraps(original_describe)
     def describe(self) -> dict[str, Any]:
         result = original_describe(self)
         if self.type != "AMAZON_ISSUED":
@@ -250,6 +252,7 @@ def _patch() -> None:
         result["Certificate"]["DomainValidationOptions"] = options
         return result
 
+    @functools.wraps(original_check)
     def check(self) -> None:
         original_check(self)
         if (
@@ -260,6 +263,7 @@ def _patch() -> None:
             self.status = "ISSUED"
             LOG.info("ACM DNS validation: %s issued (Route 53 CNAME present)", self.arn)
 
+    @functools.wraps(original_request)
     def request_certificate(
         self,
         domain_name: str,

@@ -20,6 +20,10 @@ North star: [docs/vision.md](docs/vision.md) · Docs: [docs-site/](docs-site/) �
 
 Live local console (grey rose chrome) — same account as CLI and IaC.
 
+![Architecture map with auto-detected reachability findings](docs/assets/console/architecture-map.png)
+
+**Architecture map** — your local account drawn live, with networking mistakes flagged for you (fake-public subnets, NAT blackholes, SG mismatches, NLB loopback, cross-zone blackholes) and a Trace Path that stops at the hop that blocks. No scan to run. [Details](docs-site/guide/architecture-map.md)
+
 ![S3 buckets in the StackWrangler console](docs/assets/console/home-s3-buckets.png)
 
 ![Lambda functions](docs/assets/console/lambda-functions.png)
@@ -28,6 +32,7 @@ Live local console (grey rose chrome) — same account as CLI and IaC.
 
 ## Features
 
+- **Architecture map + auto-detected errors** — live topology of the local account; flags fake-public subnets, NAT blackholes, target-SG mismatches, NLB self-connection and cross-zone blackholes as badges, plus **Trace Path** (pick A → B, see the hop that blocks) · [docs](docs-site/guide/architecture-map.md)
 - **Authz that denies (not default-allow)** — `IAM_ENFORCEMENT=1`; missing/wrong policies get `AccessDenied` locally, same as AWS
 - **One local account** — CLI (`aws --profile local`), console, and Terraform / CDK / SAM / Serverless hit the same endpoints
 - **Fully working bar** — create → configure → traffic or data moves → you can see it. Control-plane stubs stay labelled stubs (no catalogue theatre)

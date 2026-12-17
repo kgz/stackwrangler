@@ -409,14 +409,20 @@ test.describe('docs-capture', () => {
     })
   })
 
-  // Unskip when #389 lands on main; seed with ./bin/architecture-map-seed.sh
-  test.skip('architecture map (deferred until #389 on main)', async ({
-    page,
-  }) => {
+  test('architecture map', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1100 })
     await shot(page, 'architecture-map.png', '/architecture', async () => {
       await expect(page.getByTestId('architecture-map')).toBeVisible({
         timeout: 30_000,
       })
+      await expect(page.getByText(/Reachability risk/)).toBeVisible({
+        timeout: 60_000,
+      })
+      await expect(page.locator('.arch-node').first()).toBeVisible({
+        timeout: 30_000,
+      })
+      await page.getByRole('button', { name: 'fit' }).click()
+      await page.waitForTimeout(500)
     })
   })
 })

@@ -14,6 +14,10 @@ CLI entry is `./bin/stackwrangler` (`./bin/awsbox` is a one-line shim). Prefer `
 
 Smokes: [docs/test-paths.md](docs/test-paths.md) · [docs/smoke-matrix.md](docs/smoke-matrix.md) · [docs/smokes.md](docs/smokes.md). Prove coverage: `./bin/coverage-report.sh` (matrix + paths + free-ci %).
 
+### Console / API latency budget
+
+Interactive console paths (list/detail/topology fan-out via `/aws-iam`): **≤250ms ideal, ≤500ms hard**. Prefer parallel fan-out, shared SDK clients, fail-fast `maxAttempts`, and skip work when fingerprints are unchanged. Do not add serial N+1 Get* on poll paths — if the account grows past client-side budget, add a server snapshot (Debt) instead of raising the limit.
+
 ## Branch / PR
 
 ```bash

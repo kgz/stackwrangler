@@ -10,6 +10,12 @@ General purpose buckets UI talks to **LocalEmu S3** (same org-path brain as `aws
 
 ![S3 buckets](/assets/console/home-s3-buckets.png)
 
+## Architecture map
+
+A live map of the account that flags networking mistakes automatically (fake-public subnets, NAT blackholes, SG mismatches, LB loopbacks) and traces a path hop by hop. Full page: [Architecture map](/guide/architecture-map).
+
+![Architecture map](/assets/console/architecture-map.png)
+
 ## Lambda
 
 Functions list against LocalEmu (`:4566`). Create and detail (Monaco) are wired for the happy path.
@@ -53,10 +59,6 @@ State machines list and detail **Start execution** modal (seed `docs-demo-sfn`).
 Specialty bucket types are **console chrome** only — empty states, not a fake data plane.
 
 ![Specialty buckets empty state](/assets/console/empty-specialty-buckets.png)
-
-## Architecture map
-
-Experimental live topology at `/architecture` — [#389](https://github.com/kgz/stackwrangler/issues/389) (not on `main` yet). Product shot `architecture-map.png` is **deferred** (seed `./bin/architecture-map-seed.sh` on the #389 branch). Catalog: [architecture-map](./interactions/architecture-map). Do not substitute AWS recon PNGs from `design/.../refs/`.
 
 ## Try it
 

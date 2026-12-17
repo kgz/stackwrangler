@@ -1,0 +1,1066 @@
+{
+  "lab": "trace-path-hairpin",
+  "issue": 922,
+  "related": [
+    921
+  ],
+  "description": "NLB self-connection (registered target, client IP preservation on, NLB picks the same target) and the shapes that must NOT be flagged: preserve off, a different instance, ip targets, ALB.",
+  "cases": [
+    {
+      "id": "nlb-self-confirmed",
+      "description": "Instance A is registered behind an NLB (client IP preserved) and calls it: AWS drops the self-connection when the NLB picks A.",
+      "nodes": [
+        {
+          "id": "ec2:i-nlb-self-confirmed-a",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-self-confirmed-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-self-confirmed-a"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nlb-self-confirmed-b",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-self-confirmed-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-self-confirmed-b"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.11"
+          }
+        },
+        {
+          "id": "alb:nlb-self-confirmed-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "nlb-self-confirmed-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "nlb-self-confirmed-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbScheme": "internal",
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:nlb-self-confirmed-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "nlb-self-confirmed-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "preserveClientIp": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-nlb-self-confirmed-a->alb:nlb-self-confirmed-lb",
+          "from": "ec2:i-nlb-self-confirmed-a",
+          "to": "alb:nlb-self-confirmed-lb",
+          "kind": "traffic",
+          "proof": "A calls the load balancer DNS name"
+        },
+        {
+          "id": "traffic:alb:nlb-self-confirmed-lb->tg:nlb-self-confirmed-tg",
+          "from": "alb:nlb-self-confirmed-lb",
+          "to": "tg:nlb-self-confirmed-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:nlb-self-confirmed-tg->ec2:i-nlb-self-confirmed-a",
+          "from": "tg:nlb-self-confirmed-tg",
+          "to": "ec2:i-nlb-self-confirmed-a",
+          "kind": "traffic",
+          "proof": "TG registers A"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nlb-self-confirmed-a",
+          "destination": "ec2:i-nlb-self-confirmed-a",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: NLB preserve_client_ip loopback"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "ec2:i-nlb-self-confirmed-a",
+            "checkId": "reachability.nlb_preserve_client_ip"
+          },
+          {
+            "nodeId": "alb:nlb-self-confirmed-lb",
+            "checkId": "reachability.nlb_preserve_client_ip"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nlb-self-candidate",
+      "description": "A is a registered NLB target with preservation on but no traffic edge shows it calling the NLB: no badge (registered targets are common), but Trace Path still blocks the explicit A\u2192A pick.",
+      "nodes": [
+        {
+          "id": "ec2:i-nlb-self-candidate-a",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-self-candidate-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-self-candidate-a"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nlb-self-candidate-b",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-self-candidate-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-self-candidate-b"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.11"
+          }
+        },
+        {
+          "id": "alb:nlb-self-candidate-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "nlb-self-candidate-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "nlb-self-candidate-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbScheme": "internal",
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:nlb-self-candidate-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "nlb-self-candidate-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "preserveClientIp": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:alb:nlb-self-candidate-lb->tg:nlb-self-candidate-tg",
+          "from": "alb:nlb-self-candidate-lb",
+          "to": "tg:nlb-self-candidate-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:nlb-self-candidate-tg->ec2:i-nlb-self-candidate-a",
+          "from": "tg:nlb-self-candidate-tg",
+          "to": "ec2:i-nlb-self-candidate-a",
+          "kind": "traffic",
+          "proof": "TG registers A"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nlb-self-candidate-a",
+          "destination": "ec2:i-nlb-self-candidate-a",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: NLB preserve_client_ip loopback",
+          "note": "caller assumed"
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "nlb-preserve-off",
+      "description": "Preserve client IP explicitly off: the self-connection works.",
+      "nodes": [
+        {
+          "id": "ec2:i-nlb-preserve-off-a",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-preserve-off-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-preserve-off-a"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nlb-preserve-off-b",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-preserve-off-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-preserve-off-b"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.11"
+          }
+        },
+        {
+          "id": "alb:nlb-preserve-off-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "nlb-preserve-off-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "nlb-preserve-off-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbScheme": "internal",
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:nlb-preserve-off-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "nlb-preserve-off-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "preserveClientIp": false
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-nlb-preserve-off-a->alb:nlb-preserve-off-lb",
+          "from": "ec2:i-nlb-preserve-off-a",
+          "to": "alb:nlb-preserve-off-lb",
+          "kind": "traffic",
+          "proof": "A calls the load balancer DNS name"
+        },
+        {
+          "id": "traffic:alb:nlb-preserve-off-lb->tg:nlb-preserve-off-tg",
+          "from": "alb:nlb-preserve-off-lb",
+          "to": "tg:nlb-preserve-off-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:nlb-preserve-off-tg->ec2:i-nlb-preserve-off-a",
+          "from": "tg:nlb-preserve-off-tg",
+          "to": "ec2:i-nlb-preserve-off-a",
+          "kind": "traffic",
+          "proof": "TG registers A"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nlb-preserve-off-a",
+          "destination": "ec2:i-nlb-preserve-off-a",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "nlb-different-instance",
+      "description": "A calls the NLB but only B is registered: a different instance behind the NLB works.",
+      "nodes": [
+        {
+          "id": "ec2:i-nlb-different-instance-a",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-different-instance-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-different-instance-a"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nlb-different-instance-b",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-different-instance-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-different-instance-b"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.11"
+          }
+        },
+        {
+          "id": "alb:nlb-different-instance-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "nlb-different-instance-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "nlb-different-instance-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbScheme": "internal",
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:nlb-different-instance-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "nlb-different-instance-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "preserveClientIp": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-nlb-different-instance-a->alb:nlb-different-instance-lb",
+          "from": "ec2:i-nlb-different-instance-a",
+          "to": "alb:nlb-different-instance-lb",
+          "kind": "traffic",
+          "proof": "A calls the load balancer DNS name"
+        },
+        {
+          "id": "traffic:alb:nlb-different-instance-lb->tg:nlb-different-instance-tg",
+          "from": "alb:nlb-different-instance-lb",
+          "to": "tg:nlb-different-instance-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:nlb-different-instance-tg->ec2:i-nlb-different-instance-b",
+          "from": "tg:nlb-different-instance-tg",
+          "to": "ec2:i-nlb-different-instance-b",
+          "kind": "traffic",
+          "proof": "TG registers B"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nlb-different-instance-a",
+          "destination": "ec2:i-nlb-different-instance-b",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "nlb-ip-target-default",
+      "description": "ip-type target group: client IP preservation defaults off, so no loopback.",
+      "nodes": [
+        {
+          "id": "ec2:i-nlb-ip-target-default-a",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-ip-target-default-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-ip-target-default-a"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nlb-ip-target-default-b",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-ip-target-default-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-ip-target-default-b"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.11"
+          }
+        },
+        {
+          "id": "alb:nlb-ip-target-default-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "nlb-ip-target-default-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "nlb-ip-target-default-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbScheme": "internal",
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:nlb-ip-target-default-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "nlb-ip-target-default-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "ip",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "preserveClientIp": false
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-nlb-ip-target-default-a->alb:nlb-ip-target-default-lb",
+          "from": "ec2:i-nlb-ip-target-default-a",
+          "to": "alb:nlb-ip-target-default-lb",
+          "kind": "traffic",
+          "proof": "A calls the load balancer DNS name"
+        },
+        {
+          "id": "traffic:alb:nlb-ip-target-default-lb->tg:nlb-ip-target-default-tg",
+          "from": "alb:nlb-ip-target-default-lb",
+          "to": "tg:nlb-ip-target-default-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:nlb-ip-target-default-tg->ec2:i-nlb-ip-target-default-a",
+          "from": "tg:nlb-ip-target-default-tg",
+          "to": "ec2:i-nlb-ip-target-default-a",
+          "kind": "traffic",
+          "proof": "TG registers A"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nlb-ip-target-default-a",
+          "destination": "ec2:i-nlb-ip-target-default-a",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "alb-same-instance",
+      "description": "ALB uses its own ENIs: a registered instance calling its own ALB works. Never blocked.",
+      "nodes": [
+        {
+          "id": "ec2:i-alb-same-instance-a",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "alb-same-instance-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-alb-same-instance-a"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-alb-same-instance-b",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "alb-same-instance-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-alb-same-instance-b"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.11"
+          }
+        },
+        {
+          "id": "alb:alb-same-instance-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "alb-same-instance-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "application load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "alb-same-instance-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "application",
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:alb-same-instance-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "alb-same-instance-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "HTTP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-alb-same-instance-a->alb:alb-same-instance-lb",
+          "from": "ec2:i-alb-same-instance-a",
+          "to": "alb:alb-same-instance-lb",
+          "kind": "traffic",
+          "proof": "A calls the load balancer DNS name"
+        },
+        {
+          "id": "traffic:alb:alb-same-instance-lb->tg:alb-same-instance-tg",
+          "from": "alb:alb-same-instance-lb",
+          "to": "tg:alb-same-instance-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:alb-same-instance-tg->ec2:i-alb-same-instance-a",
+          "from": "tg:alb-same-instance-tg",
+          "to": "ec2:i-alb-same-instance-a",
+          "kind": "traffic",
+          "proof": "TG registers A"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-alb-same-instance-a",
+          "destination": "ec2:i-alb-same-instance-a",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "nlb-peer-and-self",
+      "description": "A and B registered, A calls the NLB: A\u2192B through the NLB is fine; only A\u2192A is the loopback.",
+      "nodes": [
+        {
+          "id": "ec2:i-nlb-peer-and-self-a",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-peer-and-self-a",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-peer-and-self-a"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.10"
+          }
+        },
+        {
+          "id": "ec2:i-nlb-peer-and-self-b",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "nlb-peer-and-self-b",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-nlb-peer-and-self-b"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.11"
+          }
+        },
+        {
+          "id": "alb:nlb-peer-and-self-lb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "nlb-peer-and-self-lb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "nlb-peer-and-self-lb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbScheme": "internal",
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbCrossZone": true
+          }
+        },
+        {
+          "id": "tg:nlb-peer-and-self-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "nlb-peer-and-self-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "preserveClientIp": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:ec2:i-nlb-peer-and-self-a->alb:nlb-peer-and-self-lb",
+          "from": "ec2:i-nlb-peer-and-self-a",
+          "to": "alb:nlb-peer-and-self-lb",
+          "kind": "traffic",
+          "proof": "A calls the load balancer DNS name"
+        },
+        {
+          "id": "traffic:alb:nlb-peer-and-self-lb->tg:nlb-peer-and-self-tg",
+          "from": "alb:nlb-peer-and-self-lb",
+          "to": "tg:nlb-peer-and-self-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:tg:nlb-peer-and-self-tg->ec2:i-nlb-peer-and-self-a",
+          "from": "tg:nlb-peer-and-self-tg",
+          "to": "ec2:i-nlb-peer-and-self-a",
+          "kind": "traffic",
+          "proof": "TG registers A"
+        },
+        {
+          "id": "traffic:tg:nlb-peer-and-self-tg->ec2:i-nlb-peer-and-self-b",
+          "from": "tg:nlb-peer-and-self-tg",
+          "to": "ec2:i-nlb-peer-and-self-b",
+          "kind": "traffic",
+          "proof": "TG registers B"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-nlb-peer-and-self-a",
+          "destination": "ec2:i-nlb-peer-and-self-b",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        },
+        {
+          "source": "ec2:i-nlb-peer-and-self-a",
+          "destination": "ec2:i-nlb-peer-and-self-a",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: NLB preserve_client_ip loopback"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "ec2:i-nlb-peer-and-self-a",
+            "checkId": "reachability.nlb_preserve_client_ip"
+          },
+          {
+            "nodeId": "alb:nlb-peer-and-self-lb",
+            "checkId": "reachability.nlb_preserve_client_ip"
+          }
+        ]
+      }
+    }
+  ]
+}

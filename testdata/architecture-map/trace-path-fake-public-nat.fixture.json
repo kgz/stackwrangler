@@ -1,0 +1,2398 @@
+{
+  "lab": "trace-path-fake-public-nat",
+  "issue": 924,
+  "related": [
+    921,
+    922,
+    923
+  ],
+  "description": "Fake-public subnets (public claim without an IGW default route), no-public-IP on EC2 only, private-subnet egress via NAT/TGW/ENI/peering, and public vs private NAT gateways (IGW route + EIP).",
+  "cases": [
+    {
+      "id": "fake-public",
+      "description": "Named public + MapPublicIpOnLaunch, default route none, instance without public IP.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-fake-public-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "fake-public-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-fake-public-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "yes"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "public"
+        },
+        {
+          "id": "ec2:i-fake-public-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "fake-public-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-fake-public-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-fake-public-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-fake-public",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-fake-public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-fake-public-web->subnet:subnet-fake-public-s",
+          "from": "ec2:i-fake-public-web",
+          "to": "subnet:subnet-fake-public-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-fake-public->users",
+          "from": "igw:igw-fake-public",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        },
+        {
+          "id": "route:subnet:subnet-fake-public-s->igw:igw-fake-public",
+          "from": "subnet:subnet-fake-public-s",
+          "to": "igw:igw-fake-public",
+          "kind": "route",
+          "proof": "expected IGW route (missing in RTB)"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-fake-public-web",
+          "destination": "users",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: fake-public subnet"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-fake-public-s",
+            "checkId": "reachability.fake_public_subnet"
+          },
+          {
+            "nodeId": "ec2:i-fake-public-web",
+            "checkId": "reachability.fake_public_no_public_ip"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fake-public-tgw",
+      "description": "Public-claiming subnet whose default route is a TGW is still not public.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-fake-public-tgw-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "fake-public-tgw-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-fake-public-tgw-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "yes"
+            },
+            {
+              "label": "Default route",
+              "value": "tgw-0abc"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "public"
+        },
+        {
+          "id": "ec2:i-fake-public-tgw-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "fake-public-tgw-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-fake-public-tgw-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "203.0.113.9"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-fake-public-tgw-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-fake-public-tgw",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-fake-public-tgw",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-fake-public-tgw-web->subnet:subnet-fake-public-tgw-s",
+          "from": "ec2:i-fake-public-tgw-web",
+          "to": "subnet:subnet-fake-public-tgw-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-fake-public-tgw->users",
+          "from": "igw:igw-fake-public-tgw",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 1,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-fake-public-tgw-s",
+            "checkId": "reachability.fake_public_subnet"
+          }
+        ]
+      }
+    },
+    {
+      "id": "healthy-public",
+      "description": "Public subnet with an IGW default route and an instance with a public IP.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-healthy-public-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "healthy-public-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-healthy-public-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "yes"
+            },
+            {
+              "label": "Default route",
+              "value": "igw-healthy-public"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "public"
+        },
+        {
+          "id": "ec2:i-healthy-public-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "healthy-public-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-healthy-public-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "203.0.113.10"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-healthy-public-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-healthy-public",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-healthy-public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-healthy-public-web->subnet:subnet-healthy-public-s",
+          "from": "ec2:i-healthy-public-web",
+          "to": "subnet:subnet-healthy-public-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-healthy-public->users",
+          "from": "igw:igw-healthy-public",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        },
+        {
+          "id": "route:subnet:subnet-healthy-public-s->igw:igw-healthy-public",
+          "from": "subnet:subnet-healthy-public-s",
+          "to": "igw:igw-healthy-public",
+          "kind": "route",
+          "proof": "RTB 0.0.0.0/0 -> igw-healthy-public"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-healthy-public-web",
+          "destination": "users",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "route-facts-unknown",
+      "description": "No route table was described for the VPC (emulator default VPC): route facts are unknown, so neither fake-public nor blackhole is claimed.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-route-facts-unknown-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "route-facts-unknown-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-route-facts-unknown-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "yes"
+            },
+            {
+              "label": "Default route",
+              "value": "unknown"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "public"
+        },
+        {
+          "id": "ec2:i-route-facts-unknown-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "route-facts-unknown-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-route-facts-unknown-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "203.0.113.13"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-route-facts-unknown-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-route-facts-unknown",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-route-facts-unknown",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-route-facts-unknown-web->subnet:subnet-route-facts-unknown-s",
+          "from": "ec2:i-route-facts-unknown-web",
+          "to": "subnet:subnet-route-facts-unknown-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-route-facts-unknown->users",
+          "from": "igw:igw-route-facts-unknown",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "blackhole-igw",
+      "description": "A blackhole 0.0.0.0/0 route reads as no route (default route none) on a public-claiming subnet.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-blackhole-igw-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "blackhole-igw-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-blackhole-igw-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "yes"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "public"
+        },
+        {
+          "id": "ec2:i-blackhole-igw-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "blackhole-igw-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-blackhole-igw-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "203.0.113.11"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-blackhole-igw-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-blackhole-igw",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-blackhole-igw",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-blackhole-igw-web->subnet:subnet-blackhole-igw-s",
+          "from": "ec2:i-blackhole-igw-web",
+          "to": "subnet:subnet-blackhole-igw-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-blackhole-igw->users",
+          "from": "igw:igw-blackhole-igw",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 1,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-blackhole-igw-s",
+            "checkId": "reachability.fake_public_subnet"
+          }
+        ]
+      }
+    },
+    {
+      "id": "non-ec2-no-ip",
+      "description": "Only EC2 reports a real public IP: ECS / Lambda in a public subnet are not judged.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-non-ec2-no-ip-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "non-ec2-no-ip-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-non-ec2-no-ip-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "yes"
+            },
+            {
+              "label": "Default route",
+              "value": "igw-non-ec2-no-ip"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "public"
+        },
+        {
+          "id": "ec2:i-non-ec2-no-ip-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "non-ec2-no-ip-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-non-ec2-no-ip-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "203.0.113.12"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-non-ec2-no-ip-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-non-ec2-no-ip",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-non-ec2-no-ip",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        },
+        {
+          "id": "ecs-svc:c/web",
+          "kind": "ecs-service",
+          "layer": "compute",
+          "label": "ecs-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "ECS service"
+            }
+          ],
+          "band": "app"
+        },
+        {
+          "id": "lambda:fn",
+          "kind": "lambda",
+          "layer": "compute",
+          "label": "fn",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Lambda function"
+            }
+          ],
+          "band": "app"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-non-ec2-no-ip-web->subnet:subnet-non-ec2-no-ip-s",
+          "from": "ec2:i-non-ec2-no-ip-web",
+          "to": "subnet:subnet-non-ec2-no-ip-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-non-ec2-no-ip->users",
+          "from": "igw:igw-non-ec2-no-ip",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        },
+        {
+          "id": "route:subnet:subnet-non-ec2-no-ip-s->igw:igw-non-ec2-no-ip",
+          "from": "subnet:subnet-non-ec2-no-ip-s",
+          "to": "igw:igw-non-ec2-no-ip",
+          "kind": "route",
+          "proof": "RTB 0.0.0.0/0 -> igw-non-ec2-no-ip"
+        },
+        {
+          "id": "attach:ecs-svc:c/web->subnet:subnet-non-ec2-no-ip-s",
+          "from": "ecs-svc:c/web",
+          "to": "subnet:subnet-non-ec2-no-ip-s",
+          "kind": "attach",
+          "proof": "awsvpc subnet"
+        },
+        {
+          "id": "attach:lambda:fn->subnet:subnet-non-ec2-no-ip-s",
+          "from": "lambda:fn",
+          "to": "subnet:subnet-non-ec2-no-ip-s",
+          "kind": "attach",
+          "proof": "VPC config"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "private-no-route",
+      "description": "Private subnet with workloads and no default route at all.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-private-no-route-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "private-no-route-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-private-no-route-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "ec2:i-private-no-route-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "private-no-route-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-private-no-route-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-private-no-route-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-private-no-route",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-private-no-route",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-private-no-route-web->subnet:subnet-private-no-route-s",
+          "from": "ec2:i-private-no-route-web",
+          "to": "subnet:subnet-private-no-route-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-private-no-route->users",
+          "from": "igw:igw-private-no-route",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        },
+        {
+          "id": "route:subnet:subnet-private-no-route-s->igw:igw-private-no-route",
+          "from": "subnet:subnet-private-no-route-s",
+          "to": "igw:igw-private-no-route",
+          "kind": "route",
+          "proof": "expected egress (missing)"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-private-no-route-web",
+          "destination": "users",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: private egress NAT blackhole"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-private-no-route-s",
+            "checkId": "reachability.private_egress_nat_blackhole"
+          },
+          {
+            "nodeId": "ec2:i-private-no-route-web",
+            "checkId": "reachability.private_egress_nat_blackhole"
+          }
+        ]
+      }
+    },
+    {
+      "id": "private-tgw",
+      "description": "Private subnet egressing via a Transit Gateway: a valid egress target.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-private-tgw-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "private-tgw-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-private-tgw-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "tgw-0def"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "ec2:i-private-tgw-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "private-tgw-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-private-tgw-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-private-tgw-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-private-tgw",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-private-tgw",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-private-tgw-web->subnet:subnet-private-tgw-s",
+          "from": "ec2:i-private-tgw-web",
+          "to": "subnet:subnet-private-tgw-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-private-tgw->users",
+          "from": "igw:igw-private-tgw",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "private-eni",
+      "description": "Private subnet with default route eni-0123: counts as egress.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-private-eni-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "private-eni-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-private-eni-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "eni-0123"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "ec2:i-private-eni-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "private-eni-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-private-eni-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-private-eni-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-private-eni",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-private-eni",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-private-eni-web->subnet:subnet-private-eni-s",
+          "from": "ec2:i-private-eni-web",
+          "to": "subnet:subnet-private-eni-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-private-eni->users",
+          "from": "igw:igw-private-eni",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "private-peering",
+      "description": "Private subnet with default route pcx-0123: counts as egress.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-private-peering-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "private-peering-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-private-peering-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "pcx-0123"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "ec2:i-private-peering-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "private-peering-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-private-peering-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-private-peering-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-private-peering",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-private-peering",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-private-peering-web->subnet:subnet-private-peering-s",
+          "from": "ec2:i-private-peering-web",
+          "to": "subnet:subnet-private-peering-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-private-peering->users",
+          "from": "igw:igw-private-peering",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "private-instance",
+      "description": "Private subnet with default route i-0nat: counts as egress.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-private-instance-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "private-instance-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-private-instance-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "i-0nat"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "ec2:i-private-instance-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "private-instance-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-private-instance-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-private-instance-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-private-instance",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-private-instance",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-private-instance-web->subnet:subnet-private-instance-s",
+          "from": "ec2:i-private-instance-web",
+          "to": "subnet:subnet-private-instance-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-private-instance->users",
+          "from": "igw:igw-private-instance",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "private-vpce",
+      "description": "Private subnet with default route vpce-0123: counts as egress.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-private-vpce-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "private-vpce-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-private-vpce-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "vpce-0123"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "ec2:i-private-vpce-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "private-vpce-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-private-vpce-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-private-vpce-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-private-vpce",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-private-vpce",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-private-vpce-web->subnet:subnet-private-vpce-s",
+          "from": "ec2:i-private-vpce-web",
+          "to": "subnet:subnet-private-vpce-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-private-vpce->users",
+          "from": "igw:igw-private-vpce",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "private-eigw",
+      "description": "Private subnet with default route eigw-0123: counts as egress.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-private-eigw-s",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "private-eigw-s",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-private-eigw-s"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "eigw-0123"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "ec2:i-private-eigw-web",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "private-eigw-web",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-private-eigw-web"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-private-eigw-s"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.7"
+          }
+        },
+        {
+          "id": "igw:igw-private-eigw",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-private-eigw",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:ec2:i-private-eigw-web->subnet:subnet-private-eigw-s",
+          "from": "ec2:i-private-eigw-web",
+          "to": "subnet:subnet-private-eigw-s",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:igw:igw-private-eigw->users",
+          "from": "igw:igw-private-eigw",
+          "to": "users",
+          "kind": "attach",
+          "proof": "IGW fronts Internet"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    },
+    {
+      "id": "public-nat-ok",
+      "description": "Public NAT in a public subnet with an IGW route and an EIP; private subnet routes through it.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-public-nat-ok-pub",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "public-nat-ok-pub",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-public-nat-ok-pub"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "yes"
+            },
+            {
+              "label": "Default route",
+              "value": "igw-public-nat-ok"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-public-nat-ok-priv",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "public-nat-ok-priv",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-public-nat-ok-priv"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-public-nat-ok-gw"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "nat:nat-public-nat-ok-gw",
+          "kind": "nat",
+          "layer": "networking",
+          "label": "nat-public-nat-ok-gw",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "NAT Gateway"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-public-nat-ok-pub"
+            },
+            {
+              "label": "Connectivity",
+              "value": "public"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "natConnectivity": "public",
+            "natHasEip": true
+          }
+        },
+        {
+          "id": "igw:igw-public-nat-ok",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-public-nat-ok",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        },
+        {
+          "id": "ec2:i-public-nat-ok-app",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "public-nat-ok-app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-public-nat-ok-app"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-public-nat-ok-priv"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.11.5"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:nat:nat-public-nat-ok-gw->subnet:subnet-public-nat-ok-pub",
+          "from": "nat:nat-public-nat-ok-gw",
+          "to": "subnet:subnet-public-nat-ok-pub",
+          "kind": "attach",
+          "proof": "NAT SubnetId"
+        },
+        {
+          "id": "route:subnet:subnet-public-nat-ok-pub->igw:igw-public-nat-ok",
+          "from": "subnet:subnet-public-nat-ok-pub",
+          "to": "igw:igw-public-nat-ok",
+          "kind": "route",
+          "proof": "RTB 0.0.0.0/0 -> igw"
+        },
+        {
+          "id": "route:subnet:subnet-public-nat-ok-priv->nat:nat-public-nat-ok-gw",
+          "from": "subnet:subnet-public-nat-ok-priv",
+          "to": "nat:nat-public-nat-ok-gw",
+          "kind": "route",
+          "proof": "RTB 0.0.0.0/0 -> nat"
+        },
+        {
+          "id": "attach:ec2:i-public-nat-ok-app->subnet:subnet-public-nat-ok-priv",
+          "from": "ec2:i-public-nat-ok-app",
+          "to": "subnet:subnet-public-nat-ok-priv",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:nat:nat-public-nat-ok-gw->users",
+          "from": "nat:nat-public-nat-ok-gw",
+          "to": "users",
+          "kind": "attach",
+          "proof": "NAT egress to Internet"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-public-nat-ok-app",
+          "destination": "users",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "id": "public-nat-in-private",
+      "description": "Public NAT parked in a subnet with no IGW route.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-public-nat-in-private-host",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "public-nat-in-private-host",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-public-nat-in-private-host"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "nat:nat-public-nat-in-private-gw",
+          "kind": "nat",
+          "layer": "networking",
+          "label": "nat-public-nat-in-private-gw",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "NAT Gateway"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-public-nat-in-private-host"
+            },
+            {
+              "label": "Connectivity",
+              "value": "public"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "natConnectivity": "public",
+            "natHasEip": true
+          }
+        },
+        {
+          "id": "subnet:subnet-public-nat-in-private-priv",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "public-nat-in-private-priv",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-public-nat-in-private-priv"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-public-nat-in-private-gw"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "ec2:i-public-nat-in-private-app",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "public-nat-in-private-app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-public-nat-in-private-app"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-public-nat-in-private-priv"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.11.6"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:nat:nat-public-nat-in-private-gw->subnet:subnet-public-nat-in-private-host",
+          "from": "nat:nat-public-nat-in-private-gw",
+          "to": "subnet:subnet-public-nat-in-private-host",
+          "kind": "attach",
+          "proof": "NAT SubnetId"
+        },
+        {
+          "id": "route:subnet:subnet-public-nat-in-private-priv->nat:nat-public-nat-in-private-gw",
+          "from": "subnet:subnet-public-nat-in-private-priv",
+          "to": "nat:nat-public-nat-in-private-gw",
+          "kind": "route",
+          "proof": "RTB 0.0.0.0/0 -> nat"
+        },
+        {
+          "id": "attach:ec2:i-public-nat-in-private-app->subnet:subnet-public-nat-in-private-priv",
+          "from": "ec2:i-public-nat-in-private-app",
+          "to": "subnet:subnet-public-nat-in-private-priv",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        },
+        {
+          "id": "attach:nat:nat-public-nat-in-private-gw->users",
+          "from": "nat:nat-public-nat-in-private-gw",
+          "to": "users",
+          "kind": "attach",
+          "proof": "NAT egress"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-public-nat-in-private-app",
+          "destination": "users",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: private egress NAT blackhole"
+        }
+      ],
+      "expect": {
+        "alertCount": 2,
+        "alerts": [
+          {
+            "nodeId": "nat:nat-public-nat-in-private-gw",
+            "checkId": "reachability.nat_in_private_subnet"
+          },
+          {
+            "nodeId": "subnet:subnet-public-nat-in-private-host",
+            "checkId": "reachability.nat_in_private_subnet"
+          }
+        ]
+      }
+    },
+    {
+      "id": "public-nat-no-eip",
+      "description": "Public NAT gateway without an Elastic IP.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-public-nat-no-eip-pub",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "public-nat-no-eip-pub",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-public-nat-no-eip-pub"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "yes"
+            },
+            {
+              "label": "Default route",
+              "value": "igw-public-nat-no-eip"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "public"
+        },
+        {
+          "id": "nat:nat-public-nat-no-eip-gw",
+          "kind": "nat",
+          "layer": "networking",
+          "label": "nat-public-nat-no-eip-gw",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "NAT Gateway"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-public-nat-no-eip-pub"
+            },
+            {
+              "label": "Connectivity",
+              "value": "public"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "natConnectivity": "public",
+            "natHasEip": false
+          }
+        },
+        {
+          "id": "igw:igw-public-nat-no-eip",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-public-nat-no-eip",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            }
+          ],
+          "band": "public"
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:nat:nat-public-nat-no-eip-gw->subnet:subnet-public-nat-no-eip-pub",
+          "from": "nat:nat-public-nat-no-eip-gw",
+          "to": "subnet:subnet-public-nat-no-eip-pub",
+          "kind": "attach",
+          "proof": "NAT SubnetId"
+        },
+        {
+          "id": "route:subnet:subnet-public-nat-no-eip-pub->igw:igw-public-nat-no-eip",
+          "from": "subnet:subnet-public-nat-no-eip-pub",
+          "to": "igw:igw-public-nat-no-eip",
+          "kind": "route",
+          "proof": "RTB igw"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 1,
+        "alerts": [
+          {
+            "nodeId": "nat:nat-public-nat-no-eip-gw",
+            "checkId": "reachability.nat_no_eip"
+          }
+        ]
+      }
+    },
+    {
+      "id": "private-nat",
+      "description": "Private NAT gateway: valid without an IGW route or EIP.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [],
+          "band": "public"
+        },
+        {
+          "id": "subnet:subnet-private-nat-host",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "private-nat-host",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-private-nat-host"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "nat:nat-private-nat-gw",
+          "kind": "nat",
+          "layer": "networking",
+          "label": "nat-private-nat-gw",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "NAT Gateway"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-private-nat-host"
+            },
+            {
+              "label": "Connectivity",
+              "value": "private"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "natConnectivity": "private",
+            "natHasEip": false
+          }
+        },
+        {
+          "id": "subnet:subnet-private-nat-priv",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "private-nat-priv",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-private-nat-priv"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-private-nat-gw"
+            }
+          ],
+          "az": "us-east-1a",
+          "band": "app"
+        },
+        {
+          "id": "ec2:i-private-nat-app",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "private-nat-app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-private-nat-app"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-private-nat-priv"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.11.7"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:nat:nat-private-nat-gw->subnet:subnet-private-nat-host",
+          "from": "nat:nat-private-nat-gw",
+          "to": "subnet:subnet-private-nat-host",
+          "kind": "attach",
+          "proof": "NAT SubnetId"
+        },
+        {
+          "id": "route:subnet:subnet-private-nat-priv->nat:nat-private-nat-gw",
+          "from": "subnet:subnet-private-nat-priv",
+          "to": "nat:nat-private-nat-gw",
+          "kind": "route",
+          "proof": "RTB 0.0.0.0/0 -> private nat"
+        },
+        {
+          "id": "attach:ec2:i-private-nat-app->subnet:subnet-private-nat-priv",
+          "from": "ec2:i-private-nat-app",
+          "to": "subnet:subnet-private-nat-priv",
+          "kind": "attach",
+          "proof": "EC2 SubnetId"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
+      }
+    }
+  ]
+}

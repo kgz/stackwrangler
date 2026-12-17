@@ -69,6 +69,7 @@ Smokes: Lambda via console/CLI · `./smokes/lambda/lambda-vpc-smoke.sh` · `./sm
 | Service | Status |
 |---------|--------|
 | Account mirror (`./bin/awsl mirror` / `apply`) | **Partial** — synthetic VPC/subnet/RT/SG + fixture tags · [mirror.md](mirror.md) · `./smokes/account/mirror-tags-smoke.sh` · real-account read [#220](https://github.com/kgz/awsl/issues/220) |
+| Architecture map + auto-detected reachability errors | **Working** (static checks over local config; not Reachability Analyzer) — fake-public subnet, NAT blackhole, SG mismatch, NLB self-connection, cross-zone blackhole, Trace Path · [guide](../docs-site/guide/architecture-map.md) · `./bin/architecture-map-trace-path-smoke.sh` · `./bin/architecture-map-network-audits-smoke.sh` |
 | VPC routes / peering / NAT / gateway endpoints | **Partial** · [vpc-routing.md](vpc-routing.md) · `./smokes/networking/vpc-egress-smoke.sh` · VPC detail console ships under EC2 VPCs |
 | VPC security groups | **Partial** · [sg-enforcement.md](sg-enforcement.md) · NLB client/proxy IP at target SG covered [#236](https://github.com/kgz/awsl/issues/236) · VPC Lambda [#237](https://github.com/kgz/awsl/issues/237) · LB SG membership [#768](https://github.com/kgz/stackwrangler/issues/768) |
 | VPC Interface endpoint private DNS | **Partial** · [vpce-private-dns.md](vpce-private-dns.md) |

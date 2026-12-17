@@ -1,0 +1,21 @@
+{
+  "title": "Architecture map — Trace Path",
+  "issue": 921,
+  "issues": [921, 922, 923, 917],
+  "entry": "architecture-map-trace-path.html",
+  "notes": "Trace Path mode on existing architecture map canvas (not a separate reachability app). Scenarios (mock-only switcher) cover ALB hairpin, NLB preserve_client_ip loopback, mixed ×3 (ALB+NLB), ALB/target SG mismatch, cross-zone empty-AZ blackhole, and a reachable control. Trace Path toolbar/strip, hairpin + LB-path banners, blocked/ok hop overlays, findings drawer (inspect mode), and #917 stack expand-in-trace behavior.",
+  "states": [
+    "Default: ALB hairpin ×1 scenario, Trace Path off, hairpin banner visible with 'Enable Trace Path tool' link; inspect drawer closed.",
+    "Enable Trace Path (toolbar button or banner link): trace strip appears (A/B slots, TCP/443, status, Clear disabled until A or B set, Stop enabled); clicking canvas nodes does not open inspect drawer.",
+    "ALB hairpin trace (default scenario): expand web stack (click stack card — expands only, no A/B), click hairpin-client as A then B (A=B) to see 4 hops ending BLOCKED: ALB hairpin, red ! badge, danger border, both A and B chips, and blocked/ok connector styling.",
+    "NLB loopback scenario: hairpin banner shows NLB preserve_client_ip copy (×1); trace nlb-loop-client (A) → nlb-loop-peer (B) for BLOCKED: NLB preserve_client_ip loopback.",
+    "Mixed ×3 scenario (web stack auto-expanded for visibility): banner shows ALB-first Hairpin risk ×3. Three distinct risks with badged affected nodes: (1) hairpin-alb + hairpin-client (ALB same-host hairpin), (2) hairpin-alb-2 + hairpin-client-2 (ALB same-host hairpin), (3) nlb-loop + nlb-loop-client + nlb-loop-peer (NLB preserve_client_ip loopback). Inspect drawer shows matching REACHABILITY finding per node. Trace pickable: hairpin-client A=B → BLOCKED: ALB hairpin; nlb-loop-client → nlb-loop-peer → BLOCKED: NLB preserve_client_ip loopback.",
+    "SG mismatch scenario: LB path banner shows ALB/target SG mismatch (×1). Expand web stack to see sg-target. Both sw-trace-sg-alb and sg-target carry REACHABILITY badge + drawer finding (reachability.alb_target_sg_mismatch). Trace sg-client → sg-target for BLOCKED: target SG does not allow LB SG.",
+    "Cross-zone blackhole scenario: LB path banner shows Cross-zone empty AZ blackhole (×1); ALB carries REACHABILITY badge/finding (reachability.cross_zone_empty_az). Trace cz-client-1b → cz-target-1a for BLOCKED: cross-zone off · empty AZ blackhole.",
+    "Reachable control scenario: no risk banners; expand web stack, trace Users → web-1 for reachable result with all ok hops including 'Target SG allows LB SG · TCP/443' and green path connectors.",
+    "Trace selection behavior: first click sets A, second sets B, third click resets to new A and clears B; Clear clears A/B but stays in Trace Path; Stop exits Trace Path and clears selection/drawer/overlays; protocol/port change re-evaluates.",
+    "Trace drawer: opens only when A and B are picked; shows Hops (N) with ok/blocked chips and honest reasons; Clear path and Stop Trace Path buttons enabled; X clears A/B and closes drawer.",
+    "Inspect mode (Trace off): clicking a node opens inspect drawer with Findings (REACHABILITY source/severity/check/title/detail) and scenario-correct Name/ID-ARN; Trace on suppresses inspect drawer.",
+    "Stack behavior (#917): web ×2 and lab-jobs ×3 stack cards render collapsed; in Trace mode clicking a stack expands it only (never becomes A/B); expanded members can be picked as A/B; recollapse chips remain disabled (To implement)."
+  ]
+}

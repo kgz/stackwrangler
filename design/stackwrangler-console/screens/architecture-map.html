@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="en" data-asset-base="../assets">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Architecture map — awsbox</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/console.css" />
+  <style>
+    /* Page-scoped map surface — grey rose only; no AWS service hues */
+    .arch-page { display:flex; flex-direction:column; gap:12px; min-height:calc(100vh - var(--topnav-h) - var(--fav-h) - var(--service-h) - 48px); }
+    .arch-toolbar-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .arch-live { display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 10px; border:1px solid var(--awsbox-border); border-radius:2px; background:var(--awsbox-panel); color:var(--awsbox-body); font-size:13px; letter-spacing:0.02em; cursor:pointer; user-select:none; }
+    .arch-live:hover { background:var(--awsbox-raised); color:var(--awsbox-fg); }
+    .arch-live-dot { width:8px; height:8px; border-radius:50%; background:var(--awsbox-success); box-shadow:0 0 0 3px color-mix(in oklch, var(--awsbox-success) 25%, transparent); }
+    .arch-live[data-state="paused"] .arch-live-dot { background:var(--awsbox-quiet); box-shadow:none; }
+    .arch-toggles { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+    .arch-toggles legend { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+    .arch-toggle { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 10px; border:1px solid var(--awsbox-border); border-radius:2px; background:var(--awsbox-chrome); color:var(--awsbox-body); font-weight:550; letter-spacing:0.02em; cursor:pointer; user-select:none; }
+    .arch-toggle:hover { background:var(--awsbox-raised); color:var(--awsbox-fg); }
+    .arch-toggle[aria-pressed="true"] { background:var(--awsbox-selected); border-color:color-mix(in oklch, var(--awsbox-accent) 45%, var(--awsbox-border)); color:var(--awsbox-link); }
+    .arch-toggle input { position:absolute; opacity:0; pointer-events:none; }
+    .arch-toggle[aria-disabled="true"] { opacity:0.55; cursor:not-allowed; }
+    .arch-toggle[aria-disabled="true"]:hover { background:var(--awsbox-chrome); color:var(--awsbox-body); }
+    .arch-density { display:inline-flex; border:1px solid var(--awsbox-border); border-radius:2px; overflow:hidden; }
+    .arch-density button { height:32px; padding:0 12px; border:0; border-right:1px solid var(--awsbox-border); background:var(--awsbox-chrome); color:var(--awsbox-body); font-weight:550; letter-spacing:0.02em; }
+    .arch-density button:last-child { border-right:0; }
+    .arch-density button[aria-pressed="true"] { background:var(--awsbox-selected); color:var(--awsbox-link); }
+    .arch-density button:hover { background:var(--awsbox-raised); }
+    .arch-path-caption { font-size:12px; color:var(--awsbox-quiet); letter-spacing:0.02em; padding:2px 0 0; }
+    .arch-path-caption strong { color:var(--awsbox-body); font-weight:550; }
+    .arch-mock-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px; color:var(--awsbox-quiet); }
+    .arch-mock-bar .arch-mock-label { font-weight:600; letter-spacing:0.04em; text-transform:uppercase; font-size:11px; color:var(--awsbox-quiet); }
+    .arch-mock-note { font-size:12px; color:var(--awsbox-quiet); font-style:italic; }
+    [hidden] { display: none !important; }
+    .arch-stage { display:grid; grid-template-columns:minmax(0,1fr) 0fr; gap:0; flex:1; min-height:520px; transition:grid-template-columns 120ms ease; }
+    .arch-stage.is-open { grid-template-columns:minmax(0,1fr) minmax(320px,360px); gap:16px; }
+    .arch-canvas-wrap { position:relative; background:var(--awsbox-panel); border:1px solid var(--awsbox-border); border-radius:4px; overflow:auto; min-height:520px; }
+    .arch-canvas { position:relative; min-width:1040px; min-height:580px; padding:28px 32px 52px; }
+    .arch-caption { position:absolute; left:0; right:0; bottom:10px; text-align:center; color:var(--awsbox-quiet); font-size:12px; letter-spacing:0.02em; pointer-events:none; padding:0 16px; }
+    .arch-flow { display:grid; grid-template-columns:88px 24px 120px 24px minmax(0,1fr); align-items:stretch; gap:0; min-height:500px; }
+    .arch-col { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:28px; }
+    .arch-arrow-col { display:flex; align-items:center; justify-content:center; color:var(--awsbox-quiet); }
+    .arch-arrow-col svg { width:24px; height:48px; }
+    .arch-node { display:flex; flex-direction:column; align-items:center; gap:8px; width:100px; padding:6px 4px; border:1px solid transparent; border-radius:4px; background:transparent; color:var(--awsbox-fg); cursor:pointer; font:inherit; transition:background 120ms ease, border-color 120ms ease; position:relative; }
+    .arch-node:hover { background:var(--awsbox-raised); border-color:var(--awsbox-border); }
+    .arch-node:focus-visible { outline:2px solid var(--awsbox-accent); outline-offset:1px; }
+    .arch-node.is-selected { background:var(--awsbox-selected); border-color:color-mix(in oklch, var(--awsbox-accent) 55%, var(--awsbox-border)); }
+    .arch-node.is-new { animation:arch-pulse 1.2s ease 2; }
+    @keyframes arch-pulse { 0%,100%{ box-shadow:0 0 0 0 transparent; } 40%{ box-shadow:0 0 0 3px color-mix(in oklch, var(--awsbox-accent) 40%, transparent); } }
+    @media (prefers-reduced-motion: reduce) { .arch-node.is-new { animation:none; } .arch-stage { transition:none; } }
+    .arch-node-icon { width:48px; height:48px; display:grid; place-items:center; border-radius:4px; border:1px solid var(--awsbox-border); background:var(--awsbox-chrome); color:var(--awsbox-link); position:relative; }
+    .arch-node-icon svg { width:28px; height:28px; }
+    .arch-node-label { font-size:12px; line-height:1.3; text-align:center; color:var(--awsbox-body); max-width:100%; }
+    .arch-node.is-selected .arch-node-label { color:var(--awsbox-fg); }
+    /* #917 stack card */
+    .arch-node.is-stack {
+      box-shadow:
+        2px 2px 0 color-mix(in srgb, var(--awsbox-border) 92%, var(--awsbox-fg)),
+        4px 4px 0 color-mix(in srgb, var(--awsbox-border) 60%, var(--awsbox-page));
+      background: transparent;
+    }
+    .arch-node.is-stack:hover {
+      background: var(--awsbox-raised);
+      border-color: var(--awsbox-border);
+    }
+    .arch-node.is-stack .arch-node-icon { box-shadow: none; }
+    .arch-stack-pill { display:inline-flex; align-items:center; align-self:flex-start; margin-top:-2px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:700; line-height:1.4; border:1px solid color-mix(in srgb, var(--awsbox-accent) 40%, var(--awsbox-border)); background:color-mix(in srgb, var(--awsbox-selected) 80%, var(--awsbox-chrome)); color:var(--awsbox-link); letter-spacing:0.01em; }
+    .arch-node-meta { display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; }
+    .arch-alert-badge { position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 4px; border-radius:999px; font-size:10px; font-weight:700; line-height:18px; text-align:center; color:#fff; background:var(--awsbox-danger); border:1px solid var(--awsbox-panel); box-shadow:0 1px 2px rgba(0,0,0,0.25); pointer-events:none; }
+    .arch-alert-badge.sev-medium { background:var(--awsbox-warning); color:#1a1a1a; }
+    .arch-alert-badge.sev-info { background:var(--awsbox-quiet); color:#fff; }
+    /* VPC hull (#922) */
+    .arch-vpc { position:relative; display:grid; grid-template-columns:1.05fr 1.15fr 0.95fr 0.7fr; gap:16px; width:100%; min-height:480px; padding:34px 22px 22px; border:1px dashed color-mix(in srgb, var(--awsbox-border) 55%, var(--awsbox-quiet)); border-radius:10px; background:transparent; margin:6px; }
+    .arch-vpc-label { position:absolute; top:-8px; left:14px; padding:0 6px; font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:var(--awsbox-quiet); background:var(--awsbox-panel); line-height:16px; }
+    .arch-band { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:16px; padding:28px 10px 16px; border:1px dashed color-mix(in oklch, var(--awsbox-border) 80%, var(--awsbox-accent)); border-radius:4px; background:color-mix(in oklch, var(--awsbox-panel) 70%, transparent); min-height:410px; }
+    .arch-band-label { position:absolute; top:8px; left:8px; right:8px; font-size:11px; letter-spacing:0.02em; color:var(--awsbox-quiet); text-align:center; line-height:1.3; }
+    .arch-band-stack { display:flex; flex-direction:column; align-items:center; gap:18px; margin-top:12px; width:100%; }
+    .arch-band-row { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; width:100%; }
+    .arch-cluster { display:flex; flex-direction:column; align-items:center; gap:10px; width:100%; max-width:240px; padding:12px 8px 10px; border:1px solid var(--awsbox-border); border-radius:4px; background:var(--awsbox-chrome); }
+    .arch-cluster-title { font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:var(--awsbox-quiet); }
+    .arch-cluster-title-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center; }
+    .arch-recollapse-chip { display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:999px; border:1px solid var(--awsbox-border); background:var(--awsbox-panel); color:var(--awsbox-quiet); font-size:10px; font-weight:600; letter-spacing:0.02em; cursor:not-allowed; }
+    .arch-side-stack { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding-top:48px; }
+    .arch-sqs-members { display:flex; flex-direction:column; align-items:center; gap:12px; }
+    .arch-link-hint { font-size:11px; letter-spacing:0.02em; color:var(--awsbox-quiet); font-style:italic; }
+    .arch-connectors { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+    .arch-connectors .primary { stroke:color-mix(in oklch, var(--awsbox-quiet) 75%, var(--awsbox-fg)); stroke-width:1.5; fill:none; marker-end:url(#arch-arrow); }
+    .arch-connectors .secondary { stroke:var(--awsbox-quiet); stroke-width:1.25; stroke-dasharray:4 4; fill:none; marker-end:url(#arch-arrow-muted); }
+    .arch-empty-tier { display:none; flex-direction:column; align-items:center; justify-content:center; gap:6px; flex:1; width:100%; padding:24px 12px; text-align:center; color:var(--awsbox-quiet); font-size:13px; }
+    .arch-empty-tier strong { color:var(--awsbox-fg); font-weight:550; font-size:14px; }
+    /* visibility */
+    body[data-density="sparse"] .arch-node[data-sparse="hide"], body[data-density="sparse"] .arch-cluster[data-sparse="hide"], body[data-density="sparse"] .arch-band-row[data-sparse="hide"], body[data-density="sparse"] [data-layer].is-layer-hidden, body:not([data-layer-edge="on"]) [data-layer="edge"], body:not([data-layer-networking="on"]) [data-layer="networking"], body:not([data-layer-compute="on"]) [data-layer="compute"], body:not([data-layer-data="on"]) [data-layer="data"], body:not([data-layer-messaging="on"]) [data-layer="messaging"], body:not([data-detail-ecs-services="on"]) [data-detail="ecs-services"], body:not([data-detail-target-groups="on"]) [data-detail="target-groups"], body:not([data-detail-subnets="on"]) [data-detail="subnets"] { display:none !important; }
+    body[data-findings-only="on"] .arch-node[data-has-findings="false"] { display:none !important; }
+    body[data-density="sparse"] .arch-empty-tier { display:flex; }
+    body[data-density="sparse"] .arch-band[data-band="public"] .arch-empty-tier { display:none; }
+    body[data-density="sparse"] .arch-side-stack .arch-link-hint { display:none; }
+    /* sheet */
+    .arch-sheet { display:none; flex-direction:column; background:var(--awsbox-panel); border:1px solid var(--awsbox-border); border-radius:4px; min-height:520px; overflow:hidden; }
+    .arch-stage.is-open .arch-sheet { display:flex; }
+    .arch-sheet-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; padding:14px 14px 10px; border-bottom:1px solid var(--awsbox-hairline); }
+    .arch-sheet-head h2 { margin:0; font-size:16px; font-weight:600; color:var(--awsbox-fg); letter-spacing:-0.01em; }
+    .arch-sheet-type { margin:4px 0 0; font-size:12px; color:var(--awsbox-quiet); letter-spacing:0.02em; }
+    .arch-sheet-body { padding:14px; display:flex; flex-direction:column; gap:16px; flex:1; overflow:auto; }
+    .arch-sheet .aws-kv > div { grid-template-columns:96px minmax(0,1fr); padding:8px 0; }
+    .arch-sheet-actions { margin-top:auto; padding-top:8px; display:flex; flex-direction:column; gap:8px; }
+    .arch-sheet-actions .btn { width:100%; justify-content:center; }
+    .arch-placeholder { color:var(--awsbox-quiet); font-size:13px; }
+    /* findings (#930) */
+    .arch-findings { display:flex; flex-direction:column; gap:10px; }
+    .arch-findings h3 { margin:0; font-size:13px; font-weight:600; color:var(--awsbox-fg); letter-spacing:0.01em; }
+    .arch-findings-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+    .arch-finding { padding:10px; border:1px solid var(--awsbox-border); border-radius:4px; background:var(--awsbox-chrome); }
+    .arch-finding-head { display:flex; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap; }
+    .arch-finding-sev { display:inline-flex; align-items:center; padding:2px 6px; border-radius:2px; font-size:10px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase; border:1px solid transparent; }
+    .arch-finding-sev.severity-high { background:var(--awsbox-danger); color:#fff; border-color:var(--awsbox-danger); }
+    .arch-finding-sev.severity-medium { background:var(--awsbox-warning); color:#1a1a1a; border-color:var(--awsbox-warning); }
+    .arch-finding-sev.severity-info { background:var(--awsbox-selected); color:var(--awsbox-body); border-color:var(--awsbox-border); }
+    .arch-finding-src { font-size:10px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--awsbox-quiet); }
+    .arch-finding-check { display:block; font-family:var(--awsbox-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size:11px; color:var(--awsbox-quiet); margin-bottom:4px; word-break:break-word; }
+    .arch-finding-title { display:block; font-size:13px; font-weight:600; color:var(--awsbox-fg); margin-bottom:4px; }
+    .arch-finding-detail { margin:0; font-size:12px; line-height:1.45; color:var(--awsbox-body); }
+    .arch-states-legend { margin-top:4px; border:1px solid var(--awsbox-border); border-radius:4px; background:var(--awsbox-panel); padding:0; font-size:12px; color:var(--awsbox-body); }
+    .arch-states-legend summary { padding:10px 12px; cursor:pointer; font-weight:600; color:var(--awsbox-fg); user-select:none; }
+    .arch-states-legend .arch-states-body { padding:0 12px 12px; }
+    .arch-states-legend ul { margin:6px 0 0; padding-left:18px; }
+    .arch-states-legend li { margin:6px 0; line-height:1.45; }
+    .arch-states-legend code { font-size:11px; }
+  </style>
+</head>
+<body
+  data-page="architecture-map"
+  data-nav="architecture-map"
+  data-service="architecture"
+  data-title="Architecture map"
+  data-crumb="Architecture map"
+  data-density="full"
+  data-layer-edge="on"
+  data-layer-networking="on"
+  data-layer-compute="on"
+  data-layer-data="on"
+  data-layer-messaging="on"
+  data-detail-ecs-services="off"
+  data-detail-target-groups="off"
+  data-detail-subnets="off"
+  data-findings-only="off"
+>
+  <div id="aws-chrome"></div>
+  <div class="aws-shell" id="aws-shell" data-od-id="shell">
+    <main class="aws-main" id="content" data-od-id="main-content">
+      <div class="arch-page" data-od-id="architecture-page">
+        <h1 class="aws-h1" data-od-id="page-title">Architecture map</h1>
+        <p class="aws-desc" data-od-id="page-desc">
+          Live view of resources in this account, arranged as a three-tier web stack. Toggle layers, click a node for detail, or switch to a sparse account sample.
+        </p>
+
+        <div class="arch-toolbar-row" data-od-id="arch-toolbar">
+          <button type="button" class="arch-live" id="arch-live" data-state="live" data-od-id="live-indicator" aria-pressed="true" title="Polling every 8s — click to pause">
+            <span class="arch-live-dot" aria-hidden="true"></span>
+            <span id="arch-live-label">Live</span>
+          </button>
+
+          <fieldset class="arch-toggles" data-od-id="layer-toggles">
+            <legend>Layers</legend>
+            <label class="arch-toggle" aria-pressed="true"><input type="checkbox" data-layer-toggle="edge" checked /> Edge</label>
+            <label class="arch-toggle" aria-pressed="true"><input type="checkbox" data-layer-toggle="networking" checked /> Networking</label>
+            <label class="arch-toggle" aria-pressed="true"><input type="checkbox" data-layer-toggle="compute" checked /> Compute</label>
+            <label class="arch-toggle" aria-pressed="true"><input type="checkbox" data-layer-toggle="data" checked /> Data</label>
+            <label class="arch-toggle" aria-pressed="true"><input type="checkbox" data-layer-toggle="messaging" checked /> Messaging</label>
+            <label class="arch-toggle" aria-pressed="false" data-od-id="toggle-ecs-services" title="Draw ECS services as nodes (ALB→TG→service→cluster)"><input type="checkbox" data-detail-toggle="ecs-services" /> ECS services</label>
+            <label class="arch-toggle" aria-pressed="false" data-od-id="toggle-target-groups" title="Draw target groups between load balancers and targets"><input type="checkbox" data-detail-toggle="target-groups" /> Target groups</label>
+            <label class="arch-toggle" aria-pressed="false" data-od-id="toggle-subnets" title="Draw subnets inside the VPC hull"><input type="checkbox" data-detail-toggle="subnets" /> Subnets</label>
+            <label class="arch-toggle" aria-pressed="false" data-od-id="toggle-findings-only" title="Show only nodes with findings"><input type="checkbox" data-findings-toggle /> Findings only</label>
+          </fieldset>
+
+          <div class="spacer" style="flex:1"></div>
+
+          <div class="arch-density" role="group" aria-label="Map density" data-od-id="density-control">
+            <button type="button" id="density-full" aria-pressed="true">Full stack</button>
+            <button type="button" id="density-sparse" aria-pressed="false">Sparse account</button>
+          </div>
+
+          <button type="button" class="btn btn-normal" id="btn-simulate-appear" data-od-id="btn-simulate-appear">Simulate appear</button>
+          <a class="arch-toggle arch-trace-tool" data-od-id="toggle-trace-path" href="architecture-map-trace-path.html" title="Open Trace Path state mock" aria-pressed="false">Enable Trace Path tool</a>
+          <button type="button" class="btn-icon" id="btn-refresh" aria-label="Refresh" data-od-id="btn-refresh" title="Refresh map">↻</button>
+        </div>
+
+        <div class="arch-path-caption" id="arch-path-caption" data-od-id="path-caption"><strong>Path:</strong> ALB -&gt; containers</div>
+
+        <div class="arch-mock-bar" data-od-id="mock-states-bar" aria-label="Mock-only controls">
+          <span class="arch-mock-label">Mock only</span>
+          <button type="button" class="btn btn-normal" id="btn-reset-stacks" data-od-id="mock-state-reset-stacks" title="Reset expanded stacks to collapsed (mock-only helper)">Reset stacks</button>
+          <button type="button" class="btn btn-normal" id="btn-collapse-all-stacks" data-od-id="mock-state-collapse-all" disabled aria-disabled="true" title="To implement">Collapse all stacks</button>
+          <span class="arch-mock-note" data-od-id="mock-recollapse-note">Re-collapse is not shipped yet (Debt). Stack cards expand on click; no in-app re-collapse control.</span>
+        </div>
+
+        <div class="arch-stage" id="arch-stage" data-od-id="arch-stage">
+          <div class="arch-canvas-wrap" data-od-id="map-canvas">
+            <div class="arch-canvas" id="arch-canvas">
+              <svg class="arch-connectors" aria-hidden="true">
+                <defs>
+                  <marker id="arch-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M0 0 L10 5 L0 10 z" fill="var(--awsbox-quiet)" />
+                  </marker>
+                  <marker id="arch-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                    <path d="M0 0 L10 5 L0 10 z" fill="var(--awsbox-quiet)" />
+                  </marker>
+                </defs>
+                <path id="conn-users-cf" class="primary" d="" />
+                <path id="conn-cf-vpc" class="primary" d="" />
+                <path id="conn-cf-s3" class="primary" d="" />
+                <path id="conn-igw-alb" class="primary" d="" />
+                <path id="conn-alb-ecs" class="primary" d="" />
+                <path id="conn-alb-tg" class="primary" d="" />
+                <path id="conn-tg-svc" class="primary" d="" />
+                <path id="conn-svc-cluster" class="primary" d="" />
+                <path id="conn-ecs-aurora" class="primary" d="" />
+                <path id="conn-ecs-role" class="secondary" d="" />
+                <path id="conn-ecs-sqs" class="secondary" d="" />
+              </svg>
+
+              <div class="arch-flow" data-od-id="arch-flow">
+                <div class="arch-col" data-od-id="col-users">
+                  <button type="button" class="arch-node" data-node="users" data-layer="edge" data-od-id="node-users" data-has-findings="false">
+                    <span class="arch-node-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="2.5"/><circle cx="15" cy="8" r="2.5"/><path d="M4.5 18c.5-2.5 2.4-4 4.5-4s4 1.5 4.5 4"/><path d="M10.5 18c.5-2.5 2.4-4 4.5-4s4 1.5 4.5 4"/></svg>
+                    </span>
+                    <span class="arch-node-label">Users</span>
+                  </button>
+                </div>
+
+                <div class="arch-arrow-col" aria-hidden="true" data-layer="edge">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12h14"/><path d="M14 7l5 5-5 5"/></svg>
+                </div>
+
+                <div class="arch-col" data-od-id="col-edge">
+                  <button type="button" class="arch-node" data-node="cloudfront" data-layer="edge" data-od-id="node-cloudfront" data-has-findings="false">
+                    <span class="arch-node-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/><path d="M7 7l10 10M17 7L7 17"/></svg>
+                    </span>
+                    <span class="arch-node-label">CloudFront Distribution</span>
+                  </button>
+                  <button type="button" class="arch-node" data-node="s3-static" data-layer="edge" data-sparse="hide" data-od-id="node-s3" data-has-findings="false">
+                    <span class="arch-node-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8l8-3 8 3v8l-8 3-8-3V8z"/><path d="M4 8l8 3 8-3M12 11v9"/></svg>
+                    </span>
+                    <span class="arch-node-label">Static Content (S3)</span>
+                  </button>
+                </div>
+
+                <div class="arch-arrow-col" aria-hidden="true" data-layer="edge">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12h14"/><path d="M14 7l5 5-5 5"/></svg>
+                </div>
+
+                <div class="arch-vpc" data-od-id="vpc-container" data-node-host="vpc">
+                  <span class="arch-vpc-label">VPC</span>
+
+                  <div class="arch-band" data-band="public" data-od-id="band-public">
+                    <span class="arch-band-label">Public Subnets (Multi-AZ)</span>
+                    <div class="arch-band-stack">
+                      <button type="button" class="arch-node" data-node="igw" data-layer="networking" data-od-id="node-igw" data-has-findings="false">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 14c2-4 5-6 8-6s6 2 8 6"/><path d="M12 8V4M9 5l3-2 3 2"/><circle cx="12" cy="16" r="2"/></svg>
+                        </span>
+                        <span class="arch-node-label">Internet Gateway</span>
+                      </button>
+                      <div class="arch-band-row" data-layer="networking" data-sparse="hide">
+                        <button type="button" class="arch-node" data-node="nat-az1" data-layer="networking" data-od-id="node-nat-az1" data-has-findings="false">
+                          <span class="arch-node-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9 11l3-3 3 3M9 14l3 3 3-3"/></svg>
+                          </span>
+                          <span class="arch-node-label">NAT Gateway AZ1</span>
+                        </button>
+                        <button type="button" class="arch-node" data-node="nat-az2" data-layer="networking" data-od-id="node-nat-az2" data-has-findings="false">
+                          <span class="arch-node-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9 11l3-3 3 3M9 14l3 3 3-3"/></svg>
+                          </span>
+                          <span class="arch-node-label">NAT Gateway AZ2</span>
+                        </button>
+                      </div>
+                      <button type="button" class="arch-node" data-node="alb" data-layer="networking" data-od-id="node-alb" data-has-findings="true">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M12 8v2M12 14v2M8 12h2M14 12h2"/></svg>
+                          <span class="arch-alert-badge sev-high" data-finding-badge="alb">1</span>
+                        </span>
+                        <span class="arch-node-label">Application Load Balancer</span>
+                      </button>
+                      <button type="button" class="arch-node" data-node="tg-web" data-layer="networking" data-detail="target-groups" data-od-id="node-tg-web" title="Target group (optional layer)" data-has-findings="false">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 5v2M12 17v2M5 12h2M17 12h2"/><path d="M7.5 7.5l1.5 1.5M15 15l1.5 1.5M7.5 16.5L9 15M15 9l1.5-1.5"/></svg>
+                        </span>
+                        <span class="arch-node-label">Target group · web</span>
+                      </button>
+                      <button type="button" class="arch-node" data-node="subnet-public" data-layer="networking" data-detail="subnets" data-od-id="node-subnet-public" title="Subnet (optional layer)" data-has-findings="true">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9M15 10v9"/></svg>
+                          <span class="arch-alert-badge sev-high" data-finding-badge="subnet-public">1</span>
+                        </span>
+                        <span class="arch-node-label">subnet-public-a</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="arch-band" data-band="app" data-od-id="band-app">
+                    <span class="arch-band-label">Private Subnets — Application Tier (Multi-AZ)</span>
+                    <div class="arch-empty-tier" data-od-id="empty-app">
+                      <strong>No compute in private tiers</strong>
+                      <span>This sparse sample has a VPC and public edge only. App services have not been created.</span>
+                    </div>
+                    <button type="button" class="arch-node" data-node="subnet-app" data-layer="networking" data-detail="subnets" data-od-id="node-subnet-app" title="Subnet (optional layer)" data-has-findings="false">
+                      <span class="arch-node-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9M15 10v9"/></svg>
+                      </span>
+                      <span class="arch-node-label">subnet-app-a</span>
+                    </button>
+                    <div class="arch-cluster" data-layer="compute" data-sparse="hide" data-od-id="ecs-cluster-box">
+                      <div class="arch-cluster-title-row">
+                        <span class="arch-cluster-title">ECS Cluster</span>
+                        <span class="arch-recollapse-chip" id="web-recollapse-chip" data-od-id="web-recollapse-chip" hidden aria-disabled="true" title="To implement">Collapse ×2</span>
+                      </div>
+                      <button type="button" class="arch-node" data-node="ecs-svc-web" data-layer="compute" data-detail="ecs-services" data-od-id="node-ecs-svc-web" title="ECS service (optional layer)" data-has-findings="false">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h8M8 14h5"/></svg>
+                        </span>
+                        <span class="arch-node-label">Service · web</span>
+                      </button>
+
+                      <!-- #917 web stack (collapsed by default) -->
+                      <div class="arch-band-row" id="web-stack-collapsed" data-od-id="web-stack-collapsed">
+                        <button type="button" class="arch-node is-stack" data-node="web-stack" data-stack="web" data-layer="compute" data-od-id="node-web-stack" data-has-findings="true" title="×2 siblings — click to expand">
+                          <span class="arch-node-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+                            <span class="arch-alert-badge sev-high" data-finding-badge="web-stack">2</span>
+                          </span>
+                          <span class="arch-node-meta">
+                            <span class="arch-node-label">web</span>
+                            <span class="arch-stack-pill">×2</span>
+                          </span>
+                        </button>
+                      </div>
+
+                      <!-- #917 web members (expanded) -->
+                      <div class="arch-band-row" id="web-stack-members" data-od-id="web-stack-members" hidden>
+                        <button type="button" class="arch-node" data-node="web-1" data-stack-member="web" data-layer="compute" data-od-id="node-web-1" data-has-findings="true">
+                          <span class="arch-node-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+                            <span class="arch-alert-badge sev-high" data-finding-badge="web-1">2</span>
+                          </span>
+                          <span class="arch-node-label">web-1</span>
+                        </button>
+                        <button type="button" class="arch-node" data-node="web-2" data-stack-member="web" data-layer="compute" data-od-id="node-web-2" data-has-findings="true">
+                          <span class="arch-node-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+                            <span class="arch-alert-badge sev-high" data-finding-badge="web-2">1</span>
+                          </span>
+                          <span class="arch-node-label">web-2</span>
+                        </button>
+                      </div>
+
+                      <button type="button" class="arch-node" data-node="fargate" data-layer="compute" data-od-id="node-fargate" data-has-findings="false">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="6" width="14" height="12" rx="2"/><path d="M8 10h8M8 14h5"/></svg>
+                        </span>
+                        <span class="arch-node-label">Fargate</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="arch-band" data-band="data" data-od-id="band-data">
+                    <span class="arch-band-label">Private Subnets — Data Tier (Multi-AZ)</span>
+                    <div class="arch-empty-tier" data-od-id="empty-data">
+                      <strong>No data tier resources</strong>
+                      <span>Aurora and other data stores are absent in this sparse account.</span>
+                    </div>
+                    <div class="arch-band-stack" data-sparse="hide">
+                      <button type="button" class="arch-node" data-node="subnet-data" data-layer="networking" data-detail="subnets" data-od-id="node-subnet-data" title="Subnet (optional layer)" data-has-findings="false">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9M15 10v9"/></svg>
+                        </span>
+                        <span class="arch-node-label">subnet-data-a</span>
+                      </button>
+                      <button type="button" class="arch-node" data-node="aurora" data-layer="data" data-od-id="node-aurora" data-has-findings="false">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg>
+                        </span>
+                        <span class="arch-node-label">Aurora PostgreSQL Cluster</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="arch-side-stack" data-od-id="side-services">
+                    <button type="button" class="arch-node" data-node="task-role" data-layer="messaging" data-sparse="hide" data-od-id="node-task-role" data-has-findings="true">
+                      <span class="arch-node-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="4" width="14" height="16" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16c.8-1.5 2-2.2 3.5-2.2s2.7.7 3.5 2.2"/><path d="M16 8.5l1.5-1.5"/></svg>
+                        <span class="arch-alert-badge sev-high" data-finding-badge="task-role">2</span>
+                      </span>
+                      <span class="arch-node-label">ECS Task Role</span>
+                    </button>
+                    <span class="arch-link-hint" data-layer="messaging" data-sparse="hide">uses</span>
+
+                    <!-- #917 SQS stack (collapsed by default) -->
+                    <div id="sqs-stack-collapsed" data-od-id="sqs-stack-collapsed" data-layer="messaging" data-sparse="hide">
+                      <button type="button" class="arch-node is-stack" data-node="sqs-stack" data-stack="sqs" data-layer="messaging" data-od-id="node-sqs-stack" data-has-findings="true" title="×3 siblings — click to expand">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M7 10h10M7 14h6"/><path d="M16 13l3 1-3 1"/></svg>
+                          <span class="arch-alert-badge sev-high" data-finding-badge="sqs-stack">3</span>
+                        </span>
+                        <span class="arch-node-meta">
+                          <span class="arch-node-label">lab-jobs</span>
+                          <span class="arch-stack-pill">×3</span>
+                        </span>
+                      </button>
+                    </div>
+                    <div id="sqs-stack-members" class="arch-sqs-members" data-od-id="sqs-stack-members" data-layer="messaging" data-sparse="hide" hidden>
+                      <div class="arch-cluster-title-row" style="margin-bottom:-4px;">
+                        <span class="arch-cluster-title" style="text-transform:none; letter-spacing:0.02em;">lab-jobs (expanded)</span>
+                        <span class="arch-recollapse-chip" id="sqs-recollapse-chip" data-od-id="sqs-recollapse-chip" hidden aria-disabled="true" title="To implement">Collapse ×3</span>
+                      </div>
+                      <button type="button" class="arch-node" data-node="lab-jobs-1" data-stack-member="sqs" data-layer="messaging" data-od-id="node-lab-jobs-1" data-has-findings="true">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M7 10h10M7 14h6"/><path d="M16 13l3 1-3 1"/></svg>
+                          <span class="arch-alert-badge sev-medium" data-finding-badge="lab-jobs-1">2</span>
+                        </span>
+                        <span class="arch-node-label">lab-jobs-1</span>
+                      </button>
+                      <button type="button" class="arch-node" data-node="lab-jobs-2" data-stack-member="sqs" data-layer="messaging" data-od-id="node-lab-jobs-2" data-has-findings="true">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M7 10h10M7 14h6"/><path d="M16 13l3 1-3 1"/></svg>
+                          <span class="arch-alert-badge sev-medium" data-finding-badge="lab-jobs-2">1</span>
+                        </span>
+                        <span class="arch-node-label">lab-jobs-2</span>
+                      </button>
+                      <button type="button" class="arch-node" data-node="lab-jobs-3" data-stack-member="sqs" data-layer="messaging" data-od-id="node-lab-jobs-3" data-has-findings="true">
+                        <span class="arch-node-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M7 10h10M7 14h6"/><path d="M16 13l3 1-3 1"/></svg>
+                          <span class="arch-alert-badge sev-high" data-finding-badge="lab-jobs-3">1</span>
+                        </span>
+                        <span class="arch-node-label">lab-jobs-3</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="arch-caption" id="arch-caption" data-od-id="arch-caption">Three-tier web application — live account map. Re-collapse is not shipped yet (Debt). Trace Path: stack cards expand on click; pick a member as A/B.</div>
+            </div>
+          </div>
+
+          <aside class="arch-sheet" id="arch-sheet" data-od-id="detail-sheet" aria-live="polite">
+            <div class="arch-sheet-head">
+              <div>
+                <h2 id="sheet-title">Select a resource</h2>
+                <p class="arch-sheet-type" id="sheet-type">Click a node on the map</p>
+              </div>
+              <button type="button" class="btn-icon" id="sheet-close" aria-label="Close detail" data-od-id="sheet-close">✕</button>
+            </div>
+            <div class="arch-sheet-body">
+              <p class="arch-placeholder" id="sheet-empty">No resource selected.</p>
+
+              <div class="arch-findings" id="sheet-findings" hidden data-od-id="sheet-findings">
+                <h3 id="sheet-findings-title">Findings (0)</h3>
+                <ul class="arch-findings-list" id="sheet-findings-list"></ul>
+              </div>
+
+              <dl class="aws-kv" id="sheet-kv" hidden data-od-id="sheet-kv">
+                <div><dt>Name</dt><dd id="sheet-name">—</dd></div>
+                <div><dt>ID / ARN</dt><dd><code class="aws-mono" id="sheet-arn">—</code></dd></div>
+                <div><dt>Status</dt><dd id="sheet-status">—</dd></div>
+                <div><dt>AZ</dt><dd id="sheet-az">—</dd></div>
+                <div id="sheet-stack-row" hidden><dt>Stack</dt><dd id="sheet-stack">—</dd></div>
+                <div id="sheet-members-row" hidden><dt>Members</dt><dd id="sheet-members">—</dd></div>
+              </dl>
+              <div class="arch-sheet-actions" id="sheet-actions" hidden>
+                <a class="btn btn-primary" id="sheet-open" href="#" data-od-id="sheet-open-console" hidden>Open in console</a>
+                <button type="button" class="btn btn-normal" id="sheet-open-disabled" hidden disabled aria-disabled="true" title="To implement" data-od-id="sheet-open-disabled">Open in console</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <details class="arch-states-legend" data-od-id="mock-states-legend">
+          <summary>Mock states (how to reach each)</summary>
+          <div class="arch-states-body">
+            <ul>
+              <li><strong>Default (collapsed stacks):</strong> load the page. <code>web</code> shows only one collapsed stack card (<code>×2</code>, stacked-shadow card) with rolled-up alert badge (2). <code>lab-jobs</code> shows only one collapsed stack card (<code>×3</code>) with rolled-up badge (3). No individual members are visible while collapsed.</li>
+              <li><strong>#917 Expand stack:</strong> click the <code>web</code> or <code>lab-jobs</code> stack card. The stack card hides and only the individual member cards appear (no shadow, no ×N pill). Expansion does not open the inspect drawer. Each member shows its own alert badge. Connectors reroute to the stack card when collapsed and to members when expanded.</li>
+              <li><strong>#917 Rolled-up alerts:</strong> collapsed <code>lab-jobs</code> shows badge 3 (de-duplicated union: 2 findings on lab-jobs-1, 1 on lab-jobs-2 but duplicate, 1 on lab-jobs-3 = 3 unique). Collapsed <code>web</code> shows badge 2.</li>
+              <li><strong>#917 Re-collapse (not shipped):</strong> "Collapse ×N" chips appear only on the expanded group (next to the expanded group title) and the toolbar "Collapse all stacks" button stays disabled (<code>To implement</code>). Use the mock-only "Reset stacks" button to return both stacks to collapsed.</li>
+              <li><strong>#914 Layer/detail toggles:</strong> toggle <code>ECS services</code>, <code>Target groups</code>, <code>Subnets</code> in the toolbar. The "Path" caption updates for every combination (ALB→containers / ALB→TG→containers / ALB→Service→cluster / ALB→TG→Service→cluster). Subnets render inside the VPC hull.</li>
+              <li><strong>#914 Findings only:</strong> toggle <code>Findings only</code> to hide nodes with no findings.</li>
+              <li><strong>#914 Live / Refresh:</strong> click the <code>Live</code> pill to pause/resume (title updates). Click <code>↻ Refresh</code> for a brief mock refresh feedback.</li>
+              <li><strong>#930 Findings drawer:</strong> click <code>Application Load Balancer</code>, <code>subnet-public-a</code>, <code>web-1</code>/<code>web-2</code> (expand web stack first), <code>ECS Task Role</code>, or any <code>lab-jobs-*</code> member to open the drawer. Findings section appears above key/value rows with severity chip, SOURCE label (<code>REACHABILITY</code>, <code>IAM</code>, <code>PROWLER</code>, <code>GAP</code>), check id, title, detail.</li>
+              <li><strong>#922 VPC hull:</strong> the VPC is a dashed hull with the label on the stroke and 6px outset padding so node icons sit fully inside (no icon touches/crosses the dashed border).</li>
+              <li><strong>Trace Path note:</strong> in the real app Trace Path mode, clicking a stack card expands it (pick a member as A/B). This file shows the note; the Trace Path mock is the separate <code>architecture-map-trace-path.html</code>.</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </main>
+  </div>
+  <script src="../assets/console.js"></script>
+  <script>
+    (function () {
+      const FINDINGS = {
+        "reachability.alb_hairpin": { severity: "high", source: "reachability", check: "reachability.alb_hairpin", title: "ALB same-host hairpin", detail: "Traffic from a target loops back to the same ALB and returns to the same host, which can deadlock request handling under load." },
+        "reachability.alb_target_sg_mismatch": { severity: "high", source: "reachability", check: "reachability.alb_target_sg_mismatch", title: "ALB/target SG mismatch", detail: "The target security group does not allow ingress from the ALB security group on the listener port." },
+        "reachability.cross_zone_empty_az": { severity: "medium", source: "reachability", check: "reachability.cross_zone_empty_az", title: "Cross-zone empty AZ blackhole", detail: "Cross-zone load balancing can route to an AZ with no healthy targets, producing intermittent blackholed requests." },
+        "reachability.fake_public_subnet": { severity: "high", source: "reachability", check: "reachability.fake_public_subnet", title: "Fake-public subnet", detail: "Subnet is tagged/assumed public but its route table has no internet gateway route; public addressing is misleading." },
+        "iam.sqs_policy_wildcard": { severity: "high", source: "iam", check: "iam.sqs_policy_wildcard", title: "Wildcard principal in queue policy", detail: "Queue policy grants actions to a wildcard principal without a restricting condition." },
+        "prowler.sqs_encryption": { severity: "medium", source: "prowler", check: "prowler.sqs_encryption", title: "SQS queue not encrypted at rest", detail: "Queue does not use a KMS CMK for server-side encryption." },
+        "gap.sqs_retention": { severity: "info", source: "gap", check: "gap.sqs_retention", title: "Retention below recommended baseline", detail: "Message retention is lower than the 4-day baseline recommended for this workload class." },
+        "iam.task_role_passrole": { severity: "high", source: "iam", check: "iam.task_role_passrole", title: "PassRole scope is broader than task use", detail: "Role trust/policy allows passing roles beyond the task execution boundary." },
+        "prowler.iam_role_unused": { severity: "medium", source: "prowler", check: "prowler.iam_role_unused", title: "Role has unused permissions", detail: "One or more granted actions have not been used in the observed window." }
+      };
+
+      function f(ids) { return ids.map(function (id) { return FINDINGS[id]; }).filter(Boolean); }
+      function findingKey(x) { return x.source + "|" + x.check; }
+      function dedupeFindings(list) {
+        const seen = {}; const out = [];
+        list.forEach(function (x) { const k = findingKey(x); if (!seen[k]) { seen[k] = true; out.push(x); } });
+        return out;
+      }
+      function worstSeverity(list) {
+        let rank = 0; let name = "info";
+        list.forEach(function (x) { const r = x.severity === "high" ? 3 : x.severity === "medium" ? 2 : 1; if (r > rank) { rank = r; name = x.severity; } });
+        return name;
+      }
+
+      const NODES = {
+        users: { name: "Users", type: "External", arn: "—", status: "N/A", az: "—", href: null, statusClass: "", findings: [] },
+        cloudfront: { name: "lab-cdn", type: "CloudFront distribution", arn: "arn:aws:cloudfront::445772506418:distribution/E1LABCDN9X", status: "Deployed", az: "Global", href: null, statusClass: "aws-status-success", findings: [] },
+        "s3-static": { name: "lab-static-assets", type: "S3 bucket", arn: "arn:aws:s3:::lab-static-assets", status: "Available", az: "ap-southeast-2", href: "general-purpose-buckets.html", statusClass: "aws-status-success", findings: [] },
+        igw: { name: "igw-0labgate", type: "Internet gateway", arn: "igw-0labgate01a2b3c4", status: "Attached", az: "—", href: "ec2-vpc-detail.html", statusClass: "aws-status-success", findings: [] },
+        "nat-az1": { name: "nat-0az1lab", type: "NAT gateway", arn: "nat-0az1lab01a2b3c4", status: "Available", az: "ap-southeast-2a", href: null, statusClass: "aws-status-success", findings: [] },
+        "nat-az2": { name: "nat-0az2lab", type: "NAT gateway", arn: "nat-0az2lab01a2b3c4", status: "Available", az: "ap-southeast-2b", href: null, statusClass: "aws-status-success", findings: [] },
+        alb: { name: "lab-alb", type: "Application load balancer", arn: "arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:loadbalancer/app/lab-alb/50dc6c495c0c9188", status: "Active", az: "ap-southeast-2a, ap-southeast-2b", href: "ec2-load-balancers.html", statusClass: "aws-status-success", findings: f(["reachability.alb_hairpin"]) },
+        "tg-web": { name: "lab-tg-web", type: "Target group", arn: "arn:aws:elasticloadbalancing:ap-southeast-2:445772506418:targetgroup/lab-tg-web/73e2d6cd", status: "Healthy", az: "ap-southeast-2a, ap-southeast-2b", href: null, statusClass: "aws-status-success", findings: [] },
+        "ecs-svc-web": { name: "web", type: "ECS service", arn: "arn:aws:ecs:ap-southeast-2:445772506418:service/awsbox-lab/web", status: "ACTIVE", az: "ap-southeast-2a, ap-southeast-2b", href: null, statusClass: "aws-status-success", findings: [] },
+        "subnet-public": { name: "subnet-public-a", type: "Subnet", arn: "subnet-0publica01a2b3c4", status: "Available", az: "ap-southeast-2a", href: "ec2-vpc-detail.html", statusClass: "aws-status-success", findings: f(["reachability.fake_public_subnet"]) },
+        "subnet-app": { name: "subnet-app-a", type: "Subnet", arn: "subnet-0appa01a2b3c4", status: "Available", az: "ap-southeast-2a", href: "ec2-vpc-detail.html", statusClass: "aws-status-success", findings: [] },
+        "subnet-data": { name: "subnet-data-a", type: "Subnet", arn: "subnet-0dataa01a2b3c4", status: "Available", az: "ap-southeast-2a", href: "ec2-vpc-detail.html", statusClass: "aws-status-success", findings: [] },
+        "web-1": { name: "web-1", type: "ECS task / container", arn: "arn:aws:ecs:ap-southeast-2:445772506418:task/awsbox-lab/1a2b3c4d5e6f", status: "RUNNING", az: "ap-southeast-2a", href: "ecs-cluster-detail.html", statusClass: "aws-status-success", findings: f(["reachability.alb_target_sg_mismatch", "reachability.cross_zone_empty_az"]) },
+        "web-2": { name: "web-2", type: "ECS task / container", arn: "arn:aws:ecs:ap-southeast-2:445772506418:task/awsbox-lab/9f8e7d6c5b4a", status: "RUNNING", az: "ap-southeast-2b", href: "ecs-cluster-detail.html", statusClass: "aws-status-success", findings: f(["reachability.alb_target_sg_mismatch"]) },
+        fargate: { name: "Fargate capacity", type: "ECS launch type", arn: "arn:aws:ecs:ap-southeast-2:445772506418:cluster/awsbox-lab", status: "ACTIVE", az: "ap-southeast-2a, ap-southeast-2b", href: "ecs-cluster-detail.html", statusClass: "aws-status-success", findings: [] },
+        aurora: { name: "lab-aurora", type: "Aurora PostgreSQL cluster", arn: "arn:aws:rds:ap-southeast-2:445772506418:cluster:lab-aurora", status: "Available", az: "ap-southeast-2a (writer), ap-southeast-2b", href: "rds-instance-detail.html", statusClass: "aws-status-success", findings: [] },
+        "task-role": { name: "ecsTaskRole", type: "IAM role", arn: "arn:aws:iam::445772506418:role/ecsTaskRole", status: "Active", az: "—", href: null, statusClass: "aws-status-success", findings: f(["iam.task_role_passrole", "prowler.iam_role_unused"]) },
+        "lab-jobs-1": { name: "lab-jobs-1", type: "SQS queue", arn: "arn:aws:sqs:ap-southeast-2:445772506418:lab-jobs-1", status: "Active", az: "ap-southeast-2a", href: null, statusClass: "aws-status-success", findings: f(["prowler.sqs_encryption", "gap.sqs_retention"]) },
+        "lab-jobs-2": { name: "lab-jobs-2", type: "SQS queue", arn: "arn:aws:sqs:ap-southeast-2:445772506418:lab-jobs-2", status: "Active", az: "ap-southeast-2b", href: null, statusClass: "aws-status-success", findings: f(["prowler.sqs_encryption"]) },
+        "lab-jobs-3": { name: "lab-jobs-3", type: "SQS queue", arn: "arn:aws:sqs:ap-southeast-2:445772506418:lab-jobs-3", status: "Active", az: "ap-southeast-2a", href: null, statusClass: "aws-status-success", findings: f(["iam.sqs_policy_wildcard"]) }
+      };
+
+      const STACKS = {
+        web: { label: "web", members: ["web-1", "web-2"] },
+        sqs: { label: "lab-jobs", members: ["lab-jobs-1", "lab-jobs-2", "lab-jobs-3"] }
+      };
+
+      function stackFindings(stackKey) {
+        const s = STACKS[stackKey]; if (!s) return [];
+        let all = []; s.members.forEach(function (id) { const n = NODES[id]; if (n && n.findings) all = all.concat(n.findings); });
+        return dedupeFindings(all);
+      }
+
+      const body = document.body;
+      const stage = document.getElementById("arch-stage");
+      const sheetEmpty = document.getElementById("sheet-empty");
+      const sheetKv = document.getElementById("sheet-kv");
+      const sheetActions = document.getElementById("sheet-actions");
+      const sheetOpen = document.getElementById("sheet-open");
+      const sheetOpenDisabled = document.getElementById("sheet-open-disabled");
+      const sheetFindings = document.getElementById("sheet-findings");
+      const sheetFindingsList = document.getElementById("sheet-findings-list");
+      const sheetFindingsTitle = document.getElementById("sheet-findings-title");
+      let selectedId = null;
+      const expandedStacks = { web: false, sqs: false };
+
+      function setDensity(mode) {
+        body.setAttribute("data-density", mode);
+        document.getElementById("density-full").setAttribute("aria-pressed", mode === "full" ? "true" : "false");
+        document.getElementById("density-sparse").setAttribute("aria-pressed", mode === "sparse" ? "true" : "false");
+        requestAnimationFrame(drawConnectors);
+      }
+
+      document.getElementById("density-full").addEventListener("click", function () { setDensity("full"); });
+      document.getElementById("density-sparse").addEventListener("click", function () { setDensity("sparse"); clearSelection(); });
+
+      document.querySelectorAll("[data-layer-toggle]").forEach(function (input) {
+        const label = input.closest(".arch-toggle");
+        input.addEventListener("change", function () {
+          const layer = input.getAttribute("data-layer-toggle");
+          body.setAttribute("data-layer-" + layer, input.checked ? "on" : "off");
+          label.setAttribute("aria-pressed", input.checked ? "true" : "false");
+          if (selectedId) { const node = document.querySelector('.arch-node[data-node="' + selectedId + '"]'); if (!node || node.offsetParent === null) clearSelection(); }
+          requestAnimationFrame(drawConnectors);
+        });
+      });
+
+      function updatePathCaption() {
+        const tgOn = body.getAttribute("data-detail-target-groups") === "on";
+        const svcOn = body.getAttribute("data-detail-ecs-services") === "on";
+        let path = "ALB -> containers";
+        if (tgOn && svcOn) path = "ALB -> TG -> Service -> cluster";
+        else if (tgOn) path = "ALB -> TG -> containers";
+        else if (svcOn) path = "ALB -> Service -> cluster";
+        document.getElementById("arch-path-caption").innerHTML = "<strong>Path:</strong> " + path;
+      }
+
+      document.querySelectorAll("[data-detail-toggle]").forEach(function (input) {
+        const label = input.closest(".arch-toggle");
+        input.addEventListener("change", function () {
+          const detail = input.getAttribute("data-detail-toggle");
+          body.setAttribute("data-detail-" + detail, input.checked ? "on" : "off");
+          label.setAttribute("aria-pressed", input.checked ? "true" : "false");
+          if (selectedId) { const node = document.querySelector('.arch-node[data-node="' + selectedId + '"]'); if (!node || node.offsetParent === null) clearSelection(); }
+          updatePathCaption();
+          requestAnimationFrame(drawConnectors);
+        });
+      });
+
+      const findingsToggle = document.querySelector("[data-findings-toggle]");
+      findingsToggle.addEventListener("change", function () {
+        const on = findingsToggle.checked;
+        body.setAttribute("data-findings-only", on ? "on" : "off");
+        findingsToggle.closest(".arch-toggle").setAttribute("aria-pressed", on ? "true" : "false");
+        if (selectedId) { const node = document.querySelector('.arch-node[data-node="' + selectedId + '"]'); if (!node || node.offsetParent === null) clearSelection(); }
+        requestAnimationFrame(drawConnectors);
+      });
+
+      function clearSelection() {
+        selectedId = null;
+        document.querySelectorAll(".arch-node.is-selected").forEach(function (n) { n.classList.remove("is-selected"); });
+        stage.classList.remove("is-open");
+        document.getElementById("sheet-title").textContent = "Select a resource";
+        document.getElementById("sheet-type").textContent = "Click a node on the map";
+        sheetEmpty.hidden = false;
+        sheetKv.hidden = true;
+        sheetActions.hidden = true;
+        sheetFindings.hidden = true;
+        sheetFindingsList.innerHTML = "";
+      }
+
+      function renderFindings(list) {
+        sheetFindingsList.innerHTML = "";
+        if (!list || !list.length) { sheetFindings.hidden = true; return; }
+        sheetFindings.hidden = false;
+        sheetFindingsTitle.textContent = "Findings (" + list.length + ")";
+        list.forEach(function (fnd) {
+          const li = document.createElement("li");
+          li.className = "arch-finding";
+          const head = document.createElement("div");
+          head.className = "arch-finding-head";
+          const sev = document.createElement("span");
+          sev.className = "arch-finding-sev severity-" + fnd.severity;
+          sev.textContent = fnd.severity;
+          const src = document.createElement("span");
+          src.className = "arch-finding-src";
+          src.textContent = fnd.source;
+          head.appendChild(sev); head.appendChild(src);
+          const check = document.createElement("code");
+          check.className = "arch-finding-check";
+          check.textContent = fnd.check;
+          const title = document.createElement("strong");
+          title.className = "arch-finding-title";
+          title.textContent = fnd.title;
+          const detail = document.createElement("p");
+          detail.className = "arch-finding-detail";
+          detail.textContent = fnd.detail;
+          li.appendChild(head); li.appendChild(check); li.appendChild(title); li.appendChild(detail);
+          sheetFindingsList.appendChild(li);
+        });
+      }
+
+      function selectNode(id) {
+        const data = NODES[id];
+        if (!data) return;
+        selectedId = id;
+        document.querySelectorAll(".arch-node.is-selected").forEach(function (n) { n.classList.remove("is-selected"); });
+        const btn = document.querySelector('.arch-node[data-node="' + id + '"]');
+        if (btn) btn.classList.add("is-selected");
+
+        stage.classList.add("is-open");
+        document.getElementById("sheet-title").textContent = data.name;
+        document.getElementById("sheet-type").textContent = data.type;
+        sheetEmpty.hidden = true;
+        sheetKv.hidden = false;
+        sheetActions.hidden = false;
+        document.getElementById("sheet-name").textContent = data.name;
+        document.getElementById("sheet-arn").textContent = data.arn;
+        document.getElementById("sheet-az").textContent = data.az;
+        document.getElementById("sheet-stack-row").hidden = true;
+        document.getElementById("sheet-members-row").hidden = true;
+
+        const statusEl = document.getElementById("sheet-status");
+        statusEl.innerHTML = "";
+        const badge = document.createElement("span");
+        badge.className = "aws-status" + (data.statusClass ? " " + data.statusClass : "");
+        badge.textContent = data.status;
+        statusEl.appendChild(badge);
+
+        renderFindings(data.findings || []);
+
+        if (data.href) {
+          sheetOpen.hidden = false; sheetOpen.href = data.href; sheetOpenDisabled.hidden = true;
+        } else {
+          sheetOpen.hidden = true; sheetOpenDisabled.hidden = false;
+        }
+        requestAnimationFrame(drawConnectors);
+      }
+
+      function selectStack(stackKey) {
+        // Stack card detail meta if shown — but click expands instead (per spec). We keep this helper unused by click.
+        const s = STACKS[stackKey]; if (!s) return;
+        clearSelection();
+        stage.classList.add("is-open");
+        document.getElementById("sheet-title").textContent = s.label;
+        document.getElementById("sheet-type").textContent = "Stacked siblings (collapsed)";
+        sheetEmpty.hidden = true; sheetKv.hidden = false; sheetActions.hidden = false;
+        document.getElementById("sheet-name").textContent = s.label;
+        document.getElementById("sheet-arn").textContent = "—";
+        document.getElementById("sheet-az").textContent = "—";
+        const statusEl = document.getElementById("sheet-status"); statusEl.innerHTML = "";
+        const badge = document.createElement("span"); badge.className = "aws-status"; badge.textContent = "×" + s.members.length + " members"; statusEl.appendChild(badge);
+        document.getElementById("sheet-stack-row").hidden = false;
+        document.getElementById("sheet-stack").textContent = "×" + s.members.length + " identical siblings";
+        document.getElementById("sheet-members-row").hidden = false;
+        document.getElementById("sheet-members").textContent = s.members.join(", ");
+        renderFindings(stackFindings(stackKey));
+        sheetOpen.hidden = true; sheetOpenDisabled.hidden = false;
+      }
+
+      function syncStackUI(stackKey) {
+        const expanded = !!expandedStacks[stackKey];
+        const collapsedEl = document.getElementById(stackKey === "web" ? "web-stack-collapsed" : "sqs-stack-collapsed");
+        const membersEl = document.getElementById(stackKey === "web" ? "web-stack-members" : "sqs-stack-members");
+        if (collapsedEl) collapsedEl.hidden = expanded;
+        if (membersEl) membersEl.hidden = !expanded;
+        const chip = document.getElementById(stackKey === "web" ? "web-recollapse-chip" : "sqs-recollapse-chip");
+        if (chip) chip.hidden = !expanded;
+        // update badges
+        if (stackKey === "web") {
+          const sf = stackFindings("web");
+          const b = document.querySelector('[data-finding-badge="web-stack"]');
+          if (b) { b.textContent = String(sf.length); b.className = "arch-alert-badge sev-" + worstSeverity(sf); }
+        } else if (stackKey === "sqs") {
+          const sf = stackFindings("sqs");
+          const b = document.querySelector('[data-finding-badge="sqs-stack"]');
+          if (b) { b.textContent = String(sf.length); b.className = "arch-alert-badge sev-" + worstSeverity(sf); }
+        }
+      }
+
+      function expandStack(stackKey) {
+        if (expandedStacks[stackKey]) return;
+        expandedStacks[stackKey] = true;
+        syncStackUI(stackKey);
+        // Click expands and does NOT open inspect drawer / does not select anything.
+        clearSelection();
+        requestAnimationFrame(drawConnectors);
+      }
+
+      function resetStacks() {
+        expandedStacks.web = false;
+        expandedStacks.sqs = false;
+        syncStackUI("web");
+        syncStackUI("sqs");
+        clearSelection();
+        requestAnimationFrame(drawConnectors);
+      }
+
+      document.getElementById("btn-reset-stacks").addEventListener("click", resetStacks);
+
+      // Wire node clicks
+      document.querySelectorAll(".arch-node[data-node]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const stackKey = btn.getAttribute("data-stack");
+          if (stackKey) {
+            // Stack card: expand only, no inspect drawer, no selection.
+            expandStack(stackKey);
+            return;
+          }
+          selectNode(btn.getAttribute("data-node"));
+        });
+      });
+
+      document.getElementById("sheet-close").addEventListener("click", clearSelection);
+
+      // Live pill toggles Live/Paused
+      const livePill = document.getElementById("arch-live");
+      const liveLabel = document.getElementById("arch-live-label");
+      function setLiveState(isLive) {
+        livePill.setAttribute("data-state", isLive ? "live" : "paused");
+        livePill.setAttribute("aria-pressed", isLive ? "true" : "false");
+        liveLabel.textContent = isLive ? "Live" : "Paused";
+        livePill.title = isLive ? "Polling every 8s — click to pause" : "Paused — click to resume";
+      }
+      livePill.addEventListener("click", function () {
+        const isLive = livePill.getAttribute("data-state") === "live";
+        setLiveState(!isLive);
+      });
+
+      // Refresh (wired, brief feedback)
+      document.getElementById("btn-refresh").addEventListener("click", function () {
+        const btn = this;
+        const orig = btn.textContent;
+        btn.textContent = "…";
+        btn.disabled = true;
+        btn.setAttribute("aria-disabled", "true");
+        window.setTimeout(function () {
+          btn.textContent = orig;
+          btn.disabled = false;
+          btn.removeAttribute("aria-disabled");
+          drawConnectors();
+        }, 350);
+      });
+
+      document.getElementById("btn-simulate-appear").addEventListener("click", function () {
+        if (body.getAttribute("data-density") === "sparse") setDensity("full");
+        const messaging = body.querySelector('[data-layer-toggle="messaging"]');
+        if (messaging && !messaging.checked) { messaging.checked = true; messaging.dispatchEvent(new Event("change")); }
+        // pulse the visible SQS representative (stack or first member)
+        let target = null;
+        if (!expandedStacks.sqs) target = document.querySelector('[data-node="sqs-stack"]');
+        else target = document.querySelector('[data-node="lab-jobs-1"]');
+        if (!target) return;
+        target.classList.remove("is-new");
+        void target.offsetWidth;
+        target.classList.add("is-new");
+        if (target.getAttribute("data-stack")) { /* don't open drawer */ clearSelection(); }
+        else { selectNode(target.getAttribute("data-node")); }
+        window.setTimeout(function () { target.classList.remove("is-new"); }, 2400);
+      });
+
+      function centerOf(el, root) {
+        if (!el || el.offsetParent === null) return null;
+        const a = el.getBoundingClientRect();
+        const b = root.getBoundingClientRect();
+        return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2 };
+      }
+      function iconCenter(id, root) {
+        const n = document.querySelector('[data-node="' + id + '"] .arch-node-icon');
+        return centerOf(n, root);
+      }
+      function setPath(id, from, to, curve) {
+        const el = document.getElementById(id); if (!el) return;
+        if (!from || !to) { el.setAttribute("d", ""); return; }
+        if (curve === "vert") {
+          const mid = (from.y + to.y) / 2;
+          el.setAttribute("d", "M" + from.x + " " + from.y + " C " + from.x + " " + mid + ", " + to.x + " " + mid + ", " + to.x + " " + to.y);
+        } else {
+          const mid = (from.x + to.x) / 2;
+          el.setAttribute("d", "M" + from.x + " " + from.y + " C " + mid + " " + from.y + ", " + mid + " " + to.y + ", " + to.x + " " + to.y);
+        }
+      }
+
+      function drawConnectors() {
+        const root = document.getElementById("arch-canvas");
+        const alb = iconCenter("alb", root);
+        const tg = iconCenter("tg-web", root);
+        const svc = iconCenter("ecs-svc-web", root);
+        // compute target: collapsed web stack -> stack card; expanded -> web-1 then fargate fallback
+        const computeTarget = expandedStacks.web ? (iconCenter("web-1", root) || iconCenter("fargate", root)) : (iconCenter("web-stack", root) || iconCenter("web-1", root) || iconCenter("fargate", root));
+        const sqsTarget = expandedStacks.sqs ? (iconCenter("lab-jobs-1", root) || iconCenter("lab-jobs-2", root)) : (iconCenter("sqs-stack", root) || iconCenter("lab-jobs-1", root));
+
+        setPath("conn-users-cf", iconCenter("users", root), iconCenter("cloudfront", root));
+        setPath("conn-cf-vpc", iconCenter("cloudfront", root), iconCenter("igw", root) || alb);
+        setPath("conn-cf-s3", iconCenter("cloudfront", root), iconCenter("s3-static", root), "vert");
+        setPath("conn-igw-alb", iconCenter("igw", root), alb, "vert");
+
+        const tgOn = body.getAttribute("data-detail-target-groups") === "on";
+        const svcOn = body.getAttribute("data-detail-ecs-services") === "on";
+        if (tgOn && svcOn && tg && svc) {
+          setPath("conn-alb-ecs", null, null);
+          setPath("conn-alb-tg", alb, tg);
+          setPath("conn-tg-svc", tg, svc);
+          setPath("conn-svc-cluster", svc, computeTarget);
+        } else if (tgOn && tg) {
+          // partial: TG on / services off -> ALB -> TG -> containers/cluster directly
+          setPath("conn-alb-ecs", null, null);
+          setPath("conn-alb-tg", alb, tg);
+          setPath("conn-tg-svc", tg, computeTarget);
+          setPath("conn-svc-cluster", null, null);
+        } else if (svcOn && svc) {
+          // partial: services on / TG off -> ALB -> Service -> cluster/containers
+          setPath("conn-alb-ecs", alb, svc);
+          setPath("conn-alb-tg", null, null);
+          setPath("conn-tg-svc", null, null);
+          setPath("conn-svc-cluster", svc, computeTarget);
+        } else {
+          setPath("conn-alb-ecs", alb, computeTarget);
+          setPath("conn-alb-tg", null, null);
+          setPath("conn-tg-svc", null, null);
+          setPath("conn-svc-cluster", null, null);
+        }
+
+        setPath("conn-ecs-aurora", computeTarget || iconCenter("fargate", root), iconCenter("aurora", root));
+        // role connects from web-2 when expanded, else from stack/fargate
+        const roleSource = expandedStacks.web ? (iconCenter("web-2", root) || iconCenter("fargate", root)) : (iconCenter("web-stack", root) || iconCenter("fargate", root));
+        setPath("conn-ecs-role", roleSource, iconCenter("task-role", root));
+        setPath("conn-ecs-sqs", iconCenter("fargate", root) || computeTarget, sqsTarget);
+      }
+
+      function initBadges() {
+        // ensure member badges match data (in case)
+        ["web-1","web-2","lab-jobs-1","lab-jobs-2","lab-jobs-3","alb","subnet-public","task-role"].forEach(function (id) {
+          const n = NODES[id]; const b = document.querySelector('[data-finding-badge="'+id+'"]');
+          if (n && b) { const count = (n.findings || []).length; b.textContent = String(count); b.className = "arch-alert-badge sev-" + worstSeverity(n.findings || []); b.title = count + " findings"; }
+        });
+        syncStackUI("web"); syncStackUI("sqs");
+      }
+
+      window.addEventListener("resize", drawConnectors);
+      window.addEventListener("load", function () { initBadges(); updatePathCaption(); requestAnimationFrame(drawConnectors); });
+      initBadges();
+      updatePathCaption();
+      requestAnimationFrame(drawConnectors);
+    })();
+  </script>
+</body>
+</html>
