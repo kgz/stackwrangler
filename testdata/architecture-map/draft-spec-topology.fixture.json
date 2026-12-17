@@ -1,0 +1,77 @@
+{
+  "fetchedAt": "2026-12-17T00:00:00.000Z",
+  "nodes": [
+    {
+      "id": "vpc:vpc-0a1b2c",
+      "kind": "vpc",
+      "label": "main",
+      "vpcId": "vpc-0a1b2c",
+      "meta": []
+    },
+    {
+      "id": "subnet:subnet-private-a",
+      "kind": "subnet",
+      "label": "private-a",
+      "vpcId": "vpc-0a1b2c",
+      "az": "us-east-1a",
+      "band": "app",
+      "meta": []
+    },
+    {
+      "id": "role:task-role",
+      "kind": "iam-role",
+      "label": "task-role",
+      "arn": "arn:aws:iam::000000000000:role/task-role",
+      "band": "side",
+      "meta": []
+    },
+    {
+      "id": "ec2:i-1",
+      "kind": "ec2",
+      "label": "bastion",
+      "vpcId": "vpc-0a1b2c",
+      "az": "us-east-1a",
+      "band": "public",
+      "meta": [
+        {
+          "label": "Subnet",
+          "value": "subnet-private-a"
+        }
+      ]
+    },
+    {
+      "id": "users",
+      "kind": "users",
+      "label": "Users",
+      "meta": []
+    },
+    {
+      "id": "allows:task-role",
+      "kind": "iam-allows",
+      "label": "Allows",
+      "meta": []
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "vpc:vpc-0a1b2c",
+      "to": "subnet:subnet-private-a",
+      "kind": "attach"
+    },
+    {
+      "id": "e2",
+      "from": "users",
+      "to": "ec2:i-1",
+      "kind": "traffic"
+    },
+    {
+      "id": "e3",
+      "from": "role:task-role",
+      "to": "allows:task-role",
+      "kind": "allow"
+    }
+  ],
+  "fetchMs": 12,
+  "gaps": []
+}

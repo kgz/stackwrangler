@@ -13,7 +13,9 @@ export function isAccountTopology(v: unknown): v is AccountTopology {
   if (!('fetchedAt' in v) || typeof v.fetchedAt !== 'string') return false
   if (!('fetchMs' in v) || typeof v.fetchMs !== 'number') return false
   for (const key of ['tgTargets', 'tgTargetStates', 'lbTags', 'lbAttributes', 'tgAttributes']) {
-    if (key in v && (v[key] === null || typeof v[key] !== 'object' || Array.isArray(v[key]))) {
+    if (!(key in v)) continue
+    const fact: unknown = Reflect.get(v, key)
+    if (fact === null || typeof fact !== 'object' || Array.isArray(fact)) {
       return false
     }
   }

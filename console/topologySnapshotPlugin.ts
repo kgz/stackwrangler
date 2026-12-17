@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin, ViteDevServer } from 'vite'
+import { isAccountTopology } from './src/lib/topologyGuard.ts'
+import type { AccountTopology } from './src/lib/topology.ts'
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status
@@ -12,7 +14,10 @@ function pathOnly(url: string | undefined): string {
   return (url ?? '').split('?')[0] ?? ''
 }
 
-async function buildTopologySnapshot(server: ViteDevServer): Promise<unknown> {
+/** One force-refreshed fan-out against LocalEmu, shape-checked. */
+export async function loadTopologySnapshot(
+  server: ViteDevServer,
+): Promise<AccountTopology> {
   const mod = await server.ssrLoadModule('/src/lib/topology.ts')
   if (
     !mod ||
@@ -22,10 +27,15 @@ async function buildTopologySnapshot(server: ViteDevServer): Promise<unknown> {
   ) {
     throw new Error('topology module missing fetchAccountTopology')
   }
-  const topo = await mod.fetchAccountTopology({ force: true })
-  if (!topo || typeof topo !== 'object') {
-    throw new Error('topology snapshot returned empty')
+  const topo: unknown = await mod.fetchAccountTopology({ force: true })
+  if (!isAccountTopology(topo)) {
+    throw new Error('topology snapshot returned empty or malformed')
   }
+  return topo
+}
+
+async function buildTopologySnapshot(server: ViteDevServer): Promise<unknown> {
+  const topo = await loadTopologySnapshot(server)
   return { ...topo, source: 'server-snapshot' }
 }
 
