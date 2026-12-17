@@ -214,3 +214,53 @@ export function stackSizeForNode(
   const stack = stacksByCardId.get(nodeId)
   return stack && stack.members.length > 1 ? stack.members.length : undefined
 }
+
+export type StackClickAction = { type: 'expand'; key: string } | { type: 'pick' }
+
+/**
+ * Clicking a ×N card expands it, except in Trace Path where the card itself
+ * is a valid A/B endpoint (it stands in for its identical siblings).
+ */
+export function stackClickAction(
+  nodeId: string,
+  stacksByCardId: ReadonlyMap<string, SiblingStack>,
+  tracePathMode: boolean,
+): StackClickAction {
+  const stack = stacksByCardId.get(nodeId)
+  if (!stack || tracePathMode) return { type: 'pick' }
+  return { type: 'expand', key: stack.key }
+}
+
+export function expandStack(
+  keys: ReadonlySet<string>,
+  key: string,
+): Set<string> {
+  return new Set(keys).add(key)
+}
+
+export function collapseStack(
+  keys: ReadonlySet<string>,
+  key: string,
+): Set<string> {
+  const next = new Set(keys)
+  next.delete(key)
+  return next
+}
+
+/** Stack key of a member that is currently expanded (so it can be re-collapsed). */
+export function expandedStackKeyForNode(
+  nodeId: string,
+  memberStackKey: ReadonlyMap<string, string>,
+  expandedKeys: ReadonlySet<string>,
+): string | null {
+  const key = memberStackKey.get(nodeId)
+  return key !== undefined && expandedKeys.has(key) ? key : null
+}
+
+/** Nodes plus collapsed ×N cards, so edges remapped onto a card still resolve. */
+export function withStackCards(
+  nodes: readonly ArchNode[],
+  stacksByCardId: ReadonlyMap<string, SiblingStack>,
+): ArchNode[] {
+  return [...nodes, ...[...stacksByCardId.values()].map((s) => s.card)]
+}

@@ -34,7 +34,12 @@ import {
 } from '../lib/architectureMapAllowEdges'
 import {
   collapseSiblingStacks,
+  collapseStack,
+  expandStack,
+  expandedStackKeyForNode,
+  stackClickAction,
   stackSizeForNode,
+  withStackCards,
 } from '../lib/architectureMapCollapse'
 import { filterMapEdges, filterMapNodes } from '../lib/architectureMapFilter'
 import { idInVisibleNodes } from '../lib/architectureMapNodeTree'
@@ -279,6 +284,7 @@ function ArchNodeButton({
   traceHopIndex,
   traceBlocked,
   traceDim,
+  tracePathMode,
 }: {
   node: ArchNode
   selected: boolean
@@ -292,6 +298,7 @@ function ArchNodeButton({
   traceHopIndex?: number
   traceBlocked?: boolean
   traceDim?: boolean
+  tracePathMode?: boolean
 }) {
   const iamMid = node.kind === 'iam-role'
   const alerts = node.alerts ?? []
@@ -328,7 +335,9 @@ function ArchNodeButton({
           : alerts[0]
             ? `${alerts[0].title}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ''}`
             : stacked
-              ? `×${stackSize} siblings — click to expand`
+              ? tracePathMode
+                ? `×${stackSize} siblings — click to pick as a trace endpoint`
+                : `×${stackSize} siblings — click to expand`
               : undefined
       }
     >
@@ -569,6 +578,19 @@ export function ArchitectureMapPage() {
     nodes.find((n) => n.id === selectedId) ??
     null
 
+  const selectedStackKey = selectedId
+    ? expandedStackKeyForNode(
+        selectedId,
+        collapsed.memberStackKey,
+        expandedStackKeys,
+      )
+    : null
+  const selectedStackSize = selectedStackKey
+    ? [...collapsed.memberStackKey.values()].filter(
+        (k) => k === selectedStackKey,
+      ).length
+    : 0
+
   const allowFocusIds = useMemo(() => {
     const s = new Set<string>()
     if (selectedId) s.add(selectedId)
@@ -716,9 +738,14 @@ export function ArchitectureMapPage() {
     return n
   }, [tracePort])
 
+  const traceNodes = useMemo(
+    () => withStackCards(nodes, collapsed.stacksByCardId),
+    [nodes, collapsed.stacksByCardId],
+  )
+
   const traceResult = useMemo(() => {
     if (!tracePathMode || !traceSourceId || !traceDestId) return null
-    return traceArchitecturePath(nodes, layoutEdges, {
+    return traceArchitecturePath(traceNodes, layoutEdges, {
       sourceId: traceSourceId,
       destId: traceDestId,
       protocol: traceProtocol,
@@ -731,7 +758,7 @@ export function ArchitectureMapPage() {
     traceDestId,
     traceProtocol,
     tracePortNum,
-    nodes,
+    traceNodes,
     layoutEdges,
     hairpinHook,
   ])
@@ -796,13 +823,9 @@ export function ArchitectureMapPage() {
   }
 
   function onSelect(id: string, opts?: { center?: boolean }) {
-    const stack = collapsed.stacksByCardId.get(id)
-    if (stack) {
-      setExpandedStackKeys((cur) => {
-        const next = new Set(cur)
-        next.add(stack.key)
-        return next
-      })
+    const action = stackClickAction(id, collapsed.stacksByCardId, tracePathMode)
+    if (action.type === 'expand') {
+      setExpandedStackKeys((cur) => expandStack(cur, action.key))
       setSelectedId(null)
       return
     }
@@ -844,7 +867,7 @@ export function ArchitectureMapPage() {
   }, [selectedId, traceSourceId, traceDestId, sheetOpen])
 
   function nodeLabel(id: string): string {
-    return nodes.find((n) => n.id === id)?.label ?? id
+    return traceNodes.find((n) => n.id === id)?.label ?? id
   }
 
   return (
@@ -881,7 +904,6 @@ export function ArchitectureMapPage() {
             <label
               key={layer.id}
               className="arch-toggle"
-              aria-pressed={layers[layer.id]}
             >
               <input
                 type="checkbox"
@@ -891,7 +913,7 @@ export function ArchitectureMapPage() {
               {layer.label}
             </label>
           ))}
-          <label className="arch-toggle" aria-pressed={showLinks}>
+          <label className="arch-toggle">
             <input
               type="checkbox"
               checked={showLinks}
@@ -901,7 +923,6 @@ export function ArchitectureMapPage() {
           </label>
           <label
             className="arch-toggle"
-            aria-pressed={showEcsServices}
             data-testid="arch-show-ecs-services"
             title="Draw ECS services as nodes (ALB→TG→service→cluster)"
           >
@@ -914,7 +935,6 @@ export function ArchitectureMapPage() {
           </label>
           <label
             className="arch-toggle"
-            aria-pressed={showTargetGroups}
             data-testid="arch-show-target-groups"
             title="Draw target groups between load balancers and targets"
           >
@@ -927,7 +947,6 @@ export function ArchitectureMapPage() {
           </label>
           <label
             className="arch-toggle"
-            aria-pressed={showSubnets}
             data-testid="arch-show-subnets"
             title="Draw subnets inside the VPC hull"
           >
@@ -938,7 +957,7 @@ export function ArchitectureMapPage() {
             />
             Subnets
           </label>
-          <label className="arch-toggle" aria-pressed={showStaff}>
+          <label className="arch-toggle">
             <input
               type="checkbox"
               checked={showStaff}
@@ -946,7 +965,7 @@ export function ArchitectureMapPage() {
             />
             Staff users
           </label>
-          <label className="arch-toggle" aria-pressed={findingsOnly}>
+          <label className="arch-toggle">
             <input
               type="checkbox"
               checked={findingsOnly}
@@ -956,7 +975,6 @@ export function ArchitectureMapPage() {
           </label>
           <label
             className="arch-toggle"
-            aria-pressed={showAllAllowEdges}
             title="Draw every IAM Allow at full opacity. Off = yellow guides stay at 80% until you hover/click a role or target."
             data-testid="arch-show-all-allows"
           >
@@ -1004,20 +1022,27 @@ export function ArchitectureMapPage() {
           title="Pick Source then Destination to evaluate local reachability on this map"
           data-testid="arch-trace-path"
           onClick={() => {
-            setTracePathMode((v) => {
-              if (v) {
-                clearTraceEnds()
-                setSelectedId(null)
-                return false
-              }
-              setSelectedId(null)
-              return true
-            })
+            if (tracePathMode) {
+              stopTracePath()
+              return
+            }
+            setSelectedId(null)
+            setTracePathMode(true)
           }}
         >
           {tracePathMode
             ? 'Disable Trace Path tool'
             : 'Enable Trace Path tool'}
+        </button>
+        <button
+          type="button"
+          className="arch-toggle arch-trace-tool"
+          data-testid="arch-collapse-stacks"
+          disabled={expandedStackKeys.size === 0}
+          title="Re-collapse expanded ×N sibling stacks"
+          onClick={() => setExpandedStackKeys(new Set())}
+        >
+          Collapse stacks
         </button>
         <RefreshButton
           onClick={() => {
@@ -1352,6 +1377,7 @@ export function ArchitectureMapPage() {
                           allowCount={hub?.allowBreakdown?.length}
                           stackSize={stackSize}
                           traceRole={traceRole}
+                          tracePathMode={tracePathMode}
                           traceHopIndex={
                             hop && hop.status !== 'blocked'
                               ? hop.index
@@ -1441,6 +1467,23 @@ export function ArchitectureMapPage() {
             {selected && !(tracePathMode && traceResult) ? (
               <>
                 <FindingsList alerts={selected.alerts ?? []} />
+                {selectedStackKey ? (
+                  <div className="arch-sheet-actions">
+                    <button
+                      type="button"
+                      className="btn btn-normal"
+                      data-testid="arch-collapse-stack"
+                      onClick={() => {
+                        setExpandedStackKeys((cur) =>
+                          collapseStack(cur, selectedStackKey),
+                        )
+                        setSelectedId(null)
+                      }}
+                    >
+                      Collapse ×{selectedStackSize} stack
+                    </button>
+                  </div>
+                ) : null}
                 <div className="aws-kv">
                   {selected.meta.map((row) => (
                     <div key={row.label}>

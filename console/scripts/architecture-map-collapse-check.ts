@@ -4,11 +4,17 @@
  */
 import {
   collapseSiblingStacks,
+  collapseStack,
   edgePatternSignature,
+  expandStack,
+  expandedStackKeyForNode,
   siblingNamePrefix,
   stackCardId,
+  stackClickAction,
   stackSizeForNode,
+  withStackCards,
 } from '../src/lib/architectureMapCollapse.ts'
+import { traceArchitecturePath } from '../src/lib/architectureMapTracePath.ts'
 import type { ArchEdge, ArchNode, ArchNodeAlert } from '../src/lib/topology.ts'
 
 function n(
@@ -182,3 +188,69 @@ if (div.memberStackKey.has('s3:d1') || div.memberStackKey.has('s3:d2')) {
 console.log(
   `ok architecture-map collapse ×N (stacks=${cardIds.length} alerts-rolled=${(s3Card.card.alerts ?? []).length})`,
 )
+
+// Stack click: expand outside Trace Path, pick (A/B) inside it, re-collapse after expand
+const s3CardId = s3Card.card.id
+const outside = stackClickAction(s3CardId, collapsed.stacksByCardId, false)
+if (outside.type !== 'expand' || outside.key !== s3Card.key) {
+  fail('click on a stack card outside Trace Path must expand that stack')
+}
+const inTrace = stackClickAction(s3CardId, collapsed.stacksByCardId, true)
+if (inTrace.type !== 'pick') {
+  fail('click on a stack card in Trace Path must pick it as an endpoint')
+}
+if (stackClickAction('sqs:other-tenant', collapsed.stacksByCardId, false).type !== 'pick') {
+  fail('click on a non-stack node is never an expand')
+}
+
+const openKeys = expandStack(new Set(), s3Card.key)
+const reopened = collapseSiblingStacks(nodes, edges, openKeys)
+if (reopened.stacksByCardId.has(s3CardId)) fail('expandStack must drop the card')
+if (expandedStackKeyForNode('s3:bkt-1', reopened.memberStackKey, openKeys) !== s3Card.key) {
+  fail('an expanded member must report its stack key')
+}
+if (expandedStackKeyForNode('s3:bkt-1', collapsed.memberStackKey, new Set()) !== null) {
+  fail('a collapsed member must not offer re-collapse')
+}
+if (expandedStackKeyForNode('sqs:other-tenant', reopened.memberStackKey, openKeys) !== null) {
+  fail('a solo node must not offer re-collapse')
+}
+const closedKeys = collapseStack(openKeys, s3Card.key)
+if (closedKeys.size !== 0 || openKeys.size !== 1) {
+  fail('collapseStack must return a new set without the key')
+}
+const recollapsed = collapseSiblingStacks(nodes, edges, closedKeys)
+if (!recollapsed.stacksByCardId.has(s3CardId)) {
+  fail('re-collapse must bring the ×N card back')
+}
+
+// A stack card is a usable Trace Path endpoint once cards join the node list
+const traceNodes = [
+  n('alb:web', 'ec2', 'web-lb', { vpcId: vpc, tenant }),
+  n('ec2:web-1', 'ec2', 'web-1', { vpcId: vpc, tenant }),
+  n('ec2:web-2', 'ec2', 'web-2', { vpcId: vpc, tenant }),
+]
+const traceEdges: ArchEdge[] = [
+  e('w1', 'alb:web', 'ec2:web-1', 'traffic', 'tg web-1'),
+  e('w2', 'alb:web', 'ec2:web-2', 'traffic', 'tg web-2'),
+]
+const traceCollapsed = collapseSiblingStacks(traceNodes, traceEdges)
+const webCard = [...traceCollapsed.stacksByCardId.values()].find(
+  (st) => st.kind === 'ec2',
+)
+if (!webCard) fail('web twins should collapse for the trace check')
+const withCards = withStackCards(traceNodes, traceCollapsed.stacksByCardId)
+if (!withCards.some((x) => x.id === webCard.card.id)) {
+  fail('withStackCards must include collapsed cards')
+}
+const traced = traceArchitecturePath(withCards, traceCollapsed.edges, {
+  sourceId: 'alb:web',
+  destId: webCard.card.id,
+  protocol: 'TCP',
+  port: 443,
+})
+if (!traced.reachable || !traced.pathNodeIds.has(webCard.card.id)) {
+  fail(`trace to a stack card should walk the remapped edge (reachable=${traced.reachable})`)
+}
+
+console.log('ok architecture-map stack click / re-collapse / trace endpoint')
