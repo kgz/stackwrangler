@@ -1957,6 +1957,14 @@ export async function fetchAccountTopology(opts?: {
   return topologyInflight
 }
 
+function tgHealthGap(names: string[]): TopologyGap {
+  return {
+    id: 'gap-tg-health',
+    label: `Target health unavailable for ${names.length} target group(s)`,
+    detail: `TG→instance edges omitted (DescribeTargetHealth timed out or failed): ${names.sort().join(', ')}`,
+  }
+}
+
 async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   const fromSnapshot = await fetchTopologySnapshot()
   if (fromSnapshot) {
@@ -2012,6 +2020,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
 
   const clusters = await describeClusters(clusterArns)
 
+  const tgHealthMisses: string[] = []
   const [{ services, roleAllows, taskRoleEdges }, zoneRecords, tgTargets] =
     await Promise.all([
       enrichServicesAndRoles(clusters, allRoles),
@@ -2042,6 +2051,10 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
             .map(async (arn) => {
               try {
                 const health = await describeTargetHealthForMap(arn)
+                if (health === null) {
+                  tgHealthMisses.push(arn.split('/')[1] ?? arn)
+                  return
+                }
                 const ids = health
                   .map((h) => h.Target?.Id)
                   .filter(
@@ -2160,6 +2173,8 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     source: 'client-fanout',
     nodes,
     edges,
-    gaps,
+    gaps: tgHealthMisses.length
+      ? [...gaps, tgHealthGap(tgHealthMisses)]
+      : gaps,
   }
 }

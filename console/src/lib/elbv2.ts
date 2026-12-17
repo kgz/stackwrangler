@@ -60,14 +60,15 @@ export async function describeTargetHealth(
 
 /**
  * Architecture-map only (#913): LocalEmu DescribeTargetHealth can sit 4–6s even
- * on empty TGs. Cap so server snapshot stays ≤250ms; omit TG→instance edges on
- * abort. Do not use from Load Balancers UI — that needs the full wait.
+ * on empty TGs. Cap so server snapshot stays ≤250ms; returns null on abort or
+ * error so the caller can surface a map gap instead of silently omitting
+ * TG→instance edges. Do not use from Load Balancers UI — that needs the full wait.
  */
 const MAP_TG_HEALTH_TIMEOUT_MS = 100
 
 export async function describeTargetHealthForMap(
   targetGroupArn: string,
-): Promise<TargetHealthDescription[]> {
+): Promise<TargetHealthDescription[] | null> {
   try {
     const out = await client().send(
       new DescribeTargetHealthCommand({ TargetGroupArn: targetGroupArn }),
@@ -75,7 +76,7 @@ export async function describeTargetHealthForMap(
     )
     return out.TargetHealthDescriptions ?? []
   } catch {
-    return []
+    return null
   }
 }
 
