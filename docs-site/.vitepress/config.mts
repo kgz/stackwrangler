@@ -277,6 +277,14 @@ export default withMermaid(
             items: [
               { text: 'Catalog', link: '/guide/interactions/' },
               {
+                text: 'Architecture map',
+                link: '/guide/interactions/architecture-map',
+              },
+              {
+                text: 'Trace Path / reachability',
+                link: '/guide/interactions/architecture-map-trace-path',
+              },
+              {
                 text: 'Serverless → LocalEmu',
                 link: '/guide/interactions/serverless-local-deploy',
               },
