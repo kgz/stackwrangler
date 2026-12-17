@@ -35,6 +35,7 @@ import {
   type LoadBalancer,
   type TargetGroup,
 } from './elbv2'
+import { collectTargetHealth } from './targetHealthCollect'
 import {
   listAutoScalingGroups,
   type AutoScalingGroup,
@@ -228,6 +229,7 @@ export type ArchReach = {
   sgIngress?: ArchSgRule[]
   privateIp?: string
   lbType?: 'application' | 'network' | 'gateway'
+  lbScheme?: 'internal' | 'internet-facing'
   lbZones?: string[]
   lbSubnetCidrs?: string[]
   /** Effective LB-level cross-zone (ALB is always on). */
@@ -1961,6 +1963,36 @@ function tgHealthGap(names: string[]): TopologyGap {
   }
 }
 
+/** Network LBs / TGs whose attributes the map needs (cross-zone, preserve_client_ip) but could not read. */
+export function elbAttributeMisses(
+  loadBalancers: readonly LoadBalancer[],
+  targetGroups: readonly TargetGroup[],
+  lbAttributes: Record<string, Record<string, string>>,
+  tgAttributes: Record<string, Record<string, string>>,
+): string[] {
+  const out: string[] = []
+  for (const lb of loadBalancers) {
+    const arn = lb.LoadBalancerArn
+    if (!arn || lb.Type === 'application' || lbAttributes[arn]) continue
+    out.push(lb.LoadBalancerName ?? arn)
+  }
+  for (const tg of targetGroups) {
+    const arn = tg.TargetGroupArn
+    if (!arn || tgAttributes[arn]) continue
+    if (tg.Protocol === 'HTTP' || tg.Protocol === 'HTTPS') continue
+    out.push(tg.TargetGroupName ?? arn)
+  }
+  return out
+}
+
+function elbAttributeGap(names: string[]): TopologyGap {
+  return {
+    id: 'gap-elb-attributes',
+    label: `Load balancer attributes unavailable for ${names.length} resource(s)`,
+    detail: `Cross-zone / client-IP-preservation checks skipped (attribute read timed out or failed): ${[...names].sort().join(', ')}`,
+  }
+}
+
 async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   const fromSnapshot = await fetchTopologySnapshot()
   if (fromSnapshot) {
@@ -2018,7 +2050,6 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
 
   const clusters = await describeClusters(clusterArns)
 
-  const tgHealthMisses: string[] = []
   const lbArns = loadBalancers
     .map((lb) => lb.LoadBalancerArn)
     .filter((arn): arn is string => Boolean(arn))
@@ -2029,7 +2060,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   const [
     { services, roleAllows, taskRoleEdges },
     zoneRecords,
-    { tgTargets, tgTargetStates },
+    health,
     lbTags,
     lbAttributes,
     tgAttributes,
@@ -2053,40 +2084,18 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
             r !== null,
         ),
       ),
-      (async () => {
-        const tgTargets: Record<string, string[]> = {}
-        const tgTargetStates: Record<string, Record<string, string>> = {}
-        await Promise.all(
-          tgArns.map(async (arn) => {
-            try {
-              const health = await describeTargetHealthForMap(arn)
-              if (health === null) {
-                tgHealthMisses.push(arn.split('/')[1] ?? arn)
-                return
-              }
-              const ids: string[] = []
-              const states: Record<string, string> = {}
-              for (const h of health) {
-                const id = h.Target?.Id
-                if (!id || !id.startsWith('i-')) continue
-                ids.push(id)
-                if (h.TargetHealth?.State) states[id] = h.TargetHealth.State
-              }
-              if (ids.length > 0) {
-                tgTargets[arn] = ids
-                tgTargetStates[arn] = states
-              }
-            } catch {
-              /* TG health optional */
-            }
-          }),
-        )
-        return { tgTargets, tgTargetStates }
-      })(),
+      collectTargetHealth(tgArns, describeTargetHealthForMap),
       emuLimit(() => describeTagsForMap(lbArns)),
       collectAttributes(lbArns, describeLoadBalancerAttributesForMap),
       collectAttributes(tgArns, describeTargetGroupAttributesForMap),
     ])
+  const { tgTargets, tgTargetStates, misses: tgHealthMisses } = health
+  const attrMisses = elbAttributeMisses(
+    loadBalancers,
+    targetGroups,
+    lbAttributes,
+    tgAttributes,
+  )
 
   const roleByArn = new Map<string, Role>()
   for (const r of allRoles) {
@@ -2196,8 +2205,10 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     source: 'client-fanout',
     nodes,
     edges,
-    gaps: tgHealthMisses.length
-      ? [...gaps, tgHealthGap(tgHealthMisses)]
-      : gaps,
+    gaps: [
+      ...gaps,
+      ...(tgHealthMisses.length ? [tgHealthGap(tgHealthMisses)] : []),
+      ...(attrMisses.length ? [elbAttributeGap(attrMisses)] : []),
+    ],
   }
 }

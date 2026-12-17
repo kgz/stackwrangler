@@ -116,6 +116,12 @@ export type TracePathOpts = {
   port?: number | null
   /** Risk for the picked source; blocks the return leg of a self-connection. */
   hairpin?: HairpinRisk | null
+  /**
+   * Risks computed from the full topology. Pass them when `edges` is a
+   * filtered/collapsed view, which can lose the TG hop the detectors need.
+   */
+  lbPathRisks?: readonly LbPathRisk[]
+  subnetEgressRisks?: readonly SubnetEgressRisk[]
 }
 
 const WALK_KINDS = new Set<ArchEdge['kind']>(['attach', 'route', 'traffic'])
@@ -831,7 +837,10 @@ export function detectHairpinRisks(
   edges: readonly ArchEdge[],
 ): HairpinRisk[] {
   const risks: HairpinRisk[] = []
-  for (const lb of nodes.filter((n) => lbKindOf(n) === 'network')) {
+  // AWS documents NAT loopback only for internal NLBs; unknown scheme is skipped.
+  for (const lb of nodes.filter(
+    (n) => lbKindOf(n) === 'network' && n.reach?.lbScheme === 'internal',
+  )) {
     const entries = lbTargetEntries(nodes, edges, lb.id)
     for (const { targetId, tgId } of entries) {
       const target = nodeById(nodes, targetId)
@@ -908,8 +917,9 @@ export function traceArchitecturePath(
   const protocol = opts.protocol ?? 'TCP'
   const port = opts.port ?? null
   const { sourceId, destId, hairpin } = opts
-  const lbPathRisks = detectLbPathRisks(nodes, edges)
-  const subnetEgressRisks = detectSubnetEgressRisks(nodes, edges)
+  const lbPathRisks = opts.lbPathRisks ?? detectLbPathRisks(nodes, edges)
+  const subnetEgressRisks =
+    opts.subnetEgressRisks ?? detectSubnetEgressRisks(nodes, edges)
 
   const base = { sourceId, destId, protocol, port }
 

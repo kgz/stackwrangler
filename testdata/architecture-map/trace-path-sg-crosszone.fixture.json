@@ -1892,6 +1892,7 @@
           "band": "public",
           "reach": {
             "lbType": "network",
+            "lbScheme": "internal",
             "lbZones": [
               "us-east-1a",
               "us-east-1b"
@@ -2044,6 +2045,7 @@
           "band": "public",
           "reach": {
             "lbType": "network",
+            "lbScheme": "internal",
             "lbZones": [
               "us-east-1a",
               "us-east-1b",
@@ -2366,6 +2368,7 @@
           "band": "public",
           "reach": {
             "lbType": "network",
+            "lbScheme": "internal",
             "lbZones": [
               "us-east-1a",
               "us-east-1b"
@@ -2468,6 +2471,7 @@
           "band": "public",
           "reach": {
             "lbType": "network",
+            "lbScheme": "internal",
             "lbZones": [
               "us-east-1a",
               "us-east-1b"
@@ -2606,6 +2610,7 @@
           "band": "public",
           "reach": {
             "lbType": "network",
+            "lbScheme": "internal",
             "lbZones": [
               "us-east-1a",
               "us-east-1b"
@@ -2702,6 +2707,7 @@
           "band": "public",
           "reach": {
             "lbType": "network",
+            "lbScheme": "internal",
             "lbZones": [
               "us-east-1a",
               "us-east-1b"
@@ -2849,6 +2855,7 @@
           "band": "public",
           "reach": {
             "lbType": "network",
+            "lbScheme": "internal",
             "lbZones": [
               "us-east-1a",
               "us-east-1b"
@@ -2991,6 +2998,7 @@
           "band": "public",
           "reach": {
             "lbType": "network",
+            "lbScheme": "internal",
             "lbZones": [
               "us-east-1a",
               "us-east-1b"

@@ -86,7 +86,7 @@ function isReach(v: unknown): v is ArchReach {
     if (v[key] !== undefined && typeof v[key] !== 'boolean') return false
   }
   for (const key of [
-    'privateIp', 'lbType', 'targetType', 'tgProtocol', 'healthCheckPort',
+    'privateIp', 'lbType', 'lbScheme', 'targetType', 'tgProtocol', 'healthCheckPort',
     'tgCrossZone', 'natConnectivity',
   ]) {
     if (v[key] !== undefined && typeof v[key] !== 'string') return false

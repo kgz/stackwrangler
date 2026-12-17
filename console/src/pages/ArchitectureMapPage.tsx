@@ -769,6 +769,8 @@ export function ArchitectureMapPage() {
       protocol: traceProtocol,
       port: tracePortNum,
       hairpin: hairpinHook,
+      lbPathRisks,
+      subnetEgressRisks: egressRisks,
     })
   }, [
     tracePathMode,
@@ -779,6 +781,8 @@ export function ArchitectureMapPage() {
     traceNodes,
     layoutEdges,
     hairpinHook,
+    lbPathRisks,
+    egressRisks,
   ])
 
   const traceEdgeStatus = useMemo(() => {

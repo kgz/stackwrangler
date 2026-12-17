@@ -23,6 +23,8 @@ import {
   type AccountTopology,
   type ArchNode,
 } from '../src/lib/topology'
+import { elbAttributeMisses } from '../src/lib/topology'
+import { collectTargetHealth } from '../src/lib/targetHealthCollect'
 import * as fx from './lib/topologyDescribeFixture'
 
 function fail(msg: string): never {
@@ -88,6 +90,8 @@ eq('NLB cross-zone on', lbCrossZoneEffective('network', { [CROSS_ZONE_ATTR]: 'tr
 eq('NLB attrs unread → unknown', lbCrossZoneEffective('network', undefined), undefined)
 eq('instance TG preserves by default', preserveClientIpEffective({ TargetType: 'instance', Protocol: 'TCP' }, {}), true)
 eq('ip TG does not by default', preserveClientIpEffective({ TargetType: 'ip', Protocol: 'TCP' }, {}), false)
+eq('unread attributes are unknown, not defaulted (instance)', preserveClientIpEffective({ TargetType: 'instance', Protocol: 'TCP' }, undefined), undefined)
+eq('unread attributes are unknown, not defaulted (ip)', preserveClientIpEffective({ TargetType: 'ip', Protocol: 'TCP' }, undefined), undefined)
 eq('attribute overrides', preserveClientIpEffective({ TargetType: 'instance', Protocol: 'TCP' }, { [PRESERVE_CLIENT_IP_ATTR]: 'false' }), false)
 eq('UDP always preserves', preserveClientIpEffective({ TargetType: 'ip', Protocol: 'UDP' }, { [PRESERVE_CLIENT_IP_ATTR]: 'false' }), true)
 eq('private NAT', natReach(fx.nats[1] ?? {}), { natConnectivity: 'private', natHasEip: false })
@@ -177,4 +181,38 @@ const ids = new Set(alerts.map((a) => a.id))
 if (ids.size !== alerts.length) fail('duplicate alert ids')
 ok(`mapped topology alerts (${alerts.length}): healthy ALB/NLB/TGW/private-NAT/open-SG paths raise none`)
 
-console.log('OK: architecture-map topology mapping (Describe* → reach → alerts)')
+// --- elb attribute / target health collection ---
+const nlbMisses = elbAttributeMisses(
+  fx.loadBalancers,
+  fx.targetGroups,
+  {},
+  {},
+)
+if (!fx.loadBalancers.some((lb) => lb.Type === 'network') || nlbMisses.length === 0) {
+  fail('unread attributes of network LBs / non-HTTP TGs must be reported')
+}
+const lbArn = (n: string) => `arn:aws:elasticloadbalancing:us-east-1:0:targetgroup/${n}/1`
+async function checkTargetHealth(): Promise<void> {
+  const got = await collectTargetHealth(
+    [lbArn('ok'), lbArn('slow'), lbArn('boom'), lbArn('empty')],
+    async (arn) => {
+      if (arn.includes('/ok/')) {
+        return [
+          { Target: { Id: 'i-1' }, TargetHealth: { State: 'healthy' } },
+          { Target: { Id: '10.0.0.5' }, TargetHealth: { State: 'healthy' } },
+        ]
+      }
+      if (arn.includes('/slow/')) return null
+      if (arn.includes('/boom/')) throw new Error('boom')
+      return []
+    },
+  )
+  eq('targets (instances only)', got.tgTargets, { [lbArn('ok')]: ['i-1'] })
+  eq('states', got.tgTargetStates, { [lbArn('ok')]: { 'i-1': 'healthy' } })
+  eq('misses (timeout + throw)', [...got.misses].sort(), ['boom', 'slow'])
+  ok('collectTargetHealth: ok / timeout / throw / empty')
+}
+
+checkTargetHealth()
+  .then(() => console.log('OK: architecture-map topology mapping (Describe* → reach → alerts)'))
+  .catch((e: unknown) => fail(String(e)))

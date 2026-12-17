@@ -178,6 +178,48 @@ if ((merged[0]?.alerts ?? []).length !== 2) {
 }
 ok('duplicate-alert assertion: dedupe on id, not checkId')
 
+// --- Filtered view (no TG nodes): risks computed from the full graph still block the trace ---
+const mismatch = loadCases('trace-path-sg-crosszone.fixture.json').find((c) => c.id === 'sg-mismatch')
+if (!mismatch) fail('sg-mismatch fixture missing')
+const mismatchTrace = mismatch.traces[0]
+if (!mismatchTrace) fail('sg-mismatch fixture has no trace')
+const fullLbRisks = detectLbPathRisks(mismatch.nodes, mismatch.edges)
+if (fullLbRisks.length === 0) fail('sg-mismatch: full graph must report an LB path risk')
+const tgIds = new Set(mismatch.nodes.filter((nd) => nd.kind === 'target-group').map((nd) => nd.id))
+const viewNodes = mismatch.nodes.filter((nd) => !tgIds.has(nd.id))
+const viewEdges: ArchEdge[] = []
+for (const e of mismatch.edges) {
+  if (tgIds.has(e.to)) continue
+  if (tgIds.has(e.from)) {
+    const upstream = mismatch.edges.find((u) => u.to === e.from)
+    if (upstream) {
+      viewEdges.push({ ...e, id: `view:${upstream.from}->${e.to}`, from: upstream.from })
+    }
+    continue
+  }
+  viewEdges.push(e)
+}
+const viewTrace = traceArchitecturePath(viewNodes, viewEdges, {
+  sourceId: mismatchTrace.source,
+  destId: mismatchTrace.destination,
+  protocol: mismatchTrace.protocol,
+  port: mismatchTrace.port,
+  lbPathRisks: fullLbRisks,
+})
+const viewTraceNoRisks = traceArchitecturePath(viewNodes, viewEdges, {
+  sourceId: mismatchTrace.source,
+  destId: mismatchTrace.destination,
+  protocol: mismatchTrace.protocol,
+  port: mismatchTrace.port,
+})
+if (!viewTraceNoRisks.reachable) {
+  fail(`premise: blocked by ${viewTraceNoRisks.blockedHop?.reason}`)
+}
+if (viewTrace.reachable) {
+  fail('sg-mismatch through a TG-less view must stay blocked when full-graph risks are passed')
+}
+ok('TG-less view: trace uses full-graph LB risks')
+
 // --- Banner summary lists every kind with counts ---
 const hair = loadCases('trace-path-hairpin.fixture.json').find((c) => c.id === 'nlb-peer-and-self')
 const sg = loadCases('trace-path-sg-crosszone.fixture.json').find((c) => c.id === 'cz-two-empty-azs')

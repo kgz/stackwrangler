@@ -221,13 +221,18 @@ export function lbCrossZoneEffective(
   return attrs[CROSS_ZONE_ATTR] === 'true'
 }
 
-/** AWS default: instance targets preserve the client IP; ip targets do not. */
+/**
+ * AWS default (instance targets preserve the client IP, ip targets do not)
+ * applies only when the attributes were actually read; an unread target group
+ * is unknown, not defaulted.
+ */
 export function preserveClientIpEffective(
   tg: Pick<TargetGroup, 'TargetType' | 'Protocol'>,
   attrs: Record<string, string> | undefined,
 ): boolean | undefined {
   if (tg.Protocol === 'UDP' || tg.Protocol === 'TCP_UDP') return true
-  const raw = attrs?.[PRESERVE_CLIENT_IP_ATTR]
+  if (!attrs) return undefined
+  const raw = attrs[PRESERVE_CLIENT_IP_ATTR]
   if (raw === 'true') return true
   if (raw === 'false') return false
   if (tg.TargetType === 'instance') return true
@@ -272,6 +277,9 @@ export function lbReach(
   const crossZone = lbCrossZoneEffective(lb.Type, attrs)
   return {
     lbType: lbTypeOf(lb),
+    ...(lb.Scheme === 'internal' || lb.Scheme === 'internet-facing'
+      ? { lbScheme: lb.Scheme }
+      : {}),
     ...(ids.length > 0 ? { securityGroupIds: [...ids] } : {}),
     ...(rules ? { sgIngress: rules } : {}),
     ...(zones.length > 0 ? { lbZones: zones } : {}),

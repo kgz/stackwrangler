@@ -63,24 +63,59 @@ export async function describeTargetHealth(
 
 /**
  * Architecture-map only (#913): LocalEmu DescribeTargetHealth can sit 4–6s even
- * on empty TGs. Cap so server snapshot stays ≤250ms; returns null on abort or
- * error so the caller can surface a map gap instead of silently omitting
- * TG→instance edges. Do not use from Load Balancers UI — that needs the full wait.
+ * on empty TGs. The snapshot waits at most MAP_TG_HEALTH_WAIT_MS; the real call
+ * keeps running in the background and fills a cache, so the next snapshot gets
+ * the answer. Returns null only while nothing is cached yet, so the caller can
+ * surface a map gap. Do not use from Load Balancers UI — that needs the full wait.
  */
-const MAP_TG_HEALTH_TIMEOUT_MS = 100
+const MAP_TG_HEALTH_WAIT_MS = 100
+const MAP_TG_HEALTH_CALL_MS = 30_000
+const MAP_TG_HEALTH_FRESH_MS = 30_000
+
+const targetHealthCache = new Map<
+  string,
+  { at: number; value: TargetHealthDescription[] }
+>()
+const targetHealthInflight = new Map<
+  string,
+  Promise<TargetHealthDescription[] | null>
+>()
+
+function refreshTargetHealth(
+  targetGroupArn: string,
+): Promise<TargetHealthDescription[] | null> {
+  const running = targetHealthInflight.get(targetGroupArn)
+  if (running) return running
+  const call = client()
+    .send(new DescribeTargetHealthCommand({ TargetGroupArn: targetGroupArn }), {
+      abortSignal: AbortSignal.timeout(MAP_TG_HEALTH_CALL_MS),
+    })
+    .then((out) => {
+      const value = out.TargetHealthDescriptions ?? []
+      targetHealthCache.set(targetGroupArn, { at: Date.now(), value })
+      return value
+    })
+    .catch(() => null)
+    .finally(() => {
+      targetHealthInflight.delete(targetGroupArn)
+    })
+  targetHealthInflight.set(targetGroupArn, call)
+  return call
+}
 
 export async function describeTargetHealthForMap(
   targetGroupArn: string,
 ): Promise<TargetHealthDescription[] | null> {
-  try {
-    const out = await client().send(
-      new DescribeTargetHealthCommand({ TargetGroupArn: targetGroupArn }),
-      { abortSignal: AbortSignal.timeout(MAP_TG_HEALTH_TIMEOUT_MS) },
-    )
-    return out.TargetHealthDescriptions ?? []
-  } catch {
-    return null
-  }
+  const hit = targetHealthCache.get(targetGroupArn)
+  if (hit && Date.now() - hit.at < MAP_TG_HEALTH_FRESH_MS) return hit.value
+  const call = refreshTargetHealth(targetGroupArn)
+  if (hit) return hit.value
+  return Promise.race([
+    call,
+    new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), MAP_TG_HEALTH_WAIT_MS),
+    ),
+  ])
 }
 
 export type ElbAttributes = Record<string, string>

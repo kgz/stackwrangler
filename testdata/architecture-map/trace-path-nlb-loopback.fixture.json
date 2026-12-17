@@ -89,6 +89,7 @@
           "band": "public",
           "reach": {
             "lbType": "network",
+            "lbScheme": "internal",
             "lbZones": [
               "us-east-1a"
             ],
@@ -175,6 +176,167 @@
             "checkId": "reachability.nlb_preserve_client_ip"
           }
         ]
+      }
+    },
+    {
+      "id": "nlb-internet-facing-no-loopback",
+      "description": "Same shape as nlb-loopback-lab but the NLB is internet-facing: AWS documents the loopback only for internal NLBs, so nothing is flagged.",
+      "nodes": [
+        {
+          "id": "ec2:i-sw-trace-nlbpub-self",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sw-trace-nlbpub-self",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sw-trace-nlbpub-self"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.20"
+          }
+        },
+        {
+          "id": "ec2:i-sw-trace-nlbpub-other",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "sw-trace-nlbpub-other",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-sw-trace-nlbpub-other"
+            },
+            {
+              "label": "Public IP",
+              "value": "\u2014"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            }
+          ],
+          "status": "running",
+          "band": "app",
+          "az": "us-east-1a",
+          "reach": {
+            "privateIp": "10.0.1.21"
+          }
+        },
+        {
+          "id": "alb:sw-trace-nlbpub-nlb",
+          "kind": "alb",
+          "layer": "networking",
+          "label": "sw-trace-nlbpub-nlb",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "network load balancer"
+            },
+            {
+              "label": "Name",
+              "value": "sw-trace-nlbpub-nlb"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "lbType": "network",
+            "lbScheme": "internet-facing",
+            "lbZones": [
+              "us-east-1a"
+            ],
+            "lbCrossZone": false
+          }
+        },
+        {
+          "id": "tg:sw-trace-nlbpub-tg",
+          "kind": "target-group",
+          "layer": "networking",
+          "label": "sw-trace-nlbpub-tg",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Target group"
+            }
+          ],
+          "band": "public",
+          "reach": {
+            "targetType": "instance",
+            "tgProtocol": "TCP",
+            "trafficPort": 80,
+            "healthCheckPort": "traffic-port",
+            "preserveClientIp": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "traffic:tg:sw-trace-nlbpub-tg->ec2:i-sw-trace-nlbpub-self",
+          "from": "tg:sw-trace-nlbpub-tg",
+          "to": "ec2:i-sw-trace-nlbpub-self",
+          "kind": "traffic",
+          "proof": "TG registers self"
+        },
+        {
+          "id": "traffic:tg:sw-trace-nlbpub-tg->ec2:i-sw-trace-nlbpub-other",
+          "from": "tg:sw-trace-nlbpub-tg",
+          "to": "ec2:i-sw-trace-nlbpub-other",
+          "kind": "traffic",
+          "proof": "TG registers other"
+        },
+        {
+          "id": "traffic:alb:sw-trace-nlbpub-nlb->tg:sw-trace-nlbpub-tg",
+          "from": "alb:sw-trace-nlbpub-nlb",
+          "to": "tg:sw-trace-nlbpub-tg",
+          "kind": "traffic",
+          "proof": "Listener forward"
+        },
+        {
+          "id": "traffic:ec2:i-sw-trace-nlbpub-self->alb:sw-trace-nlbpub-nlb",
+          "from": "ec2:i-sw-trace-nlbpub-self",
+          "to": "alb:sw-trace-nlbpub-nlb",
+          "kind": "traffic",
+          "proof": "self calls the NLB VIP"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-sw-trace-nlbpub-self",
+          "destination": "ec2:i-sw-trace-nlbpub-self",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        },
+        {
+          "source": "ec2:i-sw-trace-nlbpub-self",
+          "destination": "ec2:i-sw-trace-nlbpub-other",
+          "protocol": "TCP",
+          "port": 80,
+          "expectReachable": true
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": []
       }
     }
   ]
