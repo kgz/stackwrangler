@@ -53,6 +53,10 @@
       {
         "file": "trace-path-vpce.fixture.json",
         "case": "gateway-rtb-missing-private"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "dns-off-plus-sg-denied"
       }
     ]
   },
@@ -141,6 +145,26 @@
       {
         "file": "trace-path-vpce.fixture.json",
         "case": "routes-unread"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "privatelink-real-name"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "gateway-two-one-ok"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "dns-on-plus-dns-off"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "gateway-main-rtb-ok"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "endpoint-states-ignored"
       }
     ]
   },

@@ -22,6 +22,7 @@ import {
   classifyDefaultRoute,
   sgAdmits,
   sgIngressRules,
+  subnetRouteTable,
   type DefaultRouteKind,
 } from './architectureMapReach'
 import type {
@@ -60,9 +61,21 @@ export type VpceRisk = {
   detail: string
 }
 
+const REGION = /^[a-z]{2,}(?:-[a-z]+)+-\d+$/
+
+/**
+ * Only `com.amazonaws.<region>.<service>` is an AWS service endpoint. A
+ * PrivateLink service (`com.amazonaws.vpce.<region>.vpce-svc-…`) or any other
+ * shape keeps its full name and is never judged (private DNS is off by default).
+ */
 function serviceOf(name: string): { service: string; aws: boolean } {
   const parts = name.split('.')
-  if (parts[0] === 'com' && parts[1] === 'amazonaws' && parts.length >= 4) {
+  if (
+    parts[0] === 'com' &&
+    parts[1] === 'amazonaws' &&
+    parts.length >= 4 &&
+    REGION.test(parts[2] ?? '')
+  ) {
     return { service: parts.slice(3).join('.'), aws: true }
   }
   return { service: name, aws: false }
@@ -75,24 +88,6 @@ function endpointType(
   if (t === 'interface') return 'interface'
   if (t === 'gateway') return 'gateway'
   return 'other'
-}
-
-/** Subnet's route table: explicit association, else the VPC main table. */
-export function subnetRouteTableId(
-  subnetId: string,
-  vpcId: string | undefined,
-  routeTables: readonly RouteTable[],
-): string | null {
-  const explicit = routeTables.find((r) =>
-    (r.Associations ?? []).some((a) => a.SubnetId === subnetId),
-  )
-  if (explicit?.RouteTableId) return explicit.RouteTableId
-  if (!vpcId) return null
-  const main = routeTables.find(
-    (r) =>
-      r.VpcId === vpcId && (r.Associations ?? []).some((a) => a.Main === true),
-  )
-  return main?.RouteTableId ?? null
 }
 
 /**
@@ -142,7 +137,7 @@ export function vpcEndpointReach(
   const rtbBySubnet: Record<string, string> = {}
   for (const s of subnets) {
     if (s.VpcId !== vpcId || !s.SubnetId) continue
-    const rtb = subnetRouteTableId(s.SubnetId, vpcId, routeTables)
+    const rtb = subnetRouteTable(s.SubnetId, vpcId, routeTables)?.RouteTableId
     if (rtb) rtbBySubnet[s.SubnetId] = rtb
   }
   return { vpcEndpoints: mine, rtbBySubnet }
@@ -193,6 +188,7 @@ function endpointFinding(
   ep: ArchVpcEndpoint,
   ctx: VpceContext,
 ): Finding | null {
+  if (!ep.awsService) return null
   const { subnet } = ctx
   const egress = egressOf(subnet)
   const dies = egress === 'none'
@@ -212,7 +208,6 @@ function endpointFinding(
     }
   }
 
-  if (!ep.awsService) return null
   if (ep.privateDns === false) {
     if (!needsEndpoint) return null
     return {
@@ -274,6 +269,42 @@ export function serviceForNode(node: ArchNode | undefined): string | null {
   return (node && SERVICE_BY_KIND[node.kind]) ?? null
 }
 
+type ServiceVerdict = {
+  /** Note for the first endpoint that carries the call. */
+  serves: string | null
+  findings: Finding[]
+  /** An endpoint that is neither working nor failing on the facts read. */
+  undecided: boolean
+}
+
+/**
+ * Every endpoint for one service judged for one subnet (+ caller). One working
+ * endpoint is enough: the call is only at risk when none of them serves it.
+ */
+function serviceVerdict(
+  endpoints: readonly ArchVpcEndpoint[],
+  ctx: VpceContext,
+): ServiceVerdict {
+  const verdict: ServiceVerdict = { serves: null, findings: [], undecided: false }
+  for (const ep of endpoints) {
+    if (!ep.awsService) continue
+    const f = endpointFinding(ep, ctx)
+    if (f) {
+      verdict.findings.push(f)
+      continue
+    }
+    const note = endpointOk(ep, ctx)
+    if (note) verdict.serves ??= note
+    else verdict.undecided = true
+  }
+  return verdict
+}
+
+/** Findings to report: none when any endpoint serves, or when one is undecided. */
+function unservedFindings(v: ServiceVerdict): Finding[] {
+  return v.serves || v.undecided ? [] : v.findings
+}
+
 /**
  * Compute → AWS service (S3 bucket / SQS queue node) from the caller's subnet.
  * Null when endpoints were not read, the caller has no subnet / VPC facts, or
@@ -287,22 +318,18 @@ export function vpceServiceCheck(
   if (!eps) return null
   const egress = egressOf(ctx.subnet)
   if (egress === 'unknown') return null
-  const mine = eps.filter((e) => e.service === service)
 
-  const findings: Finding[] = []
-  for (const ep of mine) {
-    const f = endpointFinding(ep, ctx)
-    if (f) findings.push(f)
-    else {
-      const note = endpointOk(ep, ctx)
-      if (note) {
-        return {
-          status: 'ok',
-          note: `${service} via ${note} · IAM / resource policy not evaluated`,
-        }
-      }
+  const verdict = serviceVerdict(
+    eps.filter((e) => e.service === service),
+    ctx,
+  )
+  if (verdict.serves) {
+    return {
+      status: 'ok',
+      note: `${service} via ${verdict.serves} · IAM / resource policy not evaluated`,
     }
   }
+  const findings = unservedFindings(verdict)
   const hard = findings.find((f) => f.severity === 'high')
   if (hard) return { status: 'blocked', reason: hard.blockReason }
   const soft = findings[0]
@@ -312,7 +339,7 @@ export function vpceServiceCheck(
       note: `${service} reaches the public endpoint through the NAT, not the endpoint (${soft.kind === 'gateway-rtb' ? `gateway endpoint ${soft.endpointId} not on this route table` : `interface endpoint ${soft.endpointId} private DNS off`}) · IAM / resource policy not evaluated`,
     }
   }
-  if (egress === 'none') {
+  if (egress === 'none' && !verdict.undecided) {
     return { status: 'blocked', reason: VPCE_NO_ENDPOINT_REASON }
   }
   return {
@@ -324,6 +351,8 @@ export function vpceServiceCheck(
 /**
  * Passive audit over VPC nodes carrying endpoint facts. `computeIn` lists the
  * compute mapped into a subnet; subnets without compute are not judged.
+ * Endpoints are grouped by service per subnet and flagged only when none of
+ * them serves the call — the same rule Trace Path applies.
  */
 export function detectVpceRisks(
   nodes: readonly ArchNode[],
@@ -331,26 +360,37 @@ export function detectVpceRisks(
   computeIn: (subnet: ArchNode) => ArchNode[],
 ): VpceRisk[] {
   const risks: VpceRisk[] = []
+  const seen = new Set<string>()
+  const push = (r: VpceRisk) => {
+    const key = `${r.kind}|${r.endpointId}|${r.nodeId}`
+    if (seen.has(key)) return
+    seen.add(key)
+    risks.push(r)
+  }
   for (const vpc of nodes) {
     const eps = vpc.kind === 'vpc' ? vpc.reach?.vpcEndpoints : undefined
     if (!eps || eps.length === 0) continue
-    const subnets = subnetsOf(vpc).map((subnet) => ({
-      subnet,
-      compute: computeIn(subnet),
-    }))
+    const byService = new Map<string, ArchVpcEndpoint[]>()
     for (const ep of eps) {
-      for (const { subnet, compute } of subnets) {
-        const first = compute[0]
-        if (!first) continue
-        if (ep.type === 'interface' && ep.privateDns === true) {
-          for (const caller of compute) {
-            const f = endpointFinding(ep, { vpc, subnet, caller })
-            if (f) risks.push({ ...f, nodeId: caller.id, relatedId: subnet.id })
+      if (!ep.awsService) continue
+      byService.set(ep.service, [...(byService.get(ep.service) ?? []), ep])
+    }
+    for (const subnet of subnetsOf(vpc)) {
+      const compute = computeIn(subnet)
+      const first = compute[0]
+      if (!first) continue
+      for (const group of byService.values()) {
+        for (const caller of compute) {
+          for (const f of unservedFindings(
+            serviceVerdict(group, { vpc, subnet, caller }),
+          )) {
+            if (f.kind === 'endpoint-sg') {
+              push({ ...f, nodeId: caller.id, relatedId: subnet.id })
+            } else {
+              push({ ...f, nodeId: subnet.id, relatedId: first.id })
+            }
           }
-          continue
         }
-        const f = endpointFinding(ep, { vpc, subnet })
-        if (f) risks.push({ ...f, nodeId: subnet.id, relatedId: first.id })
       }
     }
   }

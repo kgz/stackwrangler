@@ -16,9 +16,9 @@ import {
   VPCE_NO_ENDPOINT_REASON,
   VPCE_PRIVATE_DNS_REASON,
   VPCE_SG_REASON,
-  subnetRouteTableId,
   vpcEndpointReach,
 } from '../src/lib/architectureMapVpcEndpoints'
+import { subnetRouteTable } from '../src/lib/architectureMapReach'
 import {
   detectVpceRisksOnMap,
   mergeNodeAlerts,
@@ -94,16 +94,20 @@ const endpoints: VpcEndpoint[] = [
     ServiceName: 'com.amazonaws.us-east-1.dynamodb',
     State: 'available',
   },
+  { VpcEndpointId: 'vpce-deleted', VpcEndpointType: 'Interface', VpcId: VPC, ServiceName: 'com.amazonaws.us-east-1.sqs', State: 'deleted' },
   { VpcEndpointId: 'vpce-pending', VpcEndpointType: 'Gateway', VpcId: VPC, ServiceName: 'com.amazonaws.us-east-1.s3', State: 'pending' },
   { VpcEndpointId: 'vpce-elsewhere', VpcEndpointType: 'Gateway', VpcId: 'vpc-other', ServiceName: 'com.amazonaws.us-east-1.s3', State: 'available' },
   { VpcEndpointId: 'vpce-gwlb', VpcEndpointType: 'GatewayLoadBalancer', VpcId: VPC, ServiceName: 'com.amazonaws.vpce.us-east-1.vpce-svc-1', State: 'available' },
+  { VpcEndpointId: 'vpce-privatelink', VpcEndpointType: 'Interface', VpcId: VPC, ServiceName: 'com.amazonaws.vpce.us-east-1.vpce-svc-0123456789abcdef0', State: 'available', PrivateDnsEnabled: false },
 ]
 const reach = vpcEndpointReach(VPC, endpoints, routeTables, subnets, groups)
 eq(
-  'endpoints of this VPC only, available + interface/gateway',
+  'endpoints of this VPC only, available (pending / deleted dropped), interface/gateway',
   reach.vpcEndpoints?.map((e) => `${e.id}:${e.type}:${e.service}`),
-  ['vpce-if:interface:ecr.api', 'vpce-gw-assoc:gateway:s3', 'vpce-gw-routed:gateway:dynamodb'],
+  ['vpce-if:interface:ecr.api', 'vpce-gw-assoc:gateway:s3', 'vpce-gw-routed:gateway:dynamodb', 'vpce-privatelink:interface:com.amazonaws.vpce.us-east-1.vpce-svc-0123456789abcdef0'],
 )
+const pl = reach.vpcEndpoints?.find((e) => e.id === 'vpce-privatelink')
+eq('PrivateLink name keeps its full name and is not an AWS service', [pl?.service, pl?.awsService], ['com.amazonaws.vpce.us-east-1.vpce-svc-0123456789abcdef0', false])
 eq('interface private DNS read', reach.vpcEndpoints?.[0]?.privateDns, false)
 eq('gateway has no private DNS fact', reach.vpcEndpoints?.[1]?.privateDns, null)
 eq('endpoint SG ingress mapped', reach.vpcEndpoints?.[0]?.sgIngress?.length, 1)
@@ -114,7 +118,9 @@ eq('subnet → route table (explicit, else main), other VPC skipped', reach.rtbB
   'subnet-b': 'rtb-main',
 })
 eq('not read → no facts', vpcEndpointReach(VPC, undefined, routeTables, subnets, groups), {})
-eq('no route table for the subnet VPC', subnetRouteTableId('subnet-x', 'vpc-other', routeTables), null)
+eq('no route table for the subnet VPC', subnetRouteTable('subnet-x', 'vpc-other', routeTables)?.RouteTableId, undefined)
+eq('explicit association wins over main', subnetRouteTable('subnet-a', VPC, routeTables)?.RouteTableId, 'rtb-a')
+eq('implicit association → VPC main table', subnetRouteTable('subnet-b', VPC, routeTables)?.RouteTableId, 'rtb-main')
 const sgUnread = vpcEndpointReach(VPC, endpoints, routeTables, subnets, [])
 eq('undescribed endpoint SG → no ingress facts', sgUnread.vpcEndpoints?.[0]?.sgIngress, undefined)
 ok('DescribeVpcEndpoints → VPC reach (type, private DNS, SG ingress, RTB association, state filter)')
@@ -148,7 +154,7 @@ const baseTopo: Omit<AccountTopology, 'nodes' | 'edges' | 'gaps' | 'fetchedAt' |
   tgAttributes: {},
 }
 const vpcNode = (topo: typeof baseTopo) => buildNodes(topo).find((n) => n.id === `vpc:${VPC}`)
-eq('VPC node carries endpoint facts', vpcNode({ ...baseTopo, vpcEndpoints: endpoints })?.reach?.vpcEndpoints?.length, 3)
+eq('VPC node carries endpoint facts', vpcNode({ ...baseTopo, vpcEndpoints: endpoints })?.reach?.vpcEndpoints?.length, 4)
 eq('DescribeVpcEndpoints unread → VPC node has no reach', vpcNode(baseTopo)?.reach, undefined)
 ok('buildNodes: VPC reach present when read, absent when unread')
 

@@ -554,6 +554,2131 @@
       }
     },
     {
+      "id": "privatelink-real-name",
+      "description": "Real PrivateLink service name (com.amazonaws.vpce.<region>.vpce-svc-…) with private DNS off (the default): not an AWS service endpoint, must raise no alert.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:privatelink-real-name-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "privatelink-real-name-bucket",
+          "href": "/buckets/privatelink-real-name-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "privatelink-real-name-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-privatelink-real-name",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-privatelink-real-name",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-privatelink-real-name",
+          "vpcId": "vpc-privatelink-real-name",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-privatelink-real-name-pl",
+                "type": "interface",
+                "service": "com.amazonaws.vpce.ap-southeast-2.vpce-svc-0123456789abcdef0",
+                "awsService": false,
+                "privateDns": false,
+                "subnetIds": [
+                  "subnet-privatelink-real-name"
+                ],
+                "securityGroupIds": [],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-privatelink-real-name": "rtb-privatelink-real-name"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-privatelink-real-name"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-privatelink-real-name",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "privatelink-real-name-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-privatelink-real-name",
+          "vpcId": "vpc-privatelink-real-name",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-privatelink-real-name"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-privatelink-real-name"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-privatelink-real-name"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-privatelink-real-name",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "privatelink-real-name-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-privatelink-real-name",
+          "vpcId": "vpc-privatelink-real-name",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-privatelink-real-name-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-privatelink-real-name"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-privatelink-real-name"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-privatelink-real-name"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-privatelink-real-name-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/privatelink-real-name-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "privatelink-real-name-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "privatelink-real-name-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/privatelink-real-name-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-privatelink-real-name->vpc:vpc-privatelink-real-name",
+          "from": "subnet:subnet-privatelink-real-name",
+          "to": "vpc:vpc-privatelink-real-name",
+          "kind": "attach",
+          "proof": "Subnet subnet-privatelink-real-name in VPC vpc-privatelink-real-name"
+        },
+        {
+          "id": "attach:ec2:i-privatelink-real-name->subnet:subnet-privatelink-real-name",
+          "from": "ec2:i-privatelink-real-name",
+          "to": "subnet:subnet-privatelink-real-name",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-privatelink-real-name"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "gateway-two-one-ok",
+      "description": "Two S3 gateway endpoints, one on the caller route table and one on another: the call is served, no alert.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:gateway-two-one-ok-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "gateway-two-one-ok-bucket",
+          "href": "/buckets/gateway-two-one-ok-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "gateway-two-one-ok-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-gateway-two-one-ok",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-gateway-two-one-ok",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-gateway-two-one-ok",
+          "vpcId": "vpc-gateway-two-one-ok",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-gateway-two-one-ok-s3-gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-gateway-two-one-ok-other"
+                ]
+              },
+              {
+                "id": "vpce-gateway-two-one-ok-s3-gw2",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-gateway-two-one-ok"
+                ]
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-gateway-two-one-ok": "rtb-gateway-two-one-ok"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-gateway-two-one-ok"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-gateway-two-one-ok",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "gateway-two-one-ok-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-gateway-two-one-ok",
+          "vpcId": "vpc-gateway-two-one-ok",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-gateway-two-one-ok"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-gateway-two-one-ok"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-gateway-two-one-ok"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-gateway-two-one-ok",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "gateway-two-one-ok-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-gateway-two-one-ok",
+          "vpcId": "vpc-gateway-two-one-ok",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-gateway-two-one-ok-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-gateway-two-one-ok"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-gateway-two-one-ok"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-gateway-two-one-ok"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-gateway-two-one-ok-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/gateway-two-one-ok-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "gateway-two-one-ok-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "gateway-two-one-ok-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/gateway-two-one-ok-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-gateway-two-one-ok->vpc:vpc-gateway-two-one-ok",
+          "from": "subnet:subnet-gateway-two-one-ok",
+          "to": "vpc:vpc-gateway-two-one-ok",
+          "kind": "attach",
+          "proof": "Subnet subnet-gateway-two-one-ok in VPC vpc-gateway-two-one-ok"
+        },
+        {
+          "id": "attach:ec2:i-gateway-two-one-ok->subnet:subnet-gateway-two-one-ok",
+          "from": "ec2:i-gateway-two-one-ok",
+          "to": "subnet:subnet-gateway-two-one-ok",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-gateway-two-one-ok"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-gateway-two-one-ok",
+          "destination": "s3:gateway-two-one-ok-bucket",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "gateway-two-none-ok",
+      "description": "Two S3 gateway endpoints, neither on the caller route table (behind a NAT): both are reported, hop reachable through the NAT.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:gateway-two-none-ok-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "gateway-two-none-ok-bucket",
+          "href": "/buckets/gateway-two-none-ok-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "gateway-two-none-ok-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-gateway-two-none-ok",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-gateway-two-none-ok",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-gateway-two-none-ok",
+          "vpcId": "vpc-gateway-two-none-ok",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-gateway-two-none-ok-s3-gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-gateway-two-none-ok-other"
+                ]
+              },
+              {
+                "id": "vpce-gateway-two-none-ok-s3-gw2",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-gateway-two-none-ok-other2"
+                ]
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-gateway-two-none-ok": "rtb-gateway-two-none-ok"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-gateway-two-none-ok"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-gateway-two-none-ok",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "gateway-two-none-ok-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-gateway-two-none-ok",
+          "vpcId": "vpc-gateway-two-none-ok",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-gateway-two-none-ok"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-gateway-two-none-ok"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-gateway-two-none-ok"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-gateway-two-none-ok",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "gateway-two-none-ok-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-gateway-two-none-ok",
+          "vpcId": "vpc-gateway-two-none-ok",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-gateway-two-none-ok-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-gateway-two-none-ok"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-gateway-two-none-ok"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-gateway-two-none-ok"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-gateway-two-none-ok-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/gateway-two-none-ok-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "gateway-two-none-ok-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "gateway-two-none-ok-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/gateway-two-none-ok-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-gateway-two-none-ok->vpc:vpc-gateway-two-none-ok",
+          "from": "subnet:subnet-gateway-two-none-ok",
+          "to": "vpc:vpc-gateway-two-none-ok",
+          "kind": "attach",
+          "proof": "Subnet subnet-gateway-two-none-ok in VPC vpc-gateway-two-none-ok"
+        },
+        {
+          "id": "attach:ec2:i-gateway-two-none-ok->subnet:subnet-gateway-two-none-ok",
+          "from": "ec2:i-gateway-two-none-ok",
+          "to": "subnet:subnet-gateway-two-none-ok",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-gateway-two-none-ok"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-gateway-two-none-ok",
+          "destination": "s3:gateway-two-none-ok-bucket",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": 4,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-gateway-two-none-ok",
+            "checkId": "reachability.vpce_gateway_rtb"
+          },
+          {
+            "nodeId": "subnet:subnet-gateway-two-none-ok",
+            "checkId": "reachability.vpce_gateway_rtb"
+          },
+          {
+            "nodeId": "ec2:i-gateway-two-none-ok",
+            "checkId": "reachability.vpce_gateway_rtb"
+          },
+          {
+            "nodeId": "ec2:i-gateway-two-none-ok",
+            "checkId": "reachability.vpce_gateway_rtb"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "dns-on-plus-dns-off",
+      "description": "Interface endpoint with private DNS on (SG allows the caller) plus a second one for the same service with private DNS off: the first serves the call, no alert.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:dns-on-plus-dns-off-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "dns-on-plus-dns-off-bucket",
+          "href": "/buckets/dns-on-plus-dns-off-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "dns-on-plus-dns-off-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-dns-on-plus-dns-off",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-dns-on-plus-dns-off",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-dns-on-plus-dns-off",
+          "vpcId": "vpc-dns-on-plus-dns-off",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-dns-on-plus-dns-off-sqs",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": true,
+                "subnetIds": [
+                  "subnet-dns-on-plus-dns-off"
+                ],
+                "securityGroupIds": [
+                  "sg-dns-on-plus-dns-off-vpce"
+                ],
+                "sgIngress": [
+                  {
+                    "protocol": "tcp",
+                    "fromPort": 443,
+                    "toPort": 443,
+                    "cidrs": [],
+                    "groups": [
+                      "sg-dns-on-plus-dns-off-app"
+                    ],
+                    "prefixLists": []
+                  }
+                ],
+                "routeTableIds": []
+              },
+              {
+                "id": "vpce-dns-on-plus-dns-off-sqs-off",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": false,
+                "subnetIds": [
+                  "subnet-dns-on-plus-dns-off"
+                ],
+                "securityGroupIds": [
+                  "sg-dns-on-plus-dns-off-vpce"
+                ],
+                "sgIngress": [
+                  {
+                    "protocol": "tcp",
+                    "fromPort": 443,
+                    "toPort": 443,
+                    "cidrs": [],
+                    "groups": [
+                      "sg-dns-on-plus-dns-off-app"
+                    ],
+                    "prefixLists": []
+                  }
+                ],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-dns-on-plus-dns-off": "rtb-dns-on-plus-dns-off"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-dns-on-plus-dns-off"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-dns-on-plus-dns-off",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "dns-on-plus-dns-off-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-dns-on-plus-dns-off",
+          "vpcId": "vpc-dns-on-plus-dns-off",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-dns-on-plus-dns-off"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-dns-on-plus-dns-off"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-dns-on-plus-dns-off"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-dns-on-plus-dns-off",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "dns-on-plus-dns-off-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-dns-on-plus-dns-off",
+          "vpcId": "vpc-dns-on-plus-dns-off",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-dns-on-plus-dns-off-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-dns-on-plus-dns-off"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-dns-on-plus-dns-off"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-dns-on-plus-dns-off"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-dns-on-plus-dns-off-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/dns-on-plus-dns-off-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "dns-on-plus-dns-off-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "dns-on-plus-dns-off-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/dns-on-plus-dns-off-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-dns-on-plus-dns-off->vpc:vpc-dns-on-plus-dns-off",
+          "from": "subnet:subnet-dns-on-plus-dns-off",
+          "to": "vpc:vpc-dns-on-plus-dns-off",
+          "kind": "attach",
+          "proof": "Subnet subnet-dns-on-plus-dns-off in VPC vpc-dns-on-plus-dns-off"
+        },
+        {
+          "id": "attach:ec2:i-dns-on-plus-dns-off->subnet:subnet-dns-on-plus-dns-off",
+          "from": "ec2:i-dns-on-plus-dns-off",
+          "to": "subnet:subnet-dns-on-plus-dns-off",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-dns-on-plus-dns-off"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-dns-on-plus-dns-off",
+          "destination": "sqs:http://sqs.local/000000000000/dns-on-plus-dns-off-jobs",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "dns-off-plus-sg-denied",
+      "description": "One endpoint with private DNS off and one with private DNS on but a closed SG: neither serves the call, both are reported, the trace is blocked by the SG.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:dns-off-plus-sg-denied-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "dns-off-plus-sg-denied-bucket",
+          "href": "/buckets/dns-off-plus-sg-denied-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "dns-off-plus-sg-denied-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-dns-off-plus-sg-denied",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-dns-off-plus-sg-denied",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-dns-off-plus-sg-denied",
+          "vpcId": "vpc-dns-off-plus-sg-denied",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-dns-off-plus-sg-denied-sqs",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": false,
+                "subnetIds": [
+                  "subnet-dns-off-plus-sg-denied"
+                ],
+                "securityGroupIds": [
+                  "sg-dns-off-plus-sg-denied-vpce"
+                ],
+                "sgIngress": [
+                  {
+                    "protocol": "tcp",
+                    "fromPort": 443,
+                    "toPort": 443,
+                    "cidrs": [],
+                    "groups": [
+                      "sg-someone-else"
+                    ],
+                    "prefixLists": []
+                  }
+                ],
+                "routeTableIds": []
+              },
+              {
+                "id": "vpce-dns-off-plus-sg-denied-sqs-on",
+                "type": "interface",
+                "service": "sqs",
+                "awsService": true,
+                "privateDns": true,
+                "subnetIds": [
+                  "subnet-dns-off-plus-sg-denied"
+                ],
+                "securityGroupIds": [
+                  "sg-dns-off-plus-sg-denied-vpce"
+                ],
+                "sgIngress": [
+                  {
+                    "protocol": "tcp",
+                    "fromPort": 443,
+                    "toPort": 443,
+                    "cidrs": [],
+                    "groups": [
+                      "sg-someone-else"
+                    ],
+                    "prefixLists": []
+                  }
+                ],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-dns-off-plus-sg-denied": "rtb-dns-off-plus-sg-denied"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-dns-off-plus-sg-denied"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-dns-off-plus-sg-denied",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "dns-off-plus-sg-denied-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-dns-off-plus-sg-denied",
+          "vpcId": "vpc-dns-off-plus-sg-denied",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-dns-off-plus-sg-denied"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-dns-off-plus-sg-denied"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-dns-off-plus-sg-denied"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-dns-off-plus-sg-denied",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "dns-off-plus-sg-denied-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-dns-off-plus-sg-denied",
+          "vpcId": "vpc-dns-off-plus-sg-denied",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-dns-off-plus-sg-denied-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-dns-off-plus-sg-denied"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-dns-off-plus-sg-denied"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-dns-off-plus-sg-denied"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-dns-off-plus-sg-denied-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/dns-off-plus-sg-denied-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "dns-off-plus-sg-denied-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "dns-off-plus-sg-denied-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/dns-off-plus-sg-denied-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-dns-off-plus-sg-denied->vpc:vpc-dns-off-plus-sg-denied",
+          "from": "subnet:subnet-dns-off-plus-sg-denied",
+          "to": "vpc:vpc-dns-off-plus-sg-denied",
+          "kind": "attach",
+          "proof": "Subnet subnet-dns-off-plus-sg-denied in VPC vpc-dns-off-plus-sg-denied"
+        },
+        {
+          "id": "attach:ec2:i-dns-off-plus-sg-denied->subnet:subnet-dns-off-plus-sg-denied",
+          "from": "ec2:i-dns-off-plus-sg-denied",
+          "to": "subnet:subnet-dns-off-plus-sg-denied",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-dns-off-plus-sg-denied"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-dns-off-plus-sg-denied",
+          "destination": "sqs:http://sqs.local/000000000000/dns-off-plus-sg-denied-jobs",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: VPC endpoint SG denies the caller on TCP/443"
+        }
+      ],
+      "expect": {
+        "alertCount": 4,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-dns-off-plus-sg-denied",
+            "checkId": "reachability.vpce_private_dns_off"
+          },
+          {
+            "nodeId": "ec2:i-dns-off-plus-sg-denied",
+            "checkId": "reachability.vpce_private_dns_off"
+          },
+          {
+            "nodeId": "ec2:i-dns-off-plus-sg-denied",
+            "checkId": "reachability.vpce_endpoint_sg"
+          },
+          {
+            "nodeId": "subnet:subnet-dns-off-plus-sg-denied",
+            "checkId": "reachability.vpce_endpoint_sg"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "gateway-main-rtb-ok",
+      "description": "Subnet has no explicit association and uses the VPC main route table; the S3 gateway endpoint is associated with the main table: clean.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:gateway-main-rtb-ok-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "gateway-main-rtb-ok-bucket",
+          "href": "/buckets/gateway-main-rtb-ok-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "gateway-main-rtb-ok-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-gateway-main-rtb-ok",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-gateway-main-rtb-ok",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-gateway-main-rtb-ok",
+          "vpcId": "vpc-gateway-main-rtb-ok",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-gateway-main-rtb-ok-s3-gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-gateway-main-rtb-ok-main"
+                ]
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-gateway-main-rtb-ok": "rtb-gateway-main-rtb-ok-main"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-gateway-main-rtb-ok"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-gateway-main-rtb-ok",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "gateway-main-rtb-ok-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-gateway-main-rtb-ok",
+          "vpcId": "vpc-gateway-main-rtb-ok",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-gateway-main-rtb-ok"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-gateway-main-rtb-ok"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-gateway-main-rtb-ok"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-gateway-main-rtb-ok",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "gateway-main-rtb-ok-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-gateway-main-rtb-ok",
+          "vpcId": "vpc-gateway-main-rtb-ok",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-gateway-main-rtb-ok-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-gateway-main-rtb-ok"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-gateway-main-rtb-ok"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-gateway-main-rtb-ok"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-gateway-main-rtb-ok-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/gateway-main-rtb-ok-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "gateway-main-rtb-ok-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "gateway-main-rtb-ok-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/gateway-main-rtb-ok-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-gateway-main-rtb-ok->vpc:vpc-gateway-main-rtb-ok",
+          "from": "subnet:subnet-gateway-main-rtb-ok",
+          "to": "vpc:vpc-gateway-main-rtb-ok",
+          "kind": "attach",
+          "proof": "Subnet subnet-gateway-main-rtb-ok in VPC vpc-gateway-main-rtb-ok"
+        },
+        {
+          "id": "attach:ec2:i-gateway-main-rtb-ok->subnet:subnet-gateway-main-rtb-ok",
+          "from": "ec2:i-gateway-main-rtb-ok",
+          "to": "subnet:subnet-gateway-main-rtb-ok",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-gateway-main-rtb-ok"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-gateway-main-rtb-ok",
+          "destination": "s3:gateway-main-rtb-ok-bucket",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "gateway-main-rtb-missing",
+      "description": "Implicit main route table with no default route; the S3 gateway endpoint is on another table: S3 has no path.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:gateway-main-rtb-missing-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "gateway-main-rtb-missing-bucket",
+          "href": "/buckets/gateway-main-rtb-missing-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "gateway-main-rtb-missing-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-gateway-main-rtb-missing",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-gateway-main-rtb-missing",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-gateway-main-rtb-missing",
+          "vpcId": "vpc-gateway-main-rtb-missing",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-gateway-main-rtb-missing-s3-gw",
+                "type": "gateway",
+                "service": "s3",
+                "awsService": true,
+                "privateDns": null,
+                "subnetIds": [],
+                "securityGroupIds": [],
+                "routeTableIds": [
+                  "rtb-gateway-main-rtb-missing-other"
+                ]
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-gateway-main-rtb-missing": "rtb-gateway-main-rtb-missing-main"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-gateway-main-rtb-missing"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-gateway-main-rtb-missing",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "gateway-main-rtb-missing-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-gateway-main-rtb-missing",
+          "vpcId": "vpc-gateway-main-rtb-missing",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-gateway-main-rtb-missing"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-gateway-main-rtb-missing"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-gateway-main-rtb-missing",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "gateway-main-rtb-missing-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-gateway-main-rtb-missing",
+          "vpcId": "vpc-gateway-main-rtb-missing",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-gateway-main-rtb-missing-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-gateway-main-rtb-missing"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-gateway-main-rtb-missing"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-gateway-main-rtb-missing"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-gateway-main-rtb-missing-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/gateway-main-rtb-missing-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "gateway-main-rtb-missing-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "gateway-main-rtb-missing-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/gateway-main-rtb-missing-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-gateway-main-rtb-missing->vpc:vpc-gateway-main-rtb-missing",
+          "from": "subnet:subnet-gateway-main-rtb-missing",
+          "to": "vpc:vpc-gateway-main-rtb-missing",
+          "kind": "attach",
+          "proof": "Subnet subnet-gateway-main-rtb-missing in VPC vpc-gateway-main-rtb-missing"
+        },
+        {
+          "id": "attach:ec2:i-gateway-main-rtb-missing->subnet:subnet-gateway-main-rtb-missing",
+          "from": "ec2:i-gateway-main-rtb-missing",
+          "to": "subnet:subnet-gateway-main-rtb-missing",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-gateway-main-rtb-missing"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-gateway-main-rtb-missing",
+          "destination": "s3:gateway-main-rtb-missing-bucket",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: gateway endpoint not associated with the subnet route table"
+        }
+      ],
+      "expect": {
+        "alertCount": 4,
+        "alerts": [
+          {
+            "nodeId": "subnet:subnet-gateway-main-rtb-missing",
+            "checkId": "reachability.vpce_gateway_rtb"
+          },
+          {
+            "nodeId": "ec2:i-gateway-main-rtb-missing",
+            "checkId": "reachability.vpce_gateway_rtb"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "endpoint-states-ignored",
+      "description": "A pending interface endpoint with private DNS off and a deleted gateway endpoint on another table are not live: no alert.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:endpoint-states-ignored-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "endpoint-states-ignored-bucket",
+          "href": "/buckets/endpoint-states-ignored-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "endpoint-states-ignored-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-endpoint-states-ignored",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-endpoint-states-ignored",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-endpoint-states-ignored",
+          "vpcId": "vpc-endpoint-states-ignored",
+          "reach": {
+            "vpcEndpoints": [],
+            "rtbBySubnet": {
+              "subnet-endpoint-states-ignored": "rtb-endpoint-states-ignored"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-endpoint-states-ignored"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-endpoint-states-ignored",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "endpoint-states-ignored-app",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-endpoint-states-ignored",
+          "vpcId": "vpc-endpoint-states-ignored",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-endpoint-states-ignored"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-endpoint-states-ignored"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-endpoint-states-ignored"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "ec2:i-endpoint-states-ignored",
+          "kind": "ec2",
+          "layer": "compute",
+          "label": "endpoint-states-ignored-caller",
+          "status": "running",
+          "href": "/ec2/instances/i-endpoint-states-ignored",
+          "vpcId": "vpc-endpoint-states-ignored",
+          "az": "us-east-1a",
+          "band": "public",
+          "reach": {
+            "securityGroupIds": [
+              "sg-endpoint-states-ignored-app"
+            ],
+            "sgIngress": [],
+            "privateIp": "10.0.1.10"
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "EC2 instance"
+            },
+            {
+              "label": "ID",
+              "value": "i-endpoint-states-ignored"
+            },
+            {
+              "label": "State",
+              "value": "running"
+            },
+            {
+              "label": "Instance type",
+              "value": "—"
+            },
+            {
+              "label": "Private IP",
+              "value": "10.0.1.10"
+            },
+            {
+              "label": "Public IP",
+              "value": "—"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-endpoint-states-ignored"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-endpoint-states-ignored"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "Security groups",
+              "value": "sg-endpoint-states-ignored-app"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/endpoint-states-ignored-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "endpoint-states-ignored-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "endpoint-states-ignored-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/endpoint-states-ignored-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "—"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:subnet:subnet-endpoint-states-ignored->vpc:vpc-endpoint-states-ignored",
+          "from": "subnet:subnet-endpoint-states-ignored",
+          "to": "vpc:vpc-endpoint-states-ignored",
+          "kind": "attach",
+          "proof": "Subnet subnet-endpoint-states-ignored in VPC vpc-endpoint-states-ignored"
+        },
+        {
+          "id": "attach:ec2:i-endpoint-states-ignored->subnet:subnet-endpoint-states-ignored",
+          "from": "ec2:i-endpoint-states-ignored",
+          "to": "subnet:subnet-endpoint-states-ignored",
+          "kind": "attach",
+          "proof": "EC2 instance SubnetId=subnet-endpoint-states-ignored"
+        }
+      ],
+      "traces": [
+        {
+          "source": "ec2:i-endpoint-states-ignored",
+          "destination": "s3:endpoint-states-ignored-bucket",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": true,
+          "expectBlockReason": null
+        }
+      ],
+      "expect": {
+        "alertCount": 0,
+        "alerts": [],
+        "perNodeCheck": []
+      }
+    },
+    {
       "id": "dns-on-sg-ok-private",
       "description": "Private DNS on, endpoint SG allows the caller, subnet has no default route: the endpoint is the only path and it works (the existing NAT blackhole badge is about internet egress, not this).",
       "nodes": [
