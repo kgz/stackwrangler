@@ -30,9 +30,8 @@ Current open cut: see [CURRENT_RELEASE](CURRENT_RELEASE).
 | **v0.1.6** | **Lambda / ESM / APIGW fidelity**. *(shipped)* |
 | **v0.1.7** | **Networking polish** — ELB / SG / R53 / ACM. *(shipped)* |
 | **v0.1.8** | **WAF / Firewall edge**. *(shipped)* |
-| **v0.1.9** | **Architecture map / topology** — honesty map, Trace Path, mega-org UX (see [version-plan.md](version-plan.md)). |
-
-Far-future width (`v1.0.0`) stays **unlabelled** until opened after **v0.1.9** ships.
+| **v0.1.9** | **Architecture map / topology** — honesty map, Trace Path, mega-org UX (see [version-plan.md](version-plan.md)). *(shipped)* |
+| **v1.0.0** | **Hosting-company ready** — Dependabot lane, CI console/docs build guard, high-focus Debt (see [version-plan.md](version-plan.md)). |
 
 Out-of-footprint / catalogue-width work stays **unlabelled** — milestone only.
 
@@ -84,7 +83,8 @@ Agents must not create unlabelled-for-pillar or unscored tickets. Unlabelled-for
 | `v0.1.6` | (shipped) Lambda / ESM / APIGW fidelity. |
 | `v0.1.7` | (shipped) Networking polish (ELB / SG / R53 / ACM). |
 | `v0.1.8` | (shipped) WAF / Firewall edge Debt. |
-| `v0.1.9` | Architecture map / Topology & reachability productization; Impact ≥ 3 (Impact ≥ 4 Trace Path / hairpin). |
+| `v0.1.9` | (shipped) Architecture map / Topology & reachability productization; Impact ≥ 3 (Impact ≥ 4 Trace Path / hairpin). |
+| `v1.0.0` | Dependabot / lockfile on shipped surfaces, CI build guards, `high-focus` Debt. Not catalogue width. |
 
 **Do not** default new / Debt tickets to `$(cat docs/CURRENT_RELEASE)`. Exception: an escaped defect gets the patch label of the release it escaped from ([Defects](#defects)).
 
