@@ -67,6 +67,7 @@ Slice status (parent + any `slices/*` present):
 | [transfer-in](slices/transfer-in/) | [#141](https://github.com/kgz/awsl/issues/141) | `./smokes/transfer/transfer-key-smoke.sh` |
 | [waf](slices/waf/) | [#55](https://github.com/kgz/awsl/issues/55) | `./smokes/networking/waf-smoke.sh` |
 | [dns](slices/dns/) | [#56](https://github.com/kgz/awsl/issues/56) | `./smokes/networking/route53-smoke.sh` |
+| [domain-manager](slices/domain-manager/) | [#329](https://github.com/kgz/awsl/issues/329) | `./smokes/iac/serverless-v3-domain-manager-smoke.sh` |
 | [acm](slices/acm/) | [#74](https://github.com/kgz/awsl/issues/74) | `./smokes/security/acm-smoke.sh` |
 | [asg](slices/asg/) | [#83](https://github.com/kgz/awsl/issues/83) | `./smokes/compute/autoscaling-smoke.sh` |
 | [codedeploy](slices/codedeploy/) | [#98](https://github.com/kgz/awsl/issues/98) | `./smokes/compute/codedeploy-smoke.sh` |

@@ -58,6 +58,23 @@ aws ssm put-parameter --name /demo/rest/dev/app-name --type String --value my-ap
   --overwrite --endpoint-url "$AWS_ENDPOINT_URL"
 ```
 
+### serverless-domain-manager (v3)
+
+[examples/serverless-v3-rest/slices/domain-manager](../examples/serverless-v3-rest/slices/domain-manager/) runs `serverless-domain-manager` (v7) on `serverless deploy --stage local`: with `autoDomain: true` it creates the API Gateway custom domain, then the base-path mapping to the service's REST API. Needs `acm,apigateway` in `SERVICES`; `createRoute53Record: false` keeps Route 53 out of it (name the host with a `Host` header or `curl --resolve`).
+
+```bash
+./bin/stackwrangler up
+aws acm request-certificate --domain-name api.example.test --endpoint-url "$AWS_ENDPOINT_URL"
+cd examples/serverless-v3-rest/slices/domain-manager && npm i
+AWS_ENDPOINT_URL=http://127.0.0.1:4566 npx serverless deploy --stage local
+curl -H 'Host: api.example.test' http://127.0.0.1:4566/v1/hello
+```
+
+- The plugin uses AWS SDK v3, which honours `AWS_ENDPOINT_URL`; Serverless core still needs `serverless-localstack` (or `stackwrangler sls3`, [#344](https://github.com/kgz/awsl/issues/344)) for SDK v2.
+- The plugin looks the certificate up by `certificateName` (the domain), so request it first.
+- `serverless remove` drops the mapping, `serverless delete_domain` drops the domain.
+- Smoke: `./smokes/iac/serverless-v3-domain-manager-smoke.sh` — deploys as an assumed role with service-scoped permissions (not admin keys); sad: no certificate → deploy fails, no domain; unmapped base path / unknown host → 403 [#329](https://github.com/kgz/awsl/issues/329)
+
 ## v4
 
 - Example: [examples/serverless-v4-sns-sqs](../examples/serverless-v4-sns-sqs/) (topic stack + SQS consumer)
@@ -194,7 +211,7 @@ This fixture validates **host SNS publish → SQS → Lambda ESM → S3**. Produ
 | Gap | Ticket |
 |-----|--------|
 | REQUEST authorizer via Serverless `http` + CFN `PutMethod` | [#328](https://github.com/kgz/awsl/issues/328) |
-| `serverless-domain-manager` | [#329](https://github.com/kgz/awsl/issues/329) |
+| `serverless-domain-manager` | covered in `serverless-v3-domain-manager-smoke.sh` ([#329](https://github.com/kgz/awsl/issues/329)) |
 | Smoke sad path (v3) | [#330](https://github.com/kgz/awsl/issues/330) |
 | Smoke sad path (v4) | covered in `serverless-v4-smoke.sh` ([#460](https://github.com/kgz/awsl/issues/460)) |
 | Deploy as a given role (`--role-arn` / `--use-session-env`) | covered in `serverless-v4-role-arn-smoke.sh` ([#522](https://github.com/kgz/awsl/issues/522)) |

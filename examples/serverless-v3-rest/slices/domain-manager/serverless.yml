@@ -1,0 +1,44 @@
+# serverless-domain-manager slice (#329): `serverless deploy` creates the API Gateway
+# custom domain (autoDomain) and the base-path mapping to this service's REST API.
+service: ${env:AWSBOX_SLSE_DM_SERVICE, 'awsbox-domain-manager'}
+frameworkVersion: "3"
+
+plugins:
+  - serverless-domain-manager
+  - serverless-localstack
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  stage: ${opt:stage, 'local'}
+  region: ${env:AWS_DEFAULT_REGION, 'us-east-1'}
+  deploymentMethod: direct
+  deploymentBucket:
+    name: ${env:AWSBOX_SLSE_DM_DEPLOY_BUCKET, 'awsbox-dm-deploy'}
+
+custom:
+  customDomain:
+    domainName: ${env:AWSBOX_SLSE_DM_DOMAIN, 'api.example.test'}
+    basePath: ${env:AWSBOX_SLSE_DM_BASE_PATH, 'v1'}
+    stage: ${self:provider.stage}
+    certificateName: ${env:AWSBOX_SLSE_DM_DOMAIN, 'api.example.test'}
+    endpointType: regional
+    securityPolicy: tls_1_2
+    apiType: rest
+    autoDomain: true
+    createRoute53Record: false
+  # Endpoint: AWS_ENDPOINT_URL (smoke / docs). Plugin host is fallback only.
+  localstack:
+    stages:
+      - local
+    host: http://127.0.0.1
+    edgePort: 4566
+    autostart: false
+
+functions:
+  hello:
+    handler: handler.handler
+    events:
+      - http:
+          path: hello
+          method: get
