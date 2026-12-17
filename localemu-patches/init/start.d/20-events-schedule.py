@@ -6,10 +6,10 @@ never be enabled, and each extra PutTargets adds another job. Rule -> Lambda
 delivery also skips the function resource policy, so a rule without a
 `lambda:InvokeFunction` grant for events.amazonaws.com still fires.
 
-AWS cron() day-of-week numbers are 1-7 (SUN-SAT) but python-crontab reads 0-6
+AWS cron() day-of-week numbers are 1-7 (SUN-SAT) but the `crontab` library (josiahcarlson) reads 0-6
 (SUN=0), so numeric weekdays are shifted. Jobs are evaluated per UTC minute on
 a minute-aligned tick, so a cron fires in its own minute (not up to 60s early)
-and a rate(N minutes) rule keeps an N-minute cadence (#317).
+and a rate(N minutes) rule keeps an N-minute cadence when N divides 60 (#317).
 
 Under IAM_ENFORCEMENT=1 the missing grant drops the delivery; with `soft` it is
 only logged.

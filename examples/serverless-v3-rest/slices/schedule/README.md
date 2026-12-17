@@ -28,10 +28,11 @@ Cadence ([#317](https://github.com/kgz/awsl/issues/317)):
 `./smokes/messaging/events-schedule-cadence-smoke.sh` (~4-5 min wall clock) asserts
 a non-wildcard `cron(M H D MON ? YEAR)` and `cron(M H ? * <weekday> *)` fire in
 their own UTC minute (never early), a cron for another weekday stays quiet,
-`rate(2 minutes)` fires ~120s apart, and a rule created `DISABLED` fires only
+`rate(2 minutes)` scheduled events are 120s apart, and a rule created `DISABLED` fires only
 after `enable-rule`. Timings: `AWSBOX_CADENCE_LATE` (default 45s cold-start
 slack), `AWSBOX_CADENCE_RATE_DEADLINE` (default 330s).
 
-The patch translates AWS `cron()` weekdays (1-7 = SUN-SAT) to python-crontab
-(0-6) and ticks on the minute, so `rate(N minutes|hours|days)` is aligned to
-the clock (`*/N`), not to rule creation time. `L`, `W`, `#` are not supported.
+The patch translates AWS `cron()` weekdays (1-7 = SUN-SAT) to the `crontab`
+library's (josiahcarlson) 0-6 and ticks on the minute, so `rate(N minutes|hours|days)`
+is aligned to the clock (`*/N`), not to rule creation time. An N-minute cadence
+holds only when N divides 60 (e.g. `rate(7 minutes)` resets each hour). `L`, `W`, `#` are not supported.

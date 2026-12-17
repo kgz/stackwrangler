@@ -62,6 +62,12 @@ stamps() {
 		--filter-pattern "\"sweep-tick\" \"$1\"" --query 'events[].timestamp' --output text 2>/dev/null \
 		| tr '\t' '\n' | grep -E '^[0-9]+$' | sort -n || true
 }
+# Scheduled-event `time` (epoch s, minute-truncated): the scheduler's own tick, independent of Lambda cold start.
+event_times() {
+	aws logs filter-log-events --log-group-name "/aws/lambda/${FN}" \
+		--filter-pattern "\"sweep-tick\" \"$1\"" --query 'events[].message' --output text 2>/dev/null \
+		| grep -oE '"time":"[^"]+"' | cut -d'"' -f4 | while read -r t; do date -u -d "$t" +%s; done | sort -n || true
+}
 count() { stamps "$1" | grep -c . || true; }
 
 add_cli_rule() { # name state schedule
@@ -156,12 +162,14 @@ while (($(date +%s) < T + 60 + LATE)); do
 done
 
 in_minute() { # rule label
-	local s first
+	local s first et
 	first="$(stamps "$1" | head -1)"
 	[[ -n "$first" ]] || { check "$2 never fired"; return 0; }
 	s=$((first / 1000))
 	((s >= T)) || check "$2 fired ${first}ms, before its minute ($((T * 1000)))"
 	((s < T + 60 + LATE)) || check "$2 fired $((s - T))s after its minute start (limit $((60 + LATE)))"
+	et="$(event_times "$1" | head -1)"
+	[[ "$et" == "$T" ]] || check "$2 scheduled-event time ${et:-none}, expected ${T}"
 }
 in_minute "$R_CRON" "$EXPR_CRON"
 in_minute "$R_DOW" "$EXPR_DOW"
@@ -174,12 +182,12 @@ else
 	((first_dis / 1000 >= ENABLED_AT)) || check "${R_DIS} fired before enable-rule"
 fi
 
-mapfile -t RATE < <(stamps "$R_RATE")
+mapfile -t RATE < <(event_times "$R_RATE")
 if ((${#RATE[@]} < 2)); then
 	check "rate(2 minutes) fired ${#RATE[@]} time(s) in $((RATE_DEADLINE))s; need 2"
 else
-	gap=$(((RATE[1] - RATE[0]) / 1000))
-	((gap >= 105 && gap <= 135)) || check "rate(2 minutes) gap ${gap}s; expected ~120s"
+	gap=$((RATE[1] - RATE[0]))
+	((gap == 120)) || check "rate(2 minutes) scheduled-event gap ${gap}s; expected 120s"
 	echo "rate(2 minutes) gap ${gap}s"
 fi
 
