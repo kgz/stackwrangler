@@ -115,7 +115,7 @@ jobs:
           file: docker/Dockerfile
           push: true
           build-args: |
-            LOCALEMU_IMAGE=stackwrangler-localemu:${{ steps.meta.outputs.tag }}
+            LOCALEMU_IMAGE=${{ env.REGISTRY }}/${{ env.OWNER }}/stackwrangler-localemu:${{ steps.meta.outputs.tag }}
             IMAGE_VERSION=${{ steps.meta.outputs.tag }}
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER }}/stackwrangler:${{ steps.meta.outputs.tag }}
