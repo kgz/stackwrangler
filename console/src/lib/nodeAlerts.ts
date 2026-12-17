@@ -146,10 +146,11 @@ const iamCollector: AlertCollector = {
 }
 
 /**
- * Lab Prowler-shaped findings. Swap for live Prowler JSON ingest later
- * (Debt: architecture-map prowler ingest).
+ * Synthetic Prowler-shaped findings for demos. Not a scan of this account, so
+ * it is off unless `VITE_ARCH_MAP_PROWLER_SAMPLE=1` and every finding is
+ * labelled as sample data. Swap for live Prowler JSON ingest later.
  */
-const prowlerCollector: AlertCollector = {
+export const prowlerSampleCollector: AlertCollector = {
   source: 'prowler',
   collect(topo) {
     const out: ArchNodeAlert[] = []
@@ -158,11 +159,11 @@ const prowlerCollector: AlertCollector = {
       const node = matchNode(topo.nodes, f.ResourceName)
       if (!node) continue
       out.push({
-        id: `prowler:${f.CheckID}:${node.id}`,
+        id: `prowler-sample:${f.CheckID}:${node.id}`,
         source: 'prowler',
         severity: parseSeverity(f.Severity),
-        title: f.CheckID.replace(/_/g, ' '),
-        detail: f.StatusExtended,
+        title: `Sample · ${f.CheckID.replace(/_/g, ' ')}`,
+        detail: `Sample data, not a live scan. ${f.StatusExtended}`,
         checkId: f.CheckID,
         nodeId: node.id,
       })
@@ -192,7 +193,7 @@ const gapCollector: AlertCollector = {
   },
 }
 
-/** Passive network audits (hairpin / SG / cross-zone / Lab stubs) · #930 */
+/** Passive network audits (NLB self-connection / SG / cross-zone / subnet egress) · #930 */
 const reachabilityCollector: AlertCollector = {
   source: 'reachability',
   collect: collectNetworkAuditsFromTopo,
@@ -201,10 +202,17 @@ const reachabilityCollector: AlertCollector = {
 export const DEFAULT_ALERT_COLLECTORS: AlertCollector[] = [
   iamCollector,
   gapCollector,
-  prowlerCollector,
   parliamentCollector,
   reachabilityCollector,
 ]
+
+export function defaultAlertCollectors(opts: {
+  prowlerSample: boolean
+}): AlertCollector[] {
+  return opts.prowlerSample
+    ? [...DEFAULT_ALERT_COLLECTORS, prowlerSampleCollector]
+    : DEFAULT_ALERT_COLLECTORS
+}
 
 export function attachNodeAlerts(
   topo: AccountTopology,

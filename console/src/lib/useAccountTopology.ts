@@ -1,20 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
-import { applyNetworkAuditAlerts } from './architectureMapNetworkAudits'
-import { attachNodeAlerts } from './nodeAlerts'
+import { attachNodeAlerts, defaultAlertCollectors } from './nodeAlerts'
 import { fetchAccountTopology, type AccountTopology } from './topology'
 
 export const ACCOUNT_TOPOLOGY_KEY = ['account-topology'] as const
 
 export async function loadAccountTopology(): Promise<AccountTopology> {
-  // attachNodeAlerts includes networkAuditCollector (reachability); merge again
-  // so meta stubs + Trace Path detectors stay aligned if collectors are swapped.
-  const withAlerts = attachNodeAlerts(
-    await fetchAccountTopology({ force: true }),
+  const topo = await fetchAccountTopology({ force: true })
+  return attachNodeAlerts(
+    topo,
+    defaultAlertCollectors({
+      prowlerSample: import.meta.env.VITE_ARCH_MAP_PROWLER_SAMPLE === '1',
+    }),
   )
-  return {
-    ...withAlerts,
-    nodes: applyNetworkAuditAlerts(withAlerts.nodes, withAlerts.edges),
-  }
 }
 
 /**
