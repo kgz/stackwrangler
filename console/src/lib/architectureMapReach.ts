@@ -64,6 +64,22 @@ export function routeTarget(route: Route): string | null {
   )
 }
 
+/** Route table of a subnet: explicit association, else the VPC main table. */
+export function subnetRouteTable(
+  subnetId: string,
+  vpcId: string | undefined,
+  routeTables: readonly RouteTable[],
+): RouteTable | undefined {
+  const explicit = routeTables.find((r) =>
+    (r.Associations ?? []).some((a) => a.SubnetId === subnetId),
+  )
+  if (explicit || !vpcId) return explicit
+  return routeTables.find(
+    (r) =>
+      r.VpcId === vpcId && (r.Associations ?? []).some((a) => a.Main === true),
+  )
+}
+
 /**
  * 0.0.0.0/0 target for a subnet via its explicit RTB association, else the
  * VPC main table. `none` when there is no route or it is a blackhole;
@@ -75,16 +91,7 @@ export function subnetDefaultRouteTarget(
   vpcId: string | undefined,
   routeTables: readonly RouteTable[],
 ): string {
-  let rtb = routeTables.find((r) =>
-    (r.Associations ?? []).some((a) => a.SubnetId === subnetId),
-  )
-  if (!rtb && vpcId) {
-    rtb = routeTables.find(
-      (r) =>
-        r.VpcId === vpcId &&
-        (r.Associations ?? []).some((a) => a.Main === true),
-    )
-  }
+  const rtb = subnetRouteTable(subnetId, vpcId, routeTables)
   if (!rtb) return 'unknown'
   const def = (rtb.Routes ?? []).find(
     (route) => route.DestinationCidrBlock === '0.0.0.0/0',

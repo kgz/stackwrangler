@@ -1,4 +1,15 @@
+import { config } from './config'
 import { listBuckets } from './s3'
+import {
+  applyPolicyFacts,
+  type ArchPolicyEndpoint,
+  type ArchPolicyVerdict,
+} from './architectureMapPolicyDeny'
+import {
+  collectPolicyFacts,
+  policyEvalGap,
+  simulateDecider,
+} from './architectureMapPolicyLive'
 import {
   listInstances,
   listInternetGateways,
@@ -247,6 +258,16 @@ export type ArchReach = {
   targetStates?: Record<string, string>
   natConnectivity?: 'public' | 'private'
   natHasEip?: boolean
+  /** VPC: DescribeVpcAttribute enableDnsSupport (#929); absent when not read. */
+  dnsSupport?: boolean
+  /** VPC: DescribeVpcAttribute enableDnsHostnames (#929); absent when not read. */
+  dnsHostnames?: boolean
+  /** VPC: endpoints for the policy checks (#929); absent when DescribeVpcEndpoints was not read. */
+  policyEndpoints?: ArchPolicyEndpoint[]
+  /** VPC: subnet id → route table id (association, else main). */
+  rtbBySubnet?: Record<string, string>
+  /** S3 bucket / SQS queue: bucket / queue / endpoint policy verdicts per caller VPC path (#929). */
+  policyVerdicts?: ArchPolicyVerdict[]
 }
 
 export type ArchNode = {
@@ -2048,6 +2069,15 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     name: q.name,
   }))
 
+  const policyFactsRead = collectPolicyFacts({
+    vpcs,
+    buckets: bucketList
+      .map((b) => b.Name)
+      .filter((n): n is string => Boolean(n)),
+    queues,
+    limit: emuLimit,
+  })
+
   const clusters = await describeClusters(clusterArns)
 
   const lbArns = loadBalancers
@@ -2159,7 +2189,20 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     tgAttributes,
   }
 
-  const nodes = buildNodes(base)
+  const { facts: policyFacts, gaps: policyGaps } = await policyFactsRead
+  const withPolicy = await applyPolicyFacts(
+    buildNodes(base),
+    policyFacts,
+    {
+      routeTables,
+      subnets,
+      region: config.region,
+      account: config.accountId,
+    },
+    simulateDecider(),
+    emuLimit,
+  )
+  const nodes = withPolicy.nodes
   const { edges, gaps } = buildEdges(base, nodes, roleAllows)
 
   const seen = new Set(edges.map((e) => e.id))
@@ -2209,6 +2252,10 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
       ...gaps,
       ...(tgHealthMisses.length ? [tgHealthGap(tgHealthMisses)] : []),
       ...(attrMisses.length ? [elbAttributeGap(attrMisses)] : []),
+      ...policyGaps,
+      ...(withPolicy.evalFailures > 0
+        ? [policyEvalGap(withPolicy.evalFailures)]
+        : []),
     ],
   }
 }

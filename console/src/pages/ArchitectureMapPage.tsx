@@ -47,6 +47,7 @@ import {
   detectHairpinRisks,
   detectLbPathRisks,
   detectSubnetEgressRisks,
+  detectVpcDnsRisksOnMap,
   pickHairpinRisk,
   summarizeRisks,
   traceArchitecturePath,
@@ -431,6 +432,14 @@ function TraceHopsList({ hops }: { hops: TraceHop[] }) {
                 {h.status}
               </span>
               <span>{h.kind}</span>
+              {h.status === 'blocked' ? (
+                <span
+                  className={`arch-hop-cause is-${h.blockedBy ?? 'network'}`}
+                  data-testid="arch-hop-cause"
+                >
+                  {h.blockedBy === 'policy' ? 'policy-blocked' : 'network-blocked'}
+                </span>
+              ) : null}
             </div>
             <strong>{h.label}</strong>
             <p>{h.reason}</p>
@@ -734,14 +743,20 @@ export function ArchitectureMapPage() {
     [nodes, edges],
   )
 
+  const dnsRisks = useMemo(
+    () => detectVpcDnsRisksOnMap(nodes, edges),
+    [nodes, edges],
+  )
+
   const riskRows = useMemo(
     () =>
       summarizeRisks({
         hairpin: hairpinRisks,
         lbPath: lbPathRisks,
         egress: egressRisks,
+        dns: dnsRisks,
       }),
-    [hairpinRisks, lbPathRisks, egressRisks],
+    [hairpinRisks, lbPathRisks, egressRisks, dnsRisks],
   )
   const riskTotal = riskRows.reduce((n, r) => n + r.count, 0)
 
@@ -1163,7 +1178,7 @@ export function ArchitectureMapPage() {
             {traceResult
               ? traceResult.reachable
                 ? `Reachable · ${traceResult.hops.length} hops`
-                : `Blocked · ${traceResult.blockedHop?.reason ?? 'path failed'}`
+                : `${traceResult.blockedHop?.blockedBy === 'policy' ? 'Policy-blocked' : 'Network-blocked'} · ${traceResult.blockedHop?.reason ?? 'path failed'}`
               : riskTotal > 0
                 ? `Reachability risk ×${riskTotal} — pick A then B`
                 : 'Pick A then B on the map · sheet opens for hops only'}
@@ -1406,7 +1421,7 @@ export function ArchitectureMapPage() {
               </h2>
               <p className="arch-sheet-type">
                 {tracePathMode && traceResult
-                  ? `${traceResult.protocol}${traceResult.port ? `/${traceResult.port}` : ''} · ${traceResult.reachable ? 'reachable' : 'blocked'}`
+                  ? `${traceResult.protocol}${traceResult.port ? `/${traceResult.port}` : ''} · ${traceResult.reachable ? 'reachable' : traceResult.blockedHop?.blockedBy === 'policy' ? 'policy-blocked (network path open)' : 'network-blocked'}`
                   : selected
                     ? (selected.meta.find((m) => m.label === 'Type')?.value ??
                       selected.kind)

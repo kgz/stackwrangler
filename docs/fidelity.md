@@ -33,3 +33,7 @@ Happy smokes prove bytes move. **Fidelity smokes** prove the *awkward* path matc
 | VPC Lambda security groups | Function traffic follows its groups via netns sidecar iptables | covered · `./smokes/networking/sg-enforcement-smoke.sh` · [#237](https://github.com/kgz/awsl/issues/237) |
 
 Add rows as Debts land; keep this file short.
+
+## VPC DNS flags and resource-policy deny in the architecture map
+
+[#929](https://github.com/kgz/stackwrangler/issues/929): the map reads DescribeVpcAttribute (`enableDnsSupport`, `enableDnsHostnames`), endpoint policies, and bucket / queue policies, and asks the LocalEmu IAM evaluator (`iam:SimulateCustomPolicy`) whether a Deny hits the path the call takes (`aws:SourceVpc` / `aws:SourceVpce`). LocalEmu **stores** the DNS flags and endpoint policies without enforcing them, and fills `aws:SourceVpce` only for S3 / DynamoDB callers on a gateway-endpoint route — so the *network-blocked* (DNS) and *policy-blocked* (endpoint-policy / NAT-routed `StringNotEquals aws:SourceVpce`) outcomes AWS gives can succeed locally; the map is the only place they show. Not evaluated: caller principal, `aws:SourceIp` / `aws:VpcSourceIp`, IAM identity policy, custom DHCP DNS. Details: [architecture-map-org.md](architecture-map-org.md#trace-path--local-reachability-921).

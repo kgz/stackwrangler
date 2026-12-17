@@ -23,6 +23,8 @@ Each finding names the node, says why, and is severity-ranked. Filter to **Findi
 
 Turn on **Trace Path**, pick a source and a destination, and the map walks the route hop by hop — route tables, gateways, security groups, load balancers, target groups — and either shows the path or stops at the hop that blocks it with a reason such as `BLOCKED: target SG does not allow LB SG`.
 
+A blocked hop says which kind of block it is: **network-blocked** (no path, or the name does not resolve — for example `BLOCKED: VPC DNS support off · service hostname does not resolve`) or **policy-blocked** (the network path is open and a bucket, queue or VPC endpoint policy denies the call — for example `BLOCKED: bucket policy denies s3:GetObject from vpc-… via the public endpoint [DenyNotFromVpce]`). Policy answers come from the LocalEmu IAM evaluator; anything the map cannot read or decide is reported as *not evaluated*, never as allowed.
+
 ## What the map shows
 
 - VPCs, subnets, gateways, load balancers, target groups, ECS services, databases, queues and buckets, grouped by VPC and tier

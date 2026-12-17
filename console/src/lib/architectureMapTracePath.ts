@@ -1,4 +1,13 @@
 import {
+  detectVpcDnsRisks,
+  dnsAlertsFromRisks,
+  dnsRiskLabel,
+  policyServiceCheck,
+  policyServiceFor,
+  type BlockedBy,
+  type DnsRisk,
+} from './architectureMapPolicyDeny'
+import {
   classifyDefaultRoute,
   sgAdmits,
   type SgSource,
@@ -25,6 +34,11 @@ export type TraceHop = {
   /** Short reason shown on canvas badge + drawer card */
   reason: string
   edgeId?: string
+  /**
+   * Set on a blocked hop. `policy` = the network path is open and a resource /
+   * endpoint policy denies the call; absent or `network` = no path / no resolution.
+   */
+  blockedBy?: BlockedBy
 }
 
 export type TracePathResult = {
@@ -669,6 +683,115 @@ export function detectSubnetEgressRisks(
   return risks
 }
 
+/** VPC DNS flags (`enableDnsSupport` / `enableDnsHostnames`) with compute or private-name users behind them (#929). */
+export function detectVpcDnsRisksOnMap(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): DnsRisk[] {
+  if (!nodes.some((n) => n.kind === 'vpc' && n.reach)) return []
+  const computeByVpc = new Map<string, ArchNode[]>()
+  for (const n of nodes) {
+    if (!isCompute(n.kind)) continue
+    const vpcId = subnetNodeForCompute(nodes, edges, n.id)?.vpcId
+    if (!vpcId) continue
+    computeByVpc.set(vpcId, [...(computeByVpc.get(vpcId) ?? []), n])
+  }
+  return detectVpcDnsRisks(
+    nodes,
+    (vpc) => (vpc.vpcId ? (computeByVpc.get(vpc.vpcId) ?? []) : []),
+  )
+}
+
+/**
+ * Compute → S3 bucket / SQS queue has no topology edge. Judged on the caller's
+ * subnet: network leg first (name resolves, a path exists), then the bucket /
+ * queue / endpoint policy for that exact path (#929). A blocked hop says which.
+ */
+function policyServiceTrace(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+  src: ArchNode | undefined,
+  dst: ArchNode | undefined,
+  protocol: TraceProtocol,
+  port: number | null,
+): TracePathResult | null {
+  if (!src || !dst || !policyServiceFor(dst) || !isCompute(src.kind)) {
+    return null
+  }
+  const subnet = subnetNodeForCompute(nodes, edges, src.id)
+  const vpc = subnet?.vpcId ? nodeById(nodes, `vpc:${subnet.vpcId}`) : undefined
+  if (!subnet || !vpc) return null
+  const check = policyServiceCheck(dst, vpc, subnet)
+  if (!check) return null
+
+  const attach = edges.find(
+    (e) => e.kind === 'attach' && e.from === src.id && e.to === subnet.id,
+  )
+  const toVpc = edges.find(
+    (e) => e.kind === 'attach' && e.from === subnet.id && e.to === vpc.id,
+  )
+  const net = check.network
+  const hops: TraceHop[] = [
+    {
+      index: 1,
+      nodeId: src.id,
+      label: hopLabel(src, src.id),
+      kind: hopKind(src),
+      status: 'ok',
+      reason: `Source · ${portSuffix(protocol, port)}`,
+    },
+    {
+      index: 2,
+      nodeId: subnet.id,
+      label: hopLabel(subnet, subnet.id),
+      kind: hopKind(subnet),
+      status: 'ok',
+      reason: `Caller subnet · default route ${metaValue(subnet, 'Default route') ?? 'unknown'} · SG / NACL / port not evaluated`,
+      ...(attach ? { edgeId: attach.id } : {}),
+    },
+    {
+      index: 3,
+      nodeId: vpc.id,
+      label: hopLabel(vpc, vpc.id),
+      kind: hopKind(vpc),
+      status: net.status,
+      reason:
+        net.status === 'blocked'
+          ? net.reason
+          : `Network path open ${net.note} · SG / NACL not evaluated`,
+      ...(net.status === 'blocked' ? { blockedBy: 'network' as const } : {}),
+      ...(toVpc ? { edgeId: toVpc.id } : {}),
+    },
+  ]
+  if (check.policy) {
+    hops.push({
+      index: 4,
+      nodeId: dst.id,
+      label: hopLabel(dst, dst.id),
+      kind: hopKind(dst),
+      status: check.policy.status,
+      reason: check.policy.reason,
+      ...(check.policy.status === 'blocked'
+        ? { blockedBy: 'policy' as const }
+        : {}),
+    })
+  }
+  const blockedHop = hops.find((h) => h.status === 'blocked') ?? null
+  return {
+    sourceId: src.id,
+    destId: dst.id,
+    protocol,
+    port,
+    reachable: !blockedHop,
+    hops,
+    pathNodeIds: new Set(hops.map((h) => h.nodeId)),
+    pathEdgeIds: new Set(
+      hops.map((h) => h.edgeId).filter((id): id is string => Boolean(id)),
+    ),
+    blockedHop,
+  }
+}
+
 function isInternetHop(node: ArchNode | undefined): boolean {
   if (!node) return false
   return (
@@ -968,6 +1091,8 @@ export function traceArchitecturePath(
 
   if (path === null) {
     const dst = nodeById(nodes, destId)
+    const viaPolicy = policyServiceTrace(nodes, edges, src, dst, protocol, port)
+    if (viaPolicy) return viaPolicy
     const hops: TraceHop[] = [
       {
         index: 1,
@@ -1291,6 +1416,7 @@ export function reachabilityAlerts(
     ...hairpinAlertsFromRisks(detectHairpinRisks(nodes, edges)),
     ...lbPathAlertsFromRisks(detectLbPathRisks(nodes, edges)),
     ...subnetEgressAlertsFromRisks(detectSubnetEgressRisks(nodes, edges)),
+    ...dnsAlertsFromRisks(detectVpcDnsRisksOnMap(nodes, edges)),
   ]
 }
 
@@ -1324,6 +1450,7 @@ export function summarizeRisks(risks: {
   hairpin: readonly HairpinRisk[]
   lbPath: readonly LbPathRisk[]
   egress: readonly SubnetEgressRisk[]
+  dns?: readonly DnsRisk[]
 }): RiskSummaryRow[] {
   const rows = new Map<string, RiskSummaryRow>()
   for (const r of risks.hairpin) {
@@ -1342,6 +1469,9 @@ export function summarizeRisks(risks: {
   }
   for (const r of risks.egress) {
     tally(rows, r.kind, egressAlertMeta(r.kind).title, r.blockReason)
+  }
+  for (const r of risks.dns ?? []) {
+    tally(rows, r.kind, dnsRiskLabel(r.kind), r.blockReason)
   }
   return [...rows.values()]
 }
