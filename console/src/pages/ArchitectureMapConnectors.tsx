@@ -428,9 +428,12 @@ export function ArchitectureMapConnectors({
       )
       toStubs.push(stubFrom(toB, toSide, STUB))
     }
-    const xs = [fromS.x, ...toStubs.map((s) => s.x)]
+    // The hub joins the bus through its trunk, so its stub x is not an end.
+    const xs = toStubs.map((s) => s.x)
     const busMinX = Math.min(...xs)
     const busMaxX = Math.max(...xs)
+    const pickMinX = Math.min(busMinX, fromS.x)
+    const pickMaxX = Math.max(busMaxX, fromS.x)
     // Foreign cards for highway pick. Endpoints stay free for short stubs;
     // long-allow buses still clear every card face (see cardsAll below).
     const foreign: Rect[] = []
@@ -450,7 +453,7 @@ export function ArchitectureMapConnectors({
         Math.sign(fromS.y - (toStubs[0]?.y ?? fromS.y) || 1) * 48
       : sharedSplitY(fromS, toStubs, plan.fromSide)
     const splitY = longAllowFan
-      ? pickHorizontalHighway(busMinX, busMaxX, preferredSplit, cardsAll)
+      ? pickHorizontalHighway(pickMinX, pickMaxX, preferredSplit, cardsAll)
       : preferredSplit
     const towardX =
       toStubs.reduce((s, t) => s + t.x, 0) / Math.max(1, toStubs.length)
@@ -549,9 +552,11 @@ export function ArchitectureMapConnectors({
       )
       fromStubs.push(stubFrom(fromB, fromSide, STUB))
     }
-    const xs = [toS.x, ...fromStubs.map((s) => s.x)]
+    const xs = fromStubs.map((s) => s.x)
     const busMinX = Math.min(...xs)
     const busMaxX = Math.max(...xs)
+    const pickMinX = Math.min(busMinX, toS.x)
+    const pickMaxX = Math.max(busMaxX, toS.x)
     const foreign: Rect[] = []
     for (const [id, rect] of allRects) {
       if (id === p0.edge.to) continue
@@ -568,7 +573,7 @@ export function ArchitectureMapConnectors({
     // Bus / long-allow: never paint the shared horizontal through card faces.
     // Local rail fans keep sharedJoinY (short tips at stub Y onto a nearby rail).
     const joinY = longAllowFan
-      ? pickHorizontalHighway(busMinX, busMaxX, preferredJoin, cardsAll)
+      ? pickHorizontalHighway(pickMinX, pickMaxX, preferredJoin, cardsAll)
       : preferredJoin
     const towardX =
       fromStubs.reduce((s, t) => s + t.x, 0) / Math.max(1, fromStubs.length)
