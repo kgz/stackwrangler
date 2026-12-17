@@ -21,6 +21,7 @@ import {
   classifyDefaultRoute,
   sgAdmits,
   sgIngressRules,
+  subnetRouteTable,
   type DefaultRouteKind,
 } from './architectureMapReach'
 import type {
@@ -34,16 +35,29 @@ import type {
   ArchVpcEndpoint,
 } from './topology'
 
-// --- Endpoint / route-table graph (mirrors #926) -----------------------------
-// `endpointType`, `serviceOf`, `subnetRouteTableId` and `vpcEndpointReach` are
-// the same logic as architectureMapVpcEndpoints.ts from #926 (same names and
-// signatures, kept verbatim). Once #926 is on the branch, delete this block and
-// `import { subnetRouteTableId, vpcEndpointReach } from
-// './architectureMapVpcEndpoints'` here and in topology.ts — do not diverge.
+// --- Endpoint / route-table graph: COPIED from #967 (#926), DROP ON MERGE ----
+// `REGION`, `serviceOf`, `endpointType` and `vpcEndpointReach` are the same
+// logic as architectureMapVpcEndpoints.ts (same names and signatures; the shared
+// `subnetRouteTable` lives in architectureMapReach.ts, also from #967). Once
+// #967 is on the branch, delete this block and
+// `import { vpcEndpointReach } from './architectureMapVpcEndpoints'` here and
+// in topology.ts — do not diverge.
 
+const REGION = /^[a-z]{2,}(?:-[a-z]+)+-\d+$/
+
+/**
+ * Only `com.amazonaws.<region>.<service>` is an AWS service endpoint. A
+ * PrivateLink service (`com.amazonaws.vpce.<region>.vpce-svc-…`) or any other
+ * shape keeps its full name and is never judged (private DNS is off by default).
+ */
 function serviceOf(name: string): { service: string; aws: boolean } {
   const parts = name.split('.')
-  if (parts[0] === 'com' && parts[1] === 'amazonaws' && parts.length >= 4) {
+  if (
+    parts[0] === 'com' &&
+    parts[1] === 'amazonaws' &&
+    parts.length >= 4 &&
+    REGION.test(parts[2] ?? '')
+  ) {
     return { service: parts.slice(3).join('.'), aws: true }
   }
   return { service: name, aws: false }
@@ -56,24 +70,6 @@ function endpointType(
   if (t === 'interface') return 'interface'
   if (t === 'gateway') return 'gateway'
   return 'other'
-}
-
-/** Subnet's route table: explicit association, else the VPC main table. */
-export function subnetRouteTableId(
-  subnetId: string,
-  vpcId: string | undefined,
-  routeTables: readonly RouteTable[],
-): string | null {
-  const explicit = routeTables.find((r) =>
-    (r.Associations ?? []).some((a) => a.SubnetId === subnetId),
-  )
-  if (explicit?.RouteTableId) return explicit.RouteTableId
-  if (!vpcId) return null
-  const main = routeTables.find(
-    (r) =>
-      r.VpcId === vpcId && (r.Associations ?? []).some((a) => a.Main === true),
-  )
-  return main?.RouteTableId ?? null
 }
 
 /**
@@ -123,7 +119,7 @@ export function vpcEndpointReach(
   const rtbBySubnet: Record<string, string> = {}
   for (const s of subnets) {
     if (s.VpcId !== vpcId || !s.SubnetId) continue
-    const rtb = subnetRouteTableId(s.SubnetId, vpcId, routeTables)
+    const rtb = subnetRouteTable(s.SubnetId, vpcId, routeTables)?.RouteTableId
     if (rtb) rtbBySubnet[s.SubnetId] = rtb
   }
   return { vpcEndpoints: mine, rtbBySubnet }
@@ -359,6 +355,10 @@ function noEgressRisk(
   used: readonly string[],
 ): LambdaVpcRisk | null {
   const findings: NoEgressFinding[] = []
+  // PrivateLink / non-AWS-service endpoints reach nothing a function calls by default.
+  const hasAwsServiceEndpoint = (place.vpc.reach?.vpcEndpoints ?? []).some(
+    (e) => e.awsService,
+  )
   for (const subnet of place.subnets) {
     const egress = egressOf(subnet)
     if (egress !== 'none' && egress !== 'igw') continue
@@ -371,7 +371,7 @@ function noEgressRisk(
         why.push(v.why)
       }
     }
-    if (used.length > 0 ? missing.length > 0 : place.vpc.reach?.vpcEndpoints?.length === 0) {
+    if (used.length > 0 ? missing.length > 0 : !hasAwsServiceEndpoint) {
       findings.push({ subnet, egress, missing, why })
     }
   }
@@ -389,7 +389,7 @@ function noEgressRisk(
     : 'With no NAT gateway route the subnet has no Internet.'
   const detail = knownUse
     ? `Lambda ${label} is attached to ${where} and its role allows ${missingAll.join(' / ')}, but the VPC has no path to ${missingAll.length > 1 ? 'them' : 'it'}: ${[...new Set(findings.flatMap((f) => f.why))].join('; ')}. ${noInternet} Those calls hang until the function times out. Which services it calls is inferred from the role's S3 / SQS Allow statements only.`
-    : `Lambda ${label} is attached to ${where} and the VPC has no VPC endpoints: it has no path to the Internet or to AWS APIs (SQS, Secrets Manager, ECR, STS, …). ${noInternet} That is fine if it only talks to resources inside the VPC such as RDS; any other call hangs until the function times out.`
+    : `Lambda ${label} is attached to ${where} and the VPC has no AWS-service VPC endpoints: it has no path to the Internet or to AWS APIs (SQS, Secrets Manager, ECR, STS, …). ${noInternet} That is fine if it only talks to resources inside the VPC such as RDS; any other call hangs until the function times out.`
   const fix = knownUse
     ? `Add ${missingAll.map(endpointHint).join(' and ')}, or route 0.0.0.0/0 to a NAT gateway in a public subnet. Interface endpoints need an inbound TCP/443 rule from the function's security group. Apply it to every subnet in the function's VpcConfig — Lambda uses any of them.`
     : `If the function calls AWS APIs, route 0.0.0.0/0 to a NAT gateway in a public subnet, or add interface endpoints (sqs, secretsmanager, ecr.api, ecr.dkr, sts, …) and a gateway endpoint for s3 / dynamodb. If it only talks to RDS inside the VPC, nothing to do.`
@@ -421,7 +421,7 @@ function capacityRisks(
     'Lambda attaches through shared ENIs per subnet + security-group combination, not per concurrent execution, so ENI count does not grow with concurrency — the limit you hit is free IPs in the subnet when a scale-out or new version needs another ENI. This is a heuristic: concurrency and live ENI counts are not read.'
   const fix =
     'Give the function private subnets of /24 or larger (one per AZ), keep them dedicated to Lambda, and list at least two AZs in its VpcConfig. Fewer distinct security-group sets also means fewer ENIs.'
-  if (free !== null && free <= combos) {
+  if (free !== null && free < combos) {
     return [
       {
         kind: 'subnet-exhausted',

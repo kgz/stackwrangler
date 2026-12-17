@@ -237,7 +237,21 @@ for (const check of CHECKS.slice(1)) {
 }
 eq('/28 → medium', alertsOf('subnet-small', CHECKS[1])[0]?.severity, 'medium')
 eq('exhausted → high', alertsOf('subnet-exhausted', CHECKS[2])[0]?.severity, 'high')
+eq('free IPs equal to the combination count is not exhausted', alertsOf('subnet-boundary', CHECKS[2]).length + alertsOf('subnet-boundary', CHECKS[1]).length, 0)
+if (!/only 1 IP is free — not enough to add an ENI per combination/.test(alertsOf('subnet-exhausted', CHECKS[2])[0]?.detail ?? '')) {
+  fail('exhausted copy and boundary must agree (1 free < 2 combinations)')
+}
 eq('roomy /24 stays quiet', alertsOf('subnet-roomy', CHECKS[1]).length + alertsOf('subnet-roomy', CHECKS[2]).length, 0)
+// PrivateLink endpoints are not AWS-service endpoints.
+const pl = need('privatelink-only')
+const plVpc = pl.nodes.find((n) => n.kind === 'vpc')
+eq('PrivateLink endpoint present on the VPC', plVpc?.reach?.vpcEndpoints?.length, 1)
+eq('PrivateLink endpoint is not an AWS service', plVpc?.reach?.vpcEndpoints?.[0]?.awsService, false)
+eq('PrivateLink keeps its full service name', plVpc?.reach?.vpcEndpoints?.[0]?.service, 'com.amazonaws.vpce.us-east-1.vpce-svc-0abc123')
+eq('PrivateLink-only VPC still gets the unknown-use medium finding', alertsOf('privatelink-only', NO_EGRESS)[0]?.severity, 'medium')
+eq('PrivateLink-only with a known SQS use → high', alertsOf('privatelink-sqs-role', NO_EGRESS)[0]?.severity, 'high')
+const awsOnly = need('iface-endpoint-ok').nodes.find((n) => n.kind === 'vpc')
+eq('region-shaped name is an AWS service', awsOnly?.reach?.vpcEndpoints?.[0]?.awsService, true)
 ok('semantics: IGW does not help, unknown use is medium, multi-subnet, endpoint reasons named, capacity copy is honest')
 
 const natTrace = traceOf('nat-ok', 'sqs')

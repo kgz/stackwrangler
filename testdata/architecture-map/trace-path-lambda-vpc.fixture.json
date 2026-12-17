@@ -5086,6 +5086,888 @@
       }
     },
     {
+      "id": "privatelink-only",
+      "description": "No NAT; the only endpoint is a PrivateLink service (com.amazonaws.vpce.<region>.vpce-svc-…). It is not an AWS-service endpoint, so it does not count as \"has endpoints\" and the unknown-use medium finding still fires.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:privatelink-only-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "privatelink-only-bucket",
+          "href": "/buckets/privatelink-only-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "privatelink-only-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-privatelink-only",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-privatelink-only",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-privatelink-only",
+          "vpcId": "vpc-privatelink-only",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-privatelink-only-svc",
+                "type": "interface",
+                "service": "com.amazonaws.vpce.us-east-1.vpce-svc-0abc123",
+                "awsService": false,
+                "privateDns": false,
+                "subnetIds": [
+                  "subnet-privatelink-only"
+                ],
+                "securityGroupIds": [],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-privatelink-only": "rtb-privatelink-only",
+              "subnet-privatelink-only-pub": "rtb-privatelink-only-pub"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-privatelink-only"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "igw:igw-privatelink-only",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-privatelink-only",
+          "status": "available",
+          "vpcId": "vpc-privatelink-only",
+          "band": "public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            },
+            {
+              "label": "ID",
+              "value": "igw-privatelink-only"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-privatelink-only"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "nat:nat-privatelink-only",
+          "kind": "nat",
+          "layer": "networking",
+          "label": "nat-privatelink-only",
+          "status": "available",
+          "vpcId": "vpc-privatelink-only",
+          "az": "us-east-1a",
+          "band": "public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "NAT Gateway"
+            },
+            {
+              "label": "ID",
+              "value": "nat-privatelink-only"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-privatelink-only-pub"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-privatelink-only"
+            },
+            {
+              "label": "Connectivity",
+              "value": "public"
+            }
+          ],
+          "reach": {
+            "natConnectivity": "public",
+            "natHasEip": true
+          }
+        },
+        {
+          "id": "subnet:subnet-privatelink-only",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-privatelink-only",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-privatelink-only",
+          "vpcId": "vpc-privatelink-only",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-privatelink-only"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-privatelink-only"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-privatelink-only-pub",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-privatelink-only-pub",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-privatelink-only",
+          "vpcId": "vpc-privatelink-only",
+          "az": "us-east-1a",
+          "band": "public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-privatelink-only-pub"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.100.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-privatelink-only"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "igw-privatelink-only"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "lambda:privatelink-only-fn",
+          "kind": "lambda",
+          "layer": "compute",
+          "label": "privatelink-only-fn",
+          "status": "Active",
+          "arn": "arn:aws:lambda:us-east-1:000000000000:function:privatelink-only-fn",
+          "href": "/lambda/functions/privatelink-only-fn",
+          "band": "app",
+          "reach": {
+            "lambdaVpc": {
+              "vpcId": "vpc-privatelink-only",
+              "subnetIds": [
+                "subnet-privatelink-only"
+              ],
+              "securityGroupIds": [
+                "sg-privatelink-only-fn"
+              ]
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Lambda function"
+            },
+            {
+              "label": "Name",
+              "value": "privatelink-only-fn"
+            },
+            {
+              "label": "Runtime",
+              "value": "python3.12"
+            },
+            {
+              "label": "VPC subnets",
+              "value": "subnet-privatelink-only"
+            },
+            {
+              "label": "VPC security groups",
+              "value": "sg-privatelink-only-fn"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/privatelink-only-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "privatelink-only-jobs",
+          "arn": "arn:aws:sqs:us-east-1:000000000000:privatelink-only-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "privatelink-only-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/privatelink-only-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "arn:aws:sqs:us-east-1:000000000000:privatelink-only-jobs"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:igw:igw-privatelink-only->vpc:vpc-privatelink-only",
+          "from": "igw:igw-privatelink-only",
+          "to": "vpc:vpc-privatelink-only",
+          "kind": "attach",
+          "proof": "IGW attachment state=available"
+        },
+        {
+          "id": "attach:nat:nat-privatelink-only->vpc:vpc-privatelink-only",
+          "from": "nat:nat-privatelink-only",
+          "to": "vpc:vpc-privatelink-only",
+          "kind": "attach",
+          "proof": "NAT Gateway in VPC vpc-privatelink-only (subnet subnet-privatelink-only-pub)"
+        },
+        {
+          "id": "attach:nat:nat-privatelink-only->subnet:subnet-privatelink-only-pub",
+          "from": "nat:nat-privatelink-only",
+          "to": "subnet:subnet-privatelink-only-pub",
+          "kind": "attach",
+          "proof": "NAT Gateway SubnetId=subnet-privatelink-only-pub"
+        },
+        {
+          "id": "attach:subnet:subnet-privatelink-only->vpc:vpc-privatelink-only",
+          "from": "subnet:subnet-privatelink-only",
+          "to": "vpc:vpc-privatelink-only",
+          "kind": "attach",
+          "proof": "Subnet subnet-privatelink-only in VPC vpc-privatelink-only"
+        },
+        {
+          "id": "attach:subnet:subnet-privatelink-only-pub->vpc:vpc-privatelink-only",
+          "from": "subnet:subnet-privatelink-only-pub",
+          "to": "vpc:vpc-privatelink-only",
+          "kind": "attach",
+          "proof": "Subnet subnet-privatelink-only-pub in VPC vpc-privatelink-only"
+        },
+        {
+          "id": "route:vpc:vpc-privatelink-only->igw:igw-privatelink-only",
+          "from": "vpc:vpc-privatelink-only",
+          "to": "igw:igw-privatelink-only",
+          "kind": "route",
+          "proof": "Route table rtb-privatelink-only-pub: 0.0.0.0/0 → igw-privatelink-only"
+        },
+        {
+          "id": "route:subnet:subnet-privatelink-only-pub->igw:igw-privatelink-only",
+          "from": "subnet:subnet-privatelink-only-pub",
+          "to": "igw:igw-privatelink-only",
+          "kind": "route",
+          "proof": "Subnet subnet-privatelink-only-pub RTB rtb-privatelink-only-pub: 0.0.0.0/0 → igw-privatelink-only"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": null,
+        "alerts": [
+          {
+            "nodeId": "lambda:privatelink-only-fn",
+            "checkId": "reachability.lambda_vpc_no_egress"
+          },
+          {
+            "nodeId": "subnet:subnet-privatelink-only",
+            "checkId": "reachability.lambda_vpc_no_egress"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "privatelink-sqs-role",
+      "description": "No NAT; role allows SQS and the only endpoint is a PrivateLink service: no SQS endpoint exists, so it is high and blocked.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:privatelink-sqs-role-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "privatelink-sqs-role-bucket",
+          "href": "/buckets/privatelink-sqs-role-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "privatelink-sqs-role-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-privatelink-sqs-role",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-privatelink-sqs-role",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-privatelink-sqs-role",
+          "vpcId": "vpc-privatelink-sqs-role",
+          "reach": {
+            "vpcEndpoints": [
+              {
+                "id": "vpce-privatelink-sqs-role-svc",
+                "type": "interface",
+                "service": "com.amazonaws.vpce.us-east-1.vpce-svc-0abc123",
+                "awsService": false,
+                "privateDns": true,
+                "subnetIds": [
+                  "subnet-privatelink-sqs-role"
+                ],
+                "securityGroupIds": [],
+                "routeTableIds": []
+              }
+            ],
+            "rtbBySubnet": {
+              "subnet-privatelink-sqs-role": "rtb-privatelink-sqs-role",
+              "subnet-privatelink-sqs-role-pub": "rtb-privatelink-sqs-role-pub"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-privatelink-sqs-role"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "igw:igw-privatelink-sqs-role",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-privatelink-sqs-role",
+          "status": "available",
+          "vpcId": "vpc-privatelink-sqs-role",
+          "band": "public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            },
+            {
+              "label": "ID",
+              "value": "igw-privatelink-sqs-role"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-privatelink-sqs-role"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "nat:nat-privatelink-sqs-role",
+          "kind": "nat",
+          "layer": "networking",
+          "label": "nat-privatelink-sqs-role",
+          "status": "available",
+          "vpcId": "vpc-privatelink-sqs-role",
+          "az": "us-east-1a",
+          "band": "public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "NAT Gateway"
+            },
+            {
+              "label": "ID",
+              "value": "nat-privatelink-sqs-role"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-privatelink-sqs-role-pub"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-privatelink-sqs-role"
+            },
+            {
+              "label": "Connectivity",
+              "value": "public"
+            }
+          ],
+          "reach": {
+            "natConnectivity": "public",
+            "natHasEip": true
+          }
+        },
+        {
+          "id": "subnet:subnet-privatelink-sqs-role",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-privatelink-sqs-role",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-privatelink-sqs-role",
+          "vpcId": "vpc-privatelink-sqs-role",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-privatelink-sqs-role"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-privatelink-sqs-role"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "none"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-privatelink-sqs-role-pub",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-privatelink-sqs-role-pub",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-privatelink-sqs-role",
+          "vpcId": "vpc-privatelink-sqs-role",
+          "az": "us-east-1a",
+          "band": "public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-privatelink-sqs-role-pub"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.100.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-privatelink-sqs-role"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "igw-privatelink-sqs-role"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "lambda:privatelink-sqs-role-fn",
+          "kind": "lambda",
+          "layer": "compute",
+          "label": "privatelink-sqs-role-fn",
+          "status": "Active",
+          "arn": "arn:aws:lambda:us-east-1:000000000000:function:privatelink-sqs-role-fn",
+          "href": "/lambda/functions/privatelink-sqs-role-fn",
+          "band": "app",
+          "reach": {
+            "lambdaVpc": {
+              "vpcId": "vpc-privatelink-sqs-role",
+              "subnetIds": [
+                "subnet-privatelink-sqs-role"
+              ],
+              "securityGroupIds": [
+                "sg-privatelink-sqs-role-fn"
+              ]
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Lambda function"
+            },
+            {
+              "label": "Name",
+              "value": "privatelink-sqs-role-fn"
+            },
+            {
+              "label": "Runtime",
+              "value": "python3.12"
+            },
+            {
+              "label": "VPC subnets",
+              "value": "subnet-privatelink-sqs-role"
+            },
+            {
+              "label": "VPC security groups",
+              "value": "sg-privatelink-sqs-role-fn"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/privatelink-sqs-role-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "privatelink-sqs-role-jobs",
+          "arn": "arn:aws:sqs:us-east-1:000000000000:privatelink-sqs-role-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "privatelink-sqs-role-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/privatelink-sqs-role-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "arn:aws:sqs:us-east-1:000000000000:privatelink-sqs-role-jobs"
+            }
+          ]
+        },
+        {
+          "id": "role:privatelink-sqs-role-role",
+          "kind": "iam-role",
+          "layer": "identity",
+          "label": "privatelink-sqs-role-role",
+          "arn": "arn:aws:iam::000000000000:role/privatelink-sqs-role-role",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "IAM role"
+            },
+            {
+              "label": "Name",
+              "value": "privatelink-sqs-role-role"
+            },
+            {
+              "label": "ARN",
+              "value": "arn:aws:iam::000000000000:role/privatelink-sqs-role-role"
+            }
+          ]
+        },
+        {
+          "id": "iam-allows:privatelink-sqs-role-role",
+          "kind": "iam-allows",
+          "layer": "identity",
+          "label": "IAM Allows (1)",
+          "band": "side",
+          "roleId": "role:privatelink-sqs-role-role",
+          "allowBreakdown": [
+            {
+              "targetId": "sqs:http://sqs.local/000000000000/privatelink-sqs-role-jobs",
+              "targetLabel": "privatelink-sqs-role-jobs",
+              "service": "sqs",
+              "proof": "inline policy allows sqs"
+            }
+          ],
+          "meta": [
+            {
+              "label": "Type",
+              "value": "IAM Allow hub"
+            },
+            {
+              "label": "Role",
+              "value": "privatelink-sqs-role-role"
+            },
+            {
+              "label": "Targets",
+              "value": "sqs×1"
+            },
+            {
+              "label": "Count",
+              "value": "1"
+            },
+            {
+              "label": "Note",
+              "value": "Lines go to each Allow target on the map"
+            },
+            {
+              "label": "Proof",
+              "value": "inline policy allows sqs"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:igw:igw-privatelink-sqs-role->vpc:vpc-privatelink-sqs-role",
+          "from": "igw:igw-privatelink-sqs-role",
+          "to": "vpc:vpc-privatelink-sqs-role",
+          "kind": "attach",
+          "proof": "IGW attachment state=available"
+        },
+        {
+          "id": "attach:nat:nat-privatelink-sqs-role->vpc:vpc-privatelink-sqs-role",
+          "from": "nat:nat-privatelink-sqs-role",
+          "to": "vpc:vpc-privatelink-sqs-role",
+          "kind": "attach",
+          "proof": "NAT Gateway in VPC vpc-privatelink-sqs-role (subnet subnet-privatelink-sqs-role-pub)"
+        },
+        {
+          "id": "attach:nat:nat-privatelink-sqs-role->subnet:subnet-privatelink-sqs-role-pub",
+          "from": "nat:nat-privatelink-sqs-role",
+          "to": "subnet:subnet-privatelink-sqs-role-pub",
+          "kind": "attach",
+          "proof": "NAT Gateway SubnetId=subnet-privatelink-sqs-role-pub"
+        },
+        {
+          "id": "attach:subnet:subnet-privatelink-sqs-role->vpc:vpc-privatelink-sqs-role",
+          "from": "subnet:subnet-privatelink-sqs-role",
+          "to": "vpc:vpc-privatelink-sqs-role",
+          "kind": "attach",
+          "proof": "Subnet subnet-privatelink-sqs-role in VPC vpc-privatelink-sqs-role"
+        },
+        {
+          "id": "attach:subnet:subnet-privatelink-sqs-role-pub->vpc:vpc-privatelink-sqs-role",
+          "from": "subnet:subnet-privatelink-sqs-role-pub",
+          "to": "vpc:vpc-privatelink-sqs-role",
+          "kind": "attach",
+          "proof": "Subnet subnet-privatelink-sqs-role-pub in VPC vpc-privatelink-sqs-role"
+        },
+        {
+          "id": "route:vpc:vpc-privatelink-sqs-role->igw:igw-privatelink-sqs-role",
+          "from": "vpc:vpc-privatelink-sqs-role",
+          "to": "igw:igw-privatelink-sqs-role",
+          "kind": "route",
+          "proof": "Route table rtb-privatelink-sqs-role-pub: 0.0.0.0/0 → igw-privatelink-sqs-role"
+        },
+        {
+          "id": "route:subnet:subnet-privatelink-sqs-role-pub->igw:igw-privatelink-sqs-role",
+          "from": "subnet:subnet-privatelink-sqs-role-pub",
+          "to": "igw:igw-privatelink-sqs-role",
+          "kind": "route",
+          "proof": "Subnet subnet-privatelink-sqs-role-pub RTB rtb-privatelink-sqs-role-pub: 0.0.0.0/0 → igw-privatelink-sqs-role"
+        },
+        {
+          "id": "allow:role:privatelink-sqs-role-role->iam-allows:privatelink-sqs-role-role",
+          "from": "role:privatelink-sqs-role-role",
+          "to": "iam-allows:privatelink-sqs-role-role",
+          "kind": "allow",
+          "proof": "1 resources via IAM Allow (sqs×1)"
+        },
+        {
+          "id": "allow:iam-allows:privatelink-sqs-role-role->sqs:http://sqs.local/000000000000/privatelink-sqs-role-jobs",
+          "from": "iam-allows:privatelink-sqs-role-role",
+          "to": "sqs:http://sqs.local/000000000000/privatelink-sqs-role-jobs",
+          "kind": "allow",
+          "proof": "privatelink-sqs-role-role → privatelink-sqs-role-jobs (sqs): inline policy allows sqs"
+        },
+        {
+          "id": "identity:lambda:privatelink-sqs-role-fn->role:privatelink-sqs-role-role",
+          "from": "lambda:privatelink-sqs-role-fn",
+          "to": "role:privatelink-sqs-role-role",
+          "kind": "identity",
+          "proof": "Lambda privatelink-sqs-role-fn execution role"
+        }
+      ],
+      "traces": [
+        {
+          "source": "lambda:privatelink-sqs-role-fn",
+          "destination": "sqs:http://sqs.local/000000000000/privatelink-sqs-role-jobs",
+          "protocol": "TCP",
+          "port": 443,
+          "expectReachable": false,
+          "expectBlockReason": "BLOCKED: Lambda in VPC · no NAT route and no VPC endpoint for the service"
+        }
+      ],
+      "expect": {
+        "alertCount": null,
+        "alerts": [
+          {
+            "nodeId": "lambda:privatelink-sqs-role-fn",
+            "checkId": "reachability.lambda_vpc_no_egress"
+          },
+          {
+            "nodeId": "subnet:subnet-privatelink-sqs-role",
+            "checkId": "reachability.lambda_vpc_no_egress"
+          }
+        ],
+        "perNodeCheck": []
+      }
+    },
+    {
       "id": "endpoints-unread",
       "description": "DescribeVpcEndpoints was not read: not evaluated, never flagged.",
       "nodes": [
@@ -7481,7 +8363,7 @@
     },
     {
       "id": "subnet-exhausted",
-      "description": "/24 subnet with 2 free IPs used by two functions with different security groups (2 subnet + SG combinations).",
+      "description": "/24 subnet with 1 free IP (one past the boundary: 2 combinations need 2) used by two functions with different security groups (2 subnet + SG combinations).",
       "nodes": [
         {
           "id": "users",
@@ -7662,7 +8544,7 @@
             },
             {
               "label": "Free IPs",
-              "value": "2"
+              "value": "1"
             },
             {
               "label": "State",
@@ -8006,6 +8888,527 @@
             "checkId": "reachability.lambda_vpc_subnet_exhausted"
           }
         ],
+        "perNodeCheck": []
+      }
+    },
+    {
+      "id": "subnet-boundary",
+      "description": "/24 subnet with exactly as many free IPs (2) as distinct subnet + SG combinations (2): one IP per combination is still available, so it must not alert.",
+      "nodes": [
+        {
+          "id": "users",
+          "kind": "users",
+          "layer": "edge",
+          "label": "Internet",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Entry marker — only linked when an internet-facing LB exists"
+            }
+          ]
+        },
+        {
+          "id": "s3:subnet-boundary-bucket",
+          "kind": "s3",
+          "layer": "edge",
+          "label": "subnet-boundary-bucket",
+          "href": "/buckets/subnet-boundary-bucket",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "S3 bucket"
+            },
+            {
+              "label": "Name",
+              "value": "subnet-boundary-bucket"
+            }
+          ]
+        },
+        {
+          "id": "vpc:vpc-subnet-boundary",
+          "kind": "vpc",
+          "layer": "networking",
+          "label": "vpc-subnet-boundary",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-subnet-boundary",
+          "vpcId": "vpc-subnet-boundary",
+          "reach": {
+            "vpcEndpoints": [],
+            "rtbBySubnet": {
+              "subnet-subnet-boundary": "rtb-subnet-boundary",
+              "subnet-subnet-boundary-pub": "rtb-subnet-boundary-pub"
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "VPC"
+            },
+            {
+              "label": "VPC ID",
+              "value": "vpc-subnet-boundary"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.0.0/16"
+            },
+            {
+              "label": "Default",
+              "value": "no"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "igw:igw-subnet-boundary",
+          "kind": "igw",
+          "layer": "networking",
+          "label": "igw-subnet-boundary",
+          "status": "available",
+          "vpcId": "vpc-subnet-boundary",
+          "band": "public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Internet Gateway"
+            },
+            {
+              "label": "ID",
+              "value": "igw-subnet-boundary"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-subnet-boundary"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "nat:nat-subnet-boundary",
+          "kind": "nat",
+          "layer": "networking",
+          "label": "nat-subnet-boundary",
+          "status": "available",
+          "vpcId": "vpc-subnet-boundary",
+          "az": "us-east-1a",
+          "band": "public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "NAT Gateway"
+            },
+            {
+              "label": "ID",
+              "value": "nat-subnet-boundary"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            },
+            {
+              "label": "Subnet",
+              "value": "subnet-subnet-boundary-pub"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-subnet-boundary"
+            },
+            {
+              "label": "Connectivity",
+              "value": "public"
+            }
+          ],
+          "reach": {
+            "natConnectivity": "public",
+            "natHasEip": true
+          }
+        },
+        {
+          "id": "subnet:subnet-subnet-boundary",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-subnet-boundary",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-subnet-boundary",
+          "vpcId": "vpc-subnet-boundary",
+          "az": "us-east-1a",
+          "band": "app",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-subnet-boundary"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.1.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-subnet-boundary"
+            },
+            {
+              "label": "Map public IP",
+              "value": "no"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "nat-subnet-boundary"
+            },
+            {
+              "label": "Free IPs",
+              "value": "2"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "subnet:subnet-subnet-boundary-pub",
+          "kind": "subnet",
+          "layer": "networking",
+          "label": "subnet-subnet-boundary-pub",
+          "status": "available",
+          "href": "/ec2/vpcs/vpc-subnet-boundary",
+          "vpcId": "vpc-subnet-boundary",
+          "az": "us-east-1a",
+          "band": "public",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Subnet"
+            },
+            {
+              "label": "Subnet ID",
+              "value": "subnet-subnet-boundary-pub"
+            },
+            {
+              "label": "CIDR",
+              "value": "10.0.100.0/24"
+            },
+            {
+              "label": "AZ",
+              "value": "us-east-1a"
+            },
+            {
+              "label": "VPC",
+              "value": "vpc-subnet-boundary"
+            },
+            {
+              "label": "Map public IP",
+              "value": "yes"
+            },
+            {
+              "label": "Named public",
+              "value": "no"
+            },
+            {
+              "label": "Default route",
+              "value": "igw-subnet-boundary"
+            },
+            {
+              "label": "Free IPs",
+              "value": "—"
+            },
+            {
+              "label": "State",
+              "value": "available"
+            }
+          ]
+        },
+        {
+          "id": "lambda:subnet-boundary-fn",
+          "kind": "lambda",
+          "layer": "compute",
+          "label": "subnet-boundary-fn",
+          "status": "Active",
+          "arn": "arn:aws:lambda:us-east-1:000000000000:function:subnet-boundary-fn",
+          "href": "/lambda/functions/subnet-boundary-fn",
+          "band": "app",
+          "reach": {
+            "lambdaVpc": {
+              "vpcId": "vpc-subnet-boundary",
+              "subnetIds": [
+                "subnet-subnet-boundary"
+              ],
+              "securityGroupIds": [
+                "sg-subnet-boundary-fn"
+              ]
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Lambda function"
+            },
+            {
+              "label": "Name",
+              "value": "subnet-boundary-fn"
+            },
+            {
+              "label": "Runtime",
+              "value": "python3.12"
+            },
+            {
+              "label": "VPC subnets",
+              "value": "subnet-subnet-boundary"
+            },
+            {
+              "label": "VPC security groups",
+              "value": "sg-subnet-boundary-fn"
+            }
+          ]
+        },
+        {
+          "id": "lambda:subnet-boundary-fn-2",
+          "kind": "lambda",
+          "layer": "compute",
+          "label": "subnet-boundary-fn-2",
+          "status": "Active",
+          "arn": "arn:aws:lambda:us-east-1:000000000000:function:subnet-boundary-fn-2",
+          "href": "/lambda/functions/subnet-boundary-fn-2",
+          "band": "app",
+          "reach": {
+            "lambdaVpc": {
+              "vpcId": "vpc-subnet-boundary",
+              "subnetIds": [
+                "subnet-subnet-boundary"
+              ],
+              "securityGroupIds": [
+                "sg-subnet-boundary-other"
+              ]
+            }
+          },
+          "meta": [
+            {
+              "label": "Type",
+              "value": "Lambda function"
+            },
+            {
+              "label": "Name",
+              "value": "subnet-boundary-fn-2"
+            },
+            {
+              "label": "Runtime",
+              "value": "python3.12"
+            },
+            {
+              "label": "VPC subnets",
+              "value": "subnet-subnet-boundary"
+            },
+            {
+              "label": "VPC security groups",
+              "value": "sg-subnet-boundary-other"
+            }
+          ]
+        },
+        {
+          "id": "sqs:http://sqs.local/000000000000/subnet-boundary-jobs",
+          "kind": "sqs",
+          "layer": "messaging",
+          "label": "subnet-boundary-jobs",
+          "arn": "arn:aws:sqs:us-east-1:000000000000:subnet-boundary-jobs",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "SQS queue"
+            },
+            {
+              "label": "Name",
+              "value": "subnet-boundary-jobs"
+            },
+            {
+              "label": "URL",
+              "value": "http://sqs.local/000000000000/subnet-boundary-jobs"
+            },
+            {
+              "label": "ARN",
+              "value": "arn:aws:sqs:us-east-1:000000000000:subnet-boundary-jobs"
+            }
+          ]
+        },
+        {
+          "id": "role:subnet-boundary-role",
+          "kind": "iam-role",
+          "layer": "identity",
+          "label": "subnet-boundary-role",
+          "arn": "arn:aws:iam::000000000000:role/subnet-boundary-role",
+          "band": "side",
+          "meta": [
+            {
+              "label": "Type",
+              "value": "IAM role"
+            },
+            {
+              "label": "Name",
+              "value": "subnet-boundary-role"
+            },
+            {
+              "label": "ARN",
+              "value": "arn:aws:iam::000000000000:role/subnet-boundary-role"
+            }
+          ]
+        },
+        {
+          "id": "iam-allows:subnet-boundary-role",
+          "kind": "iam-allows",
+          "layer": "identity",
+          "label": "IAM Allows (1)",
+          "band": "side",
+          "roleId": "role:subnet-boundary-role",
+          "allowBreakdown": [
+            {
+              "targetId": "sqs:http://sqs.local/000000000000/subnet-boundary-jobs",
+              "targetLabel": "subnet-boundary-jobs",
+              "service": "sqs",
+              "proof": "inline policy allows sqs"
+            }
+          ],
+          "meta": [
+            {
+              "label": "Type",
+              "value": "IAM Allow hub"
+            },
+            {
+              "label": "Role",
+              "value": "subnet-boundary-role"
+            },
+            {
+              "label": "Targets",
+              "value": "sqs×1"
+            },
+            {
+              "label": "Count",
+              "value": "1"
+            },
+            {
+              "label": "Note",
+              "value": "Lines go to each Allow target on the map"
+            },
+            {
+              "label": "Proof",
+              "value": "inline policy allows sqs"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "attach:igw:igw-subnet-boundary->vpc:vpc-subnet-boundary",
+          "from": "igw:igw-subnet-boundary",
+          "to": "vpc:vpc-subnet-boundary",
+          "kind": "attach",
+          "proof": "IGW attachment state=available"
+        },
+        {
+          "id": "attach:nat:nat-subnet-boundary->vpc:vpc-subnet-boundary",
+          "from": "nat:nat-subnet-boundary",
+          "to": "vpc:vpc-subnet-boundary",
+          "kind": "attach",
+          "proof": "NAT Gateway in VPC vpc-subnet-boundary (subnet subnet-subnet-boundary-pub)"
+        },
+        {
+          "id": "attach:nat:nat-subnet-boundary->subnet:subnet-subnet-boundary-pub",
+          "from": "nat:nat-subnet-boundary",
+          "to": "subnet:subnet-subnet-boundary-pub",
+          "kind": "attach",
+          "proof": "NAT Gateway SubnetId=subnet-subnet-boundary-pub"
+        },
+        {
+          "id": "attach:subnet:subnet-subnet-boundary->vpc:vpc-subnet-boundary",
+          "from": "subnet:subnet-subnet-boundary",
+          "to": "vpc:vpc-subnet-boundary",
+          "kind": "attach",
+          "proof": "Subnet subnet-subnet-boundary in VPC vpc-subnet-boundary"
+        },
+        {
+          "id": "attach:subnet:subnet-subnet-boundary-pub->vpc:vpc-subnet-boundary",
+          "from": "subnet:subnet-subnet-boundary-pub",
+          "to": "vpc:vpc-subnet-boundary",
+          "kind": "attach",
+          "proof": "Subnet subnet-subnet-boundary-pub in VPC vpc-subnet-boundary"
+        },
+        {
+          "id": "route:vpc:vpc-subnet-boundary->igw:igw-subnet-boundary",
+          "from": "vpc:vpc-subnet-boundary",
+          "to": "igw:igw-subnet-boundary",
+          "kind": "route",
+          "proof": "Route table rtb-subnet-boundary-pub: 0.0.0.0/0 → igw-subnet-boundary"
+        },
+        {
+          "id": "route:subnet:subnet-subnet-boundary-pub->igw:igw-subnet-boundary",
+          "from": "subnet:subnet-subnet-boundary-pub",
+          "to": "igw:igw-subnet-boundary",
+          "kind": "route",
+          "proof": "Subnet subnet-subnet-boundary-pub RTB rtb-subnet-boundary-pub: 0.0.0.0/0 → igw-subnet-boundary"
+        },
+        {
+          "id": "route:vpc:vpc-subnet-boundary->nat:nat-subnet-boundary",
+          "from": "vpc:vpc-subnet-boundary",
+          "to": "nat:nat-subnet-boundary",
+          "kind": "route",
+          "proof": "Route table rtb-subnet-boundary: 0.0.0.0/0 → nat-subnet-boundary"
+        },
+        {
+          "id": "route:subnet:subnet-subnet-boundary->nat:nat-subnet-boundary",
+          "from": "subnet:subnet-subnet-boundary",
+          "to": "nat:nat-subnet-boundary",
+          "kind": "route",
+          "proof": "Subnet subnet-subnet-boundary RTB rtb-subnet-boundary: 0.0.0.0/0 → nat-subnet-boundary"
+        },
+        {
+          "id": "allow:role:subnet-boundary-role->iam-allows:subnet-boundary-role",
+          "from": "role:subnet-boundary-role",
+          "to": "iam-allows:subnet-boundary-role",
+          "kind": "allow",
+          "proof": "1 resources via IAM Allow (sqs×1)"
+        },
+        {
+          "id": "allow:iam-allows:subnet-boundary-role->sqs:http://sqs.local/000000000000/subnet-boundary-jobs",
+          "from": "iam-allows:subnet-boundary-role",
+          "to": "sqs:http://sqs.local/000000000000/subnet-boundary-jobs",
+          "kind": "allow",
+          "proof": "subnet-boundary-role → subnet-boundary-jobs (sqs): inline policy allows sqs"
+        },
+        {
+          "id": "identity:lambda:subnet-boundary-fn->role:subnet-boundary-role",
+          "from": "lambda:subnet-boundary-fn",
+          "to": "role:subnet-boundary-role",
+          "kind": "identity",
+          "proof": "Lambda subnet-boundary-fn execution role"
+        },
+        {
+          "id": "identity:lambda:subnet-boundary-fn-2->role:subnet-boundary-role",
+          "from": "lambda:subnet-boundary-fn-2",
+          "to": "role:subnet-boundary-role",
+          "kind": "identity",
+          "proof": "Lambda subnet-boundary-fn-2 execution role"
+        }
+      ],
+      "traces": [],
+      "expect": {
+        "alertCount": null,
+        "alerts": [],
         "perNodeCheck": []
       }
     },

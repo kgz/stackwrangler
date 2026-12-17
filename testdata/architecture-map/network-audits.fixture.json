@@ -137,6 +137,10 @@
       {
         "file": "trace-path-lambda-vpc.fixture.json",
         "case": "subnet-roomy"
+      },
+      {
+        "file": "trace-path-lambda-vpc.fixture.json",
+        "case": "subnet-boundary"
       }
     ]
   },
