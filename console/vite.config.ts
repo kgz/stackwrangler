@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
+import { draftSpecPlugin } from './draftSpecPlugin.ts'
 import { labelsPlugin } from './labelsPlugin.ts'
 import { topologySnapshotPlugin } from './topologySnapshotPlugin.ts'
 
@@ -9,7 +10,7 @@ export default defineConfig(({ mode }) => {
   const iamTarget = env.VITE_IAM_PROXY_TARGET || 'http://127.0.0.1:4566'
 
   return {
-    plugins: [react(), labelsPlugin(), topologySnapshotPlugin()],
+    plugins: [react(), labelsPlugin(), topologySnapshotPlugin(), draftSpecPlugin()],
     server: {
       host: '127.0.0.1',
       port: 3000,

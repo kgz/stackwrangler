@@ -1,0 +1,293 @@
+/**
+ * Pure unit + local HTTP round-trip for bin/architecture-map-draft-spec-smoke.sh — #932.
+ * Real middleware on a throwaway node:http server, fixture topology instead of
+ * LocalEmu. No LocalEmu, no browser, no AWS.
+ */
+import { readFileSync } from 'node:fs'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { fileURLToPath } from 'node:url'
+import { draftSpecPlugin } from '../draftSpecPlugin.ts'
+import {
+  baselineFromTopology,
+  DEFAULT_GUARDRAILS,
+  isTopologyLike,
+  parseDraftIntent,
+} from '../src/lib/draftSpec.ts'
+import { validateAgainstSchema } from './lib/miniJsonSchema.ts'
+
+let failed = 0
+function check(name: string, ok: boolean, detail = ''): void {
+  if (!ok) {
+    failed += 1
+    console.error(`FAIL ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+function readJson(rel: string): unknown {
+  return JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'))
+}
+
+const schema = readJson('../../docs/schemas/architecture-map-draft-spec.schema.json')
+const fixture = readJson('../../testdata/architecture-map/draft-spec.fixture.json')
+const topoFixture = readJson('../../testdata/architecture-map/draft-spec-topology.fixture.json')
+
+if (!isTopologyLike(topoFixture)) throw new Error('topology fixture malformed')
+
+// --- parser ---
+const parsed = parseDraftIntent(fixture)
+check('parse: fixture valid', parsed.ok, parsed.ok ? '' : parsed.errors.join('; '))
+
+if (!parsed.ok) throw new Error('fixture must parse')
+const intent = parsed.value
+const delta = intent.draft_delta
+const firstConn = delta.added_connections[0]
+if (!firstConn) throw new Error('fixture needs a connection')
+
+function rejects(name: string, input: unknown, want: string): void {
+  const r = parseDraftIntent(input)
+  check(`parse: ${name} rejected`, !r.ok)
+  check(
+    `parse: ${name} names the problem`,
+    !r.ok && r.errors.some((e) => e.includes(want)),
+    r.ok ? 'accepted' : r.errors.join('; '),
+  )
+}
+
+function withConnection(patch: Record<string, unknown>): unknown {
+  return {
+    ...intent,
+    draft_delta: {
+      ...delta,
+      added_connections: [{ ...firstConn, ...patch }],
+    },
+  }
+}
+
+rejects('non-object', 'nope', 'body must be an object')
+rejects('missing delta', { ...intent, draft_delta: undefined }, 'draft_delta')
+rejects('bad relation', withConnection({ relation: 'teleport' }), 'relation must be one of')
+rejects(
+  'unknown draft ref',
+  withConnection({ to: { scope: 'draft', id: 'ghost' } }),
+  'unknown draft ref "ghost"',
+)
+rejects(
+  'duplicate ref',
+  {
+    ...intent,
+    draft_delta: {
+      ...delta,
+      added_resources: delta.added_resources.map((r) => ({ ...r, ref: 'd-queue' })),
+    },
+  },
+  'is duplicated',
+)
+rejects(
+  'placement unknown ref',
+  {
+    ...intent,
+    draft_delta: { ...delta, placement: [{ ref: 'ghost' }] },
+  },
+  'unknown draft ref "ghost"',
+)
+
+// --- baseline ---
+const baseline = baselineFromTopology(topoFixture)
+check('baseline: ok status', baseline.status === 'ok' && baseline.source === 'topology-snapshot')
+check(
+  'baseline: map chrome (users / iam-allows) dropped',
+  !baseline.resources.some((r) => r.kind === 'users' || r.kind === 'iam-allows'),
+)
+check('baseline: 4 resources', baseline.resources.length === 4, String(baseline.resources.length))
+check(
+  'baseline: role with arn',
+  baseline.roles.length === 1 &&
+    baseline.roles[0]?.arn === 'arn:aws:iam::000000000000:role/task-role',
+)
+check(
+  'baseline: edges to dropped nodes skipped',
+  baseline.connections.length === 1 && baseline.connections[0]?.relation === 'attach',
+  JSON.stringify(baseline.connections),
+)
+const bastion = baseline.resources.find((r) => r.id === 'ec2:i-1')
+check(
+  'baseline: placement vpc/az/subnet',
+  bastion?.vpc_id === 'vpc-0a1b2c' &&
+    bastion.az === 'us-east-1a' &&
+    bastion.subnet_id === 'subnet-private-a',
+)
+
+// --- HTTP round trip ---
+type Handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => Promise<void>
+
+function installMiddleware(loadTopology: () => Promise<unknown>): Handler {
+  const plugin = draftSpecPlugin({
+    loadTopology: async () => {
+      const topo = await loadTopology()
+      if (!isTopologyLike(topo)) throw new Error('fixture topology malformed')
+      return topo
+    },
+  })
+  const hook = plugin.configureServer
+  if (typeof hook !== 'function') throw new Error('configureServer must be a function')
+  let captured: Handler | null = null
+  const fakeServer = {
+    middlewares: {
+      use(fn: Handler): void {
+        captured = fn
+      },
+    },
+  }
+  hook.call({}, fakeServer)
+  if (!captured) throw new Error('plugin did not register middleware')
+  return captured
+}
+
+let topologyCalls = 0
+let topologyDown = false
+const handler = installMiddleware(async () => {
+  topologyCalls += 1
+  if (topologyDown) throw new Error('LocalEmu is down')
+  return topoFixture
+})
+
+const server = createServer((req, res) => {
+  void handler(req, res, () => {
+    res.statusCode = 404
+    res.end()
+  })
+})
+await new Promise<void>((resolve) => {
+  server.listen(0, '127.0.0.1', () => resolve())
+})
+const addr = server.address()
+if (!addr || typeof addr === 'string') throw new Error('no address')
+const base = `http://127.0.0.1:${addr.port}`
+const url = `${base}/api/draft/spec`
+
+async function getSpec(): Promise<{ status: number; body: unknown }> {
+  const r = await fetch(url)
+  return { status: r.status, body: await r.json() }
+}
+
+function put(body: string): Promise<Response> {
+  return fetch(url, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body,
+  })
+}
+
+try {
+  const empty = await getSpec()
+  check('empty: GET 200', empty.status === 200)
+  check('empty: matches schema', validateAgainstSchema(schema, empty.body).length === 0,
+    validateAgainstSchema(schema, empty.body).join('; '))
+  check(
+    'empty: inactive, no delta, no guardrails',
+    isRecord(empty.body) &&
+      isRecord(empty.body.draft) &&
+      empty.body.draft.active === false &&
+      isRecord(empty.body.draft_delta) &&
+      Array.isArray(empty.body.draft_delta.added_resources) &&
+      empty.body.draft_delta.added_resources.length === 0 &&
+      Array.isArray(empty.body.guardrail_requirements) &&
+      empty.body.guardrail_requirements.length === 0,
+  )
+  check('empty: never touches topology', topologyCalls === 0, String(topologyCalls))
+
+  const head = await fetch(url, { method: 'HEAD' })
+  check('HEAD 200 empty body', head.status === 200 && (await head.text()) === '')
+
+  const badJson = await put('{nope')
+  check('PUT invalid JSON 400', badJson.status === 400, String(badJson.status))
+  const badDraft = await put(JSON.stringify({ draft_delta: { added_resources: [{ kind: 'sqs' }] } }))
+  check('PUT invalid draft 422', badDraft.status === 422, String(badDraft.status))
+  const stillEmpty = await getSpec()
+  check(
+    'rejected PUT leaves draft off',
+    isRecord(stillEmpty.body) && isRecord(stillEmpty.body.draft) && stillEmpty.body.draft.active === false,
+  )
+
+  const ok = await put(JSON.stringify(fixture))
+  check('PUT fixture 200', ok.status === 200, String(ok.status))
+
+  const spec = await getSpec()
+  check('round-trip: GET 200', spec.status === 200)
+  const specErrors = validateAgainstSchema(schema, spec.body)
+  check('round-trip: matches schema', specErrors.length === 0, specErrors.join('; '))
+  check(
+    'round-trip: draft active + named',
+    isRecord(spec.body) &&
+      isRecord(spec.body.draft) &&
+      spec.body.draft.active === true &&
+      spec.body.draft.name === 'orders queue + worker',
+  )
+  check(
+    'round-trip: delta echoes fixture',
+    isRecord(spec.body) &&
+      JSON.stringify(spec.body.draft_delta) === JSON.stringify(delta),
+  )
+  check(
+    'round-trip: baseline from topology',
+    isRecord(spec.body) &&
+      isRecord(spec.body.current_baseline) &&
+      spec.body.current_baseline.status === 'ok' &&
+      Array.isArray(spec.body.current_baseline.roles) &&
+      spec.body.current_baseline.roles.length === 1,
+  )
+  const ids = isRecord(spec.body) && Array.isArray(spec.body.guardrail_requirements)
+    ? spec.body.guardrail_requirements.map((g) => (isRecord(g) ? g.id : undefined))
+    : []
+  check(
+    'round-trip: defaults + draft guardrails',
+    DEFAULT_GUARDRAILS.every((g) => ids.includes(g.id)) && ids.includes('dlq-required'),
+    JSON.stringify(ids),
+  )
+
+  topologyDown = true
+  const degraded = await getSpec()
+  check('baseline down: still 200', degraded.status === 200)
+  check(
+    'baseline down: flagged unavailable with error',
+    isRecord(degraded.body) &&
+      isRecord(degraded.body.current_baseline) &&
+      degraded.body.current_baseline.status === 'unavailable' &&
+      degraded.body.current_baseline.error === 'LocalEmu is down',
+  )
+  const degradedErrors = validateAgainstSchema(schema, degraded.body)
+  check('baseline down: matches schema', degradedErrors.length === 0, degradedErrors.join('; '))
+  topologyDown = false
+
+  const patch = await fetch(url, { method: 'PATCH' })
+  check('PATCH 405 + allow', patch.status === 405 && patch.headers.get('allow') === 'GET, HEAD, PUT, DELETE')
+  const other = await fetch(`${base}/api/other`)
+  check('other path falls through', other.status === 404)
+
+  const del = await fetch(url, { method: 'DELETE' })
+  check('DELETE 204', del.status === 204, String(del.status))
+  const cleared = await getSpec()
+  check(
+    'cleared: back to empty',
+    isRecord(cleared.body) &&
+      isRecord(cleared.body.draft) &&
+      cleared.body.draft.active === false &&
+      validateAgainstSchema(schema, cleared.body).length === 0,
+  )
+} finally {
+  server.close()
+}
+
+// the shipped schema must reject a malformed spec
+const broken = validateAgainstSchema(schema, { schema_version: 2 })
+check('schema: rejects malformed spec', broken.length > 0)
+
+if (failed > 0) {
+  console.error(`${failed} draft-spec check(s) failed`)
+  process.exit(1)
+}
+console.log('ok architecture-map draft spec (parser, baseline, GET/PUT/DELETE /api/draft/spec round-trip)')

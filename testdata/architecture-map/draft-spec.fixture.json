@@ -1,0 +1,37 @@
+{
+  "name": "orders queue + worker",
+  "draft_delta": {
+    "added_resources": [
+      { "ref": "d-queue", "kind": "sqs", "name": "orders-queue", "properties": { "fifo": false, "kms_managed": true } },
+      { "ref": "d-worker", "kind": "ecs-service", "name": "orders-worker", "properties": { "desired_count": 2 } }
+    ],
+    "added_connections": [
+      {
+        "id": "c-worker-queue",
+        "from": { "scope": "draft", "id": "d-worker" },
+        "to": { "scope": "draft", "id": "d-queue" },
+        "relation": "identity",
+        "suggested_actions": ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]
+      },
+      {
+        "id": "c-worker-role",
+        "from": { "scope": "draft", "id": "d-worker" },
+        "to": { "scope": "baseline", "id": "role:task-role" },
+        "relation": "attach",
+        "suggested_actions": []
+      }
+    ],
+    "placement": [
+      { "ref": "d-worker", "vpc_id": "vpc-0a1b2c", "subnet_ids": ["subnet-private-a", "subnet-private-b"], "band": "app" }
+    ]
+  },
+  "guardrail_requirements": [
+    {
+      "id": "dlq-required",
+      "rule": "Every queue has a dead-letter queue",
+      "severity": "should",
+      "applies_to": ["sqs"],
+      "description": "Attach a redrive policy with a DLQ and a sensible maxReceiveCount."
+    }
+  ]
+}

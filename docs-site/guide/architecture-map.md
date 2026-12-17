@@ -30,6 +30,10 @@ Turn on **Trace Path**, pick a source and a destination, and the map walks the r
 - A sidebar node tree for jumping around large accounts, and **Collapse stacks** to fold identical siblings into one `×N` node
 - Topology is gathered server-side in one request (`GET /_awsl/topology`), with a browser fallback if that is unavailable
 
+## Draft spec for agents
+
+A draft of new resources and wiring can be handed to a coding agent as structured intent instead of HCL edits. The console serves it locally at `GET /api/draft/spec`: `current_baseline` (what exists), `draft_delta` (added resources, connections with suggested IAM actions, placement) and `guardrail_requirements` (encryption, no hairpin, least-privilege). It is empty when there is no draft, needs no real AWS, and generates no Terraform — the agent writes that. Schema and example: [docs/architecture-map-draft-spec.md](https://github.com/kgz/stackwrangler/blob/main/docs/architecture-map-draft-spec.md). The canvas Draft Mode that fills it is tracked in [#931](https://github.com/kgz/stackwrangler/issues/931).
+
 ## Honest limits
 
 - Findings are **static checks over the local account's configuration**. The map does not send packets, and it is not AWS Reachability Analyzer.
