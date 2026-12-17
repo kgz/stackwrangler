@@ -21,14 +21,12 @@ export type FanEdgeHighlight = {
 }
 
 /**
- * @param mode fan-out (hub=from) or fan-in (hub=to)
  * @param hubId shared node id for this fan group
  * @param edgeId this member edge
  * @param edgeActive precomputed emphasis for this edge (focus touches from/to)
  * @param focusIds selected + hovered node ids
  */
 export function planFanEdgeHighlight(
-  mode: FanMode,
   hubId: string,
   edgeId: string,
   edgeActive: boolean,
@@ -54,7 +52,7 @@ export function planFanEdgeHighlight(
 
 /** Structural summary for a whole fan group under a focus set. */
 export function summarizeFanHighlights(
-  mode: FanMode,
+  _mode: FanMode,
   hubId: string,
   edges: ReadonlyArray<{ id: string; active: boolean }>,
   focusIds: ReadonlySet<string>,
@@ -64,7 +62,7 @@ export function summarizeFanHighlights(
   stubs: Array<{ id: string; active: boolean }>
 } {
   const plans = edges.map((e) =>
-    planFanEdgeHighlight(mode, hubId, e.id, e.active, focusIds),
+    planFanEdgeHighlight(hubId, e.id, e.active, focusIds),
   )
   return {
     hubActive: plans.some((p) => p.hubActive),

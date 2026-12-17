@@ -827,8 +827,6 @@ function subnetEgressBlockReason(
   fromId: string,
   toId: string,
   sourceId: string,
-  nodes: readonly ArchNode[],
-  edges: readonly ArchEdge[],
   risks: readonly SubnetEgressRisk[],
 ): string | null {
   if (risks.length === 0) return null
@@ -1094,8 +1092,6 @@ export function traceArchitecturePath(
         edge.from,
         edge.to,
         sourceId,
-        nodes,
-        edges,
         subnetEgressRisks,
       )
     const evaled = evaluateEdgeHop(

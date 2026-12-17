@@ -661,7 +661,6 @@ export function ArchitectureMapConnectors({
         continue
       }
       const hi = planFanEdgeHighlight(
-        'out',
         p.edge.from,
         p.edge.id,
         p.active,
@@ -794,7 +793,6 @@ export function ArchitectureMapConnectors({
         (m) => fanInKey(ribbonKind(m), m.edge.to) === fiKey,
       )
       const hi = planFanEdgeHighlight(
-        'in',
         p.edge.to,
         p.edge.id,
         p.active,
