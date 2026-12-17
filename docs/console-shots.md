@@ -41,7 +41,7 @@ PNG paths are under `docs/assets/console/` (docs-site serves them via `public/as
 | `architecture-map-trace-path-sg-mismatch.png` | `/architecture` | Same seed — A=`sw-trace-sg-alb` B=`sw-trace-alb-bad` |
 | `architecture-map-trace-path-reachable.png` | `/architecture` | Same seed — A=`sw-trace-sg-alb` B=`sw-trace-alb-ok` |
 | `architecture-map-findings-drawer.png` | `/architecture` | Same seed — Findings only + click `sw-trace-alb-bad` |
-| `architecture-map-nacl-finding.png` | `/architecture` | Trace Path seed + ad-hoc NACL on `sw-trace-app-a` (return ephemeral deny). Fixture pack: `testdata/architecture-map/trace-path-nacl.fixture.json`. No live shot yet for VPC endpoint / Lambda-in-VPC / policy-deny UI (fixtures only) |
+| `architecture-map-nacl-finding.png` | `/architecture` | **Seed on main:** `./bin/architecture-map-trace-path-seed.sh` plus ad-hoc NACL return-deny on `sw-trace-app-a` (capture session; no dedicated `bin/` NACL seed yet). NACL / VPC endpoint / Lambda-in-VPC / policy-deny fixture packs + smokes land with the hop-pack cut *(next cut)* — not on `main` yet. No live VPCE / Lambda-in-VPC / policy-deny UI shots. |
 
 ### Seed — `docs-demo-sfn` (Start execution modal)
 
