@@ -33,3 +33,7 @@ Happy smokes prove bytes move. **Fidelity smokes** prove the *awkward* path matc
 | VPC Lambda security groups | Function traffic follows its groups via netns sidecar iptables | covered · `./smokes/networking/sg-enforcement-smoke.sh` · [#237](https://github.com/kgz/awsl/issues/237) |
 
 Add rows as Debts land; keep this file short.
+
+## VPC endpoint modelling in the architecture map
+
+[#926](https://github.com/kgz/stackwrangler/issues/926): the passive audit and Trace Path read DescribeVpcEndpoints (`PrivateDnsEnabled`, endpoint SGs, `RouteTableIds`) plus the route tables to catch "works with NAT, dies without" — private DNS off, endpoint SG without inbound 443 from the caller, gateway endpoint not on the caller's route table. LocalEmu **enforces** gateway-endpoint routes and interface-endpoint private DNS (in-VPC workloads only) but **stores** endpoint security groups and endpoint policies without applying them, so an endpoint SG that would drop the call in AWS still passes locally — the map is the only place it shows. Not evaluated: endpoint policies, IAM / bucket policy, non-EC2 callers for the SG check, endpoint-specific DNS names. Details: [architecture-map-org.md](architecture-map-org.md#trace-path--local-reachability-921).

@@ -5,7 +5,8 @@
     921,
     922,
     923,
-    924
+    924,
+    926
   ],
   "description": "Always-on reachability nodeAlerts pack: only the Trace Path detectors over real topology facts. The old Lab-tag stubs (Lambda VPC, VPC DNS, gateway-endpoint RTB) were removed \u2014 no topology data backs them.",
   "source": "reachability",
@@ -14,7 +15,10 @@
     "reachability.alb_target_sg_mismatch",
     "reachability.cross_zone_empty_az",
     "reachability.fake_public_subnet",
-    "reachability.private_egress_nat_blackhole"
+    "reachability.private_egress_nat_blackhole",
+    "reachability.vpce_private_dns_off",
+    "reachability.vpce_endpoint_sg",
+    "reachability.vpce_gateway_rtb"
   ],
   "pack": {
     "include": [
@@ -37,6 +41,18 @@
       {
         "file": "trace-path-fake-public-nat.fixture.json",
         "case": "private-no-route"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "dns-off-private"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "endpoint-sg-denied"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "gateway-rtb-missing-private"
       }
     ]
   },
@@ -89,6 +105,42 @@
       {
         "file": "trace-path-fake-public-nat.fixture.json",
         "case": "private-tgw"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "dns-on-sg-ok"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "sg-cidr-ok"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "gateway-associated"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "gateway-public-subnet"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "sg-dns-off-quiet"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "sg-unread"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "privatelink-service"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "endpoints-unread"
+      },
+      {
+        "file": "trace-path-vpce.fixture.json",
+        "case": "routes-unread"
       }
     ]
   },

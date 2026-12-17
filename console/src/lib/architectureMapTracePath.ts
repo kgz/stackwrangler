@@ -4,6 +4,14 @@ import {
   type SgSource,
   type SgVerdict,
 } from './architectureMapReach'
+import {
+  detectVpceRisks,
+  serviceForNode,
+  vpceAlertsFromRisks,
+  vpceRiskLabel,
+  vpceServiceCheck,
+  type VpceRisk,
+} from './architectureMapVpcEndpoints'
 import type {
   ArchEdge,
   ArchNode,
@@ -669,6 +677,93 @@ export function detectSubnetEgressRisks(
   return risks
 }
 
+/** VPC endpoint traps on subnets / callers with compute mapped into them (#926). */
+export function detectVpceRisksOnMap(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+): VpceRisk[] {
+  if (!nodes.some((n) => n.kind === 'vpc' && n.reach?.vpcEndpoints)) return []
+  const computeBySubnet = new Map<string, ArchNode[]>()
+  for (const n of nodes) {
+    if (!isCompute(n.kind)) continue
+    const sid = subnetNodeForCompute(nodes, edges, n.id)?.id
+    if (!sid) continue
+    computeBySubnet.set(sid, [...(computeBySubnet.get(sid) ?? []), n])
+  }
+  return detectVpceRisks(
+    nodes,
+    (vpc) =>
+      nodes.filter((n) => n.kind === 'subnet' && n.vpcId === vpc.vpcId),
+    (subnet) => computeBySubnet.get(subnet.id) ?? [],
+  )
+}
+
+/**
+ * Compute → S3 bucket / SQS queue node has no topology edge; it is judged on
+ * the caller's subnet from DescribeVpcEndpoints + route tables (#926).
+ */
+function vpceServiceTrace(
+  nodes: readonly ArchNode[],
+  edges: readonly ArchEdge[],
+  src: ArchNode | undefined,
+  dst: ArchNode | undefined,
+  protocol: TraceProtocol,
+  port: number | null,
+): TracePathResult | null {
+  const service = serviceForNode(dst)
+  if (!src || !dst || !service || !isCompute(src.kind)) return null
+  const subnet = subnetNodeForCompute(nodes, edges, src.id)
+  const vpc = subnet?.vpcId ? nodeById(nodes, `vpc:${subnet.vpcId}`) : undefined
+  if (!subnet || !vpc) return null
+  const check = vpceServiceCheck(service, { vpc, subnet, caller: src })
+  if (!check) return null
+
+  const attach = edges.find(
+    (e) => e.kind === 'attach' && e.from === src.id && e.to === subnet.id,
+  )
+  const hops: TraceHop[] = [
+    {
+      index: 1,
+      nodeId: src.id,
+      label: hopLabel(src, src.id),
+      kind: hopKind(src),
+      status: 'ok',
+      reason: `Source · ${portSuffix(protocol, port)}`,
+    },
+    {
+      index: 2,
+      nodeId: subnet.id,
+      label: hopLabel(subnet, subnet.id),
+      kind: hopKind(subnet),
+      status: 'ok',
+      reason: `Caller subnet · default route ${metaValue(subnet, 'Default route') ?? 'unknown'} · SG / NACL / port not evaluated`,
+      ...(attach ? { edgeId: attach.id } : {}),
+    },
+    {
+      index: 3,
+      nodeId: dst.id,
+      label: hopLabel(dst, dst.id),
+      kind: hopKind(dst),
+      status: check.status,
+      reason: check.status === 'blocked' ? check.reason : check.note,
+    },
+  ]
+  const blockedHop = hops.find((h) => h.status === 'blocked') ?? null
+  return {
+    sourceId: src.id,
+    destId: dst.id,
+    protocol,
+    port,
+    reachable: !blockedHop,
+    hops,
+    pathNodeIds: new Set(hops.map((h) => h.nodeId)),
+    pathEdgeIds: new Set(
+      hops.map((h) => h.edgeId).filter((id): id is string => Boolean(id)),
+    ),
+    blockedHop,
+  }
+}
+
 function isInternetHop(node: ArchNode | undefined): boolean {
   if (!node) return false
   return (
@@ -968,6 +1063,8 @@ export function traceArchitecturePath(
 
   if (path === null) {
     const dst = nodeById(nodes, destId)
+    const viaService = vpceServiceTrace(nodes, edges, src, dst, protocol, port)
+    if (viaService) return viaService
     const hops: TraceHop[] = [
       {
         index: 1,
@@ -1291,6 +1388,7 @@ export function reachabilityAlerts(
     ...hairpinAlertsFromRisks(detectHairpinRisks(nodes, edges)),
     ...lbPathAlertsFromRisks(detectLbPathRisks(nodes, edges)),
     ...subnetEgressAlertsFromRisks(detectSubnetEgressRisks(nodes, edges)),
+    ...vpceAlertsFromRisks(detectVpceRisksOnMap(nodes, edges)),
   ]
 }
 
@@ -1324,6 +1422,7 @@ export function summarizeRisks(risks: {
   hairpin: readonly HairpinRisk[]
   lbPath: readonly LbPathRisk[]
   egress: readonly SubnetEgressRisk[]
+  vpce?: readonly VpceRisk[]
 }): RiskSummaryRow[] {
   const rows = new Map<string, RiskSummaryRow>()
   for (const r of risks.hairpin) {
@@ -1342,6 +1441,9 @@ export function summarizeRisks(risks: {
   }
   for (const r of risks.egress) {
     tally(rows, r.kind, egressAlertMeta(r.kind).title, r.blockReason)
+  }
+  for (const r of risks.vpce ?? []) {
+    tally(rows, `vpce-${r.kind}`, vpceRiskLabel(r.kind), r.blockReason)
   }
   return [...rows.values()]
 }

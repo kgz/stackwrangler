@@ -47,6 +47,7 @@ import {
   detectHairpinRisks,
   detectLbPathRisks,
   detectSubnetEgressRisks,
+  detectVpceRisksOnMap,
   pickHairpinRisk,
   summarizeRisks,
   traceArchitecturePath,
@@ -734,14 +735,20 @@ export function ArchitectureMapPage() {
     [nodes, edges],
   )
 
+  const vpceRisks = useMemo(
+    () => detectVpceRisksOnMap(nodes, edges),
+    [nodes, edges],
+  )
+
   const riskRows = useMemo(
     () =>
       summarizeRisks({
         hairpin: hairpinRisks,
         lbPath: lbPathRisks,
         egress: egressRisks,
+        vpce: vpceRisks,
       }),
-    [hairpinRisks, lbPathRisks, egressRisks],
+    [hairpinRisks, lbPathRisks, egressRisks, vpceRisks],
   )
   const riskTotal = riskRows.reduce((n, r) => n + r.count, 0)
 

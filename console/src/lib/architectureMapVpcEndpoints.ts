@@ -1,0 +1,404 @@
+/**
+ * VPC endpoint model for the architecture map (#926): "works with NAT, dies
+ * without". Three traps, all invisible until the NAT goes away:
+ *
+ * - interface endpoint with private DNS off (the service hostname still
+ *   resolves to the public IP),
+ * - endpoint security group without inbound 443 from the caller,
+ * - gateway endpoint (S3 / DynamoDB) not associated with the route table of
+ *   the caller's subnet.
+ *
+ * Pure: DescribeVpcEndpoints / DescribeRouteTables shapes in, verdicts and
+ * alerts out. Endpoints are read as metadata — see docs/architecture-map-org.md
+ * for what LocalEmu stores versus enforces.
+ */
+import type {
+  RouteTable,
+  SecurityGroup,
+  Subnet,
+  VpcEndpoint,
+} from '@aws-sdk/client-ec2'
+import {
+  classifyDefaultRoute,
+  sgAdmits,
+  sgIngressRules,
+  type DefaultRouteKind,
+} from './architectureMapReach'
+import type {
+  ArchAlertSeverity,
+  ArchNode,
+  ArchNodeAlert,
+  ArchNodeKind,
+  ArchReach,
+  ArchVpcEndpoint,
+} from './topology'
+
+export const VPCE_PRIVATE_DNS_REASON =
+  'BLOCKED: VPC endpoint private DNS off · service hostname resolves to the public IP'
+export const VPCE_SG_REASON =
+  'BLOCKED: VPC endpoint SG denies the caller on TCP/443'
+export const VPCE_GATEWAY_RTB_REASON =
+  'BLOCKED: gateway endpoint not associated with the subnet route table'
+export const VPCE_NO_ENDPOINT_REASON =
+  'BLOCKED: no VPC endpoint and no default route to reach the service'
+
+const ENDPOINT_PORT = 443
+
+export type VpceRiskKind = 'private-dns-off' | 'endpoint-sg' | 'gateway-rtb'
+
+export type VpceRisk = {
+  kind: VpceRiskKind
+  endpointId: string
+  service: string
+  /** Subnet (dns / gateway) or caller (SG) carrying the finding. */
+  nodeId: string
+  /** First compute in the subnet (dns / gateway) or the caller's subnet (SG). */
+  relatedId: string
+  /** `high` = the call dies without NAT; `medium` = works only through NAT. */
+  severity: ArchAlertSeverity
+  blockReason: string
+  detail: string
+}
+
+function serviceOf(name: string): { service: string; aws: boolean } {
+  const parts = name.split('.')
+  if (parts[0] === 'com' && parts[1] === 'amazonaws' && parts.length >= 4) {
+    return { service: parts.slice(3).join('.'), aws: true }
+  }
+  return { service: name, aws: false }
+}
+
+function endpointType(
+  raw: string | undefined,
+): ArchVpcEndpoint['type'] | 'other' {
+  const t = (raw ?? '').toLowerCase()
+  if (t === 'interface') return 'interface'
+  if (t === 'gateway') return 'gateway'
+  return 'other'
+}
+
+/** Subnet's route table: explicit association, else the VPC main table. */
+export function subnetRouteTableId(
+  subnetId: string,
+  vpcId: string | undefined,
+  routeTables: readonly RouteTable[],
+): string | null {
+  const explicit = routeTables.find((r) =>
+    (r.Associations ?? []).some((a) => a.SubnetId === subnetId),
+  )
+  if (explicit?.RouteTableId) return explicit.RouteTableId
+  if (!vpcId) return null
+  const main = routeTables.find(
+    (r) =>
+      r.VpcId === vpcId && (r.Associations ?? []).some((a) => a.Main === true),
+  )
+  return main?.RouteTableId ?? null
+}
+
+/**
+ * Endpoint + route table facts for one VPC node. Empty when DescribeVpcEndpoints
+ * was not read (detectors then skip instead of guessing).
+ */
+export function vpcEndpointReach(
+  vpcId: string,
+  endpoints: readonly VpcEndpoint[] | undefined,
+  routeTables: readonly RouteTable[],
+  subnets: readonly Subnet[],
+  groups: readonly SecurityGroup[],
+): ArchReach {
+  if (!endpoints) return {}
+  const mine: ArchVpcEndpoint[] = []
+  for (const ep of endpoints) {
+    if (ep.VpcId !== vpcId || !ep.VpcEndpointId || !ep.ServiceName) continue
+    if (ep.State && ep.State.toLowerCase() !== 'available') continue
+    const type = endpointType(ep.VpcEndpointType)
+    if (type === 'other') continue
+    const { service, aws } = serviceOf(ep.ServiceName)
+    const sgIds = (ep.Groups ?? [])
+      .map((g) => g.GroupId)
+      .filter((g): g is string => Boolean(g))
+    const rules = sgIds.length > 0 ? sgIngressRules(sgIds, groups) : null
+    const viaRoutes = routeTables
+      .filter((r) =>
+        (r.Routes ?? []).some((route) => route.GatewayId === ep.VpcEndpointId),
+      )
+      .map((r) => r.RouteTableId)
+      .filter((id): id is string => Boolean(id))
+    mine.push({
+      id: ep.VpcEndpointId,
+      type,
+      service,
+      awsService: aws,
+      privateDns:
+        type === 'interface' && typeof ep.PrivateDnsEnabled === 'boolean'
+          ? ep.PrivateDnsEnabled
+          : null,
+      subnetIds: [...(ep.SubnetIds ?? [])],
+      securityGroupIds: sgIds,
+      ...(rules ? { sgIngress: rules } : {}),
+      routeTableIds: [...new Set([...(ep.RouteTableIds ?? []), ...viaRoutes])],
+    })
+  }
+  const rtbBySubnet: Record<string, string> = {}
+  for (const s of subnets) {
+    if (s.VpcId !== vpcId || !s.SubnetId) continue
+    const rtb = subnetRouteTableId(s.SubnetId, vpcId, routeTables)
+    if (rtb) rtbBySubnet[s.SubnetId] = rtb
+  }
+  return { vpcEndpoints: mine, rtbBySubnet }
+}
+
+/** Caller SG / IP facts, from an EC2 node (the only compute with both). */
+type Caller = { groupIds: readonly string[]; cidrs: readonly string[] | null }
+
+function callerOf(node: ArchNode): Caller | null {
+  if (node.kind !== 'ec2') return null
+  const ids = node.reach?.securityGroupIds
+  const ip = node.reach?.privateIp
+  if (!ids && !ip) return null
+  return { groupIds: ids ?? [], cidrs: ip ? [`${ip}/32`] : null }
+}
+
+export type VpceContext = {
+  vpc: ArchNode
+  subnet: ArchNode
+  /** Compute node in the subnet (the caller), when picking a path. */
+  caller?: ArchNode
+}
+
+type Finding = Omit<VpceRisk, 'nodeId' | 'relatedId'>
+
+function subnetIdOf(subnet: ArchNode): string {
+  return subnet.id.startsWith('subnet:') ? subnet.id.slice(7) : subnet.id
+}
+
+function egressOf(subnet: ArchNode): DefaultRouteKind {
+  const row = subnet.meta.find((m) => m.label === 'Default route')?.value
+  return classifyDefaultRoute(row ?? 'unknown')
+}
+
+function missingEndpointDetail(
+  ep: ArchVpcEndpoint,
+  subnet: ArchNode,
+  rtb: string,
+  egress: DefaultRouteKind,
+): string {
+  return egress === 'none'
+    ? `Gateway endpoint ${ep.id} (${ep.service}) is not associated with route table ${rtb} of subnet ${subnet.label}, and that subnet has no default route — ${ep.service} calls from it have no path (they only worked while a NAT was routed).`
+    : `Gateway endpoint ${ep.id} (${ep.service}) is not associated with route table ${rtb} of subnet ${subnet.label} — ${ep.service} calls leave through the NAT (data-processing charges, no endpoint policy) and die when it goes.`
+}
+
+/** One endpoint's verdict for one subnet (+ caller). Null = fine or not decidable. */
+function endpointFinding(
+  ep: ArchVpcEndpoint,
+  ctx: VpceContext,
+): Finding | null {
+  const { subnet } = ctx
+  const egress = egressOf(subnet)
+  const dies = egress === 'none'
+  // Public / peered egress does not depend on the endpoint; unknown routes cannot be judged.
+  const needsEndpoint = dies || egress === 'nat'
+
+  if (ep.type === 'gateway') {
+    const rtb = ctx.vpc.reach?.rtbBySubnet?.[subnetIdOf(subnet)]
+    if (!rtb || !needsEndpoint || ep.routeTableIds.includes(rtb)) return null
+    return {
+      kind: 'gateway-rtb',
+      endpointId: ep.id,
+      service: ep.service,
+      severity: dies ? 'high' : 'medium',
+      blockReason: VPCE_GATEWAY_RTB_REASON,
+      detail: missingEndpointDetail(ep, subnet, rtb, egress),
+    }
+  }
+
+  if (!ep.awsService) return null
+  if (ep.privateDns === false) {
+    if (!needsEndpoint) return null
+    return {
+      kind: 'private-dns-off',
+      endpointId: ep.id,
+      service: ep.service,
+      severity: dies ? 'high' : 'medium',
+      blockReason: VPCE_PRIVATE_DNS_REASON,
+      detail: dies
+        ? `Interface endpoint ${ep.id} (${ep.service}) has private DNS off: the regional ${ep.service} hostname still resolves to the public IP and subnet ${subnet.label} has no default route — calls using the default hostname time out.`
+        : `Interface endpoint ${ep.id} (${ep.service}) has private DNS off: the regional ${ep.service} hostname still resolves to the public IP, so subnet ${subnet.label} reaches ${ep.service} through the NAT, not the endpoint, and dies when the NAT goes. Callers using the endpoint-specific DNS name are unaffected.`,
+    }
+  }
+
+  if (ep.privateDns === true && ep.sgIngress && ctx.caller) {
+    const src = callerOf(ctx.caller)
+    if (!src) return null
+    if (sgAdmits(ep.sgIngress, src, 'tcp', ENDPOINT_PORT) !== 'no') return null
+    return {
+      kind: 'endpoint-sg',
+      endpointId: ep.id,
+      service: ep.service,
+      severity: 'high',
+      blockReason: VPCE_SG_REASON,
+      detail: `Interface endpoint ${ep.id} (${ep.service}) resolves privately, but its security group (${ep.securityGroupIds.join(', ')}) has no inbound TCP/443 from ${ctx.caller.label}'s security group or address — the call times out even with a NAT.`,
+    }
+  }
+  return null
+}
+
+function endpointOk(ep: ArchVpcEndpoint, ctx: VpceContext): string | null {
+  if (ep.type === 'gateway') {
+    const rtb = ctx.vpc.reach?.rtbBySubnet?.[subnetIdOf(ctx.subnet)]
+    return rtb && ep.routeTableIds.includes(rtb)
+      ? `gateway endpoint ${ep.id} on route table ${rtb}`
+      : null
+  }
+  if (ep.awsService && ep.privateDns === true) {
+    const sg =
+      ep.sgIngress && ctx.caller && callerOf(ctx.caller)
+        ? `endpoint SG allows TCP/${ENDPOINT_PORT}`
+        : 'endpoint SG not evaluated'
+    return `interface endpoint ${ep.id} with private DNS · ${sg}`
+  }
+  return null
+}
+
+export type VpceServiceCheck =
+  | { status: 'blocked'; reason: string }
+  | { status: 'ok'; note: string }
+
+/** Map node kinds to the AWS service short name an endpoint would carry. */
+const SERVICE_BY_KIND: Partial<Record<ArchNodeKind, string>> = {
+  s3: 's3',
+  sqs: 'sqs',
+}
+
+export function serviceForNode(node: ArchNode | undefined): string | null {
+  return (node && SERVICE_BY_KIND[node.kind]) ?? null
+}
+
+/**
+ * Compute → AWS service (S3 bucket / SQS queue node) from the caller's subnet.
+ * Null when endpoints were not read, the caller has no subnet / VPC facts, or
+ * the egress path is unknown — never a guess.
+ */
+export function vpceServiceCheck(
+  service: string,
+  ctx: VpceContext,
+): VpceServiceCheck | null {
+  const eps = ctx.vpc.reach?.vpcEndpoints
+  if (!eps) return null
+  const egress = egressOf(ctx.subnet)
+  if (egress === 'unknown') return null
+  const mine = eps.filter((e) => e.service === service)
+
+  const findings: Finding[] = []
+  for (const ep of mine) {
+    const f = endpointFinding(ep, ctx)
+    if (f) findings.push(f)
+    else {
+      const note = endpointOk(ep, ctx)
+      if (note) {
+        return {
+          status: 'ok',
+          note: `${service} via ${note} · IAM / resource policy not evaluated`,
+        }
+      }
+    }
+  }
+  const hard = findings.find((f) => f.severity === 'high')
+  if (hard) return { status: 'blocked', reason: hard.blockReason }
+  const soft = findings[0]
+  if (soft) {
+    return {
+      status: 'ok',
+      note: `${service} reaches the public endpoint through the NAT, not the endpoint (${soft.kind === 'gateway-rtb' ? `gateway endpoint ${soft.endpointId} not on this route table` : `interface endpoint ${soft.endpointId} private DNS off`}) · IAM / resource policy not evaluated`,
+    }
+  }
+  if (egress === 'none') {
+    return { status: 'blocked', reason: VPCE_NO_ENDPOINT_REASON }
+  }
+  return {
+    status: 'ok',
+    note: `${service} via default route (${egress}), no endpoint used · IAM / resource policy not evaluated`,
+  }
+}
+
+/**
+ * Passive audit over VPC nodes carrying endpoint facts. `computeIn` lists the
+ * compute mapped into a subnet; subnets without compute are not judged.
+ */
+export function detectVpceRisks(
+  nodes: readonly ArchNode[],
+  subnetsOf: (vpc: ArchNode) => ArchNode[],
+  computeIn: (subnet: ArchNode) => ArchNode[],
+): VpceRisk[] {
+  const risks: VpceRisk[] = []
+  for (const vpc of nodes) {
+    const eps = vpc.kind === 'vpc' ? vpc.reach?.vpcEndpoints : undefined
+    if (!eps || eps.length === 0) continue
+    const subnets = subnetsOf(vpc).map((subnet) => ({
+      subnet,
+      compute: computeIn(subnet),
+    }))
+    for (const ep of eps) {
+      for (const { subnet, compute } of subnets) {
+        const first = compute[0]
+        if (!first) continue
+        if (ep.type === 'interface' && ep.privateDns === true) {
+          for (const caller of compute) {
+            const f = endpointFinding(ep, { vpc, subnet, caller })
+            if (f) risks.push({ ...f, nodeId: caller.id, relatedId: subnet.id })
+          }
+          continue
+        }
+        const f = endpointFinding(ep, { vpc, subnet })
+        if (f) risks.push({ ...f, nodeId: subnet.id, relatedId: first.id })
+      }
+    }
+  }
+  return risks
+}
+
+const ALERT_META: Record<VpceRiskKind, { title: string; checkId: string }> = {
+  'private-dns-off': {
+    title: 'VPC endpoint private DNS off',
+    checkId: 'reachability.vpce_private_dns_off',
+  },
+  'endpoint-sg': {
+    title: 'VPC endpoint SG blocks caller',
+    checkId: 'reachability.vpce_endpoint_sg',
+  },
+  'gateway-rtb': {
+    title: 'Gateway endpoint not on route table',
+    checkId: 'reachability.vpce_gateway_rtb',
+  },
+}
+
+export function vpceRiskLabel(kind: VpceRiskKind): string {
+  return ALERT_META[kind].title
+}
+
+export function vpceAlertsFromRisks(
+  risks: readonly VpceRisk[],
+): ArchNodeAlert[] {
+  const out: ArchNodeAlert[] = []
+  for (const r of risks) {
+    const meta = ALERT_META[r.kind]
+    const base = {
+      source: 'reachability' as const,
+      severity: r.severity,
+      title: meta.title,
+      detail: r.detail,
+      checkId: meta.checkId,
+    }
+    out.push({
+      ...base,
+      id: `reachability:vpce:${r.kind}:${r.endpointId}:${r.nodeId}`,
+      nodeId: r.nodeId,
+    })
+    out.push({
+      ...base,
+      id: `reachability:vpce-rel:${r.kind}:${r.endpointId}:${r.relatedId}:${r.nodeId}`,
+      nodeId: r.relatedId,
+    })
+  }
+  return out
+}
