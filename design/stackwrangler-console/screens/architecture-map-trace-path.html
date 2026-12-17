@@ -157,6 +157,7 @@
           <button type="button" class="arch-scenario-btn" data-scenario="sg-mismatch" data-od-id="mock-scenario-sg-mismatch" aria-pressed="false">SG mismatch</button>
           <button type="button" class="arch-scenario-btn" data-scenario="cross-zone" data-od-id="mock-scenario-cross-zone" aria-pressed="false">Cross-zone blackhole</button>
           <button type="button" class="arch-scenario-btn" data-scenario="nacl-ephemeral" data-od-id="mock-scenario-nacl-ephemeral" aria-pressed="false">NACL ephemeral trap</button>
+          <button type="button" class="arch-scenario-btn" data-scenario="vpce" data-od-id="mock-scenario-vpce" aria-pressed="false">VPC endpoint traps</button>
           <button type="button" class="arch-scenario-btn" data-scenario="reachable" data-od-id="mock-scenario-reachable" aria-pressed="false">Reachable (control)</button>
         </div>
 
@@ -392,6 +393,7 @@
               <li><strong>#923 SG mismatch:</strong> scenario "SG mismatch". Expand <code>web</code> stack to see <code>sg-target</code>. Both <code>sw-trace-sg-alb</code> and <code>sg-target</code> carry REACHABILITY badge + drawer finding (<code>reachability.alb_target_sg_mismatch</code>). Trace <code>sg-client</code> → <code>sg-target</code> for blocked hop <code>BLOCKED: target SG does not allow LB SG</code>.</li>
               <li><strong>#923 Cross-zone blackhole:</strong> scenario "Cross-zone blackhole". Badge on ALB only (<code>sw-trace-cz-alb</code>, <code>reachability.cross_zone_empty_az</code>). Trace <code>cz-client-1b</code> → <code>cz-target-1a</code> for <code>BLOCKED: cross-zone off · empty AZ blackhole</code>.</li>
               <li><strong>#923 Reachable control:</strong> scenario "Reachable (control)". No risk banners. Expand <code>web</code> stack, pick <code>Users</code> → <code>web-1</code> to see all-ok hops including <code>Target SG allows LB SG · TCP/443</code>.</li>
+              <li><strong>#926 VPC endpoint traps ("works with NAT, dies without"):</strong> scenario "VPC endpoint traps". No new controls — existing badges, banner and hop cards carry the new copy. Badges: <code>vpce-client</code> (<code>reachability.vpce_gateway_rtb</code> + <code>reachability.vpce_private_dns_off</code>) and <code>vpce-sg-client</code> (<code>reachability.vpce_endpoint_sg</code>); the subnet carries the same findings in its drawer. Expand the <code>web</code> stack, then trace <code>vpce-client</code> → <code>lab-static-assets</code> (S3) for <code>BLOCKED: gateway endpoint not associated with the subnet route table</code>; expand the SQS stack and trace <code>vpce-client</code> → <code>lab-jobs-1</code> for <code>BLOCKED: VPC endpoint private DNS off · service hostname resolves to the public IP</code>, and <code>vpce-sg-client</code> → <code>lab-jobs-1</code> for <code>BLOCKED: VPC endpoint SG denies the caller on TCP/443</code>. Behind a NAT the first two are medium findings and the hop is reachable ("reaches the public endpoint through the NAT, not the endpoint"). Endpoints not read → hop says "no proven route in topology"; endpoint SG not read → "endpoint SG not evaluated".</li>
               <li><strong>#921 Trace controls:</strong> Trace strip shows A/B slots, Protocol (TCP/UDP) + Port (default 443), status, <code>Clear</code> (disabled until A or B set; clears A/B, stays in Trace) and <code>Stop</code> (always enabled; exits Trace Path). 1st click sets A, 2nd sets B, 3rd resets to new A. Changing protocol/port re-evaluates. Drawer opens only when A and B are picked; <code>Clear path</code> and <code>Stop Trace Path</code> in drawer are enabled. X closes drawer and clears A/B.</li>
               <li><strong>#917 Stack in Trace Path:</strong> clicking a stack card in Trace mode expands it only (never becomes A/B). Hairpin client is inside <code>web</code> stack — expand first, then pick member (default scenario).</li>
               <li><strong>#925 NACL ephemeral trap:</strong> scenario "NACL ephemeral trap". No new controls — an existing badge and an existing hop card carry the new copy. Badge on <code>nacl-server</code> (first mapped compute; the subnet carries the same finding in its drawer, <code>reachability.nacl_ephemeral_return</code>). Trace <code>nacl-client</code> → <code>nacl-server</code> for blocked hop <code>BLOCKED: NACL return leg · ephemeral ports denied on egress</code> (the connection opens, the answer dies on the way out). Ingress variant: <code>BLOCKED: NACL return leg · ephemeral ports denied on ingress</code>; forward deny: <code>BLOCKED: NACL denies forward traffic</code>. Partial ephemeral allowance is a medium finding and a reachable hop. NACLs not read → hop says "NACL not evaluated".</li>
@@ -411,6 +413,9 @@
       nlb_loop: { severity:'high', source:'reachability', check:'reachability.nlb_preserve_client_ip', title:'NLB preserve_client_ip loopback', detail:'Same-host/ENI path via NLB with client-IP preservation (same-eni) — Trace Path stamps BLOCKED: NLB preserve_client_ip loopback.' },
       sg_mismatch: { severity:'high', source:'reachability', check:'reachability.alb_target_sg_mismatch', title:'ALB/target SG mismatch', detail:'Target ingress (0.0.0.0/0, sg-stale-9) must allow LB SG (sg-alb-web) — not only 0.0.0.0/0 or a stale peer.' },
       nacl_ephemeral: { severity:'high', source:'reachability', check:'reachability.nacl_ephemeral_return', title:'NACL blocks ephemeral return ports', detail:'NACLs are stateless: subnet subnet-data-a admits inbound service ports from 0.0.0.0/0 but its egress denies ephemeral ports 1024-65535 back. Connections open (SGs are stateful) then hang or reset with nothing in the app logs.' },
+      vpce_gateway_rtb: { severity:'high', source:'reachability', check:'reachability.vpce_gateway_rtb', title:'Gateway endpoint not on route table', detail:'Gateway endpoint vpce-0s3gw (s3) is not associated with route table rtb-0app of subnet subnet-app-a, and that subnet has no default route — s3 calls from it have no path (they only worked while a NAT was routed).' },
+      vpce_private_dns_off: { severity:'high', source:'reachability', check:'reachability.vpce_private_dns_off', title:'VPC endpoint private DNS off', detail:'Interface endpoint vpce-0sqs (sqs) has private DNS off: the regional sqs hostname still resolves to the public IP and subnet subnet-app-a has no default route — calls using the default hostname time out.' },
+      vpce_endpoint_sg: { severity:'high', source:'reachability', check:'reachability.vpce_endpoint_sg', title:'VPC endpoint SG blocks caller', detail:'Interface endpoint vpce-0sqs2 (sqs) resolves privately, but its security group (sg-0vpce) has no inbound TCP/443 from vpce-sg-client\'s security group or address — the call times out even with a NAT.' },
       cross_zone: { severity:'high', source:'reachability', check:'reachability.cross_zone_empty_az', title:'Cross-zone empty AZ blackhole', detail:'Cross-zone load balancing is off and AZ local-1b has no healthy targets — clients hitting that LB node blackhole.' }
     };
 
@@ -579,6 +584,34 @@
             { idx:3, status:'ok', kind:'Subnet', name:'subnet-data-a', reason:'Attachment / local hop · SG / NACL / port not evaluated' },
             { idx:4, status:'blocked', kind:'EC2', name:'nacl-server', reason:'BLOCKED: NACL return leg · ephemeral ports denied on egress' }
           ], pathNodes:['web-1','subnet-app','subnet-data','web-2'], pathEdges:[], blockedNode:'web-2' }
+        }
+      },
+      'vpce': {
+        hairpin: null,
+        lb: { count:3, kind:'vpce' },
+        labels: { alb:'lab-alb', tg:'Target group · web', w1:'vpce-client', w2:'vpce-sg-client' },
+        nodeNames: { alb:'lab-alb', 'tg-web':'lab-tg-web', 'web-1':'vpce-client', 'web-2':'vpce-sg-client' },
+        nodeArns: { 'web-1':'arn:aws:ec2:ap-southeast-2:445772506418:instance/i-0vpceclient01a2b3', 'web-2':'arn:aws:ec2:ap-southeast-2:445772506418:instance/i-0vpcesgclient1a2b3' },
+        // Subnets are an optional layer (no badge slot): the findings are on the subnet drawer and the mapped compute carries the badge.
+        findings: { 'subnet-app':[FINDING_DEFS.vpce_gateway_rtb, FINDING_DEFS.vpce_private_dns_off], 'web-1':[FINDING_DEFS.vpce_gateway_rtb, FINDING_DEFS.vpce_private_dns_off], 'web-2':[FINDING_DEFS.vpce_endpoint_sg] },
+        badges: { 'web-1':2, 'web-2':1 },
+        defaultTraceOn:false, defaultA:null, defaultB:null,
+        trace: {
+          'web-1|s3-static': { status:'blocked', hops:[
+            { idx:1, status:'ok', kind:'EC2', name:'vpce-client', reason:'Source · {proto}/{port}' },
+            { idx:2, status:'ok', kind:'Subnet', name:'subnet-app-a', reason:'Caller subnet · default route none · SG / NACL / port not evaluated' },
+            { idx:3, status:'blocked', kind:'S3', name:'lab-static-assets', reason:'BLOCKED: gateway endpoint not associated with the subnet route table' }
+          ], pathNodes:['web-1','subnet-app','s3-static'], pathEdges:[], blockedNode:'s3-static' },
+          'web-1|lab-jobs-1': { status:'blocked', hops:[
+            { idx:1, status:'ok', kind:'EC2', name:'vpce-client', reason:'Source · {proto}/{port}' },
+            { idx:2, status:'ok', kind:'Subnet', name:'subnet-app-a', reason:'Caller subnet · default route none · SG / NACL / port not evaluated' },
+            { idx:3, status:'blocked', kind:'SQS', name:'lab-jobs-1', reason:'BLOCKED: VPC endpoint private DNS off · service hostname resolves to the public IP' }
+          ], pathNodes:['web-1','subnet-app','lab-jobs-1'], pathEdges:[], blockedNode:'lab-jobs-1' },
+          'web-2|lab-jobs-1': { status:'blocked', hops:[
+            { idx:1, status:'ok', kind:'EC2', name:'vpce-sg-client', reason:'Source · {proto}/{port}' },
+            { idx:2, status:'ok', kind:'Subnet', name:'subnet-app-a', reason:'Caller subnet · default route nat-0az1lab · SG / NACL / port not evaluated' },
+            { idx:3, status:'blocked', kind:'SQS', name:'lab-jobs-1', reason:'BLOCKED: VPC endpoint SG denies the caller on TCP/443' }
+          ], pathNodes:['web-2','subnet-app','lab-jobs-1'], pathEdges:[], blockedNode:'lab-jobs-1' }
         }
       },
       'reachable': {
@@ -757,6 +790,10 @@
         } else {
           lText.textContent = 'ALB/target SG mismatch — Trace Path hop cards stamp BLOCKED: target SG does not allow LB SG.';
         }
+        if (sc.lb.kind === 'vpce') {
+          lTitle.textContent = 'Reachability risk ×' + sc.lb.count;
+          lText.textContent = 'VPC endpoint traps ×' + sc.lb.count + ' (gateway endpoint not on route table ×1 · private DNS off ×1 · endpoint SG ×1) — badges on the mapped compute; Trace Path from a task to S3 / SQS stamps the BLOCKED reason.';
+        }
         lEnable.hidden = traceOn;
       } else { lb.hidden = true; }
     }
@@ -814,6 +851,7 @@
         if (sc.hairpin) status.textContent = 'Hairpin risk ×' + sc.hairpin.count + ' — pick A then B';
         else if (sc.lb) status.textContent = (sc.lb.kind === 'nacl' ? 'Reachability risk ×' + sc.lb.count + ' (NACL ephemeral) — pick A then B' : 'LB path risk ×' + sc.lb.count + ' (SG / cross-zone) — pick A then B');
         else status.textContent = 'Pick A then B on the map · sheet opens for hops only';
+        if (!sc.hairpin && sc.lb && sc.lb.kind === 'vpce') status.textContent = 'Reachability risk ×' + sc.lb.count + ' (VPC endpoints) — pick A then B';
       }
     }
 

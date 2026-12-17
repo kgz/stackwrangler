@@ -7,6 +7,7 @@ import {
   listRouteTables,
   listSecurityGroups,
   listSubnets,
+  listVpcEndpoints,
   listVpcs,
   nameTag,
   type Instance,
@@ -17,6 +18,7 @@ import {
   type SecurityGroup,
   type Subnet,
   type Vpc,
+  type VpcEndpoint,
 } from './ec2'
 import {
   describeClusters,
@@ -38,6 +40,7 @@ import {
   type TargetGroup,
 } from './elbv2'
 import { naclReach } from './architectureMapNacl'
+import { vpcEndpointReach } from './architectureMapVpcEndpoints'
 import { collectTargetHealth } from './targetHealthCollect'
 import {
   listAutoScalingGroups,
@@ -234,6 +237,24 @@ export type ArchSgRule = {
   prefixLists: string[]
 }
 
+/** One VPC endpoint (interface or gateway), flattened for reachability (#926). */
+export type ArchVpcEndpoint = {
+  id: string
+  type: 'interface' | 'gateway'
+  /** Short AWS service name (`s3`, `sqs`, …); the full name for a PrivateLink service. */
+  service: string
+  /** `com.amazonaws.<region>.<service>` — false for a PrivateLink service. */
+  awsService: boolean
+  /** Interface endpoints only; null when not reported. */
+  privateDns: boolean | null
+  subnetIds: string[]
+  securityGroupIds: string[]
+  /** Ingress of the endpoint SGs; absent when a group was not described. */
+  sgIngress?: ArchSgRule[]
+  /** Route tables the (gateway) endpoint is associated with. */
+  routeTableIds: string[]
+}
+
 /**
  * Facts read from live Describe* calls that Trace Path / reachability audits
  * rely on. Absent field = not read, so detectors skip instead of guessing.
@@ -265,6 +286,10 @@ export type ArchReach = {
   /** Subnet: associated NACL id + its IPv4 rules, ordered by rule number. */
   naclId?: string
   naclEntries?: ArchNaclEntry[]
+  /** VPC: endpoints in it (#926); absent when DescribeVpcEndpoints was not read. */
+  vpcEndpoints?: ArchVpcEndpoint[]
+  /** VPC: subnet id → route table id (association, else main). */
+  rtbBySubnet?: Record<string, string>
 }
 
 export type ArchNode = {
@@ -306,6 +331,8 @@ export type AccountTopology = {
   routeTables: RouteTable[]
   /** DescribeNetworkAcls; absent when the read failed (a gap is reported). */
   networkAcls?: NetworkAcl[]
+  /** DescribeVpcEndpoints; absent when the read failed (a gap is reported). */
+  vpcEndpoints?: VpcEndpoint[]
   loadBalancers: LoadBalancer[]
   targetGroups: TargetGroup[]
   clusters: Cluster[]
@@ -628,6 +655,17 @@ export function buildNodes(
       href: `/ec2/vpcs/${encodeURIComponent(vpc.VpcId)}`,
       vpcId: vpc.VpcId,
       tenant,
+      ...(topo.vpcEndpoints
+        ? {
+            reach: vpcEndpointReach(
+              vpc.VpcId,
+              topo.vpcEndpoints,
+              topo.routeTables,
+              topo.subnets,
+              topo.securityGroups,
+            ),
+          }
+        : {}),
       meta: [
         { label: 'Type', value: 'VPC' },
         { label: 'VPC ID', value: vpc.VpcId },
@@ -2042,6 +2080,15 @@ export function networkAclGaps(
   return networkAcls ? [] : [naclGap()]
 }
 
+function vpcEndpointGap(): TopologyGap {
+  return {
+    id: 'gap-vpc-endpoints',
+    label: 'VPC endpoints unavailable',
+    detail:
+      'DescribeVpcEndpoints failed — endpoint private DNS / SG / route-table checks skipped and Trace Path reports endpoints not evaluated',
+  }
+}
+
 async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   const fromSnapshot = await fetchTopologySnapshot()
   if (fromSnapshot) {
@@ -2072,6 +2119,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     autoScalingGroups,
     securityGroups,
     networkAcls,
+    vpcEndpoints,
   ] = await Promise.all([
     emuLimit(() => listVpcs()),
     emuLimit(() => listSubnets()),
@@ -2092,6 +2140,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     emuLimit(() => listAutoScalingGroups()),
     emuLimit(() => listSecurityGroups()),
     emuLimit(() => readNetworkAcls(listNetworkAcls)),
+    emuLimit(() => listVpcEndpoints().catch(() => undefined)),
   ])
 
   const queues: SqsQueue[] = queueRows.map((q) => ({
@@ -2189,6 +2238,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     nats,
     routeTables,
     ...(networkAcls ? { networkAcls } : {}),
+    ...(vpcEndpoints ? { vpcEndpoints } : {}),
     loadBalancers,
     targetGroups,
     clusters,
@@ -2262,6 +2312,7 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
       ...(tgHealthMisses.length ? [tgHealthGap(tgHealthMisses)] : []),
       ...(attrMisses.length ? [elbAttributeGap(attrMisses)] : []),
       ...networkAclGaps(networkAcls),
+      ...(vpcEndpoints ? [] : [vpcEndpointGap()]),
     ],
   }
 }

@@ -18,6 +18,7 @@ export function isAccountTopology(v: unknown): v is AccountTopology {
     }
   }
   if ('networkAcls' in v && !Array.isArray(v.networkAcls)) return false
+  if ('vpcEndpoints' in v && !Array.isArray(v.vpcEndpoints)) return false
   if ('securityGroups' in v && !Array.isArray(v.securityGroups)) return false
   if ('source' in v && v.source !== undefined && !isTopologySource(v.source)) {
     return false

@@ -15,7 +15,7 @@ import type {
   LoadBalancer,
   TargetGroup,
 } from '@aws-sdk/client-elastic-load-balancing-v2'
-import type { ArchReach, ArchSgRule } from './topology'
+import type { ArchNode, ArchReach, ArchSgRule } from './topology'
 
 type TagList = Array<{ Key?: string; Value?: string }> | undefined
 
@@ -64,6 +64,22 @@ export function routeTarget(route: Route): string | null {
   )
 }
 
+/** Route table of a subnet: explicit association, else the VPC main table. */
+export function subnetRouteTable(
+  subnetId: string,
+  vpcId: string | undefined,
+  routeTables: readonly RouteTable[],
+): RouteTable | undefined {
+  const explicit = routeTables.find((r) =>
+    (r.Associations ?? []).some((a) => a.SubnetId === subnetId),
+  )
+  if (explicit || !vpcId) return explicit
+  return routeTables.find(
+    (r) =>
+      r.VpcId === vpcId && (r.Associations ?? []).some((a) => a.Main === true),
+  )
+}
+
 /**
  * 0.0.0.0/0 target for a subnet via its explicit RTB association, else the
  * VPC main table. `none` when there is no route or it is a blackhole;
@@ -75,16 +91,7 @@ export function subnetDefaultRouteTarget(
   vpcId: string | undefined,
   routeTables: readonly RouteTable[],
 ): string {
-  let rtb = routeTables.find((r) =>
-    (r.Associations ?? []).some((a) => a.SubnetId === subnetId),
-  )
-  if (!rtb && vpcId) {
-    rtb = routeTables.find(
-      (r) =>
-        r.VpcId === vpcId &&
-        (r.Associations ?? []).some((a) => a.Main === true),
-    )
-  }
+  const rtb = subnetRouteTable(subnetId, vpcId, routeTables)
   if (!rtb) return 'unknown'
   const def = (rtb.Routes ?? []).find(
     (route) => route.DestinationCidrBlock === '0.0.0.0/0',
@@ -102,6 +109,20 @@ export function classifyDefaultRoute(target: string): DefaultRouteKind {
   if (t === 'igw' || t.startsWith('igw-')) return 'igw'
   if (t === 'nat' || t.startsWith('nat-')) return 'nat'
   return 'other'
+}
+
+export function metaValue(
+  node: ArchNode | undefined,
+  label: string,
+): string | null {
+  if (!node) return null
+  const row = node.meta.find((m) => m.label === label)
+  return row?.value ?? null
+}
+
+/** Egress kind of a subnet / compute node from its `Default route` row. */
+export function defaultRouteKind(node: ArchNode | undefined): DefaultRouteKind {
+  return classifyDefaultRoute(metaValue(node, 'Default route') ?? 'unknown')
 }
 
 function portOrNull(n: number | undefined): number | null {
@@ -173,6 +194,16 @@ export type SgSource = {
   cidrs: readonly string[] | null
   /** Public Internet: only a rule covering 0.0.0.0/0 is a definite yes. */
   internet?: boolean
+}
+
+/** SG / address facts of an EC2 node as a traffic source (the only compute with both). */
+export function ec2Source(node: ArchNode | undefined): SgSource | null {
+  if (!node || node.kind !== 'ec2' || !node.reach) return null
+  const ip = node.reach.privateIp
+  return {
+    groupIds: node.reach.securityGroupIds ?? [],
+    cidrs: ip ? [`${ip}/32`] : null,
+  }
 }
 
 function ruleCoversPort(

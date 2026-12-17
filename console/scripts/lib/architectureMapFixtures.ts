@@ -80,6 +80,22 @@ function isNaclEntry(v: unknown): boolean {
   )
 }
 
+function isVpcEndpoint(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.id === 'string' &&
+    (v.type === 'interface' || v.type === 'gateway') &&
+    typeof v.service === 'string' &&
+    typeof v.awsService === 'boolean' &&
+    (v.privateDns === null || typeof v.privateDns === 'boolean') &&
+    isStringArray(v.subnetIds) &&
+    isStringArray(v.securityGroupIds) &&
+    isStringArray(v.routeTableIds) &&
+    (v.sgIngress === undefined ||
+      (Array.isArray(v.sgIngress) && v.sgIngress.every(isSgRule)))
+  )
+}
+
 function isReach(v: unknown): v is ArchReach {
   if (!isRecord(v)) return false
   if (v.securityGroupIds !== undefined && !isStringArray(v.securityGroupIds)) {
@@ -98,6 +114,13 @@ function isReach(v: unknown): v is ArchReach {
     return false
   }
   if (v.naclId !== undefined && typeof v.naclId !== 'string') return false
+  if (
+    v.vpcEndpoints !== undefined &&
+    !(Array.isArray(v.vpcEndpoints) && v.vpcEndpoints.every(isVpcEndpoint))
+  ) {
+    return false
+  }
+  if (v.rtbBySubnet !== undefined && !isRecord(v.rtbBySubnet)) return false
   if (v.lbZones !== undefined && !isStringArray(v.lbZones)) return false
   if (v.lbSubnetCidrs !== undefined && !isStringArray(v.lbSubnetCidrs)) {
     return false
