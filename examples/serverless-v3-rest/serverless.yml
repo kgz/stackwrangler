@@ -7,7 +7,7 @@ plugins:
   - serverless-esbuild
   - serverless-iam-roles-per-function
   - serverless-localstack
-  # serverless-domain-manager: skipped — needs custom domain / ACM wiring (#184 follow-ups)
+  # serverless-domain-manager: see slices/domain-manager (#329)
 
 provider:
   name: aws
