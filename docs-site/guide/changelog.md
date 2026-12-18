@@ -2,11 +2,9 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
-## DRAFT — next cut (Trace Path hop packs) — unreleased
+## v1.0.0 — Hosting-company ready (2026-12-18)
 
-**Do not treat as shipped.** Copy for the cut that lands the Trace Path hop packs on `main` after v0.1.9. Does not bump `docs/CURRENT_RELEASE` and does not cut a tag.
-
-The map already told the founding story in v0.1.9: an internal NLB with `preserve_client_ip` drops a target that calls itself — Trace Path A=B shows `BLOCKED: NLB preserve_client_ip loopback` with green hops into the VIP and a red **network-blocked** card on the way out. This cut extends that same sheet to the traps operators actually hit next.
+The map now finds the next set of networking traps on its own, the Serverless Framework workflow works without editing `serverless.yml`, and every Dependabot bump is gated by a console + docs-site build on PRs. Trace Path extends the v0.1.9 hairpin story to the traps operators hit next. See [Architecture map](/guide/architecture-map) · [Trace Path / reachability](/guide/interactions/architecture-map-trace-path).
 
 ### Reachability hop packs
 
@@ -15,12 +13,42 @@ The map already told the founding story in v0.1.9: an internal NLB with `preserv
 - **Lambda in VPC · no egress** — no NAT and no usable endpoint for the services the role needs; subnet capacity heuristic in the drawer ([#927](https://github.com/kgz/stackwrangler/issues/927))
 - **DNS flags + policy deny** — `enableDnsSupport` / hostnames off, and **network-blocked** vs **policy-blocked** chips when a bucket / queue / endpoint policy says no on an open path ([#929](https://github.com/kgz/stackwrangler/issues/929))
 
+### Serverless / workloads
+
+- Serverless Framework endpoint override without editing `serverless.yml` (`sls3` preload for SDK v2) ([#344](https://github.com/kgz/stackwrangler/issues/344))
+- `serverless-domain-manager` against StackWrangler ([#329](https://github.com/kgz/stackwrangler/issues/329))
+- EventBridge AWS cron expressions and cadence beyond `rate(1 minute)` ([#317](https://github.com/kgz/stackwrangler/issues/317))
+
+### Agents
+
+- Draft intent JSON schema + local `GET/HEAD/PUT/DELETE /api/draft/spec` for agents ([#932](https://github.com/kgz/stackwrangler/issues/932))
+
+### Platform / deps
+
+- Dependabot lane landed safely; `typescript` / `serverless` majors ignored in `dependabot.yml` ([#956](https://github.com/kgz/stackwrangler/issues/956))
+- `console typecheck + build` and `docs-site build` run on every PR and are required on `main` ([#957](https://github.com/kgz/stackwrangler/issues/957))
+- Cut hygiene: every cut inventories code scanning + Dependabot (see [versioning](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md))
+
 ### Docs / promo
 
 - Interactions page + console shots for banner, hairpin, SG mismatch, Findings drawer, NACL finding ([#946](https://github.com/kgz/stackwrangler/issues/946))
 - Lab: `./bin/architecture-map-trace-path-seed.sh` · fixtures under `testdata/architecture-map/trace-path-*.fixture.json`
 
-See [Architecture map](/guide/architecture-map) · [Trace Path / reachability](/guide/interactions/architecture-map-trace-path).
+### Prove
+
+- ALB / Fargate real-AWS parity (`v008`); NLB, Route 53 and ECS-on-EC2 parity scripts move to v1.0.1 ([#302](https://github.com/kgz/stackwrangler/issues/302), [#980](https://github.com/kgz/stackwrangler/issues/980))
+
+### Install this cut
+
+```bash
+mkdir -p ~/.stackwrangler ~/.aws
+docker pull ghcr.io/kgz/stackwrangler:v1.0.0
+docker run --rm --network host \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/.stackwrangler:/data" \
+  -v "$HOME/.aws:/root/.aws" \
+  ghcr.io/kgz/stackwrangler:v1.0.0 up
+```
 
 
 ## v0.1.9 — Architecture map / topology (2026-12-17)

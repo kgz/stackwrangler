@@ -174,12 +174,12 @@ Declaration cut after `v0.1.9` map productization (and prior `v0.1.4`–`v0.1.8`
 
 - Dependabot lane [#956](https://github.com/kgz/stackwrangler/issues/956): land #953, #804, #952, #936, #805, #954 (**without `typescript` 7** — breaks `tsc -b`), #862/#863; close #803 (serverless 3→4 in the v3 example); ignore `typescript` / `serverless` majors in `dependabot.yml`.
 - CI guard [#957](https://github.com/kgz/stackwrangler/issues/957): typecheck + build `console/` and `docs-site/` on PRs so dep bumps are actually gated.
-- High-focus Debt: [#344](https://github.com/kgz/stackwrangler/issues/344), [#329](https://github.com/kgz/stackwrangler/issues/329), [#317](https://github.com/kgz/stackwrangler/issues/317), [#302](https://github.com/kgz/stackwrangler/issues/302).
+- High-focus Debt (#302 partial — rest moves to v1.0.1 with #980, #977): [#344](https://github.com/kgz/stackwrangler/issues/344), [#329](https://github.com/kgz/stackwrangler/issues/329), [#317](https://github.com/kgz/stackwrangler/issues/317), [#302](https://github.com/kgz/stackwrangler/issues/302).
 - Reachability packs deferred from `v0.1.9` (Impact 4): #925 NACL ephemeral ports, #926 VPC endpoints, #927 Lambda-in-VPC, #929 DNS flags / resource-policy deny.
 - Agent intent: #932 draft intent JSON schema + `/api/draft/spec`.
 - Docs: #946 Trace Path / reachability screenshots + changelog.
 
-**Ship bar (target):** every open Dependabot PR merged or closed with reason; `smokes-ci` + `parity-free` + console build green on `main`; gap-check + `./bin/coverage-report.sh` held. Persona gaps (ElastiCache, SES, CW Metrics/Alarms, IAM console) stay unlabelled unless pulled in deliberately.
+**Ship bar (target):** Dependabot lane landed as of the batch merge (PRs opened after it, plus code scanning, roll to v1.0.1 hygiene); `smokes-ci` + `parity-free` + console build green on `main`; gap-check + `./bin/coverage-report.sh` held. Persona gaps (ElastiCache, SES, CW Metrics/Alarms, IAM console) stay unlabelled unless pulled in deliberately.
 
 **Next after ship:** `v1.0.1` patch — cut hygiene (open Code scanning alerts + remaining Dependabot) plus any escaped defects. Theme width stays unlabelled. See [versioning.md — Cut hygiene](versioning.md#cut-hygiene-every-cut--code-scanning--dependabot).
 
