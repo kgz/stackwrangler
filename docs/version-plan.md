@@ -181,6 +181,8 @@ Declaration cut after `v0.1.9` map productization (and prior `v0.1.4`–`v0.1.8`
 
 **Ship bar (target):** every open Dependabot PR merged or closed with reason; `smokes-ci` + `parity-free` + console build green on `main`; gap-check + `./bin/coverage-report.sh` held. Persona gaps (ElastiCache, SES, CW Metrics/Alarms, IAM console) stay unlabelled unless pulled in deliberately.
 
+**Next after ship:** `v1.0.1` patch — cut hygiene (open Code scanning alerts + remaining Dependabot) plus any escaped defects. Theme width stays unlabelled. See [versioning.md — Cut hygiene](versioning.md#cut-hygiene-every-cut--code-scanning--dependabot).
+
 ---
 
 ## In / out of long-term hosting footprint

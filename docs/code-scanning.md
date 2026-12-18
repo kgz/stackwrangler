@@ -36,3 +36,7 @@ Ignore lists cut mock/sample noise. **Existing** alerts under ignored paths may 
 - Anything that surprises a user who followed README “local only” and still loses host or cloud secrets
 
 When unsure: dismiss with a written reason, or ask the maintainer — do **not** open a pile of lookalike security tickets.
+
+## Cut hygiene
+
+Open alerts are cleared (fix or dismiss) on **every** product cut, not only a Security/deps-themed cut. Group remaining real work into one hygiene ticket for that cut (`Hygiene: code scanning for vX.Y.Z`). Same pattern for Dependabot. See [versioning.md — Cut hygiene](versioning.md#cut-hygiene-every-cut--code-scanning--dependabot) and the `release-version` skill.

@@ -88,7 +88,18 @@ Agents must not create unlabelled-for-pillar or unscored tickets. Unlabelled-for
 
 **Do not** default new / Debt tickets to `$(cat docs/CURRENT_RELEASE)`. Exception: an escaped defect gets the patch label of the release it escaped from ([Defects](#defects)).
 
-**Evaluate and place** — score, pick the matching cut (or none), stop. Do **not** bump other tickets out of a cut when filing Debt.
+### Cut hygiene (every cut — code scanning + Dependabot)
+
+When **opening or re-evaluating** a cut (theme or patch), always inventory open **Code scanning** alerts and **Dependabot** alerts/PRs and pull them into that cut:
+
+- Prefer **one** (or two) hygiene tickets per cut — `Hygiene: code scanning for vX.Y.Z` / `Hygiene: Dependabot for vX.Y.Z` — not one issue per alert.
+- Dismiss emulator false positives per [code-scanning.md](code-scanning.md); fix real findings in-cut (fast-track).
+- Breaking majors that need a product decision get their **own** ticket (or a documented Dependabot ignore) — still labelled for the cut.
+- Patch cuts (`vX.Y.Z+1`) default to escaped defects **plus** a fresh hygiene inventory.
+
+Agent procedure: skill `release-version` → [Cut hygiene](.cursor/skills/release-version/SKILL.md#cut-hygiene-every-cut).
+
+**Evaluate and place** — score, pick the matching cut (or none), stop. Do **not** bump other tickets out of a cut when filing Debt. Hygiene tickets are the floor of a cut’s ship bar — do not demote them off to keep WIP soft.
 
 **In progress / in review:** keep the card’s release label if it has one; do not force `CURRENT_RELEASE` onto unlabelled backlog work. If it already has a planning cut label and you start it, leave that label (or move to `CURRENT_RELEASE` only when the card is intentionally pulled into the active cut).
 
