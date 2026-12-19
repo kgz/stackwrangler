@@ -384,7 +384,6 @@ checks:
   - v017
   - elbv2
   - networking
-  - free-ci
   script: smokes/parity/checks/elbv2-rule-transforms-local.sh
   targets:
   - local

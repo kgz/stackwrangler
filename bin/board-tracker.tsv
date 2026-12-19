@@ -425,3 +425,4 @@
 998	in-review	Debt: promote free-tier parity checks into free-ci (from #994)
 1003	backlog	Debt: standalone CI job for core-mode-local parity check (from #998)
 1004	backlog	Debt: multi-account CI path for fms-sg-common-local parity check (from #998)
+1013	backlog	Debt: VPC RunInstances on GitHub runner drops 127.0.0.1:4566 (from #998)

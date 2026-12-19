@@ -76,12 +76,13 @@ Raising free-ci %: catalogue free `aws-parity-*.sh` leftovers into `catalog.yaml
 
 Free-ci % = unique `cost_tier: free` ids in `free-ci` ÷ (unique `cost_tier: free` ids + uncatalogued free `aws-parity-*.sh`). Metered checks in `free-ci` don't count.
 
-`free-ci` (local CI / free re-runs): dual-mode v0.0.5 checks, v0.1.4–v0.1.8 free checks (`persist-save-fail-local`, `console-surface-apis-local`, `lambda-init-duration`, `esm-failed-fn-get-local`, `elbv2-rule-transforms-local`, `wafv2-bytematch-apigw`, `nfw-evaluate-packet-local`), and free legacy (`iam-denied`, `batch10`, `cfn-s3-lambda`, `cfn-authz`, `cfn-path-scoped-role` [#679], `sg-prefixlist-description` [#682], `trust-v003`). `legacy-hf-cheap` stays `low` (real schedule wait) until split. List: `./bin/parity list --suite free-ci`.
+`free-ci` (local CI / free re-runs): dual-mode v0.0.5 checks, v0.1.4–v0.1.8 free checks (`persist-save-fail-local`, `console-surface-apis-local`, `lambda-init-duration`, `esm-failed-fn-get-local`, `wafv2-bytematch-apigw`, `nfw-evaluate-packet-local`), and free legacy (`iam-denied`, `batch10`, `cfn-s3-lambda`, `cfn-authz`, `cfn-path-scoped-role` [#679], `sg-prefixlist-description` [#682], `trust-v003`). `legacy-hf-cheap` stays `low` (real schedule wait) until split. List: `./bin/parity list --suite free-ci`.
 
 Catalogued `cost_tier: free` checks currently left out of `free-ci` (kept in the `free-ci` denominator because both are CI-eligible once split/configured):
 
 - `core-mode-local` ([#1003](https://github.com/kgz/stackwrangler/issues/1003)): runs `./bin/build-release-images.sh --tag local` (five Docker builds including full console `yarn install` + `yarn build` and patched `localemu` images) and starts a second concurrent LocalEmu container (`sw-core-mode-smoke`) alongside `parity-free`'s running Full Mode stack — ~76s warm locally / ~4–6m cold on GitHub Actions, pushing `parity-free` past ~15m and risking OOM on 7 GiB `ubuntu-latest` runners (needs a standalone job without Full Mode `stackwrangler up`).
 - `fms-sg-common-local` ([#1004](https://github.com/kgz/stackwrangler/issues/1004)): requires multi-account `AWSBOX_ACCOUNT_IDS` (`awsbox-a=111111111111,awsbox-b=222222222222,…`) on LocalEmu; `parity-free` runs default single-account `./bin/stackwrangler up --force` (`000000000000`).
+- `elbv2-rule-transforms-local` ([#1013](https://github.com/kgz/stackwrangler/issues/1013)): passes locally, but on GitHub `ubuntu-latest` the first `ec2 run-instances` into a VPC (pubport bridge + instance start) drops host connections to `127.0.0.1:4566` for a few seconds while LocalEmu stays healthy, so the aws CLI fails with `Could not connect`. It goes back into `free-ci` once VPC EC2 is stable on the runner.
 
 ## Env
 
