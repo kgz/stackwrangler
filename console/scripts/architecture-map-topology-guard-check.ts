@@ -4,7 +4,13 @@
  * against a fake Vite server. No LocalEmu, no browser.
  */
 import { isAccountTopology } from '../src/lib/topologyGuard.ts'
-import { topologySnapshotPlugin } from '../topologySnapshotPlugin.ts'
+import {
+  DEFAULT_TOPOLOGY_DEADLINE_MS,
+  TOPOLOGY_DEADLINE_ENV,
+  topologyDeadlineMs,
+  topologySnapshotPlugin,
+  withTopologyDeadline,
+} from '../topologySnapshotPlugin.ts'
 
 let failed = 0
 function check(name: string, ok: boolean, detail = ''): void {
@@ -83,8 +89,9 @@ class FakeRes {
 
 function installMiddleware(
   loadModule: () => Promise<unknown>,
+  timeoutMs?: number,
 ): Handler {
-  const plugin = topologySnapshotPlugin()
+  const plugin = topologySnapshotPlugin(timeoutMs === undefined ? undefined : { timeoutMs })
   const hook = plugin.configureServer
   if (typeof hook !== 'function') {
     throw new Error('plugin.configureServer must be a function')
@@ -172,6 +179,74 @@ check(
 const noFetch = installMiddleware(async () => ({}))
 const missing = await call(noFetch, 'GET', '/_awsl/topology')
 check('missing fetchAccountTopology 502', missing.res.statusCode === 502)
+
+// --- deadline (#977) ---
+check('deadline: default 10s', DEFAULT_TOPOLOGY_DEADLINE_MS === 10_000)
+check('deadline: unset → default', topologyDeadlineMs({}) === DEFAULT_TOPOLOGY_DEADLINE_MS)
+check('deadline: env honoured', topologyDeadlineMs({ [TOPOLOGY_DEADLINE_ENV]: '2500' }) === 2500)
+for (const bad of ['', ' ', '0', '-5', 'abc', '1.5', '10s']) {
+  check(
+    `deadline: bad env ${JSON.stringify(bad)} → default`,
+    topologyDeadlineMs({ [TOPOLOGY_DEADLINE_ENV]: bad }) === DEFAULT_TOPOLOGY_DEADLINE_MS,
+  )
+}
+
+check('deadline: fast work resolves', (await withTopologyDeadline(Promise.resolve(7), 60_000)) === 7)
+let fastReject = ''
+try {
+  await withTopologyDeadline(Promise.reject(new Error('early')), 60_000)
+} catch (err) {
+  fastReject = err instanceof Error ? err.message : String(err)
+}
+check('deadline: early rejection passes through', fastReject === 'early', fastReject)
+
+const never = new Promise<never>(() => {})
+const neverModule = async () => ({ fetchAccountTopology: () => never })
+
+async function timedCall(handler: Handler): Promise<{ res: FakeRes; ms: number }> {
+  const t0 = Date.now()
+  const { res } = await call(handler, 'GET', '/_awsl/topology')
+  return { res, ms: Date.now() - t0 }
+}
+
+function errorOf(body: string): string {
+  const parsed: unknown = JSON.parse(body || 'null')
+  return parsed && typeof parsed === 'object' && 'error' in parsed && typeof parsed.error === 'string'
+    ? parsed.error
+    : ''
+}
+
+const hung = await timedCall(installMiddleware(neverModule, 150))
+check('deadline: never-resolving fan-out 502', hung.res.statusCode === 502, String(hung.res.statusCode))
+check('deadline: 502 within budget', hung.ms >= 140 && hung.ms < 2000, `${hung.ms}ms`)
+check(
+  'deadline: 502 names the timeout',
+  errorOf(hung.res.body) === 'topology load timed out after 150ms',
+  hung.res.body,
+)
+
+process.env[TOPOLOGY_DEADLINE_ENV] = '120'
+try {
+  const viaEnv = await timedCall(installMiddleware(neverModule))
+  check('deadline: env-sized 502', viaEnv.res.statusCode === 502 && viaEnv.ms < 2000, `${viaEnv.ms}ms`)
+  check(
+    'deadline: env-sized error',
+    errorOf(viaEnv.res.body) === 'topology load timed out after 120ms',
+    viaEnv.res.body,
+  )
+} finally {
+  delete process.env[TOPOLOGY_DEADLINE_ENV]
+}
+
+const late = await timedCall(
+  installMiddleware(async () => ({
+    fetchAccountTopology: () =>
+      new Promise((resolve) => setTimeout(() => resolve(valid), 300)),
+  }), 100),
+)
+check('deadline: late result ignored (502)', late.res.statusCode === 502 && late.ms < 300, `${late.ms}ms`)
+await new Promise((resolve) => setTimeout(resolve, 350))
+check('deadline: late result does not rewrite response', late.res.statusCode === 502)
 
 if (failed > 0) {
   console.error(`${failed} topology guard check(s) failed`)

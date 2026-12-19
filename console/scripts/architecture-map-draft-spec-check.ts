@@ -130,13 +130,14 @@ check(
 // --- HTTP round trip ---
 type Handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => Promise<void>
 
-function installMiddleware(loadTopology: () => Promise<unknown>): Handler {
+function installMiddleware(loadTopology: () => Promise<unknown>, timeoutMs?: number): Handler {
   const plugin = draftSpecPlugin({
     loadTopology: async () => {
       const topo = await loadTopology()
       if (!isAccountTopology(topo)) throw new Error('fixture topology malformed')
       return topo
     },
+    timeoutMs,
   })
   const hook = plugin.configureServer
   if (typeof hook !== 'function') throw new Error('configureServer must be a function')
@@ -300,6 +301,51 @@ try {
   )
 } finally {
   server.close()
+}
+
+// --- baseline deadline (#977): LocalEmu hung, draft active ---
+const hungHandler = installMiddleware(() => new Promise<never>(() => {}), 150)
+const hungServer = createServer((req, res) => {
+  void hungHandler(req, res, () => {
+    res.statusCode = 404
+    res.end()
+  })
+})
+await new Promise<void>((resolve) => {
+  hungServer.listen(0, '127.0.0.1', () => resolve())
+})
+const hungAddr = hungServer.address()
+if (!hungAddr || typeof hungAddr === 'string') throw new Error('no address')
+const hungUrl = `http://127.0.0.1:${hungAddr.port}/api/draft/spec`
+try {
+  const put = await fetch(hungUrl, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(fixture),
+  })
+  check('hung baseline: PUT 200 (no topology on write)', put.status === 200, String(put.status))
+  const t0 = Date.now()
+  const r = await fetch(hungUrl, { signal: AbortSignal.timeout(5000) })
+  const ms = Date.now() - t0
+  const body: unknown = await r.json()
+  check('hung baseline: GET 200', r.status === 200, String(r.status))
+  check('hung baseline: answers within deadline', ms >= 140 && ms < 2000, `${ms}ms`)
+  check(
+    'hung baseline: unavailable with timeout error',
+    isRecord(body) &&
+      isRecord(body.current_baseline) &&
+      body.current_baseline.status === 'unavailable' &&
+      body.current_baseline.error === 'topology load timed out after 150ms',
+    JSON.stringify(isRecord(body) ? body.current_baseline : body),
+  )
+  check(
+    'hung baseline: draft still carried',
+    isRecord(body) && isRecord(body.draft) && body.draft.active === true,
+  )
+  const hungErrors = validateAgainstSchema(schema, body)
+  check('hung baseline: matches schema', hungErrors.length === 0, hungErrors.join('; '))
+} finally {
+  hungServer.close()
 }
 
 // --- real Vite dev servers ---

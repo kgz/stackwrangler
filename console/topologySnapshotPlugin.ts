@@ -14,8 +14,35 @@ function pathOnly(url: string | undefined): string {
   return (url ?? '').split('?')[0] ?? ''
 }
 
-/** One force-refreshed fan-out against LocalEmu, shape-checked. */
-export async function loadTopologySnapshot(
+export const TOPOLOGY_DEADLINE_ENV = 'STACKWRANGLER_TOPOLOGY_TIMEOUT_MS'
+export const DEFAULT_TOPOLOGY_DEADLINE_MS = 10_000
+
+/** Overall deadline for one server-side topology load; bad / unset env → default. */
+export function topologyDeadlineMs(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const raw = env[TOPOLOGY_DEADLINE_ENV]?.trim()
+  if (!raw || !/^\d+$/.test(raw)) return DEFAULT_TOPOLOGY_DEADLINE_MS
+  const ms = Number(raw)
+  return ms > 0 ? ms : DEFAULT_TOPOLOGY_DEADLINE_MS
+}
+
+/**
+ * Rejects once `ms` passes. The fan-out has no abort hook, so a late result is
+ * dropped; fetchAccountTopology's single-flight keeps retries from stacking.
+ */
+export function withTopologyDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`topology load timed out after ${ms}ms`))
+    }, ms)
+  })
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer))
+}
+
+/** One force-refreshed fan-out against LocalEmu, shape-checked. No deadline. */
+export async function fetchTopologySnapshot(
   server: ViteDevServer,
 ): Promise<AccountTopology> {
   const mod = await server.ssrLoadModule('/src/lib/topology.ts')
@@ -34,12 +61,23 @@ export async function loadTopologySnapshot(
   return topo
 }
 
-async function buildTopologySnapshot(server: ViteDevServer): Promise<unknown> {
-  const topo = await loadTopologySnapshot(server)
+/** fetchTopologySnapshot bounded by the topology deadline. */
+export function loadTopologySnapshot(
+  server: ViteDevServer,
+  timeoutMs: number = topologyDeadlineMs(),
+): Promise<AccountTopology> {
+  return withTopologyDeadline(fetchTopologySnapshot(server), timeoutMs)
+}
+
+async function buildTopologySnapshot(
+  server: ViteDevServer,
+  timeoutMs: number | undefined,
+): Promise<unknown> {
+  const topo = await loadTopologySnapshot(server, timeoutMs)
   return { ...topo, source: 'server-snapshot' }
 }
 
-function topologyMiddleware(server: ViteDevServer) {
+function topologyMiddleware(server: ViteDevServer, timeoutMs: number | undefined) {
   return async function topologySnapshotMiddleware(
     req: IncomingMessage,
     res: ServerResponse,
@@ -56,7 +94,7 @@ function topologyMiddleware(server: ViteDevServer) {
       return
     }
     try {
-      const body = await buildTopologySnapshot(server)
+      const body = await buildTopologySnapshot(server, timeoutMs)
       if (req.method === 'HEAD') {
         res.statusCode = 200
         res.setHeader('content-type', 'application/json; charset=utf-8')
@@ -73,11 +111,11 @@ function topologyMiddleware(server: ViteDevServer) {
 }
 
 /** Assembles architecture-map IR once on the console host (#913). */
-export function topologySnapshotPlugin(): Plugin {
+export function topologySnapshotPlugin(opts?: { timeoutMs?: number }): Plugin {
   return {
     name: 'awsbox-topology-snapshot',
     configureServer(server) {
-      server.middlewares.use(topologyMiddleware(server))
+      server.middlewares.use(topologyMiddleware(server, opts?.timeoutMs))
     },
     configurePreviewServer(server) {
       // Preview has no SSR graph for /src — skip; CLI dump covers offline use.
