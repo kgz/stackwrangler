@@ -2,7 +2,7 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
-## v1.0.0 — Hosting-company ready (2026-12-18)
+## v1.0.0 — Hosting-company ready (2026-12-19)
 
 The map now finds the next set of networking traps on its own, the Serverless Framework workflow works without editing `serverless.yml`, and every Dependabot bump is gated by a console + docs-site build on PRs. Trace Path extends the v0.1.9 hairpin story to the traps operators hit next. See [Architecture map](/guide/architecture-map) · [Trace Path / reachability](/guide/interactions/architecture-map-trace-path).
 
