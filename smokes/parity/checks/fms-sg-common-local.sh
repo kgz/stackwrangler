@@ -13,7 +13,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 # shellcheck disable=SC1091
 source "$ROOT/smokes/parity/lib/parity-common.sh"
+exec 3>&2
 parity_setup
+RESTORE_FAILED=0
+trap exit_after_cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 [[ "$PARITY_TARGET" == "local" ]] || parity_die "fms-sg-common is local-only (multi-account LocalEmu)"
@@ -40,11 +43,23 @@ expect_put_400() {
 
 restore_accounts() {
 	[[ "$RESTORE_NEEDED" -eq 1 ]] || return 0
-	curl -sf --max-time 5 -X PUT \
+	if ! curl -sf --max-time 5 -X PUT \
 		-H "Content-Type: application/json" \
 		-d "$RESTORE_PAYLOAD" \
-		"$ACCOUNTS_URL" >/dev/null
+		"$ACCOUNTS_URL" >/dev/null; then
+		# fd 3 is the original stderr; run_cleanup discards fd 1/2
+		echo "WARN: failed to restore ${ACCOUNTS_URL}; payload: ${RESTORE_PAYLOAD}" >&3
+		RESTORE_FAILED=1
+		return 1
+	fi
 	RESTORE_NEEDED=0
+}
+
+exit_after_cleanup() {
+	local rc=$?
+	run_cleanup
+	[[ "$RESTORE_FAILED" -eq 1 && "$rc" -eq 0 ]] && rc=1
+	exit "$rc"
 }
 
 got_a="$(account_for_key awsbox-a)"
