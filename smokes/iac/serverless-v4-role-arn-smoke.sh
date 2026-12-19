@@ -167,8 +167,8 @@ PY
 
 # Looks granted on Lambda log groups, but DescribeLogGroups has no resource-level
 # perms on AWS — LocalEmu authorizes against log-group:* so /aws/lambda/* never
-# matches (same denial you'd hit live). CFN resource handlers still elevate today
-# (#524); smoke asserts the API deny under the deploy role.
+# matches (same denial you'd hit live). Smoke asserts the API deny under the deploy
+# role; the CFN stack-event deny is in cfn-caller-iam-smoke.sh (#524).
 python3 - "$OUT/bad-policy.json" <<'PY'
 import json, sys
 json.dump({
