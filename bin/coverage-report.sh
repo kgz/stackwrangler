@@ -4,7 +4,7 @@
 #   ./bin/coverage-report.sh           # human summary
 #   ./bin/coverage-report.sh --json    # machine
 #   ./bin/coverage-report.sh --gaps    # list open gaps (matrix no/debt, paths thin/missing/debt)
-#   ./bin/coverage-report.sh --self-test  # classifier + freeish unit checks
+#   ./bin/coverage-report.sh --self-test  # classifier + freeish + catalog parse unit checks
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -106,8 +106,43 @@ def freeish_cost_line(cost_line: str) -> bool:
     return ("$0" in low or "free-tier" in low or "~$0" in low) and not metered
 
 
+class CatalogError(Exception):
+    pass
+
+
+def parse_catalog(text: str) -> list:
+    """catalog.yaml → [{id, suites, cost_tier, script}]; same schema as bin/parity.
+
+    Zero parsed checks is an error so a format change can't read as 0% free-ci (#994).
+    """
+    try:
+        import yaml
+    except ImportError:
+        raise CatalogError("PyYAML missing (install python3-yaml)")
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        raise CatalogError(f"invalid YAML: {e}")
+    checks = data.get("checks") if isinstance(data, dict) else None
+    entries = []
+    for c in checks or []:
+        if not isinstance(c, dict) or not c.get("id"):
+            continue
+        entries.append(
+            {
+                "id": str(c["id"]),
+                "suites": [str(s) for s in (c.get("suites") or [])],
+                "cost_tier": str(c.get("cost_tier") or ""),
+                "script": str(c.get("script") or ""),
+            }
+        )
+    if not entries:
+        raise CatalogError("parsed 0 checks (expected top-level `checks:` list with `id:` entries)")
+    return entries
+
+
 def run_self_test() -> int:
-    """Unit checks for matrix classifier + freeish detection (#676)."""
+    """Unit checks for matrix classifier, freeish detection (#676), catalog parse (#994)."""
     cases = [
         # covered prose (must not be greedy leading-token gaps)
         ("no default route; route removed", "covered"),
@@ -161,11 +196,52 @@ def run_self_test() -> int:
         if got != want:
             print(f"FAIL freeish: {line!r} -> {got!r} (want {want!r})", file=sys.stderr)
             failed += 1
+    catalog_cases = [
+        (
+            "block",
+            "version: 1\nchecks:\n- id: a\n  cost_tier: free\n  suites:\n  - iam\n  - free-ci\n"
+            "  script: smokes/parity/checks/a.sh\n- id: b\n  cost_tier: metered\n  suites:\n  - iam\n",
+            [("a", ["iam", "free-ci"], "free", "smokes/parity/checks/a.sh"), ("b", ["iam"], "metered", "")],
+        ),
+        (
+            "flow",
+            "version: 1\nchecks:\n  - id: a\n    cost_tier: free\n    suites: [iam, 'free-ci']\n"
+            "    script: smokes/parity/checks/a.sh\n",
+            [("a", ["iam", "free-ci"], "free", "smokes/parity/checks/a.sh")],
+        ),
+    ]
+    for name, text, want in catalog_cases:
+        try:
+            got = [(e["id"], e["suites"], e["cost_tier"], e["script"]) for e in parse_catalog(text)]
+        except CatalogError as e:
+            got = f"CatalogError: {e}"
+        if got != want:
+            print(f"FAIL catalog {name}: {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
+    catalog_errors = [
+        ("empty checks", "version: 1\nchecks: []\n"),
+        ("no checks key", "version: 1\n"),
+        ("checks without ids", "version: 1\nchecks:\n- title: x\n"),
+    ]
+    for name, text in catalog_errors:
+        try:
+            parse_catalog(text)
+        except CatalogError:
+            continue
+        print(f"FAIL catalog {name}: parsed without CatalogError", file=sys.stderr)
+        failed += 1
     if failed:
         print(f"coverage-report self-test: {failed} failure(s)", file=sys.stderr)
         return 1
-    print(f"OK coverage-report self-test ({len(cases)} classify + {len(freeish_cases)} freeish)")
+    print(
+        f"OK coverage-report self-test ({len(cases)} classify + {len(freeish_cases)} freeish"
+        f" + {len(catalog_cases) + len(catalog_errors)} catalog)"
+    )
     return 0
+
+
+if mode == "self_test":
+    sys.exit(run_self_test())
 
 matrix_gaps = []
 matrix = {"covered": 0, "gap": 0, "na": 0, "cells": 0, "rows": 0}
@@ -262,30 +338,17 @@ free_ci = []
 free_tier = []
 catalogued_scripts = set()
 if catalog_path.is_file():
-    text = catalog_path.read_text(encoding="utf-8")
-    # lightweight block parse — enough for our catalog shape
-    blocks = re.split(r"\n  - id:", text)
-    for i, block in enumerate(blocks):
-        if i == 0:
-            continue
-        bid_m = re.match(r"\s*([^\n]+)", block)
-        if not bid_m:
-            continue
-        cid = bid_m.group(1).strip()
-        suites_m = re.search(r"suites:\s*\[([^\]]*)\]", block)
-        tier_m = re.search(r"cost_tier:\s*(\w+)", block)
-        script_m = re.search(r"script:\s*(\S+)", block)
-        suites = []
-        if suites_m:
-            suites = [s.strip().strip("'\"") for s in suites_m.group(1).split(",") if s.strip()]
-        tier = tier_m.group(1) if tier_m else ""
-        script = script_m.group(1) if script_m else ""
-        if script:
-            catalogued_scripts.add(Path(script).name)
-        entry = {"id": cid, "suites": suites, "cost_tier": tier, "script": script}
-        if "free-ci" in suites:
+    try:
+        entries = parse_catalog(catalog_path.read_text(encoding="utf-8"))
+    except CatalogError as e:
+        print(f"error: {catalog_path.relative_to(root)}: {e}", file=sys.stderr)
+        sys.exit(1)
+    for entry in entries:
+        if entry["script"]:
+            catalogued_scripts.add(Path(entry["script"]).name)
+        if "free-ci" in entry["suites"]:
             free_ci.append(entry)
-        if tier == "free":
+        if entry["cost_tier"] == "free":
             free_tier.append(entry)
 
 legacy_dir = root / "smokes" / "parity"
@@ -346,9 +409,6 @@ report = {
         "ids": [e["id"] for e in free_ci],
     },
 }
-
-if mode == "self_test":
-    sys.exit(run_self_test())
 
 if mode == "json":
     print(json.dumps(report, indent=2))

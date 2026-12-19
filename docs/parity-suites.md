@@ -71,7 +71,7 @@ Honest inventory % (not “% of AWS”):
 ./bin/coverage-report.sh --gaps   # open no/debt/missing + uncatalogued free legacy
 ```
 
-Raising free-ci %: catalogue free `aws-parity-*.sh` leftovers into `catalog.yaml` with `suites: […, free-ci]`, prefer dual-mode `checks/*` under `$1`. See [#676](https://github.com/kgz/stackwrangler/issues/676).
+Raising free-ci %: catalogue free `aws-parity-*.sh` leftovers into `catalog.yaml` with `suites: […, free-ci]`, prefer dual-mode `checks/*` under `$1`; `cost_tier: free` checks not yet in `free-ci` also count against the %. See [#676](https://github.com/kgz/stackwrangler/issues/676). The catalog is read with PyYAML (same as `bin/parity`); a catalog that parses to zero checks fails the report instead of showing 0% ([#994](https://github.com/kgz/stackwrangler/issues/994)).
 
 `free-ci` (local CI / free re-runs): dual-mode v0.0.5 checks + free legacy (`iam-denied`, `batch10`, `cfn-s3-lambda`, `cfn-authz`, `cfn-path-scoped-role` [#679], `sg-prefixlist-description` [#682], `trust-v003`). `legacy-hf-cheap` stays `low` (real schedule wait) until split. List: `./bin/parity list --suite free-ci`.
 
