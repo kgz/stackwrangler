@@ -57,6 +57,7 @@ Prefer existing fixture aliases (see [AGENTS.md](../AGENTS.md) / aws-cost-approv
 2. Add a row to `catalog.yaml` (`cost_tier`, `est_cost`, `residual`, `suites`, `targets`).
 3. Optionally thin-wrap a local smoke: `PARITY_TARGET=local; exec …/checks/<id>.sh`.
 4. Document any sticky residual honestly — prefer designs that reuse fixtures.
+5. If the check recreates the `localstack` container (persistence / restart smokes), set `recreates_stack: true`. `bin/parity` runs those last, and the smoke's cleanup must leave the stack ready via `localemu_wait_ready` in [`smokes/lib/localemu-ready.sh`](../smokes/lib/localemu-ready.sh) (health + init READY + signed STS/IAM/EC2, 3 consecutive passes, 180s), failing the check rather than swallowing a timeout. Before each `--target local` check, `bin/parity` does one health probe and waits up to 120s (logged) if the endpoint isn't answering.
 
 ## Suites (tags)
 
