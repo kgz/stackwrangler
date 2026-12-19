@@ -197,7 +197,7 @@ checks:
   - 207
   covers:
   - 'happy: ECS_CLUSTER user-data instance is the only container instance; EC2 service task RUNNING on it'
-  - 'sad: RunTask --launch-type EC2 with FARGATE-only task def → InvalidParameterException'
+  - 'sad: RunTask --launch-type FARGATE with EC2-only bridge task def → InvalidParameterException'
   - 'teardown: leftover check (instance/volume/cluster/IAM role+profile/VPC) + no new EIP'
   - 'not covered: CodeDeploy blue/green on EC2 — needs higher budget approval (#995)'
   cost_tier: low

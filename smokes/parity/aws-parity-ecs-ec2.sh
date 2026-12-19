@@ -8,7 +8,7 @@
 # Asserts (both targets):
 #   happy: instance with ECS_CLUSTER user-data registers as the cluster's only container
 #          instance (ec2InstanceId matches); EC2 bridge service desired 1 → RUNNING task on it
-#   sad:   RunTask --launch-type EC2 with a FARGATE-only awsvpc task def → InvalidParameterException
+#   sad:   RunTask --launch-type FARGATE with the EC2-only bridge task def → InvalidParameterException
 #   teardown: service/cluster/instance/volume/IAM role+profile/SG/IGW/RT/subnet/VPC gone; no EIP
 # NOT included: CodeDeploy blue/green on EC2 (needs an LB + 2 target groups + 2 task sets, longer
 #   wall time and more teardown-fail surface) — needs higher budget approval; local-only today via
@@ -44,7 +44,6 @@ SUB_CIDR="10.234.1.0/24"
 CLUSTER="$PARITY_RUN_ID"
 SVC="${PARITY_RUN_ID}-svc"
 FAMILY="${PARITY_RUN_ID}-td"
-FAMILY_FG="${PARITY_RUN_ID}-fg"
 ROLE="${PARITY_RUN_ID}-ecs-inst"
 INSTANCE_TYPE="${STACKWRANGLER_PARITY_ECS_INSTANCE_TYPE:-t3.micro}"
 TAGS="[{Key=sw-parity-run,Value=${PARITY_RUN_ID}},{Key=sw-parity-check,Value=${CHECK_ID}}]"
@@ -52,7 +51,7 @@ ECS_POLICY="arn:aws:iam::aws:policy/service-role/AmazonEC2ContainerServiceforEC2
 
 VPC="" SUB="" IGW="" RTB="" SG="" IID="" UD=""
 ROLE_MADE=0 PROFILE_MADE=0 CLUSTER_MADE=0 SVC_MADE=0
-TD="" TD_FG=""
+TD=""
 EIP_BEFORE=""
 
 eip_ids() {
@@ -77,7 +76,6 @@ teardown() {
 		parity_retry 6 10 aws ecs delete-cluster --cluster "$CLUSTER"
 	fi
 	[[ -n "$TD" ]] && aws ecs deregister-task-definition --task-definition "$TD"
-	[[ -n "$TD_FG" ]] && aws ecs deregister-task-definition --task-definition "$TD_FG"
 	if [[ "$PROFILE_MADE" == "1" ]]; then
 		aws iam remove-role-from-instance-profile --instance-profile-name "$ROLE" --role-name "$ROLE"
 		aws iam delete-instance-profile --instance-profile-name "$ROLE"
@@ -237,17 +235,20 @@ read -r T_LT T_CI T_ST < <(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "
 [[ "$T_ST" == "RUNNING" ]] || parity_die "task lastStatus=${T_ST}"
 parity_pass "EC2 service task RUNNING on the container instance"
 
-echo "==> sad: FARGATE-only task def with --launch-type EC2"
-TD_FG="$(aws ecs register-task-definition --family "$FAMILY_FG" --network-mode awsvpc \
-	--requires-compatibilities FARGATE --cpu 256 --memory 512 --container-definitions "$CDEF" \
-	--query taskDefinition.taskDefinitionArn --output text)"
+echo "==> sad: EC2-only bridge task def with --launch-type FARGATE"
 set +e
-OUT="$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$TD_FG" --launch-type EC2 \
+OUT="$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$TD" --launch-type FARGATE \
 	--network-configuration "awsvpcConfiguration={subnets=[${SUB}],securityGroups=[${SG}]}" 2>&1)"
 RC=$?
 set -e
-[[ "$RC" -ne 0 ]] || parity_die "RunTask EC2 with FARGATE-only task def succeeded: ${OUT}"
-[[ "$OUT" == *InvalidParameterException* ]] || parity_die "want InvalidParameterException, got: ${OUT}"
-parity_pass "FARGATE-only task def rejected for launch-type EC2"
+if [[ "$RC" -eq 0 ]]; then
+	for t in $(echo "$OUT" | python3 -c 'import json,sys; print(" ".join(t["taskArn"] for t in json.load(sys.stdin).get("tasks") or []))' 2>/dev/null || true); do
+		aws ecs stop-task --cluster "$CLUSTER" --task "$t" >/dev/null 2>&1 || true
+	done
+	parity_die "RunTask FARGATE with EC2-only bridge task def succeeded"
+fi
+[[ "$OUT" == *InvalidParameterException* && "$OUT" == *FARGATE* ]] \
+	|| parity_die "want InvalidParameterException (launch_type FARGATE), got: ${OUT}"
+parity_pass "EC2-only bridge task def rejected for launch-type FARGATE"
 
 parity_finish
