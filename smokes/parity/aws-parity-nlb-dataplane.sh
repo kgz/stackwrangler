@@ -50,13 +50,13 @@ TAGS="$PARITY_TAGS"
 VPC="" SUB="" IGW="" RTB="" SG="" IID="" LB="" TG="" LIS="" UD=""
 
 lb_by_name() {
-	aws elbv2 describe-load-balancers --names "$LB_NAME" \
-		--query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null | grep -v '^None$' || true
+	parity_lookup "elbv2 describe-load-balancers ${LB_NAME}" aws elbv2 describe-load-balancers --names "$LB_NAME" \
+		--query 'LoadBalancers[0].LoadBalancerArn' --output text
 }
 
 tg_by_name() {
-	aws elbv2 describe-target-groups --names "$TG_NAME" \
-		--query 'TargetGroups[0].TargetGroupArn' --output text 2>/dev/null | grep -v '^None$' || true
+	parity_lookup "elbv2 describe-target-groups ${TG_NAME}" aws elbv2 describe-target-groups --names "$TG_NAME" \
+		--query 'TargetGroups[0].TargetGroupArn' --output text
 }
 
 teardown() {
@@ -83,10 +83,10 @@ teardown() {
 
 leftovers() {
 	local bad=0 out
-	out="$(lb_by_name)"
-	[[ -z "$out" ]] || { echo "LEFTOVER NLB ${LB_NAME}: ${out}" >&2; bad=1; }
-	out="$(tg_by_name)"
-	[[ -z "$out" ]] || { echo "LEFTOVER target group ${TG_NAME}: ${out}" >&2; bad=1; }
+	out="$(lb_by_name)" || bad=1
+	parity_leftover_report "NLB ${LB_NAME}" "$out" || bad=1
+	out="$(tg_by_name)" || bad=1
+	parity_leftover_report "target group ${TG_NAME}" "$out" || bad=1
 	parity_ec2_tag_leftovers || bad=1
 	parity_eip_leftovers || bad=1
 	return "$bad"

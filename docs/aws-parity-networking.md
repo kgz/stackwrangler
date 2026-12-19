@@ -47,6 +47,8 @@ No NAT gateway, no EIP, no KMS CMK in any script. `nlb-dataplane` and `ecs-ec2` 
 - Every taggable resource gets `sw-parity-run=<run id>` and `sw-parity-check=<id>`. LB and target group names are derived from the run id.
 - Teardown runs in the parity `EXIT` trap even when an assertion fails. On real it waits for NLB delete, standalone ECS task stop and instance termination. It then deletes the subnet, route table, IGW (detach + delete) and VPC in that order, each retried through ENI lag, because internet-facing NLB ENIs keep mapped public IPv4s for 1–5 min and block `DetachInternetGateway` (`parity_delete_vpc_stack`). Instances and NLB/TG are also looked up by run tag or name if an id was never captured.
 - After teardown, `PARITY_LEFTOVER_CHECK` lists anything still present (instances, volumes, NLB/TG, cluster, IAM role/profile, VPC/IGW, hosted zone, new EIPs). If anything remains, the run fails with `LEFTOVER …` lines. Sweep by the printed IDs or by tag.
+- A lookup that errors (expired creds, network, persistent throttling) counts as a failure, not as "clean". Each lookup goes through `parity_lookup`, which treats `*NotFound` / `NoSuchEntity` / `NoSuchHostedZone` as empty and retries throttling (4×5 s). Anything else prints `LOOKUP FAILED (<call>)` plus the run tag, and the run fails. If the EIP baseline lookup fails, the script stops before creating anything. Offline test: `./smokes/parity/lib/parity-common-selftest.sh` (also in `parity-free` CI).
+- The `ecs-ec2` sad path matches the `InvalidParameterException` code only, not the message wording.
 - `--keep` / `AWSBOX_PARITY_KEEP=1` skips both teardown and the leftover check. Never use it on real without a plan to delete by hand.
 
 ## Related

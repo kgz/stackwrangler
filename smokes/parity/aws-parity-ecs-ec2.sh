@@ -62,7 +62,8 @@ teardown() {
 	fi
 	# Standalone tasks (e.g. an unexpected RunTask success) hold ENIs and block delete-cluster.
 	if [[ "$CLUSTER_MADE" == "1" ]]; then
-		tasks="$(aws ecs list-tasks --cluster "$CLUSTER" --query 'taskArns[]' --output text 2>/dev/null | grep -v '^None$' || true)"
+		tasks="$(parity_lookup "ecs list-tasks ${CLUSTER}" aws ecs list-tasks --cluster "$CLUSTER" \
+			--query 'taskArns[]' --output text)"
 		for t in $tasks; do
 			aws ecs stop-task --cluster "$CLUSTER" --task "$t" --reason "sw-parity teardown"
 		done
@@ -99,17 +100,15 @@ teardown() {
 
 leftovers() {
 	local bad=0 out
-	out="$(aws ecs describe-clusters --clusters "$CLUSTER" \
-		--query "clusters[?status=='ACTIVE'].clusterArn" --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER ECS cluster: ${out}" >&2; bad=1; }
-	if aws iam get-instance-profile --instance-profile-name "$ROLE" >/dev/null 2>&1; then
-		echo "LEFTOVER instance profile: ${ROLE}" >&2
-		bad=1
-	fi
-	if aws iam get-role --role-name "$ROLE" >/dev/null 2>&1; then
-		echo "LEFTOVER IAM role: ${ROLE}" >&2
-		bad=1
-	fi
+	out="$(parity_lookup "ecs describe-clusters ${CLUSTER}" aws ecs describe-clusters --clusters "$CLUSTER" \
+		--query "clusters[?status=='ACTIVE'].clusterArn" --output text)" || bad=1
+	parity_leftover_report "ECS cluster" "$out" || bad=1
+	out="$(parity_lookup "iam get-instance-profile ${ROLE}" aws iam get-instance-profile \
+		--instance-profile-name "$ROLE" --query InstanceProfile.Arn --output text)" || bad=1
+	parity_leftover_report "instance profile" "$out" || bad=1
+	out="$(parity_lookup "iam get-role ${ROLE}" aws iam get-role --role-name "$ROLE" \
+		--query Role.Arn --output text)" || bad=1
+	parity_leftover_report "IAM role" "$out" || bad=1
 	parity_ec2_tag_leftovers || bad=1
 	parity_eip_leftovers || bad=1
 	return "$bad"
@@ -241,8 +240,7 @@ if [[ "$RC" -eq 0 ]]; then
 	done
 	parity_die "RunTask FARGATE with EC2-only bridge task def succeeded"
 fi
-[[ "$OUT" == *InvalidParameterException* && "$OUT" == *FARGATE* ]] \
-	|| parity_die "want InvalidParameterException (launch_type FARGATE), got: ${OUT}"
+[[ "$OUT" == *InvalidParameterException* ]] || parity_die "want InvalidParameterException, got: ${OUT}"
 parity_pass "EC2-only bridge task def rejected for launch-type FARGATE"
 
 parity_finish

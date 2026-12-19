@@ -8,7 +8,8 @@
 # Provides: aws(), pass/fail, on_cleanup/run_cleanup, parity_account,
 #           parity_resolve_kms_fixture (sets KEY_ID/KEY_ARN/CREATED_EPHEMERAL_CMK),
 #           parity_run_id <check> (PARITY_RUN_ID / PARITY_TAGS), parity_retry,
-#           parity_eip_snapshot / parity_eip_leftovers, parity_ec2_tag_leftovers,
+#           parity_lookup (not-found vs real error), parity_eip_snapshot / parity_eip_leftovers,
+#           parity_ec2_tag_leftovers, parity_leftover_report,
 #           PARITY_LEFTOVER_CHECK=<fn> (runs after teardown; non-zero fails the run).
 #
 # PARITY_TARGET=real requires PARITY_COST_APPROVED=1 (bin/parity exports it only
@@ -70,18 +71,54 @@ parity_run_id() {
 	PARITY_TAGS="[{Key=sw-parity-run,Value=${PARITY_RUN_ID}},{Key=sw-parity-check,Value=${1:-unknown}}]"
 }
 
+PARITY_LOOKUP_THROTTLE_TRIES="${PARITY_LOOKUP_THROTTLE_TRIES:-4}"
+PARITY_LOOKUP_THROTTLE_SLEEP="${PARITY_LOOKUP_THROTTLE_SLEEP:-5}"
+
+# parity_lookup <label> cmd... — run a describe/get for leftover sweeps.
+# stdout: result with "None" lines dropped. A not-found error counts as an empty
+# result (rc 0). Throttling is retried. Any other error (creds, network, …) prints
+# LOOKUP FAILED and returns 2, because resources may still exist.
+parity_lookup() {
+	local label="$1" out err rc i errf
+	shift
+	errf="$(mktemp)"
+	for ((i = 1; i <= PARITY_LOOKUP_THROTTLE_TRIES; i++)); do
+		rc=0
+		out="$("$@" 2>"$errf")" || rc=$?
+		err="$(cat "$errf")"
+		if [[ "$rc" -eq 0 ]]; then
+			rm -f "$errf"
+			printf '%s\n' "$out" | grep -v -x -e 'None' -e '' || true
+			return 0
+		fi
+		if [[ "$err" =~ (NotFound|NoSuchEntity|NoSuchHostedZone) ]]; then
+			rm -f "$errf"
+			return 0
+		fi
+		[[ "$err" =~ (Throttl|RequestLimitExceeded|TooManyRequests|SlowDown|Rate\ exceeded) ]] || break
+		((i < PARITY_LOOKUP_THROTTLE_TRIES)) && sleep "$PARITY_LOOKUP_THROTTLE_SLEEP"
+	done
+	rm -f "$errf"
+	echo "LOOKUP FAILED (${label}): ${err:-rc=${rc}}" >&2
+	echo "  resources may still exist — check tag sw-parity-run=${PARITY_RUN_ID:-?} (target=${PARITY_TARGET}, region=${PARITY_REGION:-?})" >&2
+	return 2
+}
+
 parity_eip_ids() {
-	aws ec2 describe-addresses --query 'Addresses[].AllocationId' --output text 2>/dev/null | tr '\t' '\n' | sort
+	parity_lookup "ec2 describe-addresses" \
+		aws ec2 describe-addresses --query 'Addresses[].AllocationId' --output text | tr '\t' '\n' | sort
+	return "${PIPESTATUS[0]}"
 }
 
 parity_eip_snapshot() {
-	PARITY_EIP_BEFORE="$(parity_eip_ids)"
+	PARITY_EIP_BEFORE="$(parity_eip_ids)" || parity_die "EIP baseline lookup failed; refusing to create resources"
 }
 
-# Fails when an EIP was allocated after parity_eip_snapshot.
+# Fails when an EIP was allocated after parity_eip_snapshot (or the lookup fails).
 parity_eip_leftovers() {
-	local out
-	out="$(comm -13 <(echo "${PARITY_EIP_BEFORE:-}") <(parity_eip_ids) | tr '\n' ' ')"
+	local now out
+	now="$(parity_eip_ids)" || return 1
+	out="$(comm -13 <(echo "${PARITY_EIP_BEFORE:-}") <(echo "$now") | tr '\n' ' ')"
 	[[ -z "${out// /}" ]] && return 0
 	echo "LEFTOVER EIP allocated during run: ${out}" >&2
 	return 1
@@ -89,25 +126,35 @@ parity_eip_leftovers() {
 
 # Non-terminated instance ids tagged with this run (teardown fallback when an id was not captured).
 parity_tagged_instances() {
-	aws ec2 describe-instances --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
+	parity_lookup "ec2 describe-instances (run tag)" \
+		aws ec2 describe-instances --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
 		"Name=instance-state-name,Values=pending,running,stopping,stopped" \
-		--query 'Reservations[].Instances[].InstanceId' --output text 2>/dev/null | grep -v '^None$' || true
+		--query 'Reservations[].Instances[].InstanceId' --output text
+}
+
+# parity_leftover_report <label> <lookup output> — prints LEFTOVER line when non-empty.
+parity_leftover_report() {
+	[[ -z "${2//[[:space:]]/}" ]] && return 0
+	echo "LEFTOVER ${1}: $(echo "$2" | tr '\n\t' '  ')" >&2
+	return 1
 }
 
 # Live instances / volumes / VPCs / IGWs tagged sw-parity-run=$PARITY_RUN_ID.
 parity_ec2_tag_leftovers() {
 	local bad=0 out filter="Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}"
-	out="$(aws ec2 describe-instances --filters "$filter" \
+	out="$(parity_lookup "ec2 describe-instances" aws ec2 describe-instances --filters "$filter" \
 		"Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down" \
-		--query 'Reservations[].Instances[].InstanceId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER instance: ${out}" >&2; bad=1; }
-	out="$(aws ec2 describe-volumes --filters "$filter" --query 'Volumes[].VolumeId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER EBS volume: ${out}" >&2; bad=1; }
-	out="$(aws ec2 describe-vpcs --filters "$filter" --query 'Vpcs[].VpcId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER VPC: ${out}" >&2; bad=1; }
-	out="$(aws ec2 describe-internet-gateways --filters "$filter" \
-		--query 'InternetGateways[].InternetGatewayId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER IGW: ${out}" >&2; bad=1; }
+		--query 'Reservations[].Instances[].InstanceId' --output text)" || bad=1
+	parity_leftover_report instance "$out" || bad=1
+	out="$(parity_lookup "ec2 describe-volumes" aws ec2 describe-volumes --filters "$filter" \
+		--query 'Volumes[].VolumeId' --output text)" || bad=1
+	parity_leftover_report "EBS volume" "$out" || bad=1
+	out="$(parity_lookup "ec2 describe-vpcs" aws ec2 describe-vpcs --filters "$filter" \
+		--query 'Vpcs[].VpcId' --output text)" || bad=1
+	parity_leftover_report VPC "$out" || bad=1
+	out="$(parity_lookup "ec2 describe-internet-gateways" aws ec2 describe-internet-gateways --filters "$filter" \
+		--query 'InternetGateways[].InternetGatewayId' --output text)" || bad=1
+	parity_leftover_report IGW "$out" || bad=1
 	return "$bad"
 }
 

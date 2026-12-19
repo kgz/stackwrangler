@@ -69,9 +69,10 @@ teardown() {
 
 leftovers() {
 	local bad=0 out
-	out="$(aws route53 list-hosted-zones-by-name --dns-name "$ZONE_NAME" --max-items 5 \
-		--query "HostedZones[?Name=='${ZONE_NAME}.'].Id" --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER hosted zone ${ZONE_NAME}: ${out} (\$0.50/mo)" >&2; bad=1; }
+	out="$(parity_lookup "route53 list-hosted-zones-by-name ${ZONE_NAME}" \
+		aws route53 list-hosted-zones-by-name --dns-name "$ZONE_NAME" --max-items 5 \
+		--query "HostedZones[?Name=='${ZONE_NAME}.'].Id" --output text)" || bad=1
+	parity_leftover_report "hosted zone ${ZONE_NAME} (\$0.50/mo)" "$out" || bad=1
 	parity_ec2_tag_leftovers || bad=1
 	return "$bad"
 }
