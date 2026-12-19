@@ -29,6 +29,22 @@ fail() {
 	exit 1
 }
 
+aws_emu() { command aws --endpoint-url "$EMU" --region "$REGION" "$@"; }
+
+wait_ready() {
+	local body=""
+	for _ in $(seq 1 90); do
+		body="$(curl -sf --max-time 2 "$EMU/_localemu/health" 2>/dev/null || true)"
+		if [[ "$body" == *'"services"'* ]]; then
+			if aws_emu iam list-roles --max-items 1 >/dev/null 2>&1; then
+				return 0
+			fi
+		fi
+		sleep 2
+	done
+	fail "LocalEmu not ready (health/IAM)"
+}
+
 cleanup() {
 	aws --endpoint-url "$EMU" --region "$REGION" s3 rb "s3://${BUCKET}" --force >/dev/null 2>&1 || true
 	aws --endpoint-url "$EMU" --region "$REGION" secretsmanager delete-secret --secret-id "$SECRET_NAME" --force-delete-without-recovery >/dev/null 2>&1 || true
@@ -36,6 +52,7 @@ cleanup() {
 	"${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null 2>&1 || true
 	rm -f "$OVERRIDE"
 	docker volume rm -f "$VOL" >/dev/null 2>&1 || true
+	wait_ready >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -53,22 +70,6 @@ volumes:
   persist_localemu:
     name: ${VOL}
 EOF
-}
-
-aws_emu() { command aws --endpoint-url "$EMU" --region "$REGION" "$@"; }
-
-wait_ready() {
-	local body=""
-	for _ in $(seq 1 90); do
-		body="$(curl -sf --max-time 2 "$EMU/_localemu/health" 2>/dev/null || true)"
-		if [[ "$body" == *'"services"'* ]]; then
-			if aws_emu iam list-roles --max-items 1 >/dev/null 2>&1; then
-				return 0
-			fi
-		fi
-		sleep 2
-	done
-	fail "LocalEmu not ready (health/IAM)"
 }
 
 localstack_cid() {

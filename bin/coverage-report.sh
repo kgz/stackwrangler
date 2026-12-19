@@ -3,7 +3,7 @@
 # Usage:
 #   ./bin/coverage-report.sh           # human summary
 #   ./bin/coverage-report.sh --json    # machine
-#   ./bin/coverage-report.sh --gaps    # list open gaps (matrix no/debt, paths thin/missing/debt)
+#   ./bin/coverage-report.sh --gaps    # list open gaps (matrix no/debt, paths thin/missing/debt, free-ci missing/uncatalogued)
 #   ./bin/coverage-report.sh --self-test  # classifier + freeish + catalog parse unit checks
 set -euo pipefail
 
@@ -124,14 +124,19 @@ def parse_catalog(text: str) -> list:
     except yaml.YAMLError as e:
         raise CatalogError(f"invalid YAML: {e}")
     checks = data.get("checks") if isinstance(data, dict) else None
+    if checks is not None and not isinstance(checks, list):
+        raise CatalogError("invalid `checks:` (expected list)")
     entries = []
     for c in checks or []:
         if not isinstance(c, dict) or not c.get("id"):
             continue
+        raw_suites = c.get("suites")
+        if raw_suites is not None and not isinstance(raw_suites, list):
+            raise CatalogError(f"invalid `suites:` on {c['id']} (expected list)")
         entries.append(
             {
                 "id": str(c["id"]),
-                "suites": [str(s) for s in (c.get("suites") or [])],
+                "suites": [str(s) for s in (raw_suites or [])],
                 "cost_tier": str(c.get("cost_tier") or ""),
                 "script": str(c.get("script") or ""),
             }
@@ -153,11 +158,12 @@ def free_ci_score(entries: list, uncatalogued_free: list) -> tuple:
     free_ci_ids = sorted(
         {e["id"] for e in entries if e["cost_tier"] == "free" and "free-ci" in e["suites"]}
     )
+    missing_free_ci_ids = sorted(set(free_tier_ids) - set(free_ci_ids))
     num = len(free_ci_ids)
     denom = len(free_tier_ids) + len(uncatalogued_free)
     if not denom:
         raise CatalogError("free-ci denominator is 0 (no cost_tier: free checks or free legacy scripts)")
-    return free_ci_ids, free_tier_ids, num, denom, 100.0 * num / denom
+    return free_ci_ids, free_tier_ids, missing_free_ci_ids, num, denom, 100.0 * num / denom
 
 
 def run_self_test() -> int:
@@ -241,6 +247,8 @@ def run_self_test() -> int:
         ("empty checks", "version: 1\nchecks: []\n"),
         ("no checks key", "version: 1\n"),
         ("checks without ids", "version: 1\nchecks:\n- title: x\n"),
+        ("scalar checks", "version: 1\nchecks: 42\n"),
+        ("scalar suites", "version: 1\nchecks:\n- id: a\n  cost_tier: free\n  suites: free-ci\n"),
     ]
     for name, text in catalog_errors:
         try:
@@ -261,22 +269,23 @@ def run_self_test() -> int:
 
     score_cases = [
         (
-            "dedupe + metered excluded",
+            "dedupe + metered excluded + missing listed",
             [
                 ent("a", "free", ["free-ci"]),
                 ent("a", "free", ["free-ci", "iam"]),
                 ent("b", "free", ["iam"]),
                 ent("m", "metered", ["free-ci"]),
+                ent("m2", "low", ["ecs"]),
             ],
             [],
-            (1, 2),
+            (1, 2, ["b"]),
         ),
-        ("uncatalogued free in denom", [ent("a", "free", ["free-ci"])], ["x.sh"], (1, 2)),
+        ("uncatalogued free in denom", [ent("a", "free", ["free-ci"])], ["x.sh"], (1, 2, [])),
     ]
     for name, ents, unc, want in score_cases:
         try:
-            _, _, num, denom, pct = free_ci_score(ents, unc)
-            got = (num, denom)
+            _, _, missing_ids, num, denom, pct = free_ci_score(ents, unc)
+            got = (num, denom, missing_ids)
             if pct > 100.0:
                 got = f"pct {pct} > 100"
         except CatalogError as e:
@@ -423,7 +432,14 @@ if legacy_dir.is_dir():
             uncatalogued_other.append(rel)
 
 try:
-    free_ci_ids, free_tier_ids, free_num, free_denom, free_pct = free_ci_score(entries, uncatalogued_free)
+    (
+        free_ci_ids,
+        free_tier_ids,
+        missing_free_ci_ids,
+        free_num,
+        free_denom,
+        free_pct,
+    ) = free_ci_score(entries, uncatalogued_free)
 except CatalogError as e:
     print(f"error: {catalog_path.relative_to(root)}: {e}", file=sys.stderr)
     sys.exit(1)
@@ -455,6 +471,7 @@ report = {
         "pct": round(free_pct, 1),
         "in_suite": free_num,
         "free_tier_catalogued": len(free_tier_ids),
+        "missing_from_suite": missing_free_ci_ids,
         "uncatalogued_free": uncatalogued_free,
         "uncatalogued_other": uncatalogued_other,
         "denominator": free_denom,
@@ -478,6 +495,17 @@ if mode == "gaps":
         print(f"{g['file']}:{g['line']}: {g['status']}: {g['path']}")
     if len(path_gaps) > 80:
         print(f"... {len(path_gaps) - 80} more")
+    print(f"\n-- free-ci catalogued free missing from suite ({len(missing_free_ci_ids)}) --")
+    script_by_id = {
+        e["id"]: e["script"]
+        for e in entries
+        if e["cost_tier"] == "free" and e.get("script")
+    }
+    for cid in missing_free_ci_ids:
+        scr = script_by_id.get(cid)
+        print(f"{cid} ({scr})" if scr else cid)
+    if not missing_free_ci_ids:
+        print("(none)")
     print(f"\n-- free-ci uncatalogued free legacy --")
     for u in uncatalogued_free:
         print(u)
@@ -505,9 +533,10 @@ print(
 print(
     f"Free-ci:     {report['free_ci']['pct']}%  "
     f"({free_num} in free-ci / {free_denom} free-tier+uncatalogued-free; "
+    f"missing_from_suite={len(missing_free_ci_ids)} "
     f"uncatalogued_free={len(uncatalogued_free)} other={len(uncatalogued_other)})"
 )
 print()
-print("Raise % by: close matrix no/debt cells, cover thin/missing paths, catalogue free legacy into free-ci.")
+print("Raise % by: close matrix no/debt cells, cover thin/missing paths, promote/catalogue free into free-ci.")
 print("Docs: docs/smoke-matrix.md · docs/test-paths.md · smokes/parity/catalog.yaml · docs/parity-suites.md")
 PY

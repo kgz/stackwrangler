@@ -34,46 +34,77 @@ cleanup() {
 trap cleanup EXIT
 
 eval_packet() {
-	# Local-only op — not in AWS CLI models. Signed JSON to LocalEmu.
+	# Local-only op — not in AWS CLI models. Stdlib SigV4 so CI hosts without botocore work.
 	EP="$EP" REGION="$REGION" AK="$AWS_ACCESS_KEY_ID" SK="$AWS_SECRET_ACCESS_KEY" \
 		PAYLOAD="$1" python3 - <<'PY'
-import json, os, sys, urllib.error, urllib.request
-from botocore.auth import SigV4Auth
-from botocore.awsrequest import AWSRequest
-from botocore.credentials import Credentials
+import datetime, hashlib, hmac, os, sys, urllib.error, urllib.parse, urllib.request
 
 ep = os.environ["EP"].rstrip("/")
-payload = os.environ["PAYLOAD"]
+url = ep + "/"
+parsed = urllib.parse.urlsplit(url)
+host = parsed.netloc
+region = os.environ["REGION"]
+service = "network-firewall"
+ak = os.environ["AK"]
+sk = os.environ["SK"]
+body = os.environ["PAYLOAD"].encode("utf-8")
+
+now = datetime.datetime.now(datetime.timezone.utc)
+amz_date = now.strftime("%Y%m%dT%H%M%SZ")
+date_stamp = now.strftime("%Y%m%d")
+payload_hash = hashlib.sha256(body).hexdigest()
+content_type = "application/x-amz-json-1.0"
+amz_target = "NetworkFirewall_20201112.EvaluatePacket"
+
+canonical_headers = (
+    f"content-type:{content_type}\n"
+    f"host:{host}\n"
+    f"x-amz-date:{amz_date}\n"
+    f"x-amz-target:{amz_target}\n"
+)
+signed_headers = "content-type;host;x-amz-date;x-amz-target"
+canonical_request = "\n".join(
+    ["POST", parsed.path or "/", "", canonical_headers, signed_headers, payload_hash]
+)
+credential_scope = f"{date_stamp}/{region}/{service}/aws4_request"
+string_to_sign = "\n".join(
+    [
+        "AWS4-HMAC-SHA256",
+        amz_date,
+        credential_scope,
+        hashlib.sha256(canonical_request.encode("utf-8")).hexdigest(),
+    ]
+)
+
+def sign(key: bytes, msg: str) -> bytes:
+    return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
+
+signing_key = sign(
+    sign(sign(sign(("AWS4" + sk).encode("utf-8"), date_stamp), region), service),
+    "aws4_request",
+)
+signature = hmac.new(signing_key, string_to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
+auth = (
+    f"AWS4-HMAC-SHA256 Credential={ak}/{credential_scope}, "
+    f"SignedHeaders={signed_headers}, Signature={signature}"
+)
 headers = {
-    "Content-Type": "application/x-amz-json-1.0",
-    "X-Amz-Target": "NetworkFirewall_20201112.EvaluatePacket",
+    "Content-Type": content_type,
+    "X-Amz-Date": amz_date,
+    "X-Amz-Target": amz_target,
+    "Authorization": auth,
 }
-req = AWSRequest(method="POST", url=ep + "/", data=payload, headers=headers)
-SigV4Auth(
-    Credentials(os.environ["AK"], os.environ["SK"]),
-    "network-firewall",
-    os.environ["REGION"],
-).add_auth(req)
-prepared = req.prepare()
-body = prepared.body
-if isinstance(body, str):
-    body = body.encode("utf-8")
 try:
     with urllib.request.urlopen(
-        urllib.request.Request(
-            prepared.url,
-            data=body,
-            headers=dict(prepared.headers),
-            method="POST",
-        ),
+        urllib.request.Request(url, data=body, headers=headers, method="POST"),
         timeout=30,
     ) as resp:
-        body = resp.read().decode()
+        out = resp.read().decode()
 except urllib.error.HTTPError as exc:
     err = exc.read().decode()
     print(err, file=sys.stderr)
     raise SystemExit(f"EvaluatePacket HTTP {exc.code}") from exc
-print(body)
+print(out)
 PY
 }
 

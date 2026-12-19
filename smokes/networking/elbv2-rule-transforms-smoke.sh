@@ -18,7 +18,8 @@ TS="$(date +%s)"
 KEEP="${AWSBOX_ELBV2_XF_KEEP:-0}"
 PORT=8080
 ALB_PORT=8088
-COMPOSE=(docker compose -f "$ROOT/docker-compose.yml")
+PROJECT="${COMPOSE_PROJECT_NAME:-$(basename "$ROOT")}"
+COMPOSE=(docker compose -p "$PROJECT" -f "$ROOT/docker-compose.yml")
 
 export AWS_ACCESS_KEY_ID="$KEY"
 export AWS_SECRET_ACCESS_KEY="$SECRET"
@@ -93,9 +94,14 @@ http_req_location() {
 	echo "$location"
 }
 
-# AWS CLI packages often lag botocore on Transforms (Oct 2025). Use boto3.
+# AWS CLI packages often lag botocore on Transforms (Oct 2025). Use boto3 on host
+# when installed, else LocalEmu's pinned venv inside the running container (CI).
 elbv2_py() {
-	python3 - "$EP" "$REGION" "$KEY" "$SECRET" "$@" <<'PY'
+	local py_cmd=(python3 - "$EP")
+	if ! python3 -c 'import boto3' >/dev/null 2>&1; then
+		py_cmd=(docker exec -i "$LS" /opt/code/localemu/.venv/bin/python - "http://127.0.0.1:4566")
+	fi
+	"${py_cmd[@]}" "$REGION" "$KEY" "$SECRET" "$@" <<'PY'
 import json, sys
 import boto3
 
