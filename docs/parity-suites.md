@@ -42,6 +42,8 @@ Local smokes under `smokes/{messaging,security}/` for these tickets are thin wra
 
 `--target real|both` always requires `--approve-cost`, even for `free` tier (agents and humans must opt in).
 
+**Paid / approval** (`suites: [paid-approval]`, `requires_approval: true`): billable checks that are never in `free-ci` and need explicit cost approval in the current turn before any real run — NLB dataplane, Route 53 private zone, ECS on EC2 ([aws-parity-networking.md](aws-parity-networking.md), [#980](https://github.com/kgz/stackwrangler/issues/980)). They set `PARITY_LEFTOVER_CHECK` so a run fails when anything survives teardown. List: `./bin/parity list --suite paid-approval`.
+
 ## KMS fixtures (do not stack CMKs)
 
 Prefer existing fixture aliases (see [AGENTS.md](../AGENTS.md) / aws-cost-approval):
@@ -57,6 +59,7 @@ Prefer existing fixture aliases (see [AGENTS.md](../AGENTS.md) / aws-cost-approv
 2. Add a row to `catalog.yaml` (`cost_tier`, `est_cost`, `residual`, `suites`, `targets`).
 3. Optionally thin-wrap a local smoke: `PARITY_TARGET=local; exec …/checks/<id>.sh`.
 4. Document any sticky residual honestly — prefer designs that reuse fixtures.
+5. Billable checks: tag with `parity_run_id` (`sw-parity-run=<id>`) and set `PARITY_LEFTOVER_CHECK=<fn>` so a teardown miss fails the run (pattern: `smokes/parity/aws-parity-nlb-dataplane.sh`).
 
 ## Suites (tags)
 

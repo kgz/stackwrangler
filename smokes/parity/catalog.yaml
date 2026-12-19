@@ -141,6 +141,79 @@ checks:
   targets:
   - local
   - real
+- id: nlb-dataplane
+  title: NLB TCP listener → instance target dataplane (#980 / #203)
+  issues:
+  - 980
+  - 302
+  - 203
+  covers:
+  - 'happy: instance target healthy; TCP listener serves run marker from target'
+  - 'sad: deregister-targets (delay 0) → listener stops serving'
+  - 'teardown: leftover check (NLB/TG/instance/VPC/IGW by run tag) + no new EIP'
+  cost_tier: low
+  est_cost: ~$0.02 for ~20m (1 NLB 1-AZ + 1 t3.micro, no NAT/EIP); cap $0.10
+  residual: none if torn down (ENI lag ≤5m, free); teardown fail ≈ $1.10/day until swept
+  requires_approval: true
+  suites:
+  - elbv2
+  - networking
+  - low
+  - paid-approval
+  - p302
+  script: smokes/parity/aws-parity-nlb-dataplane.sh
+  targets:
+  - local
+  - real
+- id: r53-private-zone
+  title: Route 53 private hosted zone ↔ VPC association (#980 / #206)
+  issues:
+  - 980
+  - 302
+  - 206
+  covers:
+  - 'happy: PrivateZone=true; ListHostedZonesByVPC A lists / B not; record UPSERT; associate/disassociate B'
+  - 'sad: last VPC disassociate → LastVPCAssociation; non-empty delete → HostedZoneNotEmpty'
+  - 'teardown: zone deleted in-run; leftover check by zone name + VPC run tag'
+  cost_tier: low
+  est_cost: $0 (zone deleted <12h is not charged; 2 empty VPCs)
+  residual: none if zone deleted in-run; delete fail = $0.50/mo per zone (monthly, not prorated)
+  requires_approval: true
+  suites:
+  - route53
+  - networking
+  - low
+  - paid-approval
+  - p302
+  script: smokes/parity/aws-parity-r53-private-zone.sh
+  targets:
+  - local
+  - real
+- id: ecs-ec2
+  title: ECS on EC2 container instance + bridge service (#980 / #207)
+  issues:
+  - 980
+  - 302
+  - 207
+  covers:
+  - 'happy: ECS_CLUSTER user-data instance is the only container instance; EC2 service task RUNNING on it'
+  - 'sad: RunTask --launch-type EC2 with FARGATE-only task def → InvalidParameterException'
+  - 'teardown: leftover check (instance/volume/cluster/IAM role+profile/VPC) + no new EIP'
+  - 'not covered: CodeDeploy blue/green on EC2 — needs higher budget approval (#995)'
+  cost_tier: low
+  est_cost: ~$0.01 for ~20m (1 t3.micro + public IPv4 + 30GiB gp3, no NAT/EIP); cap $0.10
+  residual: none billable if torn down (ECS SLR kept, free); teardown fail ≈ $0.55/day until swept
+  requires_approval: true
+  suites:
+  - ecs
+  - networking
+  - low
+  - paid-approval
+  - p302
+  script: smokes/parity/aws-parity-ecs-ec2.sh
+  targets:
+  - local
+  - real
 - id: core-mode-local
   title: Core Mode single-container first-run (#831)
   issues:

@@ -6,7 +6,9 @@
 #   parity_setup
 #
 # Provides: aws(), pass/fail, on_cleanup/run_cleanup, parity_account,
-#           parity_resolve_kms_fixture (sets KEY_ID/KEY_ARN/CREATED_EPHEMERAL_CMK).
+#           parity_resolve_kms_fixture (sets KEY_ID/KEY_ARN/CREATED_EPHEMERAL_CMK),
+#           parity_run_id (PARITY_RUN_ID/PARITY_RUN_TAG), parity_retry,
+#           PARITY_LEFTOVER_CHECK=<fn> (runs after teardown; non-zero fails the run).
 
 : "${ROOT:?ROOT must be set to the repo root}"
 : "${PARITY_TARGET:?PARITY_TARGET must be local or real}"
@@ -34,6 +36,7 @@ on_cleanup() {
 }
 
 run_cleanup() {
+	local rc=$?
 	[[ "$PARITY_KEEP" == "1" ]] && {
 		echo "KEEP=1 — skipped cleanup (${#PARITY_CLEANUP_CMDS[@]} cmds)"
 		return 0
@@ -42,6 +45,35 @@ run_cleanup() {
 	for ((i = ${#PARITY_CLEANUP_CMDS[@]} - 1; i >= 0; i--)); do
 		eval "${PARITY_CLEANUP_CMDS[i]}" >/dev/null 2>&1 || true
 	done
+	# Billable checks set PARITY_LEFTOVER_CHECK to a function that prints what
+	# survived teardown and returns non-zero; that must fail the run.
+	if [[ -n "${PARITY_LEFTOVER_CHECK:-}" ]]; then
+		set +e
+		if ! "$PARITY_LEFTOVER_CHECK"; then
+			echo "FAIL: LEFTOVER resources after teardown (run ${PARITY_RUN_ID:-?}) — delete them by hand" >&2
+			rc=1
+		else
+			echo "OK: no leftovers for run ${PARITY_RUN_ID:-?}"
+		fi
+	fi
+	exit "$rc"
+}
+
+# Unique per-run id + tag for leftover sweeps (sw-parity-run=<id>).
+parity_run_id() {
+	PARITY_RUN_ID="sw-par-$(date +%s)-$((RANDOM % 9000 + 1000))"
+	PARITY_RUN_TAG="Key=sw-parity-run,Value=${PARITY_RUN_ID}"
+}
+
+# parity_retry <tries> <sleep_s> cmd... — for delete paths with AWS lag (ENIs, IAM).
+parity_retry() {
+	local tries="$1" pause="$2" i
+	shift 2
+	for ((i = 1; i <= tries; i++)); do
+		"$@" && return 0
+		((i < tries)) && sleep "$pause"
+	done
+	return 1
 }
 
 parity_setup() {
