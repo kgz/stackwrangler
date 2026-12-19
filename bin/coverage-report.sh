@@ -109,6 +109,12 @@ def freeish_cost_line(cost_line: str) -> bool:
 HEADING = re.compile(r"^#{1,6}(?:\s|$)")
 FENCE = re.compile(r"^\s*(```|~~~)")
 SEPARATOR = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
+CELL_SPLIT = re.compile(r"(?<!\\)\|")
+
+
+def is_separator(line: str) -> bool:
+    """Table delimiter row; needs a `|` so a bare `---` thematic break isn't one."""
+    return "|" in line and bool(SEPARATOR.match(line))
 
 
 def iter_table_rows(text: str, header_prefix: str):
@@ -132,16 +138,16 @@ def iter_table_rows(text: str, header_prefix: str):
         if HEADING.match(line):
             in_table = False
             continue
-        if not line.startswith("|") or SEPARATOR.match(line):
+        if not line.startswith("|") or is_separator(line):
             continue
-        if i + 1 < len(lines) and SEPARATOR.match(lines[i + 1]):
+        if i + 1 < len(lines) and is_separator(lines[i + 1]):
             in_table = line.startswith(header_prefix)
             continue
         if line.startswith(header_prefix):
             in_table = True
             continue
         if in_table:
-            yield i + 1, [p.strip() for p in line.strip().strip("|").split("|")]
+            yield i + 1, [p.strip().replace("\\|", "|") for p in CELL_SPLIT.split(line.strip().strip("|"))]
 
 
 PATH_STATUS_NA = re.compile(r"^(?:n/?a|out of scope)$")
@@ -155,6 +161,16 @@ def classify_path_status(raw: str) -> str:
     if PATH_STATUS_NA.match(s):
         return "na"
     return "other"
+
+
+def classify_path_row(parts: list) -> str:
+    """Row status; `n/a` without a How/rationale (blank or —) counts as missing."""
+    status = classify_path_status(parts[2])
+    if status == "na":
+        how = parts[3] if len(parts) > 3 else ""
+        if not how or NA.match(how):
+            return "missing"
+    return status
 
 
 class CatalogError(Exception):
@@ -372,6 +388,12 @@ def run_self_test() -> int:
             "| Path / scenario |",
             ["a", "b"],
         ),
+        (
+            "thematic break right after last row",
+            "| Path / scenario | Kind | Status |\n|---|---|---|\n| a | happy | covered |\n| b | ui | covered |\n---\n",
+            "| Path / scenario |",
+            ["a", "b"],
+        ),
     ]
     for name, text, header, want in table_cases:
         got = [cells[0] for _, cells in iter_table_rows(text, header)]
@@ -393,12 +415,34 @@ def run_self_test() -> int:
         if got != want:
             print(f"FAIL path status: {cell!r} -> {got!r} (want {want!r})", file=sys.stderr)
             failed += 1
+    escaped = list(
+        iter_table_rows(
+            "| Path / scenario | Kind | Status | How |\n|---|---|---|---|\n| `up --test\\|--dev` | happy | covered | x |\n",
+            "| Path / scenario |",
+        )
+    )
+    row_cases = [
+        ("escaped pipe stays in path cell", escaped[0][1][:3] if escaped else [], ["`up --test|--dev`", "happy", "covered"]),
+    ]
+    for cells, want_status in (
+        (["p", "happy", "n/a", "out of scope: real-account only"], "na"),
+        (["p", "happy", "n/a", ""], "missing"),
+        (["p", "happy", "n/a", "—"], "missing"),
+        (["p", "happy", "n/a"], "missing"),
+        (["p", "happy", "skipped (cost)", "x"], "other"),
+        (["p", "happy", "covered", ""], "covered"),
+    ):
+        row_cases.append((f"row {cells!r}", classify_path_row(cells), want_status))
+    for name, got, want in row_cases:
+        if got != want:
+            print(f"FAIL path row {name}: {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
     if failed:
         print(f"coverage-report self-test: {failed} failure(s)", file=sys.stderr)
         return 1
     print(
         f"OK coverage-report self-test ({len(cases)} classify + {len(freeish_cases)} freeish"
-        f" + {len(catalog_cases) + len(catalog_errors)} catalog + {score_total} catalog/score guards + {len(table_cases)} table parse + {len(status_cases)} path status)"
+        f" + {len(catalog_cases) + len(catalog_errors)} catalog + {score_total} catalog/score guards + {len(table_cases)} table parse + {len(status_cases)} path status + {len(row_cases)} path row)"
     )
     return 0
 
@@ -443,6 +487,7 @@ matrix_pct = (100.0 * matrix["covered"] / applicable_m) if applicable_m else 0.0
 # --- test-paths -------------------------------------------------------------
 paths = {"covered": 0, "thin": 0, "missing": 0, "debt": 0, "na": 0, "other": 0, "rows": 0}
 path_gaps = []
+path_other = []
 paths_file = root / "docs" / "test-paths.md"
 if paths_file.is_file():
     for lineno, parts in iter_table_rows(paths_file.read_text(encoding="utf-8"), "| Path / scenario |"):
@@ -450,11 +495,18 @@ if paths_file.is_file():
             continue
         if parts[0].lower().startswith("path"):
             continue
-        status = classify_path_status(parts[2])
+        status = classify_path_row(parts)
         paths["rows"] += 1
         paths[status] += 1
+        raw = classify_path_status(parts[2])
+        label = status if raw == status else f"{status} ({parts[2]} without rationale)"
+        if status == "other":
+            label = parts[2]
+        entry = {"file": "docs/test-paths.md", "line": lineno, "path": parts[0], "status": label}
         if status in ("thin", "missing", "debt"):
-            path_gaps.append({"file": "docs/test-paths.md", "line": lineno, "path": parts[0], "status": status})
+            path_gaps.append(entry)
+        elif status == "other":
+            path_other.append(entry)
 
 applicable_p = paths["covered"] + paths["thin"] + paths["missing"] + paths["debt"]
 # thin counts half toward covered for % (partial credit); missing/debt = 0
@@ -516,6 +568,8 @@ report = {
         "missing": paths["missing"],
         "debt": paths["debt"],
         "na": paths["na"],
+        "other": paths["other"],
+        "other_rows": path_other,
         "applicable": applicable_p,
         "rows": paths["rows"],
         "score": round(paths_score, 1),
@@ -547,6 +601,11 @@ if mode == "gaps":
         print(f"{g['file']}:{g['line']}: {g['status']}: {g['path']}")
     if len(path_gaps) > 80:
         print(f"... {len(path_gaps) - 80} more")
+    print(f"\n-- test-paths unrecognised status ({len(path_other)}; not scored) --")
+    for g in path_other:
+        print(f"{g['file']}:{g['line']}: {g['status']}: {g['path']}")
+    if not path_other:
+        print("(none)")
     print(f"\n-- free-ci uncatalogued free legacy --")
     for u in uncatalogued_free:
         print(u)
@@ -568,7 +627,7 @@ print(
 )
 print(
     f"Test-paths:  {report['paths']['pct']}%  "
-    f"(covered={paths['covered']} thin={paths['thin']} missing={paths['missing']} debt={paths['debt']} n/a={paths['na']}; "
+    f"(covered={paths['covered']} thin={paths['thin']} missing={paths['missing']} debt={paths['debt']} n/a={paths['na']} other={paths['other']}; "
     f"thin=0.5)"
 )
 print(
