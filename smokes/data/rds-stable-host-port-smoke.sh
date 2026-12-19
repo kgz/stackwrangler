@@ -19,6 +19,10 @@ IDT="awsbox-rds-portt-${TS}"
 CID_FREE="awsbox-rds-clfree-${TS}"
 CID_PIN="awsbox-rds-clpin-${TS}"
 CID_HELD="awsbox-rds-clheld-${TS}"
+# Mixed case + DeletionProtection: Moto lowercases ids and refuses protected deletes (#1014/#1016).
+ID_MIX="AwsBox-Rds-PortMix-${TS}"
+CID_MIX="AwsBox-Rds-ClMix-${TS}"
+HOLD_PID=""
 USER="awsbox"
 PASS="AwsboxRds1!"
 DB="awsbox"
@@ -37,14 +41,43 @@ aws() {
 	command aws --endpoint-url "$EP" --cli-read-timeout 300 --cli-connect-timeout 10 "$@"
 }
 
+release_hold() {
+	[[ -n "$HOLD_PID" ]] || return 0
+	kill "$HOLD_PID" 2>/dev/null || true
+	wait "$HOLD_PID" 2>/dev/null || true
+	HOLD_PID=""
+}
+
+# Docker-side fallbacks for ids whose moto record was never kept.
+purge_docker_leftovers() {
+	local lid
+	for lid in "$@"; do
+		lid="${lid,,}"
+		docker ps -a --format '{{.Names}}' | grep -E "^localemu-rds-${lid}(-endpoint|-ro-endpoint)?$" \
+			| xargs -r docker rm -f >/dev/null 2>&1 || true
+		docker network rm "localemu-aurora-${lid}" >/dev/null 2>&1 || true
+		docker volume rm -f "localemu-rds-${lid}-data" >/dev/null 2>&1 || true
+	done
+}
+
 cleanup() {
+	release_hold
 	[[ "$KEEP" == "1" ]] && return 0
 	aws rds delete-db-instance --db-instance-identifier "$ID" --skip-final-snapshot >/dev/null 2>&1 || true
 	aws rds delete-db-instance --db-instance-identifier "$ID2" --skip-final-snapshot >/dev/null 2>&1 || true
 	aws rds delete-db-instance --db-instance-identifier "$IDT" --skip-final-snapshot >/dev/null 2>&1 || true
 	aws rds delete-db-cluster --db-cluster-identifier "$CID_FREE" --skip-final-snapshot >/dev/null 2>&1 || true
 	aws rds delete-db-cluster --db-cluster-identifier "$CID_PIN" --skip-final-snapshot >/dev/null 2>&1 || true
-	aws rds delete-db-cluster --db-cluster-identifier "$CID_HELD" --skip-final-snapshot >/dev/null 2>&1 || true
+	local held
+	for held in "$ID2" "$ID_MIX"; do
+		aws rds modify-db-instance --db-instance-identifier "$held" --no-deletion-protection --apply-immediately >/dev/null 2>&1 || true
+		aws rds delete-db-instance --db-instance-identifier "$held" --skip-final-snapshot >/dev/null 2>&1 || true
+	done
+	for held in "$CID_HELD" "$CID_MIX"; do
+		aws rds modify-db-cluster --db-cluster-identifier "$held" --no-deletion-protection --apply-immediately >/dev/null 2>&1 || true
+		aws rds delete-db-cluster --db-cluster-identifier "$held" --skip-final-snapshot >/dev/null 2>&1 || true
+	done
+	purge_docker_leftovers "$ID2" "$ID_MIX" "$CID_HELD" "$CID_MIX"
 }
 trap cleanup EXIT
 
@@ -87,6 +120,118 @@ wait_psql() {
 	done
 	echo "FAIL: psql not ready on ${host}:${port}" >&2
 	return 1
+}
+
+# Bind a host-only listener (outside LocalEmu's netns) and wait until it holds the port.
+hold_host_port() {
+	local port="$1"
+	release_hold
+	python3 -c 'import socket,sys,time
+s=socket.socket(); s.bind(("0.0.0.0",int(sys.argv[1]))); s.listen(); time.sleep(300)' "$port" &
+	HOLD_PID=$!
+	for _ in $(seq 1 50); do
+		if ! python3 -c 'import socket,sys
+s=socket.socket()
+try: s.bind(("0.0.0.0",int(sys.argv[1])))
+except OSError: sys.exit(0)
+sys.exit(1)' "$port"; then
+			sleep 0.1
+			continue
+		fi
+		return 0
+	done
+	echo "FAIL: host listener never bound ${port}" >&2
+	return 1
+}
+
+assert_port_in_use_err() {
+	local what="$1" rc="$2" err="$3"
+	[[ "$rc" -ne 0 ]] || {
+		echo "FAIL: expected ${what} to fail on host-held port" >&2
+		exit 1
+	}
+	echo "$err" | grep -qiE 'InvalidParameterValue.*Host port .* already in use' || {
+		echo "FAIL: ${what} host-held port error unclear: ${err}" >&2
+		exit 1
+	}
+}
+
+assert_no_docker_leftovers() {
+	local id="${1,,}" left
+	left="$(docker ps -a --format '{{.Names}}' | grep -E "^localemu-rds-${id}(-endpoint|-ro-endpoint)?$" || true)"
+	[[ -z "$left" ]] || {
+		echo "FAIL: containers left behind: ${left}" >&2
+		exit 1
+	}
+	if docker volume inspect "localemu-rds-${id}-data" >/dev/null 2>&1; then
+		echo "FAIL: volume localemu-rds-${id}-data left behind" >&2
+		exit 1
+	fi
+	if docker network inspect "localemu-aurora-${id}" >/dev/null 2>&1; then
+		echo "FAIL: cluster network localemu-aurora-${id} left behind" >&2
+		exit 1
+	fi
+}
+
+# create-db-instance on a host-held port: 400, no moto record, no Docker leftovers.
+expect_instance_held() {
+	local id="$1" port="$2"
+	shift 2
+	local err rc
+	hold_host_port "$port"
+	set +e
+	err="$(aws rds create-db-instance \
+		--db-instance-identifier "$id" \
+		--db-instance-class db.t3.micro \
+		--engine postgres \
+		--engine-version 16.3 \
+		--master-username "$USER" \
+		--master-user-password "$PASS" \
+		--allocated-storage 20 \
+		--db-name "$DB" \
+		--port "$port" "$@" 2>&1)"
+	rc=$?
+	set -e
+	release_hold
+	assert_port_in_use_err "create-db-instance ${id}" "$rc" "$err"
+	set +e
+	err="$(aws rds describe-db-instances --db-instance-identifier "$id" 2>&1)"
+	rc=$?
+	set -e
+	if [[ "$rc" -eq 0 ]] || ! echo "$err" | grep -q 'DBInstanceNotFound'; then
+		echo "FAIL: ${id} instance record left behind: ${err}" >&2
+		exit 1
+	fi
+	assert_no_docker_leftovers "$id"
+}
+
+expect_cluster_held() {
+	local id="$1" port="$2"
+	shift 2
+	local err rc
+	hold_host_port "$port"
+	set +e
+	err="$(aws rds create-db-cluster \
+		--db-cluster-identifier "$id" \
+		--engine aurora-mysql \
+		--engine-version 8.0 \
+		--master-username "$USER" \
+		--master-user-password "$PASS" \
+		--database-name "$DB" \
+		--port "$port" "$@" 2>&1)"
+	rc=$?
+	set -e
+	release_hold
+	assert_port_in_use_err "create-db-cluster ${id}" "$rc" "$err"
+	set +e
+	err="$(aws rds describe-db-clusters --db-cluster-identifier "$id" 2>&1)"
+	rc=$?
+	set -e
+	if [[ "$rc" -eq 0 ]] || ! echo "$err" | grep -q 'DBClusterNotFound'; then
+		echo "FAIL: ${id} cluster record left behind: ${err}" >&2
+		exit 1
+	fi
+	assert_no_docker_leftovers "$id"
 }
 
 echo "create with --port ${HOST_PORT}"
@@ -145,40 +290,12 @@ echo "$ERR" | grep -qiE 'Host port|already in use|InvalidParameterValue' || {
 }
 
 # LocalEmu's in-netns probe cannot see host-only listeners; Docker start fails
-# instead and must still surface as a clear 400 with no moto record (#1014).
+# instead and must still surface as a clear 400 with nothing left behind (#1014).
 HOLD_PORT="$(rds_free_host_port $((CLUSTER_PORT + 2)))"
-echo "host-only listener on --port ${HOLD_PORT} returns clear error"
-python3 -c 'import socket,sys,time
-s=socket.socket(); s.bind(("0.0.0.0",int(sys.argv[1]))); s.listen(); time.sleep(120)' "$HOLD_PORT" &
-HOLD_PID=$!
-sleep 1
-set +e
-ERR="$(aws rds create-db-instance \
-	--db-instance-identifier "$ID2" \
-	--db-instance-class db.t3.micro \
-	--engine postgres \
-	--engine-version 16.3 \
-	--master-username "$USER" \
-	--master-user-password "$PASS" \
-	--allocated-storage 20 \
-	--db-name "$DB" \
-	--port "$HOLD_PORT" 2>&1)"
-RC=$?
-set -e
-kill "$HOLD_PID" 2>/dev/null || true
-wait "$HOLD_PID" 2>/dev/null || true
-[[ "$RC" -ne 0 ]] || {
-	echo "FAIL: expected host-held port to fail" >&2
-	exit 1
-}
-echo "$ERR" | grep -qiE 'Host port .* already in use' || {
-	echo "FAIL: host-held port error unclear: ${ERR}" >&2
-	exit 1
-}
-if aws rds describe-db-instances --db-instance-identifier "$ID2" >/dev/null 2>&1; then
-	echo "FAIL: ${ID2} left behind after host-held port conflict" >&2
-	exit 1
-fi
+echo "host-only listener on --port ${HOLD_PORT} returns clear error, no leftovers"
+expect_instance_held "$ID2" "$HOLD_PORT"
+echo "same for mixed-case id + --deletion-protection"
+expect_instance_held "$ID_MIX" "$HOLD_PORT" --deletion-protection
 
 echo "create via stackwrangler:host-port tag → ${TAG_PORT}"
 aws rds create-db-instance \
@@ -267,48 +384,9 @@ echo "OK: pinned cluster writer on ${CLUSTER_PORT}"
 # Same host-only conflict for the cluster writer: 400 and nothing left (#1016).
 CL_HOLD_PORT="$(rds_free_host_port $((HOLD_PORT + 2)))"
 echo "CreateDBCluster on host-held --port ${CL_HOLD_PORT} returns clear error, no leftovers"
-python3 -c 'import socket,sys,time
-s=socket.socket(); s.bind(("0.0.0.0",int(sys.argv[1]))); s.listen(); time.sleep(300)' "$CL_HOLD_PORT" &
-HOLD_PID=$!
-sleep 1
-set +e
-ERR="$(aws rds create-db-cluster \
-	--db-cluster-identifier "$CID_HELD" \
-	--engine aurora-mysql \
-	--engine-version 8.0 \
-	--master-username "$USER" \
-	--master-user-password "$PASS" \
-	--database-name "$DB" \
-	--port "$CL_HOLD_PORT" 2>&1)"
-RC=$?
-set -e
-kill "$HOLD_PID" 2>/dev/null || true
-wait "$HOLD_PID" 2>/dev/null || true
-[[ "$RC" -ne 0 ]] || {
-	echo "FAIL: expected host-held cluster port to fail" >&2
-	exit 1
-}
-echo "$ERR" | grep -qiE 'InvalidParameterValue.*Host port .* already in use' || {
-	echo "FAIL: host-held cluster port error unclear: ${ERR}" >&2
-	exit 1
-}
-set +e
-ERR="$(aws rds describe-db-clusters --db-cluster-identifier "$CID_HELD" 2>&1)"
-RC=$?
-set -e
-if [[ "$RC" -eq 0 ]] || ! echo "$ERR" | grep -q 'DBClusterNotFound'; then
-	echo "FAIL: ${CID_HELD} cluster record left behind: ${ERR}" >&2
-	exit 1
-fi
-LEFT="$(docker ps -a --format '{{.Names}}' | grep -F "localemu-rds-${CID_HELD}" || true)"
-[[ -z "$LEFT" ]] || {
-	echo "FAIL: containers left behind: ${LEFT}" >&2
-	exit 1
-}
-if docker network inspect "localemu-aurora-${CID_HELD}" >/dev/null 2>&1; then
-	echo "FAIL: cluster network localemu-aurora-${CID_HELD} left behind" >&2
-	exit 1
-fi
-echo "OK: host-held cluster port ${CL_HOLD_PORT} → 400, no leftovers"
+expect_cluster_held "$CID_HELD" "$CL_HOLD_PORT"
+echo "same for mixed-case cluster id + --deletion-protection"
+expect_cluster_held "$CID_MIX" "$CL_HOLD_PORT" --deletion-protection
+echo "OK: host-held ports ${HOLD_PORT}/${CL_HOLD_PORT} → 400, no leftovers (incl. mixed-case + deletion protection)"
 
 echo "OK: rds stable host-port ${ID}@${HOST_PORT} tag=${TAG_PORT} reboot+conflict cluster free=${FREE_PORT} pin=${CLUSTER_PORT}"

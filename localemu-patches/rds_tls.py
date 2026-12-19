@@ -102,6 +102,21 @@ def ensure_instance_leaf(
     return ca_crt, leaf_crt, leaf_key
 
 
+def remove_instance_leaf(db_instance_id: str) -> None:
+    """Drop ``rds-instances/<id>`` once the instance is deleted or never started."""
+    if not db_instance_id:
+        return
+    import shutil
+
+    inst_dir = TLS_DIR / INSTANCES_DIRNAME / _safe_id(db_instance_id)
+    try:
+        shutil.rmtree(inst_dir)
+    except FileNotFoundError:
+        return
+    except Exception:
+        LOG.warning("rds TLS leaf cleanup failed for %s", db_instance_id, exc_info=True)
+
+
 def apply_mysql_tls(container_config, db_instance_id: str) -> bool:
     """Bind-mount certs and inject mysqld SSL flags. Returns True if applied."""
     from localemu.utils.container_utils.container_client import BindMount
