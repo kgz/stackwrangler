@@ -2,6 +2,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin, ViteDevServer } from 'vite'
 import { isAccountTopology } from './src/lib/topologyGuard.ts'
 import type { AccountTopology } from './src/lib/topology.ts'
+import {
+  DEFAULT_TOPOLOGY_DEADLINE_MS,
+  parseTopologyDeadlineMs,
+  withTopologyDeadline,
+} from './src/lib/topologyDeadline.ts'
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status
@@ -14,33 +19,15 @@ function pathOnly(url: string | undefined): string {
   return (url ?? '').split('?')[0] ?? ''
 }
 
+export { DEFAULT_TOPOLOGY_DEADLINE_MS, withTopologyDeadline }
+
 export const TOPOLOGY_DEADLINE_ENV = 'STACKWRANGLER_TOPOLOGY_TIMEOUT_MS'
-export const DEFAULT_TOPOLOGY_DEADLINE_MS = 10_000
 
 /** Overall deadline for one server-side topology load; bad / unset env → default. */
 export function topologyDeadlineMs(
   env: Record<string, string | undefined> = process.env,
 ): number {
-  const raw = env[TOPOLOGY_DEADLINE_ENV]?.trim()
-  if (!raw || !/^\d+$/.test(raw)) return DEFAULT_TOPOLOGY_DEADLINE_MS
-  const ms = Number(raw)
-  return ms > 0 ? ms : DEFAULT_TOPOLOGY_DEADLINE_MS
-}
-
-/** Rejects once `ms` passes (late result dropped), running `onTimeout` first. */
-export function withTopologyDeadline<T>(
-  work: Promise<T>,
-  ms: number,
-  onTimeout?: () => void,
-): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      onTimeout?.()
-      reject(new Error(`topology load timed out after ${ms}ms`))
-    }, ms)
-  })
-  return Promise.race([work, deadline]).finally(() => clearTimeout(timer))
+  return parseTopologyDeadlineMs(env[TOPOLOGY_DEADLINE_ENV])
 }
 
 /**

@@ -1,0 +1,222 @@
+/**
+ * Pure unit for bin/architecture-map-topology-browser-deadline-smoke.sh — #1000.
+ * Browser fallback path of fetchAccountTopology: /_awsl/topology 502s, the
+ * /aws-iam SDK fan-out hangs on a node:net fake LocalEmu → rejects with
+ * TopologyUnreachableError within the deadline, and the next call starts fresh.
+ * No LocalEmu, no real browser (window is stubbed so topology.ts takes the
+ * browser branch; Vite SSR loads the real topology/emu/singleFlight modules).
+ */
+import { createServer as createNetServer, type Socket } from 'node:net'
+import { fileURLToPath } from 'node:url'
+import { createServer as createViteServer } from 'vite'
+import { isAccountTopology } from '../src/lib/topologyGuard.ts'
+import {
+  DEFAULT_TOPOLOGY_DEADLINE_MS,
+  parseTopologyDeadlineMs,
+  TopologyUnreachableError,
+} from '../src/lib/topologyDeadline.ts'
+
+let failed = 0
+function check(name: string, ok: boolean, detail = ''): void {
+  if (!ok) {
+    failed += 1
+    console.error(`FAIL ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+check('parse: unset → default', parseTopologyDeadlineMs(undefined) === DEFAULT_TOPOLOGY_DEADLINE_MS)
+check('parse: honoured', parseTopologyDeadlineMs(' 2500 ') === 2500)
+for (const bad of ['', '0', '-1', '1.5', '10s']) {
+  check(`parse: bad ${JSON.stringify(bad)} → default`, parseTopologyDeadlineMs(bad) === DEFAULT_TOPOLOGY_DEADLINE_MS)
+}
+{
+  const err = new TopologyUnreachableError(250)
+  check('error: names LocalEmu unreachable', err.message.startsWith('LocalEmu unreachable'), err.message)
+  check('error: carries timeout', err.timeoutMs === 250 && err.name === 'TopologyUnreachableError')
+}
+
+const DEADLINE_MS = 250
+let hang = true
+let hungHits = 0
+let healthyHits = 0
+const openSockets = new Set<Socket>()
+
+function emptyReply(
+  method: string,
+  path: string,
+  headers: Record<string, string>,
+  reqBody: string,
+): { contentType: string; body: string } {
+  if (headers['x-amz-target']) {
+    return { contentType: 'application/x-amz-json-1.1', body: '{}' }
+  }
+  if (method === 'GET' && path.startsWith('/2015-03-31/functions')) {
+    return { contentType: 'application/json', body: '{"Functions":[]}' }
+  }
+  if (method === 'GET' && path.startsWith('/2013-04-01/hostedzone')) {
+    return {
+      contentType: 'application/xml',
+      body: '<ListHostedZonesResponse xmlns="https://route53.amazonaws.com/doc/2013-04-01/"><HostedZones/><IsTruncated>false</IsTruncated><MaxItems>100</MaxItems></ListHostedZonesResponse>',
+    }
+  }
+  if (method === 'GET') {
+    return {
+      contentType: 'application/xml',
+      body: '<ListAllMyBucketsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Buckets/></ListAllMyBucketsResult>',
+    }
+  }
+  const action = /Action=([A-Za-z0-9]+)/.exec(reqBody)?.[1] ?? 'Describe'
+  return {
+    contentType: 'text/xml',
+    body: `<${action}Response><${action}Result/></${action}Response>`,
+  }
+}
+
+const fakeEmu = createNetServer((socket) => {
+  openSockets.add(socket)
+  socket.on('close', () => openSockets.delete(socket))
+  socket.on('error', () => {})
+  let buf = Buffer.alloc(0)
+  let handled = false
+  socket.on('data', (chunk: Buffer) => {
+    if (handled) return
+    buf = Buffer.concat([buf, chunk])
+    const headerEnd = buf.indexOf('\r\n\r\n')
+    if (headerEnd < 0) return
+    const lines = buf.subarray(0, headerEnd).toString('utf8').split('\r\n')
+    const [method = 'GET', path = '/'] = (lines[0] ?? '').split(' ')
+    const headers: Record<string, string> = {}
+    for (const line of lines.slice(1)) {
+      const colon = line.indexOf(':')
+      if (colon > 0) headers[line.slice(0, colon).trim().toLowerCase()] = line.slice(colon + 1).trim()
+    }
+    const contentLen = Number(headers['content-length'] ?? '0') || 0
+    if (buf.length < headerEnd + 4 + contentLen) return
+    handled = true
+    if (hang) {
+      hungHits += 1
+      return
+    }
+    healthyHits += 1
+    const reqBody = buf.subarray(headerEnd + 4, headerEnd + 4 + contentLen).toString('utf8')
+    const reply = emptyReply(method, path, headers, reqBody)
+    const payload = Buffer.from(reply.body, 'utf8')
+    socket.write(
+      `HTTP/1.1 200 OK\r\nContent-Type: ${reply.contentType}\r\nContent-Length: ${payload.length}\r\nConnection: close\r\n\r\n`,
+    )
+    socket.end(payload)
+  })
+})
+await new Promise<void>((resolve) => fakeEmu.listen(0, '127.0.0.1', () => resolve()))
+const emuAddr = fakeEmu.address()
+if (!emuAddr || typeof emuAddr === 'string') throw new Error('fakeEmu has no port')
+const emuUrl = `http://127.0.0.1:${emuAddr.port}`
+
+let snapshotHits = 0
+const realFetch = globalThis.fetch
+async function browserFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  if (url === '/_awsl/topology') {
+    snapshotHits += 1
+    return new Response(JSON.stringify({ error: 'topology load timed out after 10000ms' }), {
+      status: 502,
+      headers: { 'content-type': 'application/json' },
+    })
+  }
+  return realFetch(input, init)
+}
+Object.defineProperty(globalThis, 'fetch', { value: browserFetch, configurable: true, writable: true })
+Object.defineProperty(globalThis, 'window', {
+  value: { location: { origin: emuUrl } },
+  configurable: true,
+  writable: true,
+})
+
+const vite = await createViteServer({
+  configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
+  root: fileURLToPath(new URL('..', import.meta.url)),
+  logLevel: 'silent',
+  server: { middlewareMode: true },
+  define: {
+    'import.meta.env.VITE_IAM_ENDPOINT': JSON.stringify(emuUrl),
+    'import.meta.env.VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS': JSON.stringify(String(DEADLINE_MS)),
+  },
+})
+
+type BrowserTopologyModule = {
+  fetchAccountTopology: (opts?: { force?: boolean }) => Promise<unknown>
+  browserTopologyDeadlineMs: () => number
+}
+
+function isBrowserTopologyModule(mod: unknown): mod is BrowserTopologyModule {
+  return (
+    !!mod &&
+    typeof mod === 'object' &&
+    'fetchAccountTopology' in mod &&
+    typeof mod.fetchAccountTopology === 'function' &&
+    'browserTopologyDeadlineMs' in mod &&
+    typeof mod.browserTopologyDeadlineMs === 'function'
+  )
+}
+
+async function settle(p: Promise<unknown>): Promise<{ ok: boolean; value: unknown; ms: number }> {
+  const t0 = Date.now()
+  let guard: ReturnType<typeof setTimeout> | undefined
+  const stuck = new Promise<never>((_, reject) => {
+    guard = setTimeout(() => reject(new Error('still spinning after 5000ms (no deadline)')), 5000)
+  })
+  try {
+    const value = await Promise.race([p, stuck])
+    return { ok: true, value, ms: Date.now() - t0 }
+  } catch (err) {
+    return { ok: false, value: err, ms: Date.now() - t0 }
+  } finally {
+    clearTimeout(guard)
+  }
+}
+
+function errName(v: unknown): string {
+  return v instanceof Error ? `${v.name}: ${v.message}` : String(v)
+}
+
+try {
+  const mod: unknown = await vite.ssrLoadModule('/src/lib/topology.ts')
+  if (!isBrowserTopologyModule(mod)) throw new Error('topology module missing browser exports')
+  check('browser: deadline from VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS', mod.browserTopologyDeadlineMs() === DEADLINE_MS, String(mod.browserTopologyDeadlineMs()))
+
+  for (const run of [1, 2]) {
+    hungHits = 0
+    const r = await settle(mod.fetchAccountTopology({ force: true }))
+    check(
+      `browser: hung fan-out #${run} rejects within deadline`,
+      !r.ok && r.ms >= DEADLINE_MS - 20 && r.ms < 2000 && hungHits > 0,
+      `ok=${r.ok} ms=${r.ms} hungHits=${hungHits} err=${errName(r.value)}`,
+    )
+    check(
+      `browser: hung fan-out #${run} is TopologyUnreachableError`,
+      r.value instanceof Error && r.value.name === 'TopologyUnreachableError' && r.value.message.startsWith('LocalEmu unreachable'),
+      errName(r.value),
+    )
+  }
+  check('browser: tried /_awsl/topology first', snapshotHits >= 2, String(snapshotHits))
+
+  hang = false
+  const ok = await settle(mod.fetchAccountTopology({ force: true }))
+  check(
+    'browser: next call after timeout starts fresh and succeeds',
+    ok.ok && isAccountTopology(ok.value) && ok.value.source === 'client-fanout' && ok.ms < 2000 && healthyHits >= 20,
+    `ok=${ok.ok} ms=${ok.ms} healthyHits=${healthyHits} err=${ok.ok ? '' : errName(ok.value)}`,
+  )
+} finally {
+  await vite.close()
+  for (const s of openSockets) s.destroy()
+  await new Promise<void>((resolve) => fakeEmu.close(() => resolve()))
+  Object.defineProperty(globalThis, 'fetch', { value: realFetch, configurable: true, writable: true })
+  Reflect.deleteProperty(globalThis, 'window')
+}
+
+if (failed > 0) {
+  console.error(`${failed} topology browser-deadline check(s) failed`)
+  process.exit(1)
+}
+console.log('ok architecture-map topology browser fallback deadline')

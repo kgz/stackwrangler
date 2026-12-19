@@ -94,6 +94,11 @@ import {
 } from './architectureMapReach'
 import { isAccountTopology } from './topologyGuard'
 import { singleFlight } from './singleFlight'
+import {
+  parseTopologyDeadlineMs,
+  TopologyUnreachableError,
+  withTopologyDeadline,
+} from './topologyDeadline'
 
 export { isAccountTopology }
 
@@ -2170,15 +2175,59 @@ function vpcEndpointGap(): TopologyGap {
   }
 }
 
+export function browserTopologyDeadlineMs(): number {
+  return parseTopologyDeadlineMs(
+    import.meta.env.VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS,
+  )
+}
+
 async function fetchAccountTopologyUncached(
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<AccountTopology> {
   const fromSnapshot = await fetchTopologySnapshot()
   if (fromSnapshot) {
     warnTopologyBudget(fromSnapshot.fetchMs, 'server-snapshot')
     return fromSnapshot
   }
+  // SSR is already bounded by the snapshot plugin's deadline.
+  if (typeof window === 'undefined') return fetchAccountTopologyFanOut(signal)
+  return fetchFanOutWithDeadline(signal, browserTopologyDeadlineMs())
+}
 
+/**
+ * Browser fallback when /_awsl/topology fails: abort the whole /aws-iam fan-out
+ * (in-flight SDK calls + queued emuLimit slots) at the deadline so the
+ * single-flight slot frees and the next refetch starts fresh.
+ */
+async function fetchFanOutWithDeadline(
+  parent: AbortSignal,
+  ms: number,
+): Promise<AccountTopology> {
+  const controller = new AbortController()
+  const onParentAbort = () => controller.abort(emuAbortReason(parent))
+  if (parent.aborted) onParentAbort()
+  else parent.addEventListener('abort', onParentAbort, { once: true })
+  let timedOut = false
+  try {
+    return await withTopologyDeadline(
+      fetchAccountTopologyFanOut(controller.signal),
+      ms,
+      () => {
+        timedOut = true
+        controller.abort(new TopologyUnreachableError(ms))
+      },
+    )
+  } catch (err) {
+    if (timedOut) throw new TopologyUnreachableError(ms)
+    throw err
+  } finally {
+    parent.removeEventListener('abort', onParentAbort)
+  }
+}
+
+async function fetchAccountTopologyFanOut(
+  signal: AbortSignal,
+): Promise<AccountTopology> {
   const limit = <T>(fn: () => Promise<T>): Promise<T> => emuLimit(fn, signal)
   const checkAborted = (): void => {
     if (signal?.aborted) throw emuAbortReason(signal)

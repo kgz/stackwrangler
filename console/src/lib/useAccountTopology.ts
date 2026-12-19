@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { attachNodeAlerts, defaultAlertCollectors } from './nodeAlerts'
 import { fetchAccountTopology, type AccountTopology } from './topology'
+import { TopologyUnreachableError } from './topologyDeadline'
 
 export const ACCOUNT_TOPOLOGY_KEY = ['account-topology'] as const
 
@@ -26,5 +27,8 @@ export function useAccountTopology(opts: { live: boolean }) {
     staleTime: 5_000,
     refetchInterval: opts.live ? 8_000 : false,
     refetchOnMount: true,
+    // A timed-out fan-out already waited the full deadline; surface it now.
+    retry: (failures, err) =>
+      !(err instanceof TopologyUnreachableError) && failures < 1,
   })
 }
