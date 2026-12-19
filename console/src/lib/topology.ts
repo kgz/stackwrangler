@@ -94,6 +94,13 @@ import {
 } from './architectureMapReach'
 import { isAccountTopology } from './topologyGuard'
 import { singleFlight } from './singleFlight'
+import {
+  parseTopologyDeadlineMs,
+  topologyCancelError,
+  TopologyUnreachableError,
+  unreachableFromSnapshotBody,
+  withTopologyDeadline,
+} from './topologyDeadline'
 
 export { isAccountTopology }
 
@@ -2041,18 +2048,37 @@ const TOPOLOGY_CACHE_MS = 5000
 
 /**
  * Prefer console host snapshot (#913). Browser-only — SSR must not recurse
- * into /_awsl/topology while assembling it.
+ * into /_awsl/topology while assembling it. null = endpoint unavailable
+ * (preview / 404, dev server unreachable, non-timeout 5xx, bad body) → fan-out.
+ * Throws TopologyUnreachableError when the server already hit its deadline,
+ * and the abort reason once `signal` aborts (deadline / Query cancel).
  */
-async function fetchTopologySnapshot(): Promise<AccountTopology | null> {
-  if (typeof window === 'undefined') return null
+async function fetchTopologySnapshot(
+  signal: AbortSignal,
+): Promise<AccountTopology | null> {
   const t0 = performance.now()
+  const unavailable = (): null => {
+    if (signal.aborted) throw emuAbortReason(signal)
+    return null
+  }
+  let res: Response
   try {
-    const res = await fetch('/_awsl/topology', {
+    res = await fetch('/_awsl/topology', {
       headers: { accept: 'application/json' },
+      signal,
     })
-    if (!res.ok) return null
+  } catch {
+    return unavailable()
+  }
+  if (!res.ok) {
+    const errBody: unknown = await res.json().catch(() => null)
+    const unreachable = unreachableFromSnapshotBody(errBody)
+    if (unreachable) throw unreachable
+    return unavailable()
+  }
+  try {
     const body: unknown = await res.json()
-    if (!isAccountTopology(body)) return null
+    if (!isAccountTopology(body)) return unavailable()
     const roundTrip = Math.round(performance.now() - t0)
     return {
       ...body,
@@ -2060,7 +2086,7 @@ async function fetchTopologySnapshot(): Promise<AccountTopology | null> {
       source: 'server-snapshot',
     }
   } catch {
-    return null
+    return unavailable()
   }
 }
 
@@ -2077,10 +2103,25 @@ function warnTopologyBudget(fetchMs: number, source: TopologySource): void {
   }
 }
 
-/** Single-flight + short cache — StrictMode/HMR must not stampede /aws-iam. */
+const flightJoiners = new WeakMap<
+  Promise<AccountTopology>,
+  { uncancelled: number }
+>()
+
+/**
+ * Single-flight + short cache — StrictMode/HMR must not stampede /aws-iam.
+ * `signal` (TanStack Query cancel) detaches this caller with a cancel error and
+ * only abandons the underlying run once every joiner has cancelled (a
+ * signal-less joiner never gets the abort rejection).
+ */
 export function fetchAccountTopology(opts?: {
   force?: boolean
+  signal?: AbortSignal
 }): Promise<AccountTopology> {
+  const caller = opts?.signal
+  if (caller?.aborted) {
+    return Promise.reject(topologyCancelError())
+  }
   const force = opts?.force === true
   if (
     !force &&
@@ -2089,12 +2130,57 @@ export function fetchAccountTopology(opts?: {
   ) {
     return Promise.resolve(topologyCache.value)
   }
-  return topologyFlight.run((signal) => fetchAccountTopologyUncached(signal))
+  const run = topologyFlight.run((signal) =>
+    fetchAccountTopologyUncached(signal),
+  )
+  let state = flightJoiners.get(run)
+  if (!state) {
+    state = { uncancelled: 0 }
+    flightJoiners.set(run, state)
+  }
+  state.uncancelled += 1
+  if (!caller) return run
+
+  return new Promise<AccountTopology>((resolve, reject) => {
+    let settled = false
+    let cancelled = false
+    const onCancel = () => {
+      if (settled || cancelled) return
+      cancelled = true
+      const reason = topologyCancelError()
+      state.uncancelled -= 1
+      const abandoned =
+        state.uncancelled === 0 && topologyFlight.abandon(run, reason)
+      if (!abandoned) {
+        settled = true
+        reject(reason)
+      }
+    }
+    caller.addEventListener('abort', onCancel, { once: true })
+    run.then(
+      (value) => {
+        if (settled) return
+        settled = true
+        caller.removeEventListener('abort', onCancel)
+        if (cancelled) reject(topologyCancelError())
+        else resolve(value)
+      },
+      (err: unknown) => {
+        if (settled) return
+        settled = true
+        caller.removeEventListener('abort', onCancel)
+        reject(cancelled ? topologyCancelError() : err)
+      },
+    )
+  })
 }
 
 /** Server deadline hook (#977): aborts the hung run and frees the single-flight slot. */
-export function abandonTopologyInflight(target?: Promise<unknown>): boolean {
-  return topologyFlight.abandon(target)
+export function abandonTopologyInflight(
+  target?: Promise<unknown>,
+  reason?: unknown,
+): boolean {
+  return topologyFlight.abandon(target, reason)
 }
 
 function tgHealthGap(names: string[]): TopologyGap {
@@ -2170,15 +2256,67 @@ function vpcEndpointGap(): TopologyGap {
   }
 }
 
+export function browserTopologyDeadlineMs(): number {
+  return parseTopologyDeadlineMs(
+    import.meta.env.VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS,
+  )
+}
+
 async function fetchAccountTopologyUncached(
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<AccountTopology> {
-  const fromSnapshot = await fetchTopologySnapshot()
+  // SSR is already bounded by the snapshot plugin's deadline.
+  if (typeof window === 'undefined') return fetchAccountTopologyFanOut(signal)
+  return fetchBrowserTopologyWithDeadline(signal, browserTopologyDeadlineMs())
+}
+
+async function fetchBrowserTopology(
+  signal: AbortSignal,
+): Promise<AccountTopology> {
+  const fromSnapshot = await fetchTopologySnapshot(signal)
   if (fromSnapshot) {
     warnTopologyBudget(fromSnapshot.fetchMs, 'server-snapshot')
     return fromSnapshot
   }
+  return fetchAccountTopologyFanOut(signal)
+}
 
+/**
+ * Browser load (snapshot fetch, then /aws-iam fallback) under one deadline:
+ * abort the snapshot request / fan-out (in-flight SDK calls + queued emuLimit
+ * slots) when it passes so the single-flight slot frees and the next refetch
+ * starts fresh.
+ */
+async function fetchBrowserTopologyWithDeadline(
+  parent: AbortSignal,
+  ms: number,
+): Promise<AccountTopology> {
+  const controller = new AbortController()
+  const onParentAbort = () => controller.abort(emuAbortReason(parent))
+  if (parent.aborted) onParentAbort()
+  else parent.addEventListener('abort', onParentAbort, { once: true })
+  let timedOut = false
+  try {
+    return await withTopologyDeadline(
+      fetchBrowserTopology(controller.signal),
+      ms,
+      () => {
+        timedOut = true
+        controller.abort(new TopologyUnreachableError(ms))
+      },
+    )
+  } catch (err) {
+    if (timedOut) throw new TopologyUnreachableError(ms)
+    if (parent.aborted) throw emuAbortReason(parent)
+    throw err
+  } finally {
+    parent.removeEventListener('abort', onParentAbort)
+  }
+}
+
+async function fetchAccountTopologyFanOut(
+  signal: AbortSignal,
+): Promise<AccountTopology> {
   const limit = <T>(fn: () => Promise<T>): Promise<T> => emuLimit(fn, signal)
   const checkAborted = (): void => {
     if (signal?.aborted) throw emuAbortReason(signal)

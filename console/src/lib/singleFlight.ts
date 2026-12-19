@@ -8,7 +8,7 @@ export type SingleFlight<T> = {
    * while it is still pending a further abandon is refused. Its late result
    * skips onFresh.
    */
-  abandon(target?: Promise<unknown>): boolean
+  abandon(target?: Promise<unknown>, reason?: unknown): boolean
 }
 
 export function singleFlight<T>(onFresh: (value: T) => void): SingleFlight<T> {
@@ -31,14 +31,14 @@ export function singleFlight<T>(onFresh: (value: T) => void): SingleFlight<T> {
       current = { promise, controller }
       return promise
     },
-    abandon(target) {
+    abandon(target, reason) {
       if (!current || abandoned) return false
       if (target !== undefined && current.promise !== target) return false
       const victim = current
       abandoned = victim.promise
       current = null
       victim.controller.abort(
-        new DOMException('Topology load timed out', 'AbortError'),
+        reason ?? new DOMException('Topology load timed out', 'AbortError'),
       )
       return true
     },
