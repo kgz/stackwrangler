@@ -1525,10 +1525,11 @@ def _install() -> None:
 
         cluster_id = request.get("DBClusterIdentifier")
         result = orig_delete_cluster(context, request)
-        if not cluster_id:
+        if not isinstance(cluster_id, str) or not cluster_id:
             return result
-        if isinstance(cluster_id, str):
-            _cleanup_reader_endpoint(cluster_id)
+        # Moto lowercases ids; Docker names / meta files use the lowered id.
+        cluster_id = cluster_id.lower()
+        _cleanup_reader_endpoint(cluster_id)
         _delete_failover_meta(cluster_id)
         # Moto already dropped the cluster: log cleanup errors, never fail the call.
         try:

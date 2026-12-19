@@ -371,9 +371,10 @@ def _meta_dir() -> Path | None:
 
 def _meta_path(db_id: str) -> Path | None:
     root = _meta_dir()
-    if root is None:
+    key = _norm_id(db_id)
+    if root is None or key is None:
         return None
-    safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in db_id)
+    safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in key)
     return root / f"{safe}.json"
 
 
@@ -431,9 +432,10 @@ def _remove_instance_data_volume(db_id: str) -> None:
     ``docs/dev-mode.md`` says delete removes the volume in both modes.
     Never raise — delete API success must not depend on volume cleanup.
     """
-    if not db_id:
+    key = _norm_id(db_id)
+    if key is None:
         return
-    volume_name = f"localemu-rds-{db_id}-data"
+    volume_name = f"localemu-rds-{key}-data"
     try:
         import docker as docker_sdk
 
