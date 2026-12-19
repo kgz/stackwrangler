@@ -169,6 +169,7 @@ checks:
   suites:
   - v014
   - platform
+  - free-ci
   script: smokes/parity/checks/persist-save-fail-local.sh
   targets:
   - local
@@ -328,6 +329,7 @@ checks:
   suites:
   - v015
   - console
+  - free-ci
   script: smokes/parity/checks/console-surface-apis-local.sh
   targets:
   - local
@@ -345,6 +347,7 @@ checks:
   suites:
   - v016
   - lambda
+  - free-ci
   script: smokes/parity/checks/lambda-init-duration.sh
   targets:
   - local
@@ -361,6 +364,7 @@ checks:
   suites:
   - v016
   - lambda
+  - free-ci
   script: smokes/parity/checks/esm-failed-fn-get-local.sh
   targets:
   - local
@@ -377,6 +381,7 @@ checks:
   - v017
   - elbv2
   - networking
+  - free-ci
   script: smokes/parity/checks/elbv2-rule-transforms-local.sh
   targets:
   - local
@@ -393,6 +398,7 @@ checks:
   suites:
   - v018
   - waf
+  - free-ci
   script: smokes/parity/checks/wafv2-bytematch-apigw.sh
   targets:
   - local
@@ -409,6 +415,7 @@ checks:
   suites:
   - v018
   - network-firewall
+  - free-ci
   script: smokes/parity/checks/nfw-evaluate-packet-local.sh
   targets:
   - local
