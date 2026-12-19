@@ -50,21 +50,9 @@ restore_accounts() {
 got_a="$(account_for_key awsbox-a)"
 got_b="$(account_for_key awsbox-b)"
 
-expect_put_400 "empty body" ""
-expect_put_400 "empty object" "{}"
-expect_put_400 "unknown key" '{"account_id":"111111111111"}'
-expect_put_400 "extra unknown key" '{"account_ids":"awsbox-a=111111111111","extra":1}'
-expect_put_400 "both account_ids and accounts" '{"account_ids":"awsbox-a=111111111111","accounts":{}}'
-expect_put_400 "invalid entry" '{"account_ids":"not-a-valid-mapping"}'
-[[ "$(account_for_key awsbox-a)" == "$got_a" ]] \
-	|| parity_die "invalid /_awsl/accounts PUT mutated account mapping"
-parity_pass "invalid PUT /_awsl/accounts rejected (400)"
-
-if [[ "$got_a" != "111111111111" || "$got_b" != "222222222222" ]]; then
-	prev_json="$(curl -sf --max-time 5 "$ACCOUNTS_URL")" \
-		|| parity_die "GET ${ACCOUNTS_URL} failed"
-
-	RESTORE_PAYLOAD="$(PREV_JSON="$prev_json" python3 -c '
+prev_json="$(curl -sf --max-time 5 "$ACCOUNTS_URL")" \
+	|| parity_die "GET ${ACCOUNTS_URL} failed"
+RESTORE_PAYLOAD="$(PREV_JSON="$prev_json" python3 -c '
 import json, os
 d = json.loads(os.environ["PREV_JSON"])
 print(json.dumps({
@@ -72,6 +60,26 @@ print(json.dumps({
     "default_account_id": d.get("default_account_id", ""),
 }))
 ')"
+RESTORE_NEEDED=1
+on_cleanup restore_accounts
+
+expect_put_400 "empty body" ""
+expect_put_400 "empty object" "{}"
+expect_put_400 "unknown key" '{"account_id":"111111111111"}'
+expect_put_400 "extra unknown key" '{"account_ids":"awsbox-a=111111111111","extra":1}'
+expect_put_400 "both account_ids and accounts" '{"account_ids":"awsbox-a=111111111111","accounts":{}}'
+expect_put_400 "invalid entry" '{"account_ids":"not-a-valid-mapping"}'
+expect_put_400 "account_ids as object" '{"account_ids":{"awsbox-a":"111111111111"}}'
+expect_put_400 "accounts as string" '{"accounts":"awsbox-a=111111111111"}'
+after_probe_json="$(curl -sf --max-time 5 "$ACCOUNTS_URL")" \
+	|| parity_die "GET ${ACCOUNTS_URL} failed after probes"
+PREV_JSON="$prev_json" AFTER_JSON="$after_probe_json" python3 -c '
+import json, os, sys
+sys.exit(0 if json.loads(os.environ["PREV_JSON"]) == json.loads(os.environ["AFTER_JSON"]) else 1)
+' || parity_die "invalid /_awsl/accounts PUT mutated state: ${prev_json} -> ${after_probe_json}"
+parity_pass "invalid PUT /_awsl/accounts rejected (400); GET unchanged"
+
+if [[ "$got_a" != "111111111111" || "$got_b" != "222222222222" ]]; then
 	apply_payload="$(PREV_JSON="$prev_json" python3 -c '
 import json, os
 d = json.loads(os.environ["PREV_JSON"])
@@ -83,8 +91,6 @@ accounts.update({
 })
 print(json.dumps({"accounts": accounts}))
 ')"
-	RESTORE_NEEDED=1
-	on_cleanup restore_accounts
 	curl -sf --max-time 5 -X PUT \
 		-H "Content-Type: application/json" \
 		-d "$apply_payload" \
@@ -101,10 +107,16 @@ fi
 
 if [[ "$RESTORE_NEEDED" -eq 1 && "$PARITY_KEEP" != "1" ]]; then
 	restore_accounts || parity_die "failed to restore /_awsl/accounts"
+	after_json="$(curl -sf --max-time 5 "$ACCOUNTS_URL")" \
+		|| parity_die "GET ${ACCOUNTS_URL} failed after restore"
+	PREV_JSON="$prev_json" AFTER_JSON="$after_json" python3 -c '
+import json, os, sys
+sys.exit(0 if json.loads(os.environ["PREV_JSON"]) == json.loads(os.environ["AFTER_JSON"]) else 1)
+' || parity_die "expected /_awsl/accounts restored to ${prev_json}, got ${after_json}"
 	after_a="$(account_for_key awsbox-a)"
 	[[ "$after_a" == "$got_a" ]] \
 		|| parity_die "expected awsbox-a restored to '${got_a}', got '${after_a}'"
-	parity_pass "restored prior /_awsl/accounts (${after_a})"
+	parity_pass "restored prior /_awsl/accounts (${after_json})"
 fi
 
 parity_finish

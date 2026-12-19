@@ -77,21 +77,25 @@ def _parse_account_map(raw: str, *, strict: bool = False) -> dict[str, str]:
     return parsed
 
 
-def _parse_account_input(raw: object) -> dict[str, str]:
-    if isinstance(raw, str):
-        return _parse_account_map(raw, strict=True)
-    if isinstance(raw, dict):
-        parsed: dict[str, str] = {}
-        for k, v in raw.items():
-            if not isinstance(k, str) or not isinstance(v, str):
-                raise ValueError("accounts map keys and values must be strings")
-            key = k.strip()
-            account = v.strip()
-            if not key or "," in key or "=" in key or _ACCOUNT.fullmatch(account) is None:
-                raise ValueError("each accounts entry must map access_key to 12 digits")
-            parsed[key] = account
-        return parsed
-    raise ValueError("account_ids must be a string or object")
+def _parse_account_ids_field(raw: object) -> dict[str, str]:
+    if not isinstance(raw, str):
+        raise ValueError("account_ids must be a string of access_key=12digits entries")
+    return _parse_account_map(raw, strict=True)
+
+
+def _parse_accounts_field(raw: object) -> dict[str, str]:
+    if not isinstance(raw, dict):
+        raise ValueError("accounts must be an object mapping access_key to 12 digits")
+    parsed: dict[str, str] = {}
+    for k, v in raw.items():
+        if not isinstance(k, str) or not isinstance(v, str):
+            raise ValueError("accounts keys and values must be strings")
+        key = k.strip()
+        account = v.strip()
+        if not key or "," in key or "=" in key or _ACCOUNT.fullmatch(account) is None:
+            raise ValueError("each accounts entry must map access_key to 12 digits")
+        parsed[key] = account
+    return parsed
 
 
 def _set_account_config(
@@ -729,9 +733,9 @@ def _install_accounts_endpoint() -> None:
             next_default: str | None = None
             try:
                 if "account_ids" in data:
-                    next_per_key = _parse_account_input(data["account_ids"])
+                    next_per_key = _parse_account_ids_field(data["account_ids"])
                 elif "accounts" in data:
-                    next_per_key = _parse_account_input(data["accounts"])
+                    next_per_key = _parse_accounts_field(data["accounts"])
                 if "default_account_id" in data:
                     raw_def = data["default_account_id"]
                     if not isinstance(raw_def, str):
