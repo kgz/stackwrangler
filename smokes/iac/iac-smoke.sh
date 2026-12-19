@@ -50,6 +50,6 @@ grep -q '"ok": *true\|"ok":true' /tmp/awsbox-iac-out.json
 # list objects Lambda wrote
 LIST="$(aws --endpoint-url "$EP" s3 ls "s3://${BUCKET}/writes/" || true)"
 echo "$LIST"
-echo "$LIST" | grep -q .
+grep -q . <<<"$LIST"
 
 echo "OK: terraform S3+Lambda (${BUCKET} / ${FN})"

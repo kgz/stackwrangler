@@ -221,7 +221,7 @@ hit_listener() {
 }
 
 BEFORE="$(hit_listener)"
-echo "$BEFORE" | grep -q "$MARKER" || fail "pre-restart request missed target (got ${BEFORE})"
+grep -q "$MARKER" <<<"$BEFORE" || fail "pre-restart request missed target (got ${BEFORE})"
 echo "OK: pre-restart HTTPS request reached target"
 
 echo "== LocalEmu restart keeps ELBv2 =="
@@ -229,16 +229,16 @@ restart_localstack_persist
 
 # Target container is outside LocalEmu — keep it; only the API/router must restore.
 aws elbv2 describe-load-balancers --load-balancer-arns "$LB" \
-	--query 'LoadBalancers[0].LoadBalancerArn' --output text | grep -q "$LB" \
+	--query 'LoadBalancers[0].LoadBalancerArn' --output text | grep "$LB" >/dev/null \
 	|| fail "LoadBalancerNotFound after restart"
 aws elbv2 describe-target-groups --target-group-arns "$TG" \
-	--query 'TargetGroups[0].TargetGroupArn' --output text | grep -q "$TG" \
+	--query 'TargetGroups[0].TargetGroupArn' --output text | grep "$TG" >/dev/null \
 	|| fail "target group missing after restart"
 aws elbv2 describe-listeners --listener-arns "$LIS" \
-	--query 'Listeners[0].ListenerArn' --output text | grep -q "$LIS" \
+	--query 'Listeners[0].ListenerArn' --output text | grep "$LIS" >/dev/null \
 	|| fail "listener missing after restart"
 aws elbv2 describe-rules --rule-arns "$RULE" \
-	--query 'Rules[0].RuleArn' --output text | grep -q "$RULE" \
+	--query 'Rules[0].RuleArn' --output text | grep "$RULE" >/dev/null \
 	|| fail "rule missing after restart"
 TG_COUNT="$(aws elbv2 describe-target-groups --query 'length(TargetGroups)' --output text)"
 [[ "$TG_COUNT" -ge 1 ]] || fail "describe-target-groups empty after restart"
@@ -255,7 +255,7 @@ echo "OK: acm list-certificates kept the imported and requested certs"
 # DNS may need a moment for hosts republish after restore.
 for _ in $(seq 1 20); do
 	AFTER="$(hit_listener)"
-	if echo "$AFTER" | grep -q "$MARKER"; then
+	if grep -q "$MARKER" <<<"$AFTER"; then
 		echo "OK: post-restart HTTPS request reached target without re-apply (cert verified)"
 		echo "OK: elbv2-persist-restart (#770, #809)"
 		exit 0

@@ -52,11 +52,11 @@ run SNIPPET='sw_ecr_edge_check' >/dev/null || fail "default subnet reported an o
 
 # Old default overlaps the leftover 172.31.0.0/16 → fail and name it.
 out="$(run STACKWRANGLER_ECR_HOSTNAME_SUBNET=172.31.218.0/24 SNIPPET='sw_ecr_edge_check' || true)"
-echo "$out" | grep -q "overlaps Docker network 'leftover-vpc' (172.31.0.0/16)" || fail "overlap not reported: $out"
+grep -q "overlaps Docker network 'leftover-vpc' (172.31.0.0/16)" <<<"$out" || fail "overlap not reported: $out"
 
 # A wider leftover that contains the default also counts.
 out="$(run STUB_LEFTOVER=10.0.0.0/8 SNIPPET='sw_ecr_edge_check' || true)"
-echo "$out" | grep -q "overlaps Docker network 'leftover-vpc'" || fail "containing network not reported: $out"
+grep -q "overlaps Docker network 'leftover-vpc'" <<<"$out" || fail "containing network not reported: $out"
 
 # up runs the check before compose (checkout + image CLIs).
 for f in bin/stackwrangler docker/bin/stackwrangler-image; do

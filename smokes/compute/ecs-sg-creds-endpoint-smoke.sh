@@ -212,7 +212,7 @@ probe_creds() {
 	rel="$(docker exec "$name" printenv AWS_CONTAINER_CREDENTIALS_RELATIVE_URI)"
 	[[ -n "$rel" ]] || return 1
 	body="$(docker exec "$name" wget -qO- --timeout=5 "http://169.254.170.2${rel}" 2>/dev/null || true)"
-	echo "$body" | grep -q AccessKeyId
+	grep -q AccessKeyId <<<"$body"
 }
 
 probe_endpoint() {
@@ -222,7 +222,7 @@ probe_endpoint() {
 	out="$(docker exec "$name" sh -c \
 		'curl -fsS --max-time 4 "${AWS_ENDPOINT_URL}/_localemu/health"' \
 		2>/dev/null || true)"
-	echo "$out" | grep -q '"services"'
+	grep -q '"services"' <<<"$out"
 }
 
 TASK_OK="$(run_task "$SUB_OK" "$SG_OK")"
@@ -232,15 +232,15 @@ echo "happy task=${TASK_OK##*/} ctr=${CTR_OK}"
 
 # Confirm tight SG is installed (no blanket 0.0.0.0/0 ACCEPT on SG_OUT).
 SG_OUT="$(docker exec "$CTR_OK" iptables -S SG_OUT 2>/dev/null || true)"
-echo "$SG_OUT" | grep -q -- '-A SG_OUT -j DROP' \
+grep -q -- '-A SG_OUT -j DROP' <<<"$SG_OUT" \
 	&& ok "SG_OUT default DROP present" \
 	|| bad "SG_OUT missing default DROP: ${SG_OUT:0:200}"
-if echo "$SG_OUT" | grep -qE -- '-A SG_OUT -d 0\.0\.0\.0/0 -j ACCEPT'; then
+if grep -qE -- '-A SG_OUT -d 0\.0\.0\.0/0 -j ACCEPT' <<<"$SG_OUT"; then
 	bad "SG_OUT still allows all egress to 0.0.0.0/0"
 else
 	ok "SG_OUT has no allow-all egress"
 fi
-echo "$SG_OUT" | grep -q '169.254.170.2' \
+grep -q '169.254.170.2' <<<"$SG_OUT" \
 	&& ok "SG_OUT exempts link-local task creds" \
 	|| bad "SG_OUT missing 169.254.170.2 ACCEPT: ${SG_OUT:0:300}"
 
@@ -267,7 +267,7 @@ S3_OUT="$(
 		"$CTR_OK" \
 		aws s3 cp "s3://${BUCKET}/obj.txt" - 2>&1 || true
 )"
-echo "$S3_OUT" | grep -q 'sg-creds-ok' \
+grep -q 'sg-creds-ok' <<<"$S3_OUT" \
 	&& ok "task-role S3 GetObject via injected endpoint under tight SG" \
 	|| bad "task-role S3 failed: ${S3_OUT:0:200}"
 

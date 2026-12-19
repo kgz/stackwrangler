@@ -202,10 +202,10 @@ bodies=""
 if ! bodies="$(wait_dlq_bodies "$DLQ1" 1 60)"; then
 	fail "failed message never reached DLQ (bodies='${bodies}')"
 fi
-echo "$bodies" | grep -q "fail:poison-${TS}" || fail "DLQ missing fail body (bodies='${bodies}')"
+grep -q "fail:poison-${TS}" <<<"$bodies" || fail "DLQ missing fail body (bodies='${bodies}')"
 # Only the reported failure should be redriven — successes stay deleted.
-echo "$bodies" | grep -q "ok-a-${TS}" && fail "ok-a incorrectly reached DLQ"
-echo "$bodies" | grep -q "ok-b-${TS}" && fail "ok-b incorrectly reached DLQ"
+grep -q "ok-a-${TS}" <<<"$bodies" && fail "ok-a incorrectly reached DLQ"
+grep -q "ok-b-${TS}" <<<"$bodies" && fail "ok-b incorrectly reached DLQ"
 ok "partial batch: 1 failure redelivered to DLQ after maxReceiveCount; successes stay deleted"
 
 # ---- 2. empty batchItemFailures → whole batch deleted ----
@@ -253,7 +253,7 @@ if ! bodies="$(wait_dlq_bodies "$DLQ3" 3 90)"; then
 	fail "invalid itemIdentifier: expected all 3 messages on DLQ (bodies='${bodies}')"
 fi
 for b in "bad-1-${TS}" "bad-2-${TS}" "bad-3-${TS}"; do
-	echo "$bodies" | grep -q "$b" || fail "invalid itemIdentifier: DLQ missing ${b} (bodies='${bodies}')"
+	grep -q "$b" <<<"$bodies" || fail "invalid itemIdentifier: DLQ missing ${b} (bodies='${bodies}')"
 done
 n="$(qcount "$Q3")"
 [[ "$n" == "0" ]] || fail "invalid itemIdentifier: source queue not drained (count=${n})"
@@ -302,7 +302,7 @@ dlq4="$(
 	aws sqs receive-message --queue-url "$DLQ4" --max-number-of-messages 10 --wait-time-seconds 1 \
 		--visibility-timeout 0 --query 'Messages[].Body' --output text 2>/dev/null || true
 )"
-echo "$dlq4" | grep -q "fail:ign-poison-${TS}" && fail "ignore-response: poison reached DLQ (body should be ignored; got='${dlq4}')"
+grep -q "fail:ign-poison-${TS}" <<<"$dlq4" && fail "ignore-response: poison reached DLQ (body should be ignored; got='${dlq4}')"
 ok "without ReportBatchItemFailures response body is ignored; whole batch deleted"
 
 echo "OK: SQS→Lambda ReportBatchItemFailures partial/empty/invalid/ignored (${P})"

@@ -91,5 +91,5 @@ URL="${IAM_EP}/_aws/execute-api-v2/${API_ID}/\$default/"
 BODY="$(curl -sS -m 60 "$URL")"
 echo "URL=${URL}"
 echo "BODY=${BODY}"
-echo "$BODY" | grep -q '"ok": *true\|"ok":true'
+grep -q '"ok": *true\|"ok":true' <<<"$BODY"
 echo "OK: apigateway → ${FN} (${API_ID})"

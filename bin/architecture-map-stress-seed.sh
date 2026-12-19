@@ -241,7 +241,7 @@ for ((vi = 0; vi < VPCS; vi++)); do
 
 	CLUSTER="${NAME}-ecs"
 	if ! aws ecs describe-clusters --clusters "$CLUSTER" \
-		--query 'clusters[?status==`ACTIVE`].clusterName' --output text 2>/dev/null | grep -q "$CLUSTER"; then
+		--query 'clusters[?status==`ACTIVE`].clusterName' --output text 2>/dev/null | grep "$CLUSTER" >/dev/null; then
 		aws ecs create-cluster --cluster-name "$CLUSTER" \
 			--tags "key=${TAG_SCOPE},value=1" "key=Name,value=${CLUSTER}" "key=awsbox:tenant,value=${TENANT}" >/dev/null
 		echo "  ecs $CLUSTER"
@@ -275,7 +275,7 @@ for ((vi = 0; vi < VPCS; vi++)); do
 			--container-definitions "[{\"name\":\"app\",\"image\":\"public.ecr.aws/docker/library/nginx:alpine\",\"essential\":true,\"portMappings\":[{\"containerPort\":80,\"protocol\":\"tcp\"}]}]" \
 			--query 'taskDefinition.taskDefinitionArn' --output text)"
 		if aws ecs describe-services --cluster "$CLUSTER" --services "$SVC" \
-			--query 'services[?status==`ACTIVE`].serviceName' --output text 2>/dev/null | grep -q "$SVC"; then
+			--query 'services[?status==`ACTIVE`].serviceName' --output text 2>/dev/null | grep "$SVC" >/dev/null; then
 			echo "  service $SVC (exists)"
 		else
 			aws ecs create-service --cluster "$CLUSTER" --service-name "$SVC" \

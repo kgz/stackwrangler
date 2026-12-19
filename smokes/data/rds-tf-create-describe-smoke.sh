@@ -94,7 +94,7 @@ while true; do
 	T0="$(date +%s)"
 	if ! DESC_JSON="$(aws_describe rds describe-db-instances --db-instance-identifier "$DB_ID" --output json 2>/tmp/sw-rds-tf-stall-desc.err)"; then
 		err="$(cat /tmp/sw-rds-tf-stall-desc.err 2>/dev/null || true)"
-		if echo "$err" | grep -qiE 'timeout|timed out|Read timeout'; then
+		if grep -qiE 'timeout|timed out|Read timeout' <<<"$err"; then
 			fail "DescribeDBInstances exceeded ${DESCRIBE_S}s read timeout (hung request)"
 		fi
 		fail "DescribeDBInstances failed: $err"

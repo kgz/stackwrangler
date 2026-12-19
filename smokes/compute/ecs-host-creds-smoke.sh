@@ -77,7 +77,7 @@ OUT1="$(container_output "$T1")"
 BODY1="$(printf '%s\n' "$OUT1" | sed -n '/^--body$/,/^--other$/p' | sed '1d;$d')"
 GOT_ROLE="$(printf '%s' "$BODY1" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("RoleArn",""))' 2>/dev/null || true)"
 [[ "$GOT_ROLE" == "$ROLE_ARN" ]] || fail "creds RoleArn '$GOT_ROLE', want $ROLE_ARN"
-if docker logs --since 5m awsl-localstack-1 2>&1 | grep -q "DNAT.*${T1##*/}"; then fail "DNAT attempted for a host task"; fi
+if docker logs --since 5m awsl-localstack-1 2>&1 | grep "DNAT.*${T1##*/}" >/dev/null; then fail "DNAT attempted for a host task"; fi
 echo "OK: host task fetches its role creds on 127.0.0.1:${CREDS_PORT}; no DNAT"
 
 # --- 3) another task's id ---

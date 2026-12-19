@@ -73,7 +73,7 @@ expect_deny() {
 	rc=$?
 	set -e
 	[[ "$rc" -ne 0 ]] || { echo "FAIL: ${label} succeeded" >&2; exit 1; }
-	echo "$out" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny' \
+	grep -qiE 'AccessDenied|not authorized|ExplicitDeny' <<<"$out" \
 		|| { echo "FAIL: ${label}: ${out}" >&2; exit 1; }
 	echo "OK: ${label}"
 }

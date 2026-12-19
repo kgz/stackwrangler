@@ -168,7 +168,7 @@ for fn in "${FNS[@]}"; do
 	wait_state "$fn" Active
 	aws_emu lambda get-function --function-name "$fn" \
 		--query 'Configuration.StateReason' --output text 2>/dev/null \
-		| grep -qi 'EndpointConnection\|localhost:4566' && {
+		| grep -i 'EndpointConnection\|localhost:4566' >/dev/null && {
 		echo "FAIL: $fn StateReason mentions gateway connection error" >&2
 		exit 1
 	}

@@ -44,7 +44,7 @@ expect_invalid_subscribe() {
 		--notification-endpoint "$endpoint" 2>&1)"; then
 		fail "large topic accepted $proto subscribe"
 	fi
-	printf '%s' "$out" | grep -qiE 'InvalidParameter' \
+	printf '%s' "$out" | grep -iE 'InvalidParameter' >/dev/null \
 		|| fail "large-topic $proto reject missing InvalidParameter: $out"
 	ok "large topic rejects $proto subscribe"
 }
@@ -68,7 +68,7 @@ TOPIC_ARN="$(aws sns create-topic --name "$TOPIC" --query TopicArn --output text
 if OUT="$(aws sns publish --topic-arn "$TOPIC_ARN" --message "file://$TMP/big300.txt" 2>&1)"; then
 	fail "default topic accepted 300 KiB publish"
 fi
-printf '%s' "$OUT" | grep -qiE 'InvalidParameter|too long' \
+printf '%s' "$OUT" | grep -iE 'InvalidParameter|too long' >/dev/null \
 	|| fail "default reject missing InvalidParameter/too long: $OUT"
 ok "default topic rejects >256 KiB"
 
@@ -115,7 +115,7 @@ if OUT="$(aws sns set-topic-attributes --topic-arn "$HTTP_TOPIC_ARN" \
 	aws sns delete-topic --topic-arn "$HTTP_TOPIC_ARN" >/dev/null 2>&1 || true
 	fail "SetTopicAttributes raised MaximumMessageSize with http subscription"
 fi
-printf '%s' "$OUT" | grep -qiE 'InvalidParameter' \
+printf '%s' "$OUT" | grep -iE 'InvalidParameter' >/dev/null \
 	|| fail "SetTopicAttributes with http sub missing InvalidParameter: $OUT"
 aws sns unsubscribe --subscription-arn "$HTTP_SUB" >/dev/null 2>&1 || true
 aws sns delete-topic --topic-arn "$HTTP_TOPIC_ARN" >/dev/null 2>&1 || true

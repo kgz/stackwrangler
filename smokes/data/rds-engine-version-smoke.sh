@@ -60,7 +60,7 @@ if out="$(aws rds create-db-instance \
 	echo "$out" >&2
 	exit 1
 fi
-echo "$out" | grep -Eq 'InvalidParameterCombination|Cannot find version' || {
+grep -Eq 'InvalidParameterCombination|Cannot find version' <<<"$out" || {
 	echo "FAIL: expected InvalidParameterCombination / Cannot find version" >&2
 	echo "$out" >&2
 	exit 1

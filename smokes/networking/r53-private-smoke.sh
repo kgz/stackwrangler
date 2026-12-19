@@ -558,11 +558,11 @@ set -e
 if [[ "$DENY_RC" -eq 0 ]]; then
 	fail "route53 list-hosted-zones succeeded for deny user"
 fi
-echo "$DENY_OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized' \
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized' <<<"$DENY_OUT" \
 	|| fail "expected AccessDenied, got: ${DENY_OUT}"
 echo "OK: route53 ListHostedZones denied"
 
-FDS="$(docker exec "$LS" sh -c 'for p in /proc/[0-9]*; do if tr "\0" " " <"$p/cmdline" 2>/dev/null | grep -q "^[^ ]*python[^ ]* [^ ]*vpce_private_dns.py serve"; then ls "$p/fd" | wc -l; break; fi; done')"
+FDS="$(docker exec "$LS" sh -c 'for p in /proc/[0-9]*; do if tr "\0" " " <"$p/cmdline" 2>/dev/null | grep "^[^ ]*python[^ ]* [^ ]*vpce_private_dns.py serve" >/dev/null; then ls "$p/fd" | wc -l; break; fi; done')"
 echo "resolver open fds: ${FDS:-unknown}"
 [[ -n "$FDS" && "$FDS" -lt 100 ]] || fail "resolver fd count ${FDS:-unknown} (leak?)"
 

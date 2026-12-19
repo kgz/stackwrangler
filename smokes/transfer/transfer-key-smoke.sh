@@ -154,7 +154,7 @@ aws transfer import-ssh-public-key --server-id "$SID" --user-name "$USER" \
 	--ssh-public-key-body "$PUB" >/dev/null
 
 DESC="$(aws transfer describe-user --server-id "$SID" --user-name "$USER" --output json)"
-echo "$DESC" | grep -q "SshPublicKey" && check "ImportSshPublicKey visible on describe-user" 0 || check "ImportSshPublicKey visible on describe-user" 1
+grep -q "SshPublicKey" <<<"$DESC" && check "ImportSshPublicKey visible on describe-user" 0 || check "ImportSshPublicKey visible on describe-user" 1
 
 PAYLOAD="$TMP/hello.txt"
 echo "awsbox transfer key ${TS}" >"$PAYLOAD"

@@ -46,7 +46,7 @@ cleanup() {
 			aws ecs stop-task --cluster "$CLUSTER" --task "$t" >/dev/null 2>&1 || true
 		done
 		for _ in $(seq 1 20); do
-			aws ecs delete-cluster --cluster "$CLUSTER" --query 'cluster.status' --output text 2>/dev/null | grep -q INACTIVE && break
+			aws ecs delete-cluster --cluster "$CLUSTER" --query 'cluster.status' --output text 2>/dev/null | grep INACTIVE >/dev/null && break
 			sleep 1
 		done
 		[[ -n "$SUB" ]] && aws ec2 delete-subnet --subnet-id "$SUB" >/dev/null 2>&1 || true
@@ -65,7 +65,7 @@ free_port() {
 
 # --- fake public targets (documentation range, bound on lo) ---
 for ip in "$OK_IP" "$DENY_IP"; do
-	if ! ip -4 addr show dev lo | grep -q "${ip}/"; then
+	if ! ip -4 addr show dev lo | grep "${ip}/" >/dev/null; then
 		sudo -n ip addr add "${ip}/32" dev lo
 		ADDED_IPS+=("$ip")
 	fi
@@ -145,7 +145,7 @@ aws ecs stop-task --cluster "$CLUSTER" --task "$PROBE" >/dev/null 2>&1 || true
 PPORT="$(free_port "$GW")"
 python3 "$WORKDIR/proxy.py" "$GW" "$PPORT" "${OK_IP}:${TPORT}" "$WORKDIR/proxy.log" & PIDS+=($!)
 sleep 1
-curl -sf --noproxy '*' --max-time 3 "http://${OK_IP}:${TPORT}/" | grep -q public-ok || { echo "FAIL: target not up" >&2; exit 1; }
+curl -sf --noproxy '*' --max-time 3 "http://${OK_IP}:${TPORT}/" | grep public-ok >/dev/null || { echo "FAIL: target not up" >&2; exit 1; }
 : > "$WORKDIR/ok.log"; : > "$WORKDIR/proxy.log"
 
 PROXY_URL="http://${GW}:${PPORT}"
@@ -169,7 +169,7 @@ dx() { docker exec "$CTR" sh -c "$1" 2>&1; }
 # 0) awsvpc must not sit on the default docker bridge (#271)
 ROUTES="$(dx 'ip route' || true)"
 NETS="$(docker inspect "$CTR" --format '{{range $k, $_ := .NetworkSettings.Networks}}{{$k}} {{end}}' 2>/dev/null || true)"
-if echo "$NETS" | grep -qw bridge || echo "$ROUTES" | grep -qE '(^|[[:space:]])172\.17\.'; then
+if grep -qw bridge <<<"$NETS" || grep -qE '(^|[[:space:]])172\.17\.' <<<"$ROUTES"; then
 	bad "awsvpc still on default bridge (nets='${NETS}' routes='${ROUTES//$'\n'/; }')"
 else
 	ok "awsvpc not on default bridge (nets=${NETS% } routes=${ROUTES//$'\n'/; })"

@@ -82,7 +82,7 @@ done
 echo "container=${CID:-none}"
 echo "hello=${HELLO:-}"
 
-echo "$HELLO" | grep -qi 'Hello from awsbox EC2' || {
+grep -qi 'Hello from awsbox EC2' <<<"$HELLO" || {
 	echo "FAIL: /tmp/hello.txt missing or wrong (user-data / container)" >&2
 	docker ps --format 'table {{.ID}}\t{{.Image}}\t{{.Names}}\t{{.Status}}' >&2 || true
 	exit 1

@@ -147,7 +147,7 @@ got="$(aws_emu s3 cp "s3://${BUCKET}/obj" -)" || fail "S3 object missing after r
 aws_emu iam get-role --role-name "$ROLE_NAME" >/dev/null || fail "IAM role missing after recreate"
 
 sec="$(aws_emu secretsmanager get-secret-value --secret-id "$SECRET_NAME" --query 'SecretString' --output text)" || fail "secret missing"
-echo "$sec" | grep -q "$MARKER" || fail "secret value mismatch (${sec})"
+grep -q "$MARKER" <<<"$sec" || fail "secret value mismatch (${sec})"
 
 ssm="$(aws_emu ssm get-parameter --name "$SSM_NAME" --query 'Parameter.Value' --output text)" || fail "SSM missing"
 [[ "$ssm" == "$MARKER" ]] || fail "SSM value mismatch (${ssm})"

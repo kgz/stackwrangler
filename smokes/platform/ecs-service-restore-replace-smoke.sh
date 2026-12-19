@@ -89,8 +89,8 @@ rc="$(aws ecs describe-services --cluster "$CLUSTER" --services "$SVC" --query '
 # Service events must record the replacement (#826 AC).
 msgs="$(aws ecs describe-services --cluster "$CLUSTER" --services "$SVC" \
 	--query 'services[0].events[*].message' --output text)"
-echo "$msgs" | grep -qi 'has started 1 tasks' \
+grep -qi 'has started 1 tasks' <<<"$msgs" \
 	|| fail "missing started service event; events=${msgs}"
-echo "$msgs" | grep -qi "${NEW_TASK##*/}" \
+grep -qi "${NEW_TASK##*/}" <<<"$msgs" \
 	|| fail "started event missing new task id; events=${msgs}"
 echo "OK: ecs service restore replaces stopped tasks (#826) old=${OLD_TASK##*/} new=${NEW_TASK##*/}"

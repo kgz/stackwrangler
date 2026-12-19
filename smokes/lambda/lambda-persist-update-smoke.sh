@@ -159,7 +159,7 @@ echo "OK: invoke before recreate"
 recreate_localemu
 
 aws_emu lambda get-function --function-name "$FN" \
-	--query 'Configuration.FunctionName' --output text | grep -qx "$FN"
+	--query 'Configuration.FunctionName' --output text | grep -x "$FN" >/dev/null
 wait_state Failed
 REASON="$(aws_emu lambda get-function --function-name "$FN" \
 	--query 'Configuration.StateReason' --output text 2>/dev/null || true)"

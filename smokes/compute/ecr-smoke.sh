@@ -78,7 +78,7 @@ fi
 aws ecr create-repository --repository-name "$REPO" >/dev/null
 URI="$(aws ecr describe-repositories --repository-names "$REPO" --query 'repositories[0].repositoryUri' --output text)"
 echo "URI=${URI}"
-if ! echo "$URI" | grep -qE '^[0-9]+\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/'; then
+if ! grep -qE '^[0-9]+\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/' <<<"$URI"; then
 	echo "FAIL: repositoryUri is not an ECR hostname: ${URI}" >&2
 	exit 1
 fi
@@ -111,10 +111,10 @@ echo "OK: docker pull ${REGISTRY}/${REPO}:latest"
 DESCRIBED=""
 for _ in $(seq 1 30); do
 	DESCRIBED="$(aws ecr describe-images --repository-name "$REPO" --query 'imageDetails[].imageTags[]' --output text 2>/dev/null || true)"
-	echo "$DESCRIBED" | grep -qw latest && break
+	grep -qw latest <<<"$DESCRIBED" && break
 	sleep 1
 done
-if ! echo "$DESCRIBED" | grep -qw latest; then
+if ! grep -qw latest <<<"$DESCRIBED"; then
 	echo "FAIL: describe-images missing tag latest (${DESCRIBED:-empty})" >&2
 	exit 1
 fi
@@ -183,7 +183,7 @@ if [[ -z "$BATCH_MEDIA" || "$BATCH_MEDIA" == "None" ]]; then
 	echo "FAIL: batch-get-image ImageNotFound for OCI index tag ${INDEX_TAG}" >&2
 	exit 1
 fi
-if ! echo "$BATCH_MEDIA" | grep -q 'image.index'; then
+if ! grep -q 'image.index' <<<"$BATCH_MEDIA"; then
 	echo "FAIL: expected OCI index mediaType, got ${BATCH_MEDIA}" >&2
 	exit 1
 fi
@@ -308,7 +308,7 @@ if [[ "$OTHER_STATUS" != "STOPPED" ]]; then
 	echo "FAIL: scoped role on other repo expected STOPPED, got ${OTHER_STATUS}" >&2
 	exit 1
 fi
-if ! echo "$OTHER_REASON" | grep -qiE 'BatchGetImage|AccessDenied|not authorized|CannotPullContainerError'; then
+if ! grep -qiE 'BatchGetImage|AccessDenied|not authorized|CannotPullContainerError' <<<"$OTHER_REASON"; then
 	echo "FAIL: other-repo stoppedReason missing pull authz: ${OTHER_REASON}" >&2
 	exit 1
 fi
@@ -345,7 +345,7 @@ if [[ "$DENY_STATUS" != "STOPPED" ]]; then
 	echo "FAIL: role without BatchGetImage expected STOPPED, got ${DENY_STATUS}" >&2
 	exit 1
 fi
-if ! echo "$DENY_REASON" | grep -qiE 'BatchGetImage|AccessDenied|not authorized|CannotPullContainerError'; then
+if ! grep -qiE 'BatchGetImage|AccessDenied|not authorized|CannotPullContainerError' <<<"$DENY_REASON"; then
 	echo "FAIL: stoppedReason missing pull authz: ${DENY_REASON}" >&2
 	exit 1
 fi
@@ -366,14 +366,14 @@ for _ in $(seq 1 60); do
 		aws ecr describe-images --repository-name "$REPO" \
 			--query 'imageDetails[].imageTags[]' --output text 2>/dev/null || true
 	)"
-	echo "$RESYNC_TAGS" | grep -qw latest && break
+	grep -qw latest <<<"$RESYNC_TAGS" && break
 	sleep 2
 done
-if ! echo "$RESYNC_TAGS" | grep -qw latest; then
+if ! grep -qw latest <<<"$RESYNC_TAGS"; then
 	echo "FAIL: after LocalEmu recreate, describe-images missing latest (${RESYNC_TAGS:-empty})" >&2
 	exit 1
 fi
-if ! echo "$RESYNC_TAGS" | grep -qw "$INDEX_TAG"; then
+if ! grep -qw "$INDEX_TAG" <<<"$RESYNC_TAGS"; then
 	echo "FAIL: after LocalEmu recreate, missing OCI index tag ${INDEX_TAG} (${RESYNC_TAGS})" >&2
 	exit 1
 fi
@@ -388,10 +388,10 @@ for _ in $(seq 1 30); do
 		aws ecr describe-images --repository-name "$REPO" \
 			--query 'imageDetails[].imageTags[]' --output text 2>/dev/null || true
 	)"
-	echo "$ADOPT_TAGS" | grep -qw latest && break
+	grep -qw latest <<<"$ADOPT_TAGS" && break
 	sleep 1
 done
-if ! echo "$ADOPT_TAGS" | grep -qw latest; then
+if ! grep -qw latest <<<"$ADOPT_TAGS"; then
 	echo "FAIL: create-repository did not adopt registry tag latest (${ADOPT_TAGS:-empty})" >&2
 	exit 1
 fi

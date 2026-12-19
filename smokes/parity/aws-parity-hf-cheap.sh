@@ -141,7 +141,7 @@ PY
 	done
 	[[ "$tbl_st" == "ACTIVE" ]] && pass "real ddb table ACTIVE" || fail "real ddb table status=${tbl_st}"
 	aws_r dynamodb describe-table --table-name "$TABLE" --query "Table.GlobalSecondaryIndexes[?IndexName=='${INDEX}'].IndexName" --output text \
-		| grep -qx "$INDEX" && pass "real ddb GSI ${INDEX}" || fail "real ddb GSI missing"
+		| grep -x "$INDEX" >/dev/null && pass "real ddb GSI ${INDEX}" || fail "real ddb GSI missing"
 	TTL_ST="$(aws_r dynamodb describe-time-to-live --table-name "$TABLE" --query TimeToLiveDescription.TimeToLiveStatus --output text)"
 	[[ "$TTL_ST" == "ENABLED" || "$TTL_ST" == "ENABLING" ]] && pass "real ddb TTL ${TTL_ST}" || fail "real ddb TTL ${TTL_ST}"
 
@@ -156,7 +156,7 @@ PY
 		--condition-expression 'attribute_not_exists(pk) AND attribute_not_exists(sk)' 2>&1)"
 	dup_rc=$?
 	set -e
-	if [[ "$dup_rc" -ne 0 ]] && echo "$dup_out" | grep -q ConditionalCheckFailedException; then
+	if [[ "$dup_rc" -ne 0 ]] && grep -q ConditionalCheckFailedException <<<"$dup_out"; then
 		pass "real ddb conditional put deny"
 	else
 		fail "real ddb conditional put: rc=${dup_rc} ${dup_out}"
@@ -208,7 +208,7 @@ PY
 	[[ "$code" == "401" ]] && pass "real rest no token → 401" || fail "real rest no token → ${code} $(cat "$WORK/http-body")"
 	code="$(req -H 'Authorization: Bearer bad' "${BASE_REST}/v1/items")"
 	body="$(cat "$WORK/http-body")"
-	if [[ "$code" == "403" ]] && echo "$body" | grep -qi 'not authorized'; then
+	if [[ "$code" == "403" ]] && grep -qi 'not authorized' <<<"$body"; then
 		pass "real rest Deny token → 403"
 	else
 		fail "real rest Deny token → ${code} ${body}"
@@ -337,12 +337,12 @@ PY
 		[[ "$EXPR" == "rate(1 minute)" && "$STATE" == "ENABLED" ]] && pass "real schedule expression (${STATE})" \
 			|| fail "real schedule expr=${EXPR} state=${STATE}"
 		TGT="$(aws_r events list-targets-by-rule --rule "$RULE_S" --query 'Targets[0].Arn' --output text)"
-		echo "$TGT" | grep -q ":function:${FN_S}$" && pass "real schedule target" || fail "real schedule target=${TGT}"
+		grep -q ":function:${FN_S}$" <<<"$TGT" && pass "real schedule target" || fail "real schedule target=${TGT}"
 		METRIC_START="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 		# Smoke the zip before waiting on the schedule (avoids a long false negative).
 		inv_meta="$(aws_r lambda invoke --function-name "$FN_S" --cli-binary-format raw-in-base64-out \
 			--payload '{}' "$WORK/sched-inv.json" --output json)"
-		if echo "$inv_meta" | grep -qi FunctionError; then
+		if grep -qi FunctionError <<<"$inv_meta"; then
 			fail "real schedule manual invoke: ${inv_meta} $(cat "$WORK/sched-inv.json")"
 		elif python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if d.get("ok") is True else 1)' \
 			"$WORK/sched-inv.json"; then

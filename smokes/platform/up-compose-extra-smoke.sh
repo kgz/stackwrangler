@@ -73,9 +73,9 @@ EOF
 echo "==> dry: STACKWRANGLER_COMPOSE_EXTRA + auto files in compose-config"
 export STACKWRANGLER_COMPOSE_EXTRA="$EXTRA"
 cfg="$("$ROOT/bin/stackwrangler" compose-config test)"
-echo "$cfg" | grep -q 'SW748_EXTRA:.*from-extra' || fail "compose-config missing EXTRA marker"
-echo "$cfg" | grep -q 'SW748_LOCAL:.*from-local' || fail "compose-config missing compose.local.yml marker"
-echo "$cfg" | grep -q 'SW748_OVERRIDE:.*from-override' || fail "compose-config missing docker-compose.override.yml marker"
+grep -q 'SW748_EXTRA:.*from-extra' <<<"$cfg" || fail "compose-config missing EXTRA marker"
+grep -q 'SW748_LOCAL:.*from-local' <<<"$cfg" || fail "compose-config missing compose.local.yml marker"
+grep -q 'SW748_OVERRIDE:.*from-override' <<<"$cfg" || fail "compose-config missing docker-compose.override.yml marker"
 echo "ok  compose-config merges override + local + EXTRA"
 
 echo "==> dry: COMPOSE_OVERRIDE single file"
@@ -83,7 +83,7 @@ unset STACKWRANGLER_COMPOSE_EXTRA
 rm -f "$LOCAL_YML" "$OVERRIDE_YML"
 export STACKWRANGLER_COMPOSE_OVERRIDE="$EXTRA"
 cfg="$("$ROOT/bin/stackwrangler" compose-config test)"
-echo "$cfg" | grep -q 'SW748_EXTRA:.*from-extra' || fail "compose-config missing COMPOSE_OVERRIDE marker"
+grep -q 'SW748_EXTRA:.*from-extra' <<<"$cfg" || fail "compose-config missing COMPOSE_OVERRIDE marker"
 unset STACKWRANGLER_COMPOSE_OVERRIDE
 echo "ok  COMPOSE_OVERRIDE"
 
@@ -129,7 +129,7 @@ rm -f "$LOCAL_YML" "$OVERRIDE_YML"
 id="$(docker compose -f "$ROOT/docker-compose.yml" -f "$EXTRA" ps -q localstack 2>/dev/null | head -1 || true)"
 [[ -n "$id" ]] || fail "no localstack container after up --test"
 env_lines="$(docker inspect "$id" -f '{{range .Config.Env}}{{println .}}{{end}}')"
-echo "$env_lines" | grep -qx 'SW748_EXTRA=from-extra' || fail "LocalEmu missing SW748_EXTRA after up (override dropped)"
+grep -qx 'SW748_EXTRA=from-extra' <<<"$env_lines" || fail "LocalEmu missing SW748_EXTRA after up (override dropped)"
 echo "ok  live LocalEmu has EXTRA env"
 
 echo "OK: up compose extras (#748)"

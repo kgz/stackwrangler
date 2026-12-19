@@ -167,7 +167,7 @@ echo "OK: MemorySize=512 → NanoCpus=${LARGE_NANO} (scales with MemorySize)"
 LOG_B64="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("LogResult") or "")' "$ZIP_DIR/small-invoke.json")"
 [[ -n "$LOG_B64" ]] || fail "missing LogResult on small invoke"
 REPORT="$(printf '%s' "$LOG_B64" | base64 -d 2>/dev/null || printf '%s' "$LOG_B64" | base64 --decode)"
-echo "$REPORT" | grep -q 'REPORT RequestId:' || fail "no REPORT in LogResult: $REPORT"
+grep -q 'REPORT RequestId:' <<<"$REPORT" || fail "no REPORT in LogResult: $REPORT"
 MAX_USED="$(echo "$REPORT" | sed -n 's/.*Max Memory Used: \([0-9][0-9]*\) MB.*/\1/p' | tail -1)"
 [[ -n "$MAX_USED" ]] || fail "no Max Memory Used in REPORT: $REPORT"
 [[ "$MAX_USED" -gt 0 ]] || fail "Max Memory Used=${MAX_USED} want >0"
@@ -192,7 +192,7 @@ FUNC_ERR="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(
 echo "OOM invoke rc=${OOM_RC} FunctionError=${FUNC_ERR} body=${OOM_BODY}"
 
 [[ "$FUNC_ERR" == "Unhandled" ]] || fail "OOM FunctionError=${FUNC_ERR} want Unhandled (meta=${OOM_META})"
-echo "$OOM_BODY" | grep -q 'Runtime.OutOfMemory' \
+grep -q 'Runtime.OutOfMemory' <<<"$OOM_BODY" \
 	|| fail "OOM payload missing Runtime.OutOfMemory: ${OOM_BODY}"
 
 OOM_CTR="$(find_lambda_container "$OOM_FN" || true)"
@@ -207,7 +207,7 @@ fi
 OOM_LOG_B64="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("LogResult") or "")' "$ZIP_DIR/oom-invoke.json" 2>/dev/null || true)"
 if [[ -n "$OOM_LOG_B64" ]]; then
 	OOM_REPORT="$(printf '%s' "$OOM_LOG_B64" | base64 -d 2>/dev/null || printf '%s' "$OOM_LOG_B64" | base64 --decode)"
-	echo "$OOM_REPORT" | grep -q 'Runtime.OutOfMemory\|Max Memory Used:' \
+	grep -q 'Runtime.OutOfMemory\|Max Memory Used:' <<<"$OOM_REPORT" \
 		|| fail "OOM LogResult missing REPORT/OOM: $OOM_REPORT"
 	echo "OK: OOM REPORT present"
 fi

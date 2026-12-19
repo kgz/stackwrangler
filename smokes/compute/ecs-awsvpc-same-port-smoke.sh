@@ -216,8 +216,8 @@ CTR_B="${B[2]}"
 BIND_B="${B[3]}"
 
 [[ "$IP_A" != "$IP_B" ]] || fail "expected distinct VPC addresses, both ${IP_A}"
-echo "$BIND_A" | grep -q "${PORT}->${PORT}" || fail "DescribeTasks A missing ${PORT}->${PORT} bindings (${BIND_A})"
-echo "$BIND_B" | grep -q "${PORT}->${PORT}" || fail "DescribeTasks B missing ${PORT}->${PORT} bindings (${BIND_B})"
+grep -q "${PORT}->${PORT}" <<<"$BIND_A" || fail "DescribeTasks A missing ${PORT}->${PORT} bindings (${BIND_A})"
+grep -q "${PORT}->${PORT}" <<<"$BIND_B" || fail "DescribeTasks B missing ${PORT}->${PORT} bindings (${BIND_B})"
 
 for ctr in "$CTR_A" "$CTR_B"; do
 	pb="$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$ctr")"

@@ -91,7 +91,7 @@ if [[ "$rc" -eq 0 ]]; then
 	echo "FAIL: up without docker.sock should fail" >&2
 	exit 1
 fi
-printf '%s\n' "$out" | grep -qi 'docker.sock' || {
+grep -qi 'docker.sock' <<<"$out" || {
 	echo "FAIL: expected docker.sock error, got: $out" >&2
 	exit 1
 }

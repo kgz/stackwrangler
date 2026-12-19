@@ -38,7 +38,7 @@ ARN="$(aws ecs describe-clusters --clusters "$CLUSTER" --query 'clusters[0].clus
 }
 
 listed="$(aws ecs list-clusters --query 'clusterArns' --output text)"
-echo "$listed" | grep -q "$ARN" || {
+grep -q "$ARN" <<<"$listed" || {
 	echo "FAIL: active cluster missing from list-clusters: $ARN" >&2
 	echo "list: $listed" >&2
 	exit 1
@@ -51,7 +51,7 @@ status="$(aws ecs delete-cluster --cluster "$CLUSTER" --query 'cluster.status' -
 }
 
 listed_after="$(aws ecs list-clusters --query 'clusterArns' --output text || true)"
-if echo "$listed_after" | grep -q "$ARN"; then
+if grep -q "$ARN" <<<"$listed_after"; then
 	echo "FAIL: INACTIVE cluster still in list-clusters: $ARN" >&2
 	echo "list: $listed_after" >&2
 	exit 1

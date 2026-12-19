@@ -109,8 +109,8 @@ ASSOC="$(aws route53 get-hosted-zone --id "$ZONE_ID" --query 'VPCs[].VPCId' --ou
 [[ "$ASSOC" == *"$VPC_A"* ]] || parity_die "GetHostedZone VPCs=${ASSOC} missing ${VPC_A}"
 parity_pass "private zone created with ${VPC_A}"
 
-zones_for_vpc "$VPC_A" | grep -qx "$ZONE_ID" || parity_die "ListHostedZonesByVPC(A) missing ${ZONE_ID}"
-if zones_for_vpc "$VPC_B" | grep -qx "$ZONE_ID"; then
+zones_for_vpc "$VPC_A" | grep -x "$ZONE_ID" >/dev/null || parity_die "ListHostedZonesByVPC(A) missing ${ZONE_ID}"
+if zones_for_vpc "$VPC_B" | grep -x "$ZONE_ID" >/dev/null; then
 	parity_die "ListHostedZonesByVPC(B) lists ${ZONE_ID} before association"
 fi
 parity_pass "ListHostedZonesByVPC: A lists zone, B does not"
@@ -133,11 +133,11 @@ parity_pass "DeleteHostedZone non-empty → HostedZoneNotEmpty"
 echo "==> associate / disassociate VPC B"
 aws route53 associate-vpc-with-hosted-zone --hosted-zone-id "$ZONE_ID" \
 	--vpc "VPCRegion=${PARITY_REGION},VPCId=${VPC_B}" >/dev/null
-zones_for_vpc "$VPC_B" | grep -qx "$ZONE_ID" || parity_die "ListHostedZonesByVPC(B) missing zone after associate"
+zones_for_vpc "$VPC_B" | grep -x "$ZONE_ID" >/dev/null || parity_die "ListHostedZonesByVPC(B) missing zone after associate"
 parity_pass "associate VPC B → listed"
 aws route53 disassociate-vpc-from-hosted-zone --hosted-zone-id "$ZONE_ID" \
 	--vpc "VPCRegion=${PARITY_REGION},VPCId=${VPC_B}" >/dev/null
-if zones_for_vpc "$VPC_B" | grep -qx "$ZONE_ID"; then
+if zones_for_vpc "$VPC_B" | grep -x "$ZONE_ID" >/dev/null; then
 	parity_die "ListHostedZonesByVPC(B) still lists zone after disassociate"
 fi
 parity_pass "disassociate VPC B → gone"

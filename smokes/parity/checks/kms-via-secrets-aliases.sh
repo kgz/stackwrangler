@@ -54,7 +54,7 @@ expect_deny() {
 	rc=$?
 	set -e
 	[[ "$rc" -ne 0 ]] || parity_die "${label} succeeded"
-	echo "$out" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny' \
+	grep -qiE 'AccessDenied|not authorized|ExplicitDeny' <<<"$out" \
 		|| parity_die "${label}: ${out}"
 	parity_pass "$label"
 }
@@ -138,12 +138,12 @@ DENY_OUT="$(as_user kms decrypt --ciphertext-blob "$(
 DENY_RC=$?
 set -e
 [[ "$DENY_RC" -ne 0 ]] || parity_die "direct Decrypt succeeded"
-echo "$DENY_OUT" | grep -qiE 'AccessDenied|not authorized' \
+grep -qiE 'AccessDenied|not authorized' <<<"$DENY_OUT" \
 	|| parity_die "direct Decrypt: ${DENY_OUT}"
-if ! echo "$DENY_OUT" | grep -q "key/${KEY_ID}" && ! echo "$DENY_OUT" | grep -q "$KEY_ARN"; then
+if ! grep -q "key/${KEY_ID}" <<<"$DENY_OUT" && ! grep -q "$KEY_ARN" <<<"$DENY_OUT"; then
 	parity_die "deny resource not key ARN: ${DENY_OUT}"
 fi
-if echo "$DENY_OUT" | grep -q "key/alias/"; then
+if grep -q "key/alias/" <<<"$DENY_OUT"; then
 	parity_die "deny still uses key/alias/: ${DENY_OUT}"
 fi
 parity_pass "direct kms:Decrypt denied without ViaService (resource is key ARN)"

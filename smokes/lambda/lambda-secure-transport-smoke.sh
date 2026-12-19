@@ -167,25 +167,25 @@ aws lambda invoke \
 ENV_BODY="$(cat "$OUT")"
 echo "EnvPayload=${ENV_BODY}"
 
-echo "$ENV_BODY" | grep -qE '"endpoint"[[:space:]]*:[[:space:]]*"https://localemu\.awsbox:' \
+grep -qE '"endpoint"[[:space:]]*:[[:space:]]*"https://localemu\.awsbox:' <<<"$ENV_BODY" \
 	|| fail "expected https://localemu.awsbox endpoint: $ENV_BODY"
-echo "$ENV_BODY" | grep -qE '"caBundle"[[:space:]]*:[[:space:]]*"/etc/awsbox/certs/ca-bundle\.crt"' \
+grep -qE '"caBundle"[[:space:]]*:[[:space:]]*"/etc/awsbox/certs/ca-bundle\.crt"' <<<"$ENV_BODY" \
 	|| fail "missing AWS_CA_BUNDLE: $ENV_BODY"
-echo "$ENV_BODY" | grep -qE '"nodeCa"[[:space:]]*:[[:space:]]*"/etc/awsbox/certs/ca\.crt"' \
+grep -qE '"nodeCa"[[:space:]]*:[[:space:]]*"/etc/awsbox/certs/ca\.crt"' <<<"$ENV_BODY" \
 	|| fail "missing NODE_EXTRA_CA_CERTS: $ENV_BODY"
-echo "$ENV_BODY" | grep -qE '"sslFile"[[:space:]]*:[[:space:]]*"/etc/awsbox/certs/ca-bundle\.crt"' \
+grep -qE '"sslFile"[[:space:]]*:[[:space:]]*"/etc/awsbox/certs/ca-bundle\.crt"' <<<"$ENV_BODY" \
 	|| fail "missing SSL_CERT_FILE: $ENV_BODY"
-echo "$ENV_BODY" | grep -qE '"caMounted"[[:space:]]*:[[:space:]]*true' \
+grep -qE '"caMounted"[[:space:]]*:[[:space:]]*true' <<<"$ENV_BODY" \
 	|| fail "CA not mounted: $ENV_BODY"
-echo "$ENV_BODY" | grep -qE '"bundleMounted"[[:space:]]*:[[:space:]]*true' \
+grep -qE '"bundleMounted"[[:space:]]*:[[:space:]]*true' <<<"$ENV_BODY" \
 	|| fail "CA bundle not mounted: $ENV_BODY"
-echo "$ENV_BODY" | grep -qE '"phpIniScan"[[:space:]]*:[[:space:]]*"[^"]*/etc/awsbox/php' \
+grep -qE '"phpIniScan"[[:space:]]*:[[:space:]]*"[^"]*/etc/awsbox/php' <<<"$ENV_BODY" \
 	|| fail "missing PHP_INI_SCAN_DIR: $ENV_BODY"
-echo "$ENV_BODY" | grep -qE 'javax\.net\.ssl\.trustStore=/etc/awsbox/certs/truststore\.p12' \
+grep -qE 'javax\.net\.ssl\.trustStore=/etc/awsbox/certs/truststore\.p12' <<<"$ENV_BODY" \
 	|| fail "missing JAVA_TOOL_OPTIONS trustStore: $ENV_BODY"
-echo "$ENV_BODY" | grep -qE '"phpIniMounted"[[:space:]]*:[[:space:]]*true' \
+grep -qE '"phpIniMounted"[[:space:]]*:[[:space:]]*true' <<<"$ENV_BODY" \
 	|| fail "PHP CA ini not mounted: $ENV_BODY"
-echo "$ENV_BODY" | grep -qE '"truststoreMounted"[[:space:]]*:[[:space:]]*true' \
+grep -qE '"truststoreMounted"[[:space:]]*:[[:space:]]*true' <<<"$ENV_BODY" \
 	|| fail "Java truststore not mounted: $ENV_BODY"
 
 GET_PAYLOAD="$(BUCKET="$BUCKET" python3 -c 'import json,os; print(json.dumps({"bucket":os.environ["BUCKET"],"key":"obj.txt"}))')"
@@ -197,9 +197,9 @@ aws lambda invoke \
 GOT="$(cat "$OUT")"
 echo "GetPayload=${GOT}"
 
-echo "$GOT" | grep -qE '"ok"[[:space:]]*:[[:space:]]*true' \
+grep -qE '"ok"[[:space:]]*:[[:space:]]*true' <<<"$GOT" \
 	|| fail "Lambda GetObject failed (SecureTransport?): $GOT"
-echo "$GOT" | grep -q 'secure-transport-ok' \
+grep -q 'secure-transport-ok' <<<"$GOT" \
 	|| fail "unexpected object body: $GOT"
 
 echo "OK: lambda secure-transport (#696)"

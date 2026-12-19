@@ -37,8 +37,8 @@ die() {
 pick_port() {
 	local p="$1" n
 	for n in $(seq 0 40); do
-		if ! ss -H -ltn "sport = :$p" 2>/dev/null | grep -q . \
-			&& ! docker ps --format '{{.Ports}}' | grep -q "127.0.0.1:${p}->"; then
+		if ! ss -H -ltn "sport = :$p" 2>/dev/null | grep . >/dev/null \
+			&& ! docker ps --format '{{.Ports}}' | grep "127.0.0.1:${p}->" >/dev/null; then
 			printf '%s\n' "$p"
 			return 0
 		fi
@@ -50,7 +50,7 @@ pick_port() {
 wait_published() {
 	local name="$1" port="$2" i
 	for i in $(seq 1 25); do
-		if docker inspect --format '{{json .NetworkSettings.Ports}}' "$name" | grep -q "\"HostPort\":\"${port}\""; then
+		if docker inspect --format '{{json .NetworkSettings.Ports}}' "$name" | grep "\"HostPort\":\"${port}\"" >/dev/null; then
 			return 0
 		fi
 		sleep 0.1
@@ -91,7 +91,7 @@ assert_grep() {
 }
 
 running() {
-	docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null | grep -qx true
+	docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null | grep -x true >/dev/null
 }
 
 gone() {
@@ -189,12 +189,12 @@ time.sleep(60)
 PY
 PY_PID=$!
 for _ in $(seq 1 25); do
-	if ss -H -ltn "sport = :${py_port}" 2>/dev/null | grep -q .; then
+	if ss -H -ltn "sport = :${py_port}" 2>/dev/null | grep . >/dev/null; then
 		break
 	fi
 	sleep 0.1
 done
-ss -H -ltn "sport = :${py_port}" 2>/dev/null | grep -q . || die "python did not bind ${py_port}"
+ss -H -ltn "sport = :${py_port}" 2>/dev/null | grep . >/dev/null || die "python did not bind ${py_port}"
 call_check "$py_port"
 assert_rc 1
 assert_grep "${py_port}"

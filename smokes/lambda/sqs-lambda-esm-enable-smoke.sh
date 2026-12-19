@@ -99,7 +99,7 @@ s3_bodies() {
 		done
 }
 has_body() { # needle
-	s3_bodies | grep -Fqx "$1"
+	s3_bodies | grep -Fx "$1" >/dev/null
 }
 
 aws s3 mb "s3://${BUCKET}" >/dev/null

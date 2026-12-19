@@ -199,7 +199,7 @@ done
 # Sibling still listed as a non-writer member; writes go via stable cluster Port.
 MEMBERS="$(aws rds describe-db-clusters --db-cluster-identifier "$CLUSTER" \
 	--query 'DBClusters[0].DBClusterMembers[].DBInstanceIdentifier' --output text)"
-echo "$MEMBERS" | grep -qw "$READER2" || {
+grep -qw "$READER2" <<<"$MEMBERS" || {
 	echo "FAIL: sibling ${READER2} missing from DBClusterMembers (${MEMBERS})" >&2
 	exit 1
 }

@@ -94,13 +94,13 @@ run_side() {
 		}
 		body="$(cat "$out")"
 		# Must not have written
-		if echo "$body" | grep -qE '"wrote"[[:space:]]*:[[:space:]]*true'; then
+		if grep -qE '"wrote"[[:space:]]*:[[:space:]]*true' <<<"$body"; then
 			echo "FAIL (${label}): put succeeded; expected AccessDenied" >&2
 			echo "$body" >&2
 			teardown_side "$label" "$stack" "$bucket" "$code_bucket" "$fn"
 			return 1
 		fi
-		if echo "$body" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized|Forbidden|Access Denied'; then
+		if grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized|Forbidden|Access Denied' <<<"$body"; then
 			saw_deny=1
 			break
 		fi

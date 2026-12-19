@@ -80,11 +80,11 @@ aws transfer create-user \
 
 # LocalEmu list-servers / list-users may be empty; describe-* is authoritative.
 DESC="$(aws transfer describe-user --server-id "$SID" --user-name "$USER")"
-echo "$DESC" | grep -q "$USER"
-echo "$DESC" | grep -q "$BUCKET"
+grep -q "$USER" <<<"$DESC"
+grep -q "$BUCKET" <<<"$DESC"
 
 SRV="$(aws transfer describe-server --server-id "$SID")"
-echo "$SRV" | grep -q "$SID"
+grep -q "$SID" <<<"$SRV"
 
 echo "OK: transfer SFTP server ${SID} user ${USER} home s3://${BUCKET}"
 echo "Note: SFTP data plane / SSH auth may be stubbed — see docs/transfer.md"

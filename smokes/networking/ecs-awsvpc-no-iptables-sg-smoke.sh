@@ -117,8 +117,8 @@ expect_chains() {
 	rules=""
 	for _ in $(seq 1 30); do
 		rules="$(sg_chains "$name")"
-		if echo "$rules" | grep -q -- '-A SG_IN -j DROP' \
-			&& echo "$rules" | grep -q -- '-A SG_OUT -j DROP'; then
+		if grep -q -- '-A SG_IN -j DROP' <<<"$rules" \
+			&& grep -q -- '-A SG_OUT -j DROP' <<<"$rules"; then
 			ok "$label has SG_IN/SG_OUT via netns sidecar"
 			return 0
 		fi
@@ -159,12 +159,12 @@ CTR_B="$(ecs_name "$TASK_B")"
 
 # No docker0 / no default route to the internet inside the task netns.
 NETS="$(docker inspect "$CTR_T" --format '{{range $k, $_ := .NetworkSettings.Networks}}{{$k}} {{end}}' 2>/dev/null || true)"
-echo "$NETS" | grep -qw bridge && fail "target still on default docker bridge: ${NETS}"
+grep -qw bridge <<<"$NETS" && fail "target still on default docker bridge: ${NETS}"
 ok "target not on default docker bridge (nets=${NETS% })"
 
 ROUTES="$(docker run --rm --privileged --network "container:${CTR_T}" localemu/awsbox-rt:latest \
 	ip route 2>/dev/null || true)"
-echo "$ROUTES" | grep -qE '^default ' && fail "target has default route (egress?): ${ROUTES//$'\n'/; }"
+grep -qE '^default ' <<<"$ROUTES" && fail "target has default route (egress?): ${ROUTES//$'\n'/; }"
 ok "target netns has no default route"
 
 # Image itself cannot run iptables; sidecar must.
@@ -195,7 +195,7 @@ ok "SG B client refused by target SG_IN"
 
 # Still no mirror egress from a no-iptables client (apk would fail the same way).
 OUT="$(docker exec "$CTR_A" wget -qO- -T3 http://1.1.1.1/ 2>&1 || true)"
-echo "$OUT" | grep -qiE 'index|cloudflare|<!DOCTYPE' \
+grep -qiE 'index|cloudflare|<!DOCTYPE' <<<"$OUT" \
 	&& fail "client reached the public internet unexpectedly: ${OUT:0:120}"
 ok "no public egress from private awsvpc client (apk install impossible)"
 

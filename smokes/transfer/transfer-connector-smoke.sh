@@ -181,10 +181,10 @@ DESC="$(aws transfer describe-connector --connector-id "$CID")"
 echo "$DESC" | python3 -c "import json,sys; c=json.load(sys.stdin)['Connector']; sys.exit(0 if c['Url']=='${SFTP_URL}' and c['ConnectorId']=='${CID}' and c['Arn'].endswith('connector/${CID}') and c['SftpConfig']['UserSecretId']=='${SECRET_ARN}' else 1)"
 check "create/describe-connector round-trips url, arn, secret id" $?
 
-aws transfer list-connectors --query "Connectors[?ConnectorId=='${CID}'].Url" --output text | grep -q "$SFTP_URL"
+aws transfer list-connectors --query "Connectors[?ConnectorId=='${CID}'].Url" --output text | grep "$SFTP_URL" >/dev/null
 check "list-connectors shows the connector" $?
 
-aws transfer test-connection --connector-id "$CID" --query Status --output text | grep -qx ERROR
+aws transfer test-connection --connector-id "$CID" --query Status --output text | grep -x ERROR >/dev/null
 check "test-connection before trusting the host key: ERROR" $?
 
 # What `ssh-keyscan` would give an operator (older AWS CLI models drop TestConnection's HostKey).
@@ -192,7 +192,7 @@ HOST_KEY="$(sftp_sh 'cat /etc/ssh/ssh_host_ed25519_key.pub' | awk '{print $1" "$
 [[ -n "$HOST_KEY" ]]
 
 aws transfer update-connector --connector-id "$CID" --sftp-config "UserSecretId=${SECRET_ARN},TrustedHostKeys=\"${HOST_KEY}\"" >/dev/null
-aws transfer test-connection --connector-id "$CID" --query Status --output text | grep -qx OK
+aws transfer test-connection --connector-id "$CID" --query Status --output text | grep -x OK >/dev/null
 check "test-connection after update-connector TrustedHostKeys: OK" $?
 
 # --- transfer helpers ---
@@ -216,7 +216,7 @@ wait_result() { # connector-id transfer-id -> prints JSON of the first result on
 	echo "$out"
 	return 1
 }
-remote_has() { sftp_sh "cat ${SFTP_HOME}/$(basename "$OBJ_KEY")" 2>/dev/null | grep -q "awsbox transfer out ${TS}"; }
+remote_has() { sftp_sh "cat ${SFTP_HOME}/$(basename "$OBJ_KEY")" 2>/dev/null | grep "awsbox transfer out ${TS}" >/dev/null; }
 remote_clear() { sftp_sh "rm -f ${SFTP_HOME}/$(basename "$OBJ_KEY")" >/dev/null 2>&1 || true; }
 sad() { # label role-arn expected-regex [host-key-override]
 	local c t r
@@ -249,7 +249,7 @@ echo "$P" | python3 -c 'import json,sys; p=json.load(sys.stdin); sys.exit(0 if p
 check "Lambda start-file-transfer: object lands on the remote SFTP host" $?
 
 LOGS="$(aws logs filter-log-events --log-group-name "/aws/transfer/${TENANT_CID}" --query 'events[].message' --output text 2>/dev/null || true)"
-echo "$LOGS" | grep -q SEND_FILE_COMPLETED && echo "$LOGS" | grep -q "$OBJ_KEY"
+grep -q SEND_FILE_COMPLETED <<<"$LOGS" && grep -q "$OBJ_KEY" <<<"$LOGS"
 check "transfer events in CloudWatch Logs /aws/transfer/<connector-id>" $?
 
 # Same connector, CLI path (admin) — also happy
@@ -268,7 +268,7 @@ sad "sad/other: wrong trusted host key -> FAILED" "$(arn_of "$R_OK")" 'HOST_KEY_
 
 P="$(slice_invoke_nopassrole onboard "{\"tenant\":\"nopass\",\"url\":\"${SFTP_URL}\",\"secretId\":\"${SECRET_ARN}\",\"accessRole\":\"$(arn_of "$R_OK")\"}")"
 echo "no-passrole onboard: $P"
-echo "$P" | grep -qiE 'AccessDenied|not authorized' && ! echo "$P" | grep -q '"ok": *true'
+grep -qiE 'AccessDenied|not authorized' <<<"$P" && ! grep -q '"ok": *true' <<<"$P"
 check "sad/authz: Lambda role without iam:PassRole -> CreateConnector denied" $?
 
 aws transfer delete-connector --connector-id "$CID" >/dev/null

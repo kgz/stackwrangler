@@ -23,7 +23,7 @@ for _ in $(seq 1 30); do
 	if aws --endpoint-url "$IAM_EP" --region "$REGION" logs describe-log-groups \
 		--log-group-name-prefix "$GROUP" \
 		--query "logGroups[?logGroupName=='${GROUP}'].logGroupName" \
-		--output text 2>/dev/null | grep -q "$GROUP"; then
+		--output text 2>/dev/null | grep "$GROUP" >/dev/null; then
 		break
 	fi
 	sleep 2
@@ -32,13 +32,13 @@ done
 aws --endpoint-url "$IAM_EP" --region "$REGION" logs describe-log-groups \
 	--log-group-name-prefix "$GROUP" \
 	--query "logGroups[?logGroupName=='${GROUP}'].logGroupName" \
-	--output text | grep -q "$GROUP"
+	--output text | grep "$GROUP" >/dev/null
 
 EVENTS="$(
 	aws --endpoint-url "$IAM_EP" --region "$REGION" logs filter-log-events \
 		--log-group-name "$GROUP" --limit 20 --output json
 )"
-echo "$EVENTS" | grep -qiE 'START RequestId|REPORT RequestId|ok|ping|INIT' \
+grep -qiE 'START RequestId|REPORT RequestId|ok|ping|INIT' <<<"$EVENTS" \
 	|| echo "$EVENTS" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("events"), d'
 
 echo "OK: logs for ${GROUP}"

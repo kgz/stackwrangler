@@ -34,7 +34,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
-            || git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(console/|bin/architecture-map-|testdata/architecture-map/|\.github/workflows/web-build\.yml$)'; then
+            || git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -E '^(console/|bin/architecture-map-|testdata/architecture-map/|\.github/workflows/web-build\.yml$)' >/dev/null; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -99,7 +99,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
-            || git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(docs-site/|\.github/workflows/web-build\.yml$)'; then
+            || git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -E '^(docs-site/|\.github/workflows/web-build\.yml$)' >/dev/null; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

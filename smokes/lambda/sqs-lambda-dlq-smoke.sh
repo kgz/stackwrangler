@@ -189,8 +189,8 @@ if [[ "$RC" -eq 0 ]]; then
 	[[ -n "$u" ]] && UUIDS+=("$u")
 	fail "CreateEventSourceMapping succeeded with role lacking SQS perms; real AWS returns InvalidParameterValueException"
 fi
-echo "$OUT" | grep -q 'InvalidParameterValueException' || fail "expected InvalidParameterValueException, got: $OUT"
-echo "$OUT" | grep -qi 'ReceiveMessage\|execution role' || fail "error does not mention execution role/ReceiveMessage: $OUT"
+grep -q 'InvalidParameterValueException' <<<"$OUT" || fail "expected InvalidParameterValueException, got: $OUT"
+grep -qi 'ReceiveMessage\|execution role' <<<"$OUT" || fail "error does not mention execution role/ReceiveMessage: $OUT"
 ok "role without SQS perms: CreateEventSourceMapping refused (InvalidParameterValueException)"
 
 # ---- 4. visibility timeout < function timeout -> mapping refused ----
@@ -205,8 +205,8 @@ if [[ "$RC" -eq 0 ]]; then
 	[[ -n "$u" ]] && UUIDS+=("$u")
 	fail "CreateEventSourceMapping succeeded with VisibilityTimeout=4 < function timeout=20"
 fi
-echo "$OUT" | grep -q 'InvalidParameterValueException' || fail "expected InvalidParameterValueException for VT, got: $OUT"
-echo "$OUT" | grep -qi 'visibility' || fail "error does not mention visibility: $OUT"
+grep -q 'InvalidParameterValueException' <<<"$OUT" || fail "expected InvalidParameterValueException for VT, got: $OUT"
+grep -qi 'visibility' <<<"$OUT" || fail "error does not mention visibility: $OUT"
 ok "VisibilityTimeout < function timeout: CreateEventSourceMapping refused"
 
 # ---- 5. MaximumConcurrency < 2 -> mapping refused (server; bypass CLI shape min) ----
@@ -248,8 +248,8 @@ if [[ "$RC" -eq 0 ]]; then
 	[[ -n "$OUT" ]] && UUIDS+=("$OUT")
 	fail "CreateEventSourceMapping succeeded with MaximumConcurrency=1; real AWS minimum is 2"
 fi
-echo "$OUT" | grep -q 'InvalidParameterValueException' || fail "expected InvalidParameterValueException for MC, got: $OUT"
-echo "$OUT" | grep -qi 'MaximumConcurrency\|maximumConcurrency\|concurrency' || fail "error does not mention MaximumConcurrency: $OUT"
+grep -q 'InvalidParameterValueException' <<<"$OUT" || fail "expected InvalidParameterValueException for MC, got: $OUT"
+grep -qi 'MaximumConcurrency\|maximumConcurrency\|concurrency' <<<"$OUT" || fail "error does not mention MaximumConcurrency: $OUT"
 ok "MaximumConcurrency=1: CreateEventSourceMapping refused"
 
 # ---- 5b. UpdateEventSourceMapping: FunctionName with timeout > VT -> refused (#367) ----
@@ -267,8 +267,8 @@ set -e
 if [[ "$RC" -eq 0 ]]; then
 	fail "UpdateEventSourceMapping succeeded with function timeout=60 > VisibilityTimeout=30"
 fi
-echo "$OUT" | grep -q 'InvalidParameterValueException' || fail "expected InvalidParameterValueException for Update VT, got: $OUT"
-echo "$OUT" | grep -qi 'visibility' || fail "Update VT error does not mention visibility: $OUT"
+grep -q 'InvalidParameterValueException' <<<"$OUT" || fail "expected InvalidParameterValueException for Update VT, got: $OUT"
+grep -qi 'visibility' <<<"$OUT" || fail "Update VT error does not mention visibility: $OUT"
 ok "VisibilityTimeout < function timeout: UpdateEventSourceMapping refused"
 
 # ---- 5c. UpdateEventSourceMapping: MaximumConcurrency=1 -> refused (#367) ----
@@ -309,8 +309,8 @@ set -e
 if [[ "$RC" -eq 0 ]]; then
 	fail "UpdateEventSourceMapping succeeded with MaximumConcurrency=1; real AWS minimum is 2"
 fi
-echo "$OUT" | grep -q 'InvalidParameterValueException' || fail "expected InvalidParameterValueException for Update MC, got: $OUT"
-echo "$OUT" | grep -qi 'MaximumConcurrency\|maximumConcurrency\|concurrency' || fail "Update MC error does not mention MaximumConcurrency: $OUT"
+grep -q 'InvalidParameterValueException' <<<"$OUT" || fail "expected InvalidParameterValueException for Update MC, got: $OUT"
+grep -qi 'MaximumConcurrency\|maximumConcurrency\|concurrency' <<<"$OUT" || fail "Update MC error does not mention MaximumConcurrency: $OUT"
 ok "MaximumConcurrency=1: UpdateEventSourceMapping refused"
 
 # ---- 6. post-create revoke: drop SQS poll perms -> stop consume / LastProcessingResult (#285) ----
@@ -344,7 +344,7 @@ saw_authz=""
 for _ in $(seq 1 45); do
 	lpr="$(aws lambda get-event-source-mapping --uuid "$U6" --query LastProcessingResult --output text 2>/dev/null || true)"
 	st="$(aws lambda get-event-source-mapping --uuid "$U6" --query State --output text 2>/dev/null || true)"
-	if echo "$lpr" | grep -qi 'ReceiveMessage\|execution role\|AccessDenied\|PROBLEM'; then
+	if grep -qi 'ReceiveMessage\|execution role\|AccessDenied\|PROBLEM' <<<"$lpr"; then
 		saw_authz=1
 		break
 	fi
@@ -380,7 +380,7 @@ for _ in $(seq 1 45); do
 		lpr_cleared=1
 		break
 	fi
-	if ! echo "$lpr" | grep -qi 'PROBLEM\|ReceiveMessage\|AccessDenied\|execution role'; then
+	if ! grep -qi 'PROBLEM\|ReceiveMessage\|AccessDenied\|execution role' <<<"$lpr"; then
 		lpr_cleared=1
 		break
 	fi

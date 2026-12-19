@@ -51,10 +51,10 @@ for _ in $(seq 1 20); do
 			--wait-time-seconds 1 \
 			--output json
 	)"
-	echo "$RECV" | grep -q "$BODY" && break
+	grep -q "$BODY" <<<"$RECV" && break
 	sleep 1
 done
-echo "$RECV" | grep -q "$BODY"
+grep -q "$BODY" <<<"$RECV"
 
 HANDLE="$(echo "$RECV" | python3 -c '
 import json,sys
@@ -71,7 +71,7 @@ OUT="$(aws sqs create-queue --queue-name "${QNAME}-ret" \
 RC=$?
 set -e
 [[ "$RC" -ne 0 ]] || fail "CreateQueue accepted MessageRetentionPeriod=1209601; real AWS rejects"
-echo "$OUT" | grep -q 'InvalidAttributeValue' || fail "expected InvalidAttributeValue, got: $OUT"
-echo "$OUT" | grep -qi 'MessageRetentionPeriod' || fail "error does not mention MessageRetentionPeriod: $OUT"
+grep -q 'InvalidAttributeValue' <<<"$OUT" || fail "expected InvalidAttributeValue, got: $OUT"
+grep -qi 'MessageRetentionPeriod' <<<"$OUT" || fail "error does not mention MessageRetentionPeriod: $OUT"
 
 echo "OK: sqs send/receive/delete + retention reject (${QNAME})"

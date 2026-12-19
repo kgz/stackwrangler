@@ -244,7 +244,7 @@ case "$ST" in
 		;;
 esac
 BLOB="$(events_blob "$STACK_DENY")"
-echo "$BLOB" | grep -qiE 'not authorized|AccessDenied|iam:CreateRole|sqs:CreateQueue|logs:CreateLogGroup' || {
+grep -qiE 'not authorized|AccessDenied|iam:CreateRole|sqs:CreateQueue|logs:CreateLogGroup' <<<"$BLOB" || {
 	echo "FAIL: expected IAM deny in stack events:" >&2
 	echo "$BLOB" >&2
 	exit 1
@@ -317,7 +317,7 @@ echo "    delete status=${ST}"
 	exit 1
 }
 BLOB="$(events_blob "$STACK_DEL")"
-echo "$BLOB" | grep -qiE 'not authorized|AccessDenied|iam:DeleteRole' || {
+grep -qiE 'not authorized|AccessDenied|iam:DeleteRole' <<<"$BLOB" || {
 	echo "FAIL: expected iam:DeleteRole deny in delete events:" >&2
 	echo "$BLOB" >&2
 	exit 1
@@ -359,7 +359,7 @@ case "$ST" in
 		;;
 esac
 BLOB="$(events_blob "$STACK_SCOPED")"
-echo "$BLOB" | grep -i 'DeployProbeLogGroup' | grep -qi 'DescribeLogGroups' || {
+echo "$BLOB" | grep -i 'DeployProbeLogGroup' | grep -i 'DescribeLogGroups' >/dev/null || {
 	echo "FAIL: expected logs:DescribeLogGroups deny on DeployProbeLogGroup in stack events:" >&2
 	echo "$BLOB" >&2
 	exit 1
@@ -453,7 +453,7 @@ case "$ST" in
 		;;
 esac
 BLOB="$(events_blob "$STACK_ADMIN_ROLEARN")"
-echo "$BLOB" | grep -qiE 'not authorized|AccessDenied|iam:CreateRole|sqs:CreateQueue|logs:CreateLogGroup' || {
+grep -qiE 'not authorized|AccessDenied|iam:CreateRole|sqs:CreateQueue|logs:CreateLogGroup' <<<"$BLOB" || {
 	echo "FAIL: expected IAM deny under limited RoleARN (admin must not use internal sentinel):" >&2
 	echo "$BLOB" >&2
 	exit 1

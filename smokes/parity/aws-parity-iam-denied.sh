@@ -97,7 +97,7 @@ for _ in $(seq 1 30); do
 	RC=$?
 	set -e
 	# Key not visible yet — retry
-	if echo "$OUT" | grep -qiE 'InvalidAccessKeyId|does not exist in our records'; then
+	if grep -qiE 'InvalidAccessKeyId|does not exist in our records' <<<"$OUT"; then
 		sleep 2
 		continue
 	fi
@@ -109,7 +109,7 @@ if [[ "$RC" -eq 0 ]]; then
 	echo "$OUT" >&2
 	exit 1
 fi
-if ! echo "$OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized'; then
+if ! grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized' <<<"$OUT"; then
 	echo "FAIL: expected AccessDenied in output:" >&2
 	echo "$OUT" >&2
 	exit 1

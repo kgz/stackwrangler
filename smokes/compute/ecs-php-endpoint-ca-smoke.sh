@@ -226,8 +226,8 @@ echo "$LOGS"
 echo "EOF"
 [[ "$running" == "false" ]] || fail "probe still running"
 [[ "$exit_code" == "0" ]] || fail "probe exit=${exit_code}"
-echo "$LOGS" | grep -qE '"ok"[[:space:]]*:[[:space:]]*true' \
+grep -qE '"ok"[[:space:]]*:[[:space:]]*true' <<<"$LOGS" \
 	|| fail "probe JSON missing ok"
-echo "$LOGS" | grep -q 'php-ca-ok' || fail "probe missing payload"
+grep -q 'php-ca-ok' <<<"$LOGS" || fail "probe missing payload"
 
 echo "OK: ecs php endpoint CA (#771)"
