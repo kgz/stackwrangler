@@ -40,9 +40,21 @@ cid_for() {
 	docker ps -q --filter "label=localemu.instance-id=$1" | head -1
 }
 
+diag() {
+	echo "---- diag: ${FAILED_AT:-unknown step} ----" >&2
+	docker ps -a --filter "label=com.docker.compose.service=localstack" \
+		--format '{{.ID}} {{.Names}} {{.Status}}' >&2 || true
+	if [[ -n "${LS:-}" ]]; then
+		docker inspect -f 'status={{.State.Status}} started={{.State.StartedAt}} restarts={{.RestartCount}} oom={{.State.OOMKilled}} exit={{.State.ExitCode}}' "$LS" >&2 || true
+		docker logs --since 2m "$LS" 2>&1 | tail -n 80 >&2 || true
+	fi
+	curl -s -o /dev/null -w 'health http=%{http_code}\n' --max-time 2 "$EP/_localemu/health" >&2 || true
+}
+
 cleanup() {
 	local rc=$?
 	set +e
+	[[ "$rc" -ne 0 ]] && diag
 	if [[ "$KEEP" == "1" ]]; then
 		echo "KEEP=1; leaving resources (exit $rc)"
 		exit "$rc"
@@ -59,6 +71,7 @@ cleanup() {
 	exit "$rc"
 }
 trap cleanup EXIT
+trap 'FAILED_AT="line ${LINENO}: ${BASH_COMMAND}"' ERR
 
 # Internal ALB binds the VPC address only — dial LocalEmu on localemu-vpc-*.
 http_req() {
