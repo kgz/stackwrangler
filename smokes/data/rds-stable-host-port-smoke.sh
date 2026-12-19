@@ -171,6 +171,10 @@ assert_no_docker_leftovers() {
 		echo "FAIL: cluster network localemu-aurora-${id} left behind" >&2
 		exit 1
 	fi
+	if [[ -e "$ROOT/.awsbox/tls/rds-instances/${id}" ]]; then
+		echo "FAIL: TLS leaf .awsbox/tls/rds-instances/${id} left behind" >&2
+		exit 1
+	fi
 }
 
 # create-db-instance on a host-held port: 400, no moto record, no Docker leftovers.
