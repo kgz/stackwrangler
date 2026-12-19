@@ -114,6 +114,11 @@ suite = os.environ.get("SUITE") or ""
 tier = os.environ.get("TIER") or ""
 ids = [x for x in (os.environ.get("IDS_CSV") or "").split(",") if x]
 exclude_ids = [x for x in (os.environ.get("EXCLUDE_IDS_CSV") or "").split(",") if x]
+known = {c.get("id") for c in data.get("checks") or []}
+unknown = [x for x in exclude_ids if x not in known]
+if unknown:
+    sys.stderr.write("error: --exclude-id not in catalog: %s\n" % " ".join(unknown))
+    sys.exit(2)
 out = []
 for c in data.get("checks") or []:
     if ids and c.get("id") not in ids:
@@ -129,11 +134,11 @@ print(json.dumps(out))
 ' "$CATALOG"
 }
 
-CHECKS_JSON="$(filter_json)"
+CHECKS_JSON="$(filter_json)" || exit $?
 COUNT="$(CHECKS_JSON="$CHECKS_JSON" python3 -c 'import json,os; print(len(json.loads(os.environ["CHECKS_JSON"])))')"
 
 if [[ "$COUNT" -eq 0 ]]; then
-	echo "no checks matched filters (suite=${SUITE:-*} tier=${TIER:-*} ids=${IDS[*]-*})" >&2
+	echo "no checks matched filters (suite=${SUITE:-*} tier=${TIER:-*} ids=${IDS[*]-*} exclude_ids=${EXCLUDE_IDS[*]-none})" >&2
 	exit 1
 fi
 
