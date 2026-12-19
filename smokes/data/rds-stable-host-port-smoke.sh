@@ -22,9 +22,9 @@ USER="awsbox"
 PASS="AwsboxRds1!"
 DB="awsbox"
 # High ports avoid colliding with host postgres/mysql.
-HOST_PORT=$((13000 + (TS % 2000)))
-TAG_PORT=$((HOST_PORT + 1))
-CLUSTER_PORT=$((HOST_PORT + 2))
+HOST_PORT="$(rds_free_host_port $((13000 + 2 * (TS % 1000))))"
+TAG_PORT="$(rds_free_host_port $((HOST_PORT + 2)))"
+CLUSTER_PORT="$(rds_free_host_port $((TAG_PORT + 2)))"
 KEEP="${STACKWRANGLER_RDS_KEEP:-${AWSBOX_RDS_KEEP:-0}}"
 
 export AWS_ACCESS_KEY_ID="$KEY"
@@ -141,6 +141,42 @@ echo "$ERR" | grep -qiE 'Host port|already in use|InvalidParameterValue' || {
 	echo "FAIL: conflict error unclear: ${ERR}" >&2
 	exit 1
 }
+
+# LocalEmu's in-netns probe cannot see host-only listeners; Docker start fails
+# instead and must still surface as a clear 400 with no moto record (#1014).
+HOLD_PORT="$(rds_free_host_port $((CLUSTER_PORT + 2)))"
+echo "host-only listener on --port ${HOLD_PORT} returns clear error"
+python3 -c 'import socket,sys,time
+s=socket.socket(); s.bind(("0.0.0.0",int(sys.argv[1]))); s.listen(); time.sleep(120)' "$HOLD_PORT" &
+HOLD_PID=$!
+sleep 1
+set +e
+ERR="$(aws rds create-db-instance \
+	--db-instance-identifier "$ID2" \
+	--db-instance-class db.t3.micro \
+	--engine postgres \
+	--engine-version 16.3 \
+	--master-username "$USER" \
+	--master-user-password "$PASS" \
+	--allocated-storage 20 \
+	--db-name "$DB" \
+	--port "$HOLD_PORT" 2>&1)"
+RC=$?
+set -e
+kill "$HOLD_PID" 2>/dev/null || true
+wait "$HOLD_PID" 2>/dev/null || true
+[[ "$RC" -ne 0 ]] || {
+	echo "FAIL: expected host-held port to fail" >&2
+	exit 1
+}
+echo "$ERR" | grep -qiE 'Host port .* already in use' || {
+	echo "FAIL: host-held port error unclear: ${ERR}" >&2
+	exit 1
+}
+if aws rds describe-db-instances --db-instance-identifier "$ID2" >/dev/null 2>&1; then
+	echo "FAIL: ${ID2} left behind after host-held port conflict" >&2
+	exit 1
+fi
 
 echo "create via stackwrangler:host-port tag → ${TAG_PORT}"
 aws rds create-db-instance \

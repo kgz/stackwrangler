@@ -573,6 +573,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Transfer connector retrieve / AS2 | happy | missing | [#314](https://github.com/kgz/awsl/issues/314) |
 | RDS Postgres SQL round-trip | happy | covered | `./smokes/data/rds-smoke.sh` |
 | RDS stable host port (`--port` / tag, reboot keep, conflict; CreateDBCluster unpinned ≠ 3306/5432 + pinned writer) | happy+sad | covered | `./smokes/data/rds-stable-host-port-smoke.sh` · [#705](https://github.com/kgz/stackwrangler/issues/705) |
+| RDS pinned `--port` held by a host-only listener (IDE port-forward, other stack): CreateDBInstance → 400 `InvalidParameterValue`, no create-failed moto record; smokes pick host-bindable ports via `rds_free_host_port` | sad | covered | `./smokes/data/rds-aurora-mysql-failover-persist-smoke.sh` · `rds-aurora-mysql-persist-recreate-smoke.sh` · `rds-stable-host-port-smoke.sh` · [#1014](https://github.com/kgz/stackwrangler/issues/1014) |
 | RDS host port survives LocalEmu restart + PERSISTENCE recreate | happy | covered | `./smokes/data/rds-host-port-restart-persist-smoke.sh` · [#705](https://github.com/kgz/stackwrangler/issues/705) |
 | **RDS wrong password → auth denied** | sad/authz | covered | `./smokes/data/rds-authz-smoke.sh` |
 | RDS IAM DB auth | sad/authz | missing | out of scope (password connect covered by `rds-authz-smoke.sh`) |

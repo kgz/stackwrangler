@@ -75,4 +75,29 @@ rds_host_dial() {
 	esac
 }
 
+# First host-bindable TCP port >= $1, stepping by 2. Pinned RDS ports must not
+# sit at N+1 of another published port: IDE port-forwarders (VS Code / Cursor
+# remote on WSL mirrored networking) fall back to N+1 when N is already taken
+# (#1014).
+rds_free_host_port() {
+	local port="${1:?start port}"
+	local _
+	for _ in $(seq 1 200); do
+		if python3 - "$port" <<'PY' 2>/dev/null; then
+import socket, sys
+s = socket.socket()
+try:
+    s.bind(("0.0.0.0", int(sys.argv[1])))
+finally:
+    s.close()
+PY
+			echo "$port"
+			return 0
+		fi
+		port=$((port + 2))
+	done
+	echo "FAIL: no free host port from ${1}" >&2
+	return 1
+}
+
 unset _sw_root _ep_host
