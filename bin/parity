@@ -245,6 +245,7 @@ for c in json.loads(os.environ["CHECKS_JSON"]):
 		title="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("title") or "")' "$line")"
 		script="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["script"])' "$line")"
 		legacy="$(python3 -c 'import json,sys; print("1" if json.loads(sys.argv[1]).get("legacy") else "0")' "$line")"
+		own_stack="$(python3 -c 'import json,sys; print("1" if json.loads(sys.argv[1]).get("own_stack") else "0")' "$line")"
 		path="$ROOT/$script"
 		[[ -f "$path" ]] || {
 			echo "FAIL: id=${id} name=${title:-?} missing script $path" >&2
@@ -261,7 +262,7 @@ for c in json.loads(os.environ["CHECKS_JSON"]):
 				continue
 			fi
 			echo "======== RUN id=${id} name=${title:-?} target=${t} ========"
-			if [[ "$t" == "local" ]] && ! local_ready_gate "$id"; then
+			if [[ "$t" == "local" && "$own_stack" != "1" ]] && ! local_ready_gate "$id"; then
 				echo "FAIL: id=${id} name=${title:-?} target=${t} (local endpoint not ready)" >&2
 				FAILED_IDS+=("$id")
 				FAIL=1
