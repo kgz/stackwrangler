@@ -40,12 +40,12 @@ candidates() {
 self_test() {
 	local tmp rc
 	tmp="$(mktemp -d)"
-	printf '#!/usr/bin/env bash\nset -euo pipefail\nfoo | grep -qx bar\n' >"$tmp/bad.sh"
-	printf '#!/usr/bin/env bash\nset -euo pipefail\nfoo | grep -E -q bar || true\n' >"$tmp/bad-split.sh"
-	printf '#!/usr/bin/env bash\nset -euo pipefail\nfoo | grep -x bar >/dev/null\ngrep -q bar <<<"$X"\nfoo || grep -q bar file\n# foo | grep -q bar\nfoo | grep -q bar # grep-q-ok\nre="a\\| grep -q"\n' >"$tmp/good.sh"
-	printf '#!/usr/bin/env bash\nfoo | grep -q bar\n' >"$tmp/no-pipefail.sh"
+	printf '#!/usr/bin/env bash\nset -euo pipefail\nfoo | grep -qx bar\n' >"$tmp/bad.sh" # grep-q-ok
+	printf '#!/usr/bin/env bash\nset -euo pipefail\nfoo | grep -E -q bar || true\n' >"$tmp/bad-split.sh" # grep-q-ok
+	printf '#!/usr/bin/env bash\nset -euo pipefail\nfoo | grep -x bar >/dev/null\ngrep -q bar <<<"$X"\nfoo || grep -q bar file\n# foo | grep -q bar\nfoo | grep -q bar # grep-q-ok\nre="a\\| grep -q"\n' >"$tmp/good.sh" # grep-q-ok
+	printf '#!/usr/bin/env bash\nfoo | grep -q bar\n' >"$tmp/no-pipefail.sh" # grep-q-ok
 	mkdir -p "$tmp/.github/workflows"
-	printf 'jobs:\n  a:\n    steps:\n      - run: git diff --name-only | grep -qE x\n' >"$tmp/.github/workflows/w.yml"
+	printf 'jobs:\n  a:\n    steps:\n      - run: git diff --name-only | grep -qE x\n' >"$tmp/.github/workflows/w.yml" # grep-q-ok
 
 	rc=0
 	(cd "$tmp" && lint_file bad.sh >/dev/null) && { echo "FAIL self-test: -qx pipeline not flagged" >&2; rc=1; }
