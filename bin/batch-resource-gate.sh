@@ -109,8 +109,14 @@ case "$cmd" in
 		interval="${BATCH_GATE_INTERVAL:-30}"
 		while [[ $# -gt 0 ]]; do
 			case "$1" in
-				--timeout) timeout="${2:?--timeout needs SECS}"; shift 2 ;;
-				--interval) interval="${2:?--interval needs SECS}"; shift 2 ;;
+				--timeout | --interval)
+					if [[ $# -lt 2 ]]; then
+						echo "batch-resource-gate up: $1 needs SECS" >&2
+						exit 2
+					fi
+					[[ "$1" == --timeout ]] && timeout="$2" || interval="$2"
+					shift 2
+					;;
 				--) shift; break ;;
 				*) echo "batch-resource-gate up: unknown arg '$1' (use -- before the command)" >&2; exit 2 ;;
 			esac
@@ -119,6 +125,16 @@ case "$cmd" in
 			echo "Usage: $0 up [--timeout SECS] [--interval SECS] -- <cmd...>" >&2
 			exit 2
 		fi
+		if [[ ! "$timeout" =~ ^[0-9]+$ ]]; then
+			echo "batch-resource-gate up: --timeout must be a non-negative integer (got '$timeout')" >&2
+			exit 2
+		fi
+		if [[ ! "$interval" =~ ^[0-9]+$ ]] || ((10#$interval < 1)); then
+			echo "batch-resource-gate up: --interval must be an integer >= 1 (got '$interval')" >&2
+			exit 2
+		fi
+		timeout=$((10#$timeout))
+		interval=$((10#$interval))
 		if ! command -v flock >/dev/null 2>&1; then
 			echo "batch-resource-gate up: flock not found — install util-linux (e.g. apt install util-linux)" >&2
 			exit 2

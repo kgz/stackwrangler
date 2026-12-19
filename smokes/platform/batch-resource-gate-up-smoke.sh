@@ -32,18 +32,33 @@ export BATCH_GATE_LOCK="$tmp/gate.lock"
 export BATCH_MIN_AVAIL_GIB=0
 unset BATCH_MAX_LOCALEMU_STACKS STUB_STACK
 
+wait_until() { # desc cmd... — poll up to ~10s
+	local desc="$1" n=0
+	shift
+	until "$@" >/dev/null 2>&1; do
+		((++n <= 100)) || fail "timed out waiting for $desc"
+		sleep 0.1
+	done
+}
+wait_for() { wait_until "$1" test -e "$1"; }
+wait_holder() { wait_until "lock holder pid=$1" grep -q "^pid=$1 " "$BATCH_GATE_LOCK"; }
+
 # rc propagates
 rc=0
 "$GATE" up --interval 1 -- bash -c 'exit 7' >/dev/null 2>&1 || rc=$?
 [[ "$rc" -eq 7 ]] || fail "rc not propagated: $rc"
 
-# Two concurrent ups: second starts only after first ends.
-job='echo "start $(date +%s.%N)"; sleep 3; echo "end $(date +%s.%N)"'
-"$GATE" up --interval 1 -- bash -c "$job" >"$tmp/a.out" 2>&1 &
+# Two concurrent ups: b blocks in flock while a holds the lock, starts only after a ends.
+"$GATE" up --interval 1 -- bash -c "echo \"start \$(date +%s.%N)\"; touch '$tmp/ready-a'; until [[ -e '$tmp/go-a' ]]; do sleep 0.1; done; echo \"end \$(date +%s.%N)\"" >"$tmp/a.out" 2>&1 &
 a=$!
-sleep 0.5
-"$GATE" up --interval 1 -- bash -c "$job" >"$tmp/b.out" 2>&1 &
+pids+=("$a")
+wait_for "$tmp/ready-a"
+wait_holder "$a"
+"$GATE" up --interval 1 -- bash -c 'echo "start $(date +%s.%N)"' >"$tmp/b.out" 2>&1 &
 b=$!
+pids+=("$b")
+wait_until "b blocked in flock" pgrep -P "$b" -x flock
+touch "$tmp/go-a"
 wait "$a" || fail "first up failed: $(cat "$tmp/a.out")"
 wait "$b" || fail "second up failed: $(cat "$tmp/b.out")"
 a_end="$(awk '/^end /{print $2}' "$tmp/a.out")"
@@ -61,32 +76,52 @@ grep -q "holder stack(s): awsl-wt-holder" <<<"$out" || fail "holder not named: $
 [[ ! -e "$tmp/ran" ]] || fail "command ran despite timeout"
 
 # Lock held by another up → exit 3 naming the lock holder.
-"$GATE" up --interval 1 -- sleep 3 >/dev/null 2>&1 &
+"$GATE" up --interval 1 -- bash -c "touch '$tmp/ready-h'; until [[ -e '$tmp/go-h' ]]; do sleep 0.1; done" >/dev/null 2>&1 &
 h=$!
 pids+=("$h")
-sleep 0.5
+wait_for "$tmp/ready-h"
+wait_holder "$h"
 rc=0
 out="$("$GATE" up --timeout 1 -- true 2>&1)" || rc=$?
 [[ "$rc" -eq 3 ]] || fail "lock timeout rc=$rc: $out"
 grep -q "waiting for lock" <<<"$out" || fail "no lock-wait message: $out"
 grep -q "lock holder: pid=$h " <<<"$out" || fail "lock holder not named: $out"
-wait "$h" || true
+touch "$tmp/go-h"
+wait "$h" || fail "lock holder failed"
 
 # SIGTERM on the holder releases the lock and kills its command.
-"$GATE" up --interval 1 -- sleep 30 >/dev/null 2>&1 &
+"$GATE" up --interval 1 -- bash -c "touch '$tmp/ready-t'; exec sleep 30" >/dev/null 2>&1 &
 h=$!
 pids+=("$h")
-sleep 0.5
-child="$(pgrep -P "$h" sleep || true)"
+wait_for "$tmp/ready-t"
+child="$(pgrep -P "$h" || true)"
 [[ -n "$child" ]] || fail "holder command not running"
 kill -TERM "$h"
 rc=0
 wait "$h" || rc=$?
 [[ "$rc" -eq 143 ]] || fail "holder rc after TERM=$rc"
 ! kill -0 "$child" 2>/dev/null || fail "holder command survived TERM"
-start=$SECONDS
-"$GATE" up --timeout 2 --interval 1 -- true >/dev/null 2>&1 || fail "lock not released after TERM"
-((SECONDS - start <= 1)) || fail "lock release slow"
+"$GATE" up --timeout 0 -- true >/dev/null 2>&1 || fail "lock not released after TERM"
+
+# A daemon spawned inside <cmd> does not inherit the lock.
+"$GATE" up --interval 1 -- bash -c "sleep 30 >/dev/null 2>&1 & echo \$! >'$tmp/daemon.pid'" >/dev/null 2>&1 \
+	|| fail "daemon up failed"
+daemon="$(cat "$tmp/daemon.pid")"
+pids+=("$daemon")
+kill -0 "$daemon" 2>/dev/null || fail "daemon not running"
+"$GATE" up --timeout 0 -- true >/dev/null 2>&1 || fail "background daemon kept the lock"
+kill "$daemon" 2>/dev/null || true
+
+# Bad flag values → exit 2.
+for args in "--timeout abc" "--timeout -1" "--interval 0" "--interval 1.5" "--timeout"; do
+	rc=0
+	# shellcheck disable=SC2086
+	"$GATE" up $args -- true >/dev/null 2>&1 || rc=$?
+	[[ "$rc" -eq 2 ]] || fail "'up $args' rc=$rc (want 2)"
+done
+rc=0
+"$GATE" up --timeout 1 >/dev/null 2>&1 || rc=$?
+[[ "$rc" -eq 2 ]] || fail "'up' without command rc=$rc (want 2)"
 
 # No flock on PATH → clear failure.
 nf="$tmp/noflock"
@@ -97,4 +132,4 @@ out="$(PATH="$nf" "$GATE" up -- true 2>&1)" || rc=$?
 [[ "$rc" -eq 2 ]] || fail "missing flock rc=$rc: $out"
 grep -q "flock not found" <<<"$out" || fail "no flock message: $out"
 
-echo "PASS: batch-resource-gate up (serialise, rc, timeout, lock wait, signal release, no flock)"
+echo "PASS: batch-resource-gate up (serialise, rc, timeout, lock wait, signal release, daemon, flags, no flock)"
