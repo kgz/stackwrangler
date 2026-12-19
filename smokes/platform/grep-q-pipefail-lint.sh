@@ -5,7 +5,7 @@
 # subshells `| ( grep -q … )`, env/wrapper prefixes like `| LC_ALL=C grep`,
 # `| sudo grep`, `| time grep`, `-q` anywhere in grep's args, and pipelines
 # continued over `\`, `|`, blank lines, or comments) in tracked shell scripts
-# that set pipefail, everything under smokes/lib/ (sourced by pipefail scripts),
+# that set pipefail, everything under smokes/lib/ and smokes/parity/lib/ (sourced by pipefail scripts),
 # and GitHub Actions workflows. Quotes ('…', "…", multi-line strings) and
 # heredoc bodies (<<EOF, <<'EOF', <<-EOF) are lexed and skipped so literal
 # `| grep -q` text does not false-positive. Workflow `run:` steps default to
@@ -685,7 +685,7 @@ def scan_file(path):
     with open(path, errors='replace') as f:
         raw = f.readlines()
     yaml = rel.startswith('.github/workflows/')
-    always = yaml or rel.startswith('smokes/lib/')
+    always = yaml or rel.startswith(('smokes/lib/', 'smokes/parity/lib/'))
     if not always and not any('pipefail' in l for l in raw):
         return []
     if yaml:
@@ -707,11 +707,11 @@ PY
 }
 
 candidates() {
-	git ls-files -- '*.sh' 'bin/*' 'docker/bin/*' 'smokes/lib/*' '.github/workflows/*.yml' '.github/workflows/*.yaml' |
+	git ls-files -- '*.sh' 'bin/*' 'docker/bin/*' 'smokes/lib/*' 'smokes/parity/lib/*' '.github/workflows/*.yml' '.github/workflows/*.yaml' |
 		while IFS= read -r f; do
 			[[ -f "$f" ]] || continue
 			case "$f" in
-			*.sh | smokes/lib/* | .github/workflows/*) echo "$f" ;;
+			*.sh | smokes/lib/* | smokes/parity/lib/* | .github/workflows/*) echo "$f" ;;
 			*) head -c 64 "$f" | grep -E '^#!.*(ba|z|k)?sh' >/dev/null && echo "$f" ;;
 			esac
 		done
