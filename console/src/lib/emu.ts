@@ -1,6 +1,14 @@
 import { config } from './config'
 
 /**
+ * Server-side (SSR topology snapshot) per-request bound: a hung LocalEmu call
+ * must fail and free its emuLimit slot, or every later fan-out queues behind it.
+ * Worst case per call ≈ maxAttempts × (connect + request) ≈ 14s.
+ */
+export const EMU_SERVER_CONNECT_TIMEOUT_MS = 2000
+export const EMU_SERVER_REQUEST_TIMEOUT_MS = 5000
+
+/**
  * Shared credentials + LocalEmu endpoint (via Vite /aws-iam proxy in browser).
  * maxAttempts:2 — fail fast; console API fan-out must stay under the latency
  * budget (≤250ms ideal / ≤500ms hard for interactive surfaces).
@@ -14,6 +22,15 @@ export function emuCreds() {
       secretAccessKey: config.secretAccessKey,
     },
     maxAttempts: 2,
+    ...(typeof window === 'undefined'
+      ? {
+          requestHandler: {
+            connectionTimeout: EMU_SERVER_CONNECT_TIMEOUT_MS,
+            requestTimeout: EMU_SERVER_REQUEST_TIMEOUT_MS,
+            throwOnRequestTimeout: true,
+          },
+        }
+      : {}),
   }
 }
 

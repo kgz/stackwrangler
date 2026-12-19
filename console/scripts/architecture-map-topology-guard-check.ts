@@ -4,6 +4,7 @@
  * against a fake Vite server. No LocalEmu, no browser.
  */
 import { isAccountTopology } from '../src/lib/topologyGuard.ts'
+import { singleFlight } from '../src/lib/singleFlight.ts'
 import {
   DEFAULT_TOPOLOGY_DEADLINE_MS,
   TOPOLOGY_DEADLINE_ENV,
@@ -248,6 +249,61 @@ check('deadline: late result ignored (502)', late.res.statusCode === 502 && late
 await new Promise((resolve) => setTimeout(resolve, 350))
 check('deadline: late result does not rewrite response', late.res.statusCode === 502)
 
+// --- single-flight recovery after a deadline (#977) ---
+{
+  const fresh: number[] = []
+  const flight = singleFlight<number>((v) => fresh.push(v))
+  let releaseHung: (v: number) => void = () => {}
+  const hungRun = flight.run(() => new Promise<number>((resolve) => { releaseHung = resolve }))
+  check('flight: joins current run', flight.run(() => Promise.resolve(99)) === hungRun)
+  check('flight: abandon frees slot', flight.abandon())
+  let releaseNext: (v: number) => void = () => {}
+  const nextRun = flight.run(() => new Promise<number>((resolve) => { releaseNext = resolve }))
+  check('flight: next run is fresh', nextRun !== hungRun)
+  check('flight: second abandon refused while one abandoned run is alive', !flight.abandon())
+  releaseHung(1)
+  await hungRun
+  check('flight: late abandoned result skips onFresh', fresh.length === 0, JSON.stringify(fresh))
+  check('flight: late settle does not clear new slot', flight.run(() => Promise.resolve(98)) === nextRun)
+  releaseNext(2)
+  check('flight: fresh run resolves', (await nextRun) === 2 && fresh.join() === '2', JSON.stringify(fresh))
+  check('flight: slot cleared after settle', flight.run(() => Promise.resolve(3)) !== nextRun)
+}
+
+{
+  let healthy = false
+  let calls = 0
+  const flight = singleFlight<unknown>(() => {})
+  const recovering = installMiddleware(async () => ({
+    fetchAccountTopology: () =>
+      flight.run(() => {
+        calls += 1
+        return healthy ? Promise.resolve(valid) : new Promise<never>(() => {})
+      }),
+    abandonTopologyInflight: () => flight.abandon(),
+  }), 120)
+  const first = await timedCall(recovering)
+  check('recover: hung fan-out → 502', first.res.statusCode === 502 && first.ms < 2000, `${first.res.statusCode} ${first.ms}ms`)
+  healthy = true
+  const second = await timedCall(recovering)
+  check('recover: next request after LocalEmu recovers → 200 (no restart)', second.res.statusCode === 200, `${second.res.statusCode} ${second.res.body.slice(0, 80)}`)
+  check('recover: deadline started a fresh fan-out', calls === 2, String(calls))
+}
+
+{
+  let calls = 0
+  const flight = singleFlight<unknown>(() => {})
+  const stuck = installMiddleware(async () => ({
+    fetchAccountTopology: () =>
+      flight.run(() => {
+        calls += 1
+        return new Promise<never>(() => {})
+      }),
+    abandonTopologyInflight: () => flight.abandon(),
+  }), 60)
+  for (let i = 0; i < 5; i += 1) await timedCall(stuck)
+  check('bound: repeated timeouts keep ≤2 fan-outs alive', calls === 2, String(calls))
+}
 if (failed > 0) {
   console.error(`${failed} topology guard check(s) failed`)
   process.exit(1)

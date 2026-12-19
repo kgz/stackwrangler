@@ -423,6 +423,28 @@ const viteApp = await createViteServer({
 try {
   await viteApp.listen()
   const port = listeningPort(viteApp)
+  // Server-side SDK clients for the topology fan-out must time out hung calls (#977).
+  const emu: unknown = await viteApp.ssrLoadModule('/src/lib/emu.ts')
+  const creds: unknown = isRecord(emu) && typeof emu.emuCreds === 'function' ? emu.emuCreds() : null
+  const handler = isRecord(creds) ? creds.requestHandler : null
+  check(
+    'vite ssr: emuCreds bounds server-side SDK requests',
+    isRecord(emu) &&
+      isRecord(handler) &&
+      typeof handler.requestTimeout === 'number' &&
+      handler.requestTimeout > 0 &&
+      handler.requestTimeout === emu.EMU_SERVER_REQUEST_TIMEOUT_MS &&
+      typeof handler.connectionTimeout === 'number' &&
+      handler.connectionTimeout > 0 &&
+      handler.connectionTimeout === emu.EMU_SERVER_CONNECT_TIMEOUT_MS &&
+      handler.throwOnRequestTimeout === true,
+    JSON.stringify(handler),
+  )
+  const abandonHook: unknown = await viteApp.ssrLoadModule('/src/lib/topology.ts')
+  check(
+    'vite ssr: topology exposes abandonTopologyInflight',
+    isRecord(abandonHook) && typeof abandonHook.abandonTopologyInflight === 'function',
+  )
   const main = await rawRequest(port, 'GET', '/src/main.tsx', { host: evil })
   check('vite: bad Host refused on other paths', main.status === 403, String(main.status))
   for (const method of ['PUT', 'GET', 'HEAD', 'DELETE']) {

@@ -93,6 +93,7 @@ import {
   tgReach,
 } from './architectureMapReach'
 import { isAccountTopology } from './topologyGuard'
+import { singleFlight } from './singleFlight'
 
 export { isAccountTopology }
 
@@ -1999,8 +2000,10 @@ async function collectAttributes(
   return out
 }
 
-let topologyInflight: Promise<AccountTopology> | null = null
 let topologyCache: { at: number; value: AccountTopology } | null = null
+const topologyFlight = singleFlight<AccountTopology>((value) => {
+  topologyCache = { at: Date.now(), value }
+})
 const TOPOLOGY_CACHE_MS = 5000
 
 /**
@@ -2053,16 +2056,12 @@ export async function fetchAccountTopology(opts?: {
   ) {
     return topologyCache.value
   }
-  if (topologyInflight) return topologyInflight
-  topologyInflight = fetchAccountTopologyUncached()
-    .then((value) => {
-      topologyCache = { at: Date.now(), value }
-      return value
-    })
-    .finally(() => {
-      topologyInflight = null
-    })
-  return topologyInflight
+  return topologyFlight.run(fetchAccountTopologyUncached)
+}
+
+/** Server deadline hook (#977): next fetch starts fresh instead of joining a hung run. */
+export function abandonTopologyInflight(): boolean {
+  return topologyFlight.abandon()
 }
 
 function tgHealthGap(names: string[]): TopologyGap {

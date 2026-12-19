@@ -27,46 +27,55 @@ export function topologyDeadlineMs(
   return ms > 0 ? ms : DEFAULT_TOPOLOGY_DEADLINE_MS
 }
 
-/**
- * Rejects once `ms` passes. The fan-out has no abort hook, so a late result is
- * dropped; fetchAccountTopology's single-flight keeps retries from stacking.
- */
-export function withTopologyDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+/** Rejects once `ms` passes (late result dropped), running `onTimeout` first. */
+export function withTopologyDeadline<T>(
+  work: Promise<T>,
+  ms: number,
+  onTimeout?: () => void,
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
+      onTimeout?.()
       reject(new Error(`topology load timed out after ${ms}ms`))
     }, ms)
   })
   return Promise.race([work, deadline]).finally(() => clearTimeout(timer))
 }
 
-/** One force-refreshed fan-out against LocalEmu, shape-checked. No deadline. */
-export async function fetchTopologySnapshot(
-  server: ViteDevServer,
-): Promise<AccountTopology> {
-  const mod = await server.ssrLoadModule('/src/lib/topology.ts')
-  if (
-    !mod ||
-    typeof mod !== 'object' ||
-    !('fetchAccountTopology' in mod) ||
-    typeof mod.fetchAccountTopology !== 'function'
-  ) {
-    throw new Error('topology module missing fetchAccountTopology')
-  }
-  const topo: unknown = await mod.fetchAccountTopology({ force: true })
-  if (!isAccountTopology(topo)) {
-    throw new Error('topology snapshot returned empty or malformed')
-  }
-  return topo
-}
-
-/** fetchTopologySnapshot bounded by the topology deadline. */
+/**
+ * One force-refreshed fan-out against LocalEmu, shape-checked and bounded by
+ * the topology deadline. On timeout the hung run is dropped from
+ * fetchAccountTopology's single-flight slot so the next request starts fresh.
+ */
 export function loadTopologySnapshot(
   server: ViteDevServer,
   timeoutMs: number = topologyDeadlineMs(),
 ): Promise<AccountTopology> {
-  return withTopologyDeadline(fetchTopologySnapshot(server), timeoutMs)
+  let abandon: (() => void) | undefined
+  const work = (async (): Promise<AccountTopology> => {
+    const mod = await server.ssrLoadModule('/src/lib/topology.ts')
+    if (
+      !mod ||
+      typeof mod !== 'object' ||
+      !('fetchAccountTopology' in mod) ||
+      typeof mod.fetchAccountTopology !== 'function'
+    ) {
+      throw new Error('topology module missing fetchAccountTopology')
+    }
+    if ('abandonTopologyInflight' in mod && typeof mod.abandonTopologyInflight === 'function') {
+      const drop = mod.abandonTopologyInflight
+      abandon = () => {
+        drop()
+      }
+    }
+    const topo: unknown = await mod.fetchAccountTopology({ force: true })
+    if (!isAccountTopology(topo)) {
+      throw new Error('topology snapshot returned empty or malformed')
+    }
+    return topo
+  })()
+  return withTopologyDeadline(work, timeoutMs, () => abandon?.())
 }
 
 async function buildTopologySnapshot(

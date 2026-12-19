@@ -10,7 +10,7 @@ import {
 } from './src/lib/draftSpec.ts'
 import type { AccountTopology } from './src/lib/topology.ts'
 import {
-  fetchTopologySnapshot,
+  loadTopologySnapshot,
   topologyDeadlineMs,
   withTopologyDeadline,
 } from './topologySnapshotPlugin.ts'
@@ -20,6 +20,7 @@ const MAX_BODY_BYTES = 1024 * 1024
 const ALLOWED = 'GET, HEAD, PUT, DELETE'
 
 type TopologyLoader = () => Promise<AccountTopology>
+type BoundedTopologyLoader = (timeoutMs: number) => Promise<AccountTopology>
 
 type Next = (err?: unknown) => void
 
@@ -66,12 +67,11 @@ function isJsonContentType(req: IncomingMessage): boolean {
 }
 
 async function loadBaseline(
-  load: TopologyLoader,
+  load: BoundedTopologyLoader,
   timeoutMs: number | undefined,
 ): Promise<CurrentBaseline> {
   try {
-    const topo = await withTopologyDeadline(load(), timeoutMs ?? topologyDeadlineMs())
-    return baselineFromTopology(topo)
+    return baselineFromTopology(await load(timeoutMs ?? topologyDeadlineMs()))
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     return emptyBaseline('unavailable', message)
@@ -82,7 +82,7 @@ async function loadBaseline(
  * The draft lives in this process (the console dev server): the canvas pushes
  * it with PUT, agents read it with GET. Nothing is written to disk or AWS.
  */
-function draftSpecMiddleware(load: TopologyLoader, timeoutMs: number | undefined) {
+function draftSpecMiddleware(load: BoundedTopologyLoader, timeoutMs: number | undefined) {
   let stored: StoredDraft | null = null
 
   return async function draftSpecHandler(
@@ -194,7 +194,10 @@ export function draftSpecPlugin(opts?: {
   return {
     name: 'awsbox-draft-spec',
     configureServer(server) {
-      const load = opts?.loadTopology ?? (() => fetchTopologySnapshot(server))
+      const injected = opts?.loadTopology
+      const load: BoundedTopologyLoader = injected
+        ? (ms) => withTopologyDeadline(injected(), ms)
+        : (ms) => loadTopologySnapshot(server, ms)
       server.middlewares.use(preferJsonForSpec)
       return () => {
         server.middlewares.use(draftSpecMiddleware(load, opts?.timeoutMs))
