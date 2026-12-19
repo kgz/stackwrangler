@@ -22,7 +22,7 @@ AWSBOX_ACCOUNT_IDS=awsbox-a=111111111111,awsbox-b=222222222222,awsbox-c=33333333
 
 `GetCallerIdentity` for `awsbox-a` / `awsbox-b` / `awsbox-c` returns those account ids. The smoke signs them with `AWSBOX_SECRET_KEY`. The console account chip is still [#215](https://github.com/kgz/awsl/issues/215).
 
-Local smokes and parity checks (`fms-sg-common-local`, [#1004](https://github.com/kgz/stackwrangler/issues/1004)) can also inspect or swap the in-memory key map without recreating LocalEmu via `GET` / `PUT http://127.0.0.1:4566/_awsl/accounts` (`{"account_ids": "awsbox-a=111111111111,…", "default_account_id": ""}`; invalid entries return `400`).
+Local smokes and parity checks (`fms-sg-common-local`, [#1004](https://github.com/kgz/stackwrangler/issues/1004)) can also inspect or swap the in-memory key map without recreating LocalEmu via `GET` / `PUT http://127.0.0.1:4566/_awsl/accounts`. `PUT` requires a non-empty JSON object containing `account_ids` (`"awsbox-a=111111111111,…"`) or `accounts` (`{"awsbox-a": "111111111111", …}`), and/or `default_account_id` (`""` or 12 digits); empty bodies, missing or unknown keys, passing both `account_ids` and `accounts`, or malformed entries return `400` without mutating state.
 
 ## Cross-account AssumeRole
 

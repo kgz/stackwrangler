@@ -14,6 +14,8 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 # shellcheck disable=SC1091
 source "$ROOT/smokes/parity/lib/parity-common.sh"
 parity_setup
+trap 'exit 130' INT
+trap 'exit 143' TERM
 [[ "$PARITY_TARGET" == "local" ]] || parity_die "fms-sg-common is local-only (multi-account LocalEmu)"
 
 SECRET="${STACKWRANGLER_SECRET_KEY:-${AWSBOX_SECRET_KEY:-stackwranglerstackwrangler}}"
@@ -25,6 +27,15 @@ account_for_key() {
 	env -u AWS_SESSION_TOKEN AWS_ACCESS_KEY_ID="$1" AWS_SECRET_ACCESS_KEY="$SECRET" \
 		command aws --endpoint-url "$PARITY_EP" --region "$PARITY_REGION" \
 		sts get-caller-identity --query Account --output text 2>/dev/null || true
+}
+
+expect_put_400() {
+	local label="$1" body="$2" code
+	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X PUT \
+		-H "Content-Type: application/json" \
+		--data-raw "$body" \
+		"$ACCOUNTS_URL")"
+	[[ "$code" == "400" ]] || parity_die "expected 400 on ${label} /_awsl/accounts PUT, got ${code}"
 }
 
 restore_accounts() {
@@ -39,18 +50,19 @@ restore_accounts() {
 got_a="$(account_for_key awsbox-a)"
 got_b="$(account_for_key awsbox-b)"
 
+expect_put_400 "empty body" ""
+expect_put_400 "empty object" "{}"
+expect_put_400 "unknown key" '{"account_id":"111111111111"}'
+expect_put_400 "extra unknown key" '{"account_ids":"awsbox-a=111111111111","extra":1}'
+expect_put_400 "both account_ids and accounts" '{"account_ids":"awsbox-a=111111111111","accounts":{}}'
+expect_put_400 "invalid entry" '{"account_ids":"not-a-valid-mapping"}'
+[[ "$(account_for_key awsbox-a)" == "$got_a" ]] \
+	|| parity_die "invalid /_awsl/accounts PUT mutated account mapping"
+parity_pass "invalid PUT /_awsl/accounts rejected (400)"
+
 if [[ "$got_a" != "111111111111" || "$got_b" != "222222222222" ]]; then
 	prev_json="$(curl -sf --max-time 5 "$ACCOUNTS_URL")" \
 		|| parity_die "GET ${ACCOUNTS_URL} failed"
-
-	bad_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X PUT \
-		-H "Content-Type: application/json" \
-		-d '{"account_ids":"not-a-valid-mapping"}' \
-		"$ACCOUNTS_URL")"
-	[[ "$bad_code" == "400" ]] || parity_die "expected 400 on invalid /_awsl/accounts PUT, got ${bad_code}"
-	[[ "$(account_for_key awsbox-a)" == "$got_a" ]] \
-		|| parity_die "invalid /_awsl/accounts PUT mutated account mapping"
-	parity_pass "invalid PUT /_awsl/accounts rejected (400)"
 
 	RESTORE_PAYLOAD="$(PREV_JSON="$prev_json" python3 -c '
 import json, os

@@ -18,14 +18,28 @@ import os
 import re
 import sys
 import threading
+from typing import NamedTuple
 
 LOG = logging.getLogger("localemu.awsbox.multi_account")
 
 _ACCOUNT = re.compile(r"\d{12}")
+_ALLOWED_PUT_KEYS = frozenset({"account_ids", "accounts", "default_account_id"})
+
+
+class _AccountConfig(NamedTuple):
+    per_key: dict[str, str]
+    raw_account_ids: str
+    default_account_id: str
+    known_accounts: frozenset[str]
+
+
 _LOCK = threading.Lock()
-_PER_KEY: dict[str, str] = {}
-_RAW_ACCOUNT_IDS = ""
-_DEFAULT_ACCOUNT = ""
+_CONFIG = _AccountConfig(
+    per_key={},
+    raw_account_ids="",
+    default_account_id="",
+    known_accounts=frozenset(),
+)
 _LAMBDA_PRINCIPALS = {"lambda", "lambda.amazonaws.com"}
 _ASSUME_ACTIONS = {"sts:AssumeRole", "sts:*", "*"}
 _SOURCE_ARN_KEYS = {"aws:SourceArn", "AWS:SourceArn"}
@@ -86,25 +100,37 @@ def _set_account_config(
     *,
     sync_env: bool = True,
 ) -> dict[str, object]:
-    global _PER_KEY, _RAW_ACCOUNT_IDS, _DEFAULT_ACCOUNT
+    global _CONFIG
     with _LOCK:
+        prev = _CONFIG
         if per_key is not None:
-            _PER_KEY = dict(per_key)
-            _RAW_ACCOUNT_IDS = ",".join(f"{k}={v}" for k, v in _PER_KEY.items())
-            if sync_env:
-                os.environ["AWSBOX_ACCOUNT_IDS"] = _RAW_ACCOUNT_IDS
-                if "STACKWRANGLER_ACCOUNT_IDS" in os.environ:
-                    os.environ["STACKWRANGLER_ACCOUNT_IDS"] = _RAW_ACCOUNT_IDS
-        if default is not None:
-            _DEFAULT_ACCOUNT = default
-            if sync_env:
-                os.environ["AWSBOX_ACCOUNT_ID"] = _DEFAULT_ACCOUNT
-                if "STACKWRANGLER_ACCOUNT_ID" in os.environ:
-                    os.environ["STACKWRANGLER_ACCOUNT_ID"] = _DEFAULT_ACCOUNT
+            new_per_key = dict(per_key)
+            new_raw = ",".join(f"{k}={v}" for k, v in new_per_key.items())
+            new_known = frozenset(new_per_key.values())
+        else:
+            new_per_key = prev.per_key
+            new_raw = prev.raw_account_ids
+            new_known = prev.known_accounts
+        new_default = default if default is not None else prev.default_account_id
+        cfg = _AccountConfig(
+            per_key=new_per_key,
+            raw_account_ids=new_raw,
+            default_account_id=new_default,
+            known_accounts=new_known,
+        )
+        _CONFIG = cfg
+        if sync_env and per_key is not None:
+            os.environ["AWSBOX_ACCOUNT_IDS"] = cfg.raw_account_ids
+            if "STACKWRANGLER_ACCOUNT_IDS" in os.environ:
+                os.environ["STACKWRANGLER_ACCOUNT_IDS"] = cfg.raw_account_ids
+        if sync_env and default is not None:
+            os.environ["AWSBOX_ACCOUNT_ID"] = cfg.default_account_id
+            if "STACKWRANGLER_ACCOUNT_ID" in os.environ:
+                os.environ["STACKWRANGLER_ACCOUNT_ID"] = cfg.default_account_id
         return {
-            "account_ids": _RAW_ACCOUNT_IDS,
-            "accounts": dict(_PER_KEY),
-            "default_account_id": _DEFAULT_ACCOUNT,
+            "account_ids": cfg.raw_account_ids,
+            "accounts": dict(cfg.per_key),
+            "default_account_id": cfg.default_account_id,
         }
 
 
@@ -599,8 +625,9 @@ def _install_root_keys() -> None:
             return
 
         def _get_root_access_keys() -> set[str]:
+            cfg = _CONFIG
             keys = set(original())
-            keys.update(_PER_KEY)
+            keys.update(cfg.per_key)
             return keys
 
         _get_root_access_keys._awsbox_multi_account_roots = True  # type: ignore[attr-defined]
@@ -622,22 +649,21 @@ def _install_account_ids() -> None:
     def get_account_id_from_access_key_id(access_key_id: str) -> str:
         if not access_key_id:
             return original(access_key_id)
-        per_key = _PER_KEY
-        default = _DEFAULT_ACCOUNT
-        mapped = per_key.get(access_key_id)
+        cfg = _CONFIG
+        mapped = cfg.per_key.get(access_key_id)
         if mapped:
             return mapped
         if access_key_id.startswith(("AKIA", "ASIA")):
             extracted = extract(access_key_id)
             if (
                 extracted == DEFAULT_AWS_ACCOUNT_ID
-                or (default and extracted == default)
-                or extracted in per_key.values()
+                or (cfg.default_account_id and extracted == cfg.default_account_id)
+                or extracted in cfg.known_accounts
             ):
                 return extracted
         resolved = original(access_key_id)
-        if default and resolved == DEFAULT_AWS_ACCOUNT_ID:
-            return default
+        if cfg.default_account_id and resolved == DEFAULT_AWS_ACCOUNT_ID:
+            return cfg.default_account_id
         return resolved
 
     get_account_id_from_access_key_id._awsbox_multi_account_ids = True  # type: ignore[attr-defined]
@@ -657,18 +683,45 @@ def _install_accounts_endpoint() -> None:
 
     class AccountsResource:
         def on_get(self, request: Request):
-            with _LOCK:
-                return {
-                    "account_ids": _RAW_ACCOUNT_IDS,
-                    "accounts": dict(_PER_KEY),
-                    "default_account_id": _DEFAULT_ACCOUNT,
-                }
+            cfg = _CONFIG
+            return {
+                "account_ids": cfg.raw_account_ids,
+                "accounts": dict(cfg.per_key),
+                "default_account_id": cfg.default_account_id,
+            }
 
         def on_put(self, request: Request):
-            data = request.get_json(force=True, silent=True)
-            if not isinstance(data, dict):
+            raw_body = getattr(request, "data", b"") or b""
+            if isinstance(raw_body, bytes) and not raw_body.strip():
                 return Response(
-                    json.dumps({"error": "JSON object required"}),
+                    json.dumps({"error": "non-empty JSON object required"}),
+                    status=400,
+                    mimetype="application/json",
+                )
+            data = request.get_json(force=True, silent=True)
+            if not isinstance(data, dict) or not data:
+                return Response(
+                    json.dumps(
+                        {
+                            "error": "non-empty JSON object with account_ids, accounts, or default_account_id required"
+                        }
+                    ),
+                    status=400,
+                    mimetype="application/json",
+                )
+            if any(not isinstance(k, str) or k not in _ALLOWED_PUT_KEYS for k in data):
+                return Response(
+                    json.dumps(
+                        {
+                            "error": "unknown key(s); expected account_ids, accounts, or default_account_id"
+                        }
+                    ),
+                    status=400,
+                    mimetype="application/json",
+                )
+            if "account_ids" in data and "accounts" in data:
+                return Response(
+                    json.dumps({"error": "specify at most one of account_ids or accounts"}),
                     status=400,
                     mimetype="application/json",
                 )
@@ -694,7 +747,9 @@ def _install_accounts_endpoint() -> None:
                     mimetype="application/json",
                 )
             updated = _set_account_config(next_per_key, next_default, sync_env=True)
-            LOG.info("awsbox multi-account updated (%d mapped key(s))", len(_PER_KEY))
+            mapped_accounts = updated.get("accounts")
+            mapped_count = len(mapped_accounts) if isinstance(mapped_accounts, dict) else 0
+            LOG.info("awsbox multi-account updated (%d mapped key(s))", mapped_count)
             return updated
 
     router = get_internal_apis()
