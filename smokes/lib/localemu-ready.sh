@@ -8,58 +8,96 @@
 # so require init READY, signed STS/IAM/EC2 calls, and several consecutive
 # passes before calling it ready.
 
+_LOCALEMU_READY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+# Seconds left before deadline (absolute $SECONDS), capped at $2.
+_localemu_budget() {
+	local left=$(($1 - SECONDS))
+	((left > $2)) && left=$2
+	echo "$left"
+}
+
 localemu_health_ok() {
 	local ep="${1:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
-	local body
-	body="$(curl -sf --max-time 2 "${ep}/_localemu/health" 2>/dev/null \
-		|| curl -sf --max-time 2 "${ep}/_localstack/health" 2>/dev/null || true)"
+	local t="${2:-2}" body
+	((t < 1)) && return 1
+	body="$(curl -sf --max-time "$t" "${ep}/_localemu/health" 2>/dev/null \
+		|| curl -sf --max-time "$t" "${ep}/_localstack/health" 2>/dev/null || true)"
 	[[ "$body" == *'"services"'* ]]
 }
 
 localemu_init_ready() {
-	local ep="$1" code body
-	body="$(curl -s --max-time 2 -w '\n%{http_code}' "${ep}/_localemu/init/ready" 2>/dev/null || true)"
+	local ep="$1" t="${2:-2}" code body
+	((t < 1)) && return 1
+	body="$(curl -s --max-time "$t" -w '\n%{http_code}' "${ep}/_localemu/init/ready" 2>/dev/null || true)"
 	code="${body##*$'\n'}"
 	# Older images without the init endpoint: health + signed calls decide.
 	[[ "$code" == "404" ]] && return 0
 	[[ "$code" == "200" && "$body" == *'"completed": true'* ]]
 }
 
+# Prints "<call>: <last stderr line>" and fails when a signed call fails.
+# Runs in a subshell with local-emu-env so only the emulator's local keys are
+# ever signed, never ambient/real credentials.
 localemu_signed_ok() {
-	local ep="$1"
-	local region="${AWS_DEFAULT_REGION:-${STACKWRANGLER_REGION:-${AWSBOX_REGION:-us-east-1}}}"
-	local -a cli=(env
-		AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-${STACKWRANGLER_ACCESS_KEY:-${AWSBOX_ACCESS_KEY:-stackwrangler}}}"
-		AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-${STACKWRANGLER_SECRET_KEY:-${AWSBOX_SECRET_KEY:-stackwranglerstackwrangler}}}"
-		AWS_EC2_METADATA_DISABLED=true AWS_MAX_ATTEMPTS=1
-		aws --endpoint-url "$ep" --region "$region" --cli-connect-timeout 3 --cli-read-timeout 15)
-	"${cli[@]}" sts get-caller-identity >/dev/null 2>&1 \
-		&& "${cli[@]}" iam list-roles --max-items 1 >/dev/null 2>&1 \
-		&& "${cli[@]}" ec2 describe-vpcs --max-results 5 >/dev/null 2>&1
+	local ep="$1" deadline="${2:-$((SECONDS + 30))}"
+	(
+		ROOT="$_LOCALEMU_READY_ROOT"
+		# shellcheck disable=SC1091
+		[[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
+		unset STACKWRANGLER_ALLOW_REAL_AWS AWSBOX_ALLOW_REAL_AWS
+		unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
+		unset AWS_PROFILE AWS_DEFAULT_PROFILE
+		# shellcheck disable=SC1091
+		source "$ROOT/smokes/lib/local-emu-env.sh" >/dev/null 2>&1 || {
+			echo "env: local-emu-env refused (non-loopback endpoint or real-looking key)"
+			exit 1
+		}
+		host="$(python3 -c 'import sys; from urllib.parse import urlparse; print(urlparse(sys.argv[1]).hostname or "")' "$ep")"
+		case "$host" in
+		127.0.0.1 | localhost | ::1 | host.docker.internal) ;;
+		*)
+			echo "env: refusing signed probe to non-loopback ${ep}"
+			exit 1
+			;;
+		esac
+		export AWS_MAX_ATTEMPTS=1 AWS_RETRY_MODE=standard
+		for call in "sts get-caller-identity" "iam list-roles --max-items 1" "ec2 describe-vpcs --max-results 5"; do
+			read_t="$(_localemu_budget "$deadline" 5)"
+			if ((read_t < 1)); then
+				echo "${call%% *}: budget exhausted"
+				exit 1
+			fi
+			# shellcheck disable=SC2086
+			if ! err="$(aws --endpoint-url "$ep" --region "$AWS_DEFAULT_REGION" \
+				--cli-connect-timeout 2 --cli-read-timeout "$read_t" $call 2>&1 >/dev/null)"; then
+				echo "${call%% *}: $(printf '%s\n' "$err" | sed '/^[[:space:]]*$/d' | tail -n1)"
+				exit 1
+			fi
+		done
+	)
 }
 
 # localemu_wait_ready [endpoint] [timeout_s] [consecutive_passes]
 localemu_wait_ready() {
 	local ep="${1:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
 	local timeout="${2:-180}" need="${3:-3}"
-	local start=$SECONDS streak=0 last=""
-	while ((SECONDS - start < timeout)); do
-		if ! localemu_health_ok "$ep"; then
+	local deadline=$((SECONDS + timeout)) streak=0 last="" why
+	while ((SECONDS < deadline)); do
+		if ! localemu_health_ok "$ep" "$(_localemu_budget "$deadline" 2)"; then
 			last="health"
-		elif ! localemu_init_ready "$ep"; then
+		elif ! localemu_init_ready "$ep" "$(_localemu_budget "$deadline" 2)"; then
 			last="init"
-		elif ! localemu_signed_ok "$ep"; then
-			last="signed sts/iam/ec2"
+		elif ! why="$(localemu_signed_ok "$ep" "$deadline")"; then
+			last="signed ${why}"
 		else
 			streak=$((streak + 1))
-			if ((streak >= need)); then
-				return 0
-			fi
-			sleep 1
+			((streak >= need)) && return 0
+			((SECONDS + 1 < deadline)) && sleep 1
 			continue
 		fi
 		streak=0
-		sleep 2
+		((SECONDS + 2 < deadline)) && sleep 2 || break
 	done
 	echo "FAIL: LocalEmu not ready at ${ep} after ${timeout}s (last failing probe: ${last:-none})" >&2
 	return 1

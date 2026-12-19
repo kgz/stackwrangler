@@ -57,7 +57,7 @@ Prefer existing fixture aliases (see [AGENTS.md](../AGENTS.md) / aws-cost-approv
 2. Add a row to `catalog.yaml` (`cost_tier`, `est_cost`, `residual`, `suites`, `targets`).
 3. Optionally thin-wrap a local smoke: `PARITY_TARGET=local; exec …/checks/<id>.sh`.
 4. Document any sticky residual honestly — prefer designs that reuse fixtures.
-5. If the check recreates the `localstack` container (persistence / restart smokes), set `recreates_stack: true`. `bin/parity` runs those last, and the smoke's cleanup must leave the stack ready via `localemu_wait_ready` in [`smokes/lib/localemu-ready.sh`](../smokes/lib/localemu-ready.sh) (health + init READY + signed STS/IAM/EC2, 3 consecutive passes, 180s), failing the check rather than swallowing a timeout. Before each `--target local` check, `bin/parity` does one health probe and waits up to 120s (logged) if the endpoint isn't answering.
+5. If the check recreates the `localstack` container (persistence / restart smokes), set `recreates_stack: true`. `bin/parity` runs those last, and the smoke's cleanup must leave the stack ready via `localemu_wait_ready` in [`smokes/lib/localemu-ready.sh`](../smokes/lib/localemu-ready.sh) (health + init READY + signed STS/IAM/EC2 with local keys only, 3 consecutive passes, 180s; each probe capped to the remaining budget), failing the check rather than swallowing a timeout. Before each `--target local` check, `bin/parity` does one health probe and waits up to 120s (logged) if the endpoint isn't answering.
 
 ## Suites (tags)
 
@@ -78,7 +78,7 @@ Free-ci % = unique `cost_tier: free` ids in `free-ci` ÷ (unique `cost_tier: fre
 
 `free-ci` (local CI / free re-runs): dual-mode v0.0.5 checks, v0.1.4–v0.1.8 free checks (`persist-save-fail-local`, `console-surface-apis-local`, `lambda-init-duration`, `esm-failed-fn-get-local`, `wafv2-bytematch-apigw`, `nfw-evaluate-packet-local`), and free legacy (`iam-denied`, `batch10`, `cfn-s3-lambda`, `cfn-authz`, `cfn-path-scoped-role` [#679], `sg-prefixlist-description` [#682], `trust-v003`). `legacy-hf-cheap` stays `low` (real schedule wait) until split. List: `./bin/parity list --suite free-ci`.
 
-Catalogued `cost_tier: free` checks currently left out of `free-ci` (kept in the `free-ci` denominator because both are CI-eligible once split/configured):
+Catalogued `cost_tier: free` checks currently left out of `free-ci` (kept in the `free-ci` denominator because all three are CI-eligible once split, configured or fixed):
 
 - `core-mode-local` ([#1003](https://github.com/kgz/stackwrangler/issues/1003)): runs `./bin/build-release-images.sh --tag local` (five Docker builds including full console `yarn install` + `yarn build` and patched `localemu` images) and starts a second concurrent LocalEmu container (`sw-core-mode-smoke`) alongside `parity-free`'s running Full Mode stack — ~76s warm locally / ~4–6m cold on GitHub Actions, pushing `parity-free` past ~15m and risking OOM on 7 GiB `ubuntu-latest` runners (needs a standalone job without Full Mode `stackwrangler up`).
 - `fms-sg-common-local` ([#1004](https://github.com/kgz/stackwrangler/issues/1004)): requires multi-account `AWSBOX_ACCOUNT_IDS` (`awsbox-a=111111111111,awsbox-b=222222222222,…`) on LocalEmu; `parity-free` runs default single-account `./bin/stackwrangler up --force` (`000000000000`).
