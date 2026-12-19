@@ -424,6 +424,7 @@ checks:
   suites:
   - v018
   - fms
+  - free-ci
   script: smokes/parity/checks/fms-sg-common-local.sh
   targets:
   - local

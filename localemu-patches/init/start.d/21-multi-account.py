@@ -17,10 +17,15 @@ import logging
 import os
 import re
 import sys
+import threading
 
 LOG = logging.getLogger("localemu.awsbox.multi_account")
 
 _ACCOUNT = re.compile(r"\d{12}")
+_LOCK = threading.Lock()
+_PER_KEY: dict[str, str] = {}
+_RAW_ACCOUNT_IDS = ""
+_DEFAULT_ACCOUNT = ""
 _LAMBDA_PRINCIPALS = {"lambda", "lambda.amazonaws.com"}
 _ASSUME_ACTIONS = {"sts:AssumeRole", "sts:*", "*"}
 _SOURCE_ARN_KEYS = {"aws:SourceArn", "AWS:SourceArn"}
@@ -40,7 +45,7 @@ _STS_SOURCE_ARN: contextvars.ContextVar[str | None] = contextvars.ContextVar(
 )
 
 
-def _parse_account_map(raw: str) -> dict[str, str]:
+def _parse_account_map(raw: str, *, strict: bool = False) -> dict[str, str]:
     parsed: dict[str, str] = {}
     for part in raw.split(","):
         item = part.strip()
@@ -49,11 +54,58 @@ def _parse_account_map(raw: str) -> dict[str, str]:
         key, sep, account = item.partition("=")
         key = key.strip()
         account = account.strip()
-        if not sep or not key or _ACCOUNT.fullmatch(account) is None:
+        if not sep or not key or "=" in key or _ACCOUNT.fullmatch(account) is None:
+            if strict:
+                raise ValueError("each account_ids entry must be access_key=12digits")
             LOG.error("ignoring bad AWSBOX_ACCOUNT_IDS entry %r", item)
             continue
         parsed[key] = account
     return parsed
+
+
+def _parse_account_input(raw: object) -> dict[str, str]:
+    if isinstance(raw, str):
+        return _parse_account_map(raw, strict=True)
+    if isinstance(raw, dict):
+        parsed: dict[str, str] = {}
+        for k, v in raw.items():
+            if not isinstance(k, str) or not isinstance(v, str):
+                raise ValueError("accounts map keys and values must be strings")
+            key = k.strip()
+            account = v.strip()
+            if not key or "," in key or "=" in key or _ACCOUNT.fullmatch(account) is None:
+                raise ValueError("each accounts entry must map access_key to 12 digits")
+            parsed[key] = account
+        return parsed
+    raise ValueError("account_ids must be a string or object")
+
+
+def _set_account_config(
+    per_key: dict[str, str] | None = None,
+    default: str | None = None,
+    *,
+    sync_env: bool = True,
+) -> dict[str, object]:
+    global _PER_KEY, _RAW_ACCOUNT_IDS, _DEFAULT_ACCOUNT
+    with _LOCK:
+        if per_key is not None:
+            _PER_KEY = dict(per_key)
+            _RAW_ACCOUNT_IDS = ",".join(f"{k}={v}" for k, v in _PER_KEY.items())
+            if sync_env:
+                os.environ["AWSBOX_ACCOUNT_IDS"] = _RAW_ACCOUNT_IDS
+                if "STACKWRANGLER_ACCOUNT_IDS" in os.environ:
+                    os.environ["STACKWRANGLER_ACCOUNT_IDS"] = _RAW_ACCOUNT_IDS
+        if default is not None:
+            _DEFAULT_ACCOUNT = default
+            if sync_env:
+                os.environ["AWSBOX_ACCOUNT_ID"] = _DEFAULT_ACCOUNT
+                if "STACKWRANGLER_ACCOUNT_ID" in os.environ:
+                    os.environ["STACKWRANGLER_ACCOUNT_ID"] = _DEFAULT_ACCOUNT
+        return {
+            "account_ids": _RAW_ACCOUNT_IDS,
+            "accounts": dict(_PER_KEY),
+            "default_account_id": _DEFAULT_ACCOUNT,
+        }
 
 
 def _arn_like(value: str, pattern: str) -> bool:
@@ -537,53 +589,58 @@ def _install_source_arn() -> None:
         LOG.debug("scheduler source_arn wrap skipped: %s", exc)
 
 
-def _install_root_keys(per_key: dict[str, str]) -> None:
-    if not per_key:
-        return
+def _install_root_keys() -> None:
     import localemu.services.iam_enforcement.identity as identity
     import localemu.services.sts.provider as sts_provider
 
     def _wrap(module: object) -> None:
         original = module._get_root_access_keys
+        if getattr(original, "_awsbox_multi_account_roots", False):
+            return
 
         def _get_root_access_keys() -> set[str]:
             keys = set(original())
-            keys.update(per_key)
+            keys.update(_PER_KEY)
             return keys
 
+        _get_root_access_keys._awsbox_multi_account_roots = True  # type: ignore[attr-defined]
         module._get_root_access_keys = _get_root_access_keys
 
     _wrap(identity)
     _wrap(sts_provider)
 
 
-def _install_account_ids(per_key: dict[str, str], default: str) -> None:
+def _install_account_ids() -> None:
     from localemu.aws import accounts as accounts_mod
     from localemu.constants import DEFAULT_AWS_ACCOUNT_ID
 
-    known = set(per_key.values())
-    known.add(DEFAULT_AWS_ACCOUNT_ID)
-    if default:
-        known.add(default)
-
     original = accounts_mod.get_account_id_from_access_key_id
+    if getattr(original, "_awsbox_multi_account_ids", False):
+        return
     extract = accounts_mod.extract_account_id_from_access_key_id
 
     def get_account_id_from_access_key_id(access_key_id: str) -> str:
         if not access_key_id:
             return original(access_key_id)
+        per_key = _PER_KEY
+        default = _DEFAULT_ACCOUNT
         mapped = per_key.get(access_key_id)
         if mapped:
             return mapped
         if access_key_id.startswith(("AKIA", "ASIA")):
             extracted = extract(access_key_id)
-            if extracted in known:
+            if (
+                extracted == DEFAULT_AWS_ACCOUNT_ID
+                or (default and extracted == default)
+                or extracted in per_key.values()
+            ):
                 return extracted
         resolved = original(access_key_id)
         if default and resolved == DEFAULT_AWS_ACCOUNT_ID:
             return default
         return resolved
 
+    get_account_id_from_access_key_id._awsbox_multi_account_ids = True  # type: ignore[attr-defined]
     accounts_mod.get_account_id_from_access_key_id = get_account_id_from_access_key_id
     for module in list(sys.modules.values()):
         namespace = getattr(module, "__dict__", None)
@@ -594,14 +651,75 @@ def _install_account_ids(per_key: dict[str, str], default: str) -> None:
                 namespace[name] = get_account_id_from_access_key_id
 
 
+def _install_accounts_endpoint() -> None:
+    from localemu.http import Request, Resource, Response
+    from localemu.services.internal import get_internal_apis
+
+    class AccountsResource:
+        def on_get(self, request: Request):
+            with _LOCK:
+                return {
+                    "account_ids": _RAW_ACCOUNT_IDS,
+                    "accounts": dict(_PER_KEY),
+                    "default_account_id": _DEFAULT_ACCOUNT,
+                }
+
+        def on_put(self, request: Request):
+            data = request.get_json(force=True, silent=True)
+            if not isinstance(data, dict):
+                return Response(
+                    json.dumps({"error": "JSON object required"}),
+                    status=400,
+                    mimetype="application/json",
+                )
+            next_per_key: dict[str, str] | None = None
+            next_default: str | None = None
+            try:
+                if "account_ids" in data:
+                    next_per_key = _parse_account_input(data["account_ids"])
+                elif "accounts" in data:
+                    next_per_key = _parse_account_input(data["accounts"])
+                if "default_account_id" in data:
+                    raw_def = data["default_account_id"]
+                    if not isinstance(raw_def, str):
+                        raise ValueError("default_account_id must be a string")
+                    cleaned = raw_def.strip()
+                    if cleaned and _ACCOUNT.fullmatch(cleaned) is None:
+                        raise ValueError("default_account_id must be 12 digits or empty")
+                    next_default = cleaned
+            except ValueError as exc:
+                return Response(
+                    json.dumps({"error": str(exc)}),
+                    status=400,
+                    mimetype="application/json",
+                )
+            updated = _set_account_config(next_per_key, next_default, sync_env=True)
+            LOG.info("awsbox multi-account updated (%d mapped key(s))", len(_PER_KEY))
+            return updated
+
+    router = get_internal_apis()
+    router.add(Resource("/_awsl/accounts", AccountsResource()))
+
+
 def _apply() -> None:
-    per_key = _parse_account_map(os.environ.get("AWSBOX_ACCOUNT_IDS", ""))
-    default = os.environ.get("AWSBOX_ACCOUNT_ID", "").strip()
+    raw_ids = (
+        os.environ.get("STACKWRANGLER_ACCOUNT_IDS")
+        or os.environ.get("AWSBOX_ACCOUNT_IDS")
+        or ""
+    )
+    per_key = _parse_account_map(raw_ids)
+    default = (
+        os.environ.get("STACKWRANGLER_ACCOUNT_ID")
+        or os.environ.get("AWSBOX_ACCOUNT_ID")
+        or ""
+    ).strip()
     if default and _ACCOUNT.fullmatch(default) is None:
         LOG.error("AWSBOX_ACCOUNT_ID must be 12 digits, ignoring %r", default)
         default = ""
-    _install_account_ids(per_key, default)
-    _install_root_keys(per_key)
+    _set_account_config(per_key, default, sync_env=False)
+    _install_account_ids()
+    _install_root_keys()
+    _install_accounts_endpoint()
     _install_s3_isolation()
     _install_trust()
     try:

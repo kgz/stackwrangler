@@ -422,3 +422,4 @@
 612	backlog	Debt: API Gateway REST authorizer + Actions controls (from #543)
 899	backlog	Doc: WAFv2 console Web ACLs screenshot (from #324)
 905	backlog	Doc: Firewall Manager console screenshots (from #439)
+1004	in-review	Debt: multi-account CI path for fms-sg-common-local parity check (from #998)

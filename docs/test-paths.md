@@ -98,6 +98,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | `kms:ViaService` / service-origin `aws:SourceArn` / `aws:SourceAccount` (S3 SSE-KMS); EC2 instance-profile PassRole | happy + sad/authz | covered | `./smokes/security/service-origin-condition-keys-smoke.sh` |
 | `kms:ViaService` + `kms:ResourceAliases` (Secrets Manager / SSM SecureString CMK alias) | happy + sad/authz | covered | `./smokes/security/kms-via-secrets-aliases-smoke.sh` |
 | Access key → account (`AWSBOX_ACCOUNT_IDS`) | happy | covered | `./smokes/security/multi-account-smoke.sh` · [multi-account.md](multi-account.md) |
+| Runtime key → account map (`GET`/`PUT /_awsl/accounts`: map + restore without recreate; invalid entry → 400) | happy + sad/other | covered | `./smokes/parity/checks/fms-sg-common-local.sh` (`./bin/parity run --id fms-sg-common-local --target local`) · [multi-account.md](multi-account.md) · [#1004](https://github.com/kgz/stackwrangler/issues/1004) |
 | S3 bucket and IAM role in A hidden from B | sad/authz | covered | `./smokes/security/multi-account-smoke.sh` |
 | `sts:AssumeRole` role in B trusts `arn:aws:iam::<A>:root` + `sts:ExternalId`; user in A assumes | happy | covered | `./smokes/security/multi-account-smoke.sh` |
 | AssumeRole without ExternalId / from account C / user missing `sts:AssumeRole` | sad/authz | covered | `./smokes/security/multi-account-smoke.sh` |

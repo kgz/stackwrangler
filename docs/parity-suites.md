@@ -84,3 +84,5 @@ Raising free-ci %: catalogue free `aws-parity-*.sh` leftovers into `catalog.yaml
 | `AWSBOX_PARITY_KEEP=1` / `--keep` | Skip teardown |
 | `AWSBOX_PARITY_KMS_KEY_ID` | Override ViaService fixture alias |
 | `AWSBOX_PARITY_SKIP_LOCAL` / `SKIP_REAL` | Legacy script toggles |
+
+`fms-sg-common-local` (`free-ci`, [#1004](https://github.com/kgz/stackwrangler/issues/1004)): when LocalEmu started single-account (`AWSBOX_ACCOUNT_IDS` unset), the check maps `awsbox-a`/`awsbox-b`/`awsbox-c` in-memory via `PUT /_awsl/accounts` and restores the prior map on cleanup without recreating `localstack` ([multi-account.md](multi-account.md)).
