@@ -80,11 +80,7 @@ Raising free-ci %: catalogue free `aws-parity-*.sh` leftovers into `catalog.yaml
 
 Free-ci % = unique `cost_tier: free` ids in `free-ci` ÷ (unique `cost_tier: free` ids + uncatalogued free `aws-parity-*.sh`). Metered checks in `free-ci` don't count.
 
-`free-ci` (local CI / free re-runs): dual-mode v0.0.5 checks, v0.1.4–v0.1.8 free checks (`persist-save-fail-local`, `console-surface-apis-local`, `lambda-init-duration`, `esm-failed-fn-get-local`, `elbv2-rule-transforms-local`, `wafv2-bytematch-apigw`, `nfw-evaluate-packet-local`, `core-mode-local` — runs in its own `core-mode.yml` job; `parity-free` passes `--exclude-id core-mode-local`), and free legacy (`iam-denied`, `batch10`, `cfn-s3-lambda`, `cfn-authz`, `cfn-path-scoped-role` [#679], `sg-prefixlist-description` [#682], `trust-v003`). `legacy-hf-cheap` stays `low` (real schedule wait) until split. List: `./bin/parity list --suite free-ci`.
-
-Catalogued `cost_tier: free` checks currently left out of `free-ci` (kept in the `free-ci` denominator because it is CI-eligible once split/configured):
-
-- `fms-sg-common-local` ([#1004](https://github.com/kgz/stackwrangler/issues/1004)): requires multi-account `AWSBOX_ACCOUNT_IDS` (`awsbox-a=111111111111,awsbox-b=222222222222,…`) on LocalEmu; `parity-free` runs default single-account `./bin/stackwrangler up --force` (`000000000000`).
+`free-ci` (local CI / free re-runs): dual-mode v0.0.5 checks, v0.1.4–v0.1.8 free checks (`persist-save-fail-local`, `console-surface-apis-local`, `lambda-init-duration`, `esm-failed-fn-get-local`, `elbv2-rule-transforms-local`, `wafv2-bytematch-apigw`, `nfw-evaluate-packet-local`, `fms-sg-common-local` [#1004], `core-mode-local` — runs in its own `core-mode.yml` job; `parity-free` passes `--exclude-id core-mode-local`), and free legacy (`iam-denied`, `batch10`, `cfn-s3-lambda`, `cfn-authz`, `cfn-path-scoped-role` [#679], `sg-prefixlist-description` [#682], `trust-v003`). `legacy-hf-cheap` stays `low` (real schedule wait) until split. List: `./bin/parity list --suite free-ci`.
 
 ## Env
 
@@ -96,3 +92,5 @@ Catalogued `cost_tier: free` checks currently left out of `free-ci` (kept in the
 | `AWSBOX_PARITY_KEEP=1` / `--keep` | Skip teardown |
 | `AWSBOX_PARITY_KMS_KEY_ID` | Override ViaService fixture alias |
 | `AWSBOX_PARITY_SKIP_LOCAL` / `SKIP_REAL` | Legacy script toggles |
+
+`fms-sg-common-local` (`free-ci`, [#1004](https://github.com/kgz/stackwrangler/issues/1004)): when LocalEmu started single-account (`AWSBOX_ACCOUNT_IDS` unset), the check maps `awsbox-a`/`awsbox-b`/`awsbox-c` in-memory via `PUT /_awsl/accounts` and restores the prior map on cleanup without recreating `localstack` ([multi-account.md](multi-account.md)).
