@@ -53,7 +53,7 @@ Cap parallel **code** workers higher if the user asks (e.g. 6). Tickets that wil
 
 **LocalEmu / Docker / Playwright cost (required — prevents host OOM):**
 - At most **one** `awsl-wt-*` LocalEmu stack on the machine at a time (`BATCH_MAX_LOCALEMU_STACKS=1`). Code / OD / docs workers may still run in parallel **without** bringing stacks up.
-- Bring LocalEmu up only through the gate: `./bin/batch-resource-gate.sh up -- ./bin/stackwrangler up --force` (one `flock` shared by all worktrees, so two workers never both see a free slot; waits on `check --need-up`, exit 3 on timeout naming the holder). Do not run `check` then `stackwrangler up` separately. On exit 3: `./bin/batch-resource-gate.sh down-others`, or skip live tests and say so — do **not** force another stack.
+- Bring LocalEmu up only through the gate: `./bin/batch-resource-gate.sh up --timeout 120 -- ./bin/stackwrangler up --force` (one `flock` shared by all worktrees, so two workers never both see a free slot; waits on `check --need-up`, exit 3 on timeout naming the holder). Do not run `check` then `stackwrangler up` separately. On exit 3: `./bin/batch-resource-gate.sh down-others`, or skip live tests and say so — do **not** force another stack.
 - After the ticket’s smokes/e2e finish (pass or fail): `./bin/stackwrangler down` in that worktree (or `docker compose -p <project> down`). Do **not** leave stacks running for the next agent. Orchestrator may run `./bin/batch-resource-gate.sh down-others` between Docker-using tickets.
 - Never KEEP a stack overnight across the wave. Unique ports are fine; abandoned stacks are not.
 
