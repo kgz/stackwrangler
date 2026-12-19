@@ -9,13 +9,18 @@ import {
   type StoredDraft,
 } from './src/lib/draftSpec.ts'
 import type { AccountTopology } from './src/lib/topology.ts'
-import { loadTopologySnapshot } from './topologySnapshotPlugin.ts'
+import {
+  loadTopologySnapshot,
+  topologyDeadlineMs,
+  withTopologyDeadline,
+} from './topologySnapshotPlugin.ts'
 
 const SPEC_PATH = '/api/draft/spec'
 const MAX_BODY_BYTES = 1024 * 1024
 const ALLOWED = 'GET, HEAD, PUT, DELETE'
 
 type TopologyLoader = () => Promise<AccountTopology>
+type BoundedTopologyLoader = (timeoutMs: number) => Promise<AccountTopology>
 
 type Next = (err?: unknown) => void
 
@@ -61,9 +66,12 @@ function isJsonContentType(req: IncomingMessage): boolean {
   return type?.toLowerCase() === 'application/json'
 }
 
-async function loadBaseline(load: TopologyLoader): Promise<CurrentBaseline> {
+async function loadBaseline(
+  load: BoundedTopologyLoader,
+  timeoutMs: number | undefined,
+): Promise<CurrentBaseline> {
   try {
-    return baselineFromTopology(await load())
+    return baselineFromTopology(await load(timeoutMs ?? topologyDeadlineMs()))
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     return emptyBaseline('unavailable', message)
@@ -74,7 +82,7 @@ async function loadBaseline(load: TopologyLoader): Promise<CurrentBaseline> {
  * The draft lives in this process (the console dev server): the canvas pushes
  * it with PUT, agents read it with GET. Nothing is written to disk or AWS.
  */
-function draftSpecMiddleware(load: TopologyLoader) {
+function draftSpecMiddleware(load: BoundedTopologyLoader, timeoutMs: number | undefined) {
   let stored: StoredDraft | null = null
 
   return async function draftSpecHandler(
@@ -91,7 +99,7 @@ function draftSpecMiddleware(load: TopologyLoader) {
     if (method === 'GET' || method === 'HEAD') {
       // Draft off: answer empty without touching LocalEmu.
       const baseline = stored
-        ? await loadBaseline(load)
+        ? await loadBaseline(load, timeoutMs)
         : emptyBaseline()
       const spec = buildDraftSpec(stored, baseline, new Date())
       if (method === 'HEAD') {
@@ -179,14 +187,20 @@ function preferJsonForSpec(
  * host / CORS checks; registering it directly would let a rebound DNS
  * name write the draft and read the baseline.
  */
-export function draftSpecPlugin(opts?: { loadTopology?: TopologyLoader }): Plugin {
+export function draftSpecPlugin(opts?: {
+  loadTopology?: TopologyLoader
+  timeoutMs?: number
+}): Plugin {
   return {
     name: 'awsbox-draft-spec',
     configureServer(server) {
-      const load = opts?.loadTopology ?? (() => loadTopologySnapshot(server))
+      const injected = opts?.loadTopology
+      const load: BoundedTopologyLoader = injected
+        ? (ms) => withTopologyDeadline(injected(), ms)
+        : (ms) => loadTopologySnapshot(server, ms)
       server.middlewares.use(preferJsonForSpec)
       return () => {
-        server.middlewares.use(draftSpecMiddleware(load))
+        server.middlewares.use(draftSpecMiddleware(load, opts?.timeoutMs))
       }
     },
   }

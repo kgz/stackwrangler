@@ -5,7 +5,7 @@ import {
   type HostedZone,
   type ResourceRecordSet,
 } from '@aws-sdk/client-route-53'
-import { emuCreds } from './emu'
+import { emuCreds, emuSendOpts } from './emu'
 
 let cached: Route53Client | undefined
 function client() {
@@ -13,17 +13,24 @@ function client() {
   return cached
 }
 
-export async function listHostedZones(): Promise<HostedZone[]> {
-  const out = await client().send(new ListHostedZonesCommand({}))
+export async function listHostedZones(
+  signal?: AbortSignal,
+): Promise<HostedZone[]> {
+  const out = await client().send(
+    new ListHostedZonesCommand({}),
+    emuSendOpts(signal),
+  )
   return out.HostedZones ?? []
 }
 
 export async function listResourceRecordSets(
   hostedZoneId: string,
+  signal?: AbortSignal,
 ): Promise<ResourceRecordSet[]> {
   const id = hostedZoneId.replace(/^\/hostedzone\//, '')
   const out = await client().send(
     new ListResourceRecordSetsCommand({ HostedZoneId: id }),
+    emuSendOpts(signal),
   )
   return out.ResourceRecordSets ?? []
 }

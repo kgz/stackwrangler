@@ -12,7 +12,11 @@ import {
   type TargetGroup,
   type TargetHealthDescription,
 } from '@aws-sdk/client-elastic-load-balancing-v2'
-import { emuCreds } from './emu'
+import {
+  EMU_SERVER_CONNECT_TIMEOUT_MS,
+  emuCreds,
+  emuSendOpts,
+} from './emu'
 
 let cached: ElasticLoadBalancingV2Client | undefined
 function client() {
@@ -20,8 +24,32 @@ function client() {
   return cached
 }
 
-export async function listLoadBalancers(): Promise<LoadBalancer[]> {
-  const out = await client().send(new DescribeLoadBalancersCommand({}))
+let cachedBg: ElasticLoadBalancingV2Client | undefined
+function bgTargetHealthClient() {
+  if (!cachedBg) {
+    cachedBg = new ElasticLoadBalancingV2Client({
+      ...emuCreds(),
+      ...(typeof window === 'undefined'
+        ? {
+            requestHandler: {
+              connectionTimeout: EMU_SERVER_CONNECT_TIMEOUT_MS,
+              requestTimeout: MAP_TG_HEALTH_CALL_MS,
+              throwOnRequestTimeout: true,
+            },
+          }
+        : {}),
+    })
+  }
+  return cachedBg
+}
+
+export async function listLoadBalancers(
+  signal?: AbortSignal,
+): Promise<LoadBalancer[]> {
+  const out = await client().send(
+    new DescribeLoadBalancersCommand({}),
+    emuSendOpts(signal),
+  )
   return out.LoadBalancers ?? []
 }
 
@@ -43,11 +71,13 @@ export async function listListeners(loadBalancerArn: string): Promise<Listener[]
 
 export async function listTargetGroups(
   loadBalancerArn?: string,
+  signal?: AbortSignal,
 ): Promise<TargetGroup[]> {
   const out = await client().send(
     new DescribeTargetGroupsCommand(
       loadBalancerArn ? { LoadBalancerArn: loadBalancerArn } : {},
     ),
+    emuSendOpts(signal),
   )
   return out.TargetGroups ?? []
 }
@@ -86,7 +116,7 @@ function refreshTargetHealth(
 ): Promise<TargetHealthDescription[] | null> {
   const running = targetHealthInflight.get(targetGroupArn)
   if (running) return running
-  const call = client()
+  const call = bgTargetHealthClient()
     .send(new DescribeTargetHealthCommand({ TargetGroupArn: targetGroupArn }), {
       abortSignal: AbortSignal.timeout(MAP_TG_HEALTH_CALL_MS),
     })
@@ -133,15 +163,21 @@ function attributesToMap(
 /** Same latency cap as target health: omit the facts rather than stall the snapshot. */
 const MAP_ATTR_TIMEOUT_MS = 400
 
+function mapAttrSignal(signal?: AbortSignal): AbortSignal {
+  const timer = AbortSignal.timeout(MAP_ATTR_TIMEOUT_MS)
+  return signal ? AbortSignal.any([timer, signal]) : timer
+}
+
 export async function describeLoadBalancerAttributesForMap(
   loadBalancerArn: string,
+  signal?: AbortSignal,
 ): Promise<ElbAttributes | undefined> {
   try {
     const out = await client().send(
       new DescribeLoadBalancerAttributesCommand({
         LoadBalancerArn: loadBalancerArn,
       }),
-      { abortSignal: AbortSignal.timeout(MAP_ATTR_TIMEOUT_MS) },
+      { abortSignal: mapAttrSignal(signal) },
     )
     return attributesToMap(out.Attributes)
   } catch {
@@ -151,13 +187,14 @@ export async function describeLoadBalancerAttributesForMap(
 
 export async function describeTargetGroupAttributesForMap(
   targetGroupArn: string,
+  signal?: AbortSignal,
 ): Promise<ElbAttributes | undefined> {
   try {
     const out = await client().send(
       new DescribeTargetGroupAttributesCommand({
         TargetGroupArn: targetGroupArn,
       }),
-      { abortSignal: AbortSignal.timeout(MAP_ATTR_TIMEOUT_MS) },
+      { abortSignal: mapAttrSignal(signal) },
     )
     return attributesToMap(out.Attributes)
   } catch {
@@ -168,13 +205,15 @@ export async function describeTargetGroupAttributesForMap(
 /** DescribeTags takes at most 20 ARNs per call. */
 export async function describeTagsForMap(
   arns: readonly string[],
+  signal?: AbortSignal,
 ): Promise<Record<string, Array<{ Key?: string; Value?: string }>>> {
   const out: Record<string, Array<{ Key?: string; Value?: string }>> = {}
   for (let i = 0; i < arns.length; i += 20) {
+    if (signal?.aborted) break
     try {
       const res = await client().send(
         new DescribeTagsCommand({ ResourceArns: arns.slice(i, i + 20) }),
-        { abortSignal: AbortSignal.timeout(MAP_ATTR_TIMEOUT_MS) },
+        { abortSignal: mapAttrSignal(signal) },
       )
       for (const row of res.TagDescriptions ?? []) {
         if (row.ResourceArn) out[row.ResourceArn] = row.Tags ?? []

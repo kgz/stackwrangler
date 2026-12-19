@@ -10,7 +10,7 @@ import {
   SendMessageCommand,
   SQSClient,
 } from '@aws-sdk/client-sqs'
-import { emuCreds } from './emu'
+import { emuCreds, emuSendOpts } from './emu'
 
 export type SqsQueueType = 'Standard' | 'FIFO'
 
@@ -103,12 +103,13 @@ function createdFromAttrs(
     : undefined
 }
 
-async function listQueueUrls(): Promise<string[]> {
+async function listQueueUrls(signal?: AbortSignal): Promise<string[]> {
   const urls: string[] = []
   let nextToken: string | undefined
   for (;;) {
     const out = await sqsClient().send(
       new ListQueuesCommand({ MaxResults: 1000, NextToken: nextToken }),
+      emuSendOpts(signal),
     )
     for (const url of out.QueueUrls ?? []) {
       if (url) urls.push(url)
@@ -120,10 +121,10 @@ async function listQueueUrls(): Promise<string[]> {
 }
 
 /** Names + URLs only — no GetQueueAttributes (topology / map hot path). */
-export async function listQueueRefs(): Promise<
-  Array<{ name: string; url: string }>
-> {
-  const urls = await listQueueUrls()
+export async function listQueueRefs(
+  signal?: AbortSignal,
+): Promise<Array<{ name: string; url: string }>> {
+  const urls = await listQueueUrls(signal)
   return urls.map((url) => ({ name: queueNameFromUrl(url), url }))
 }
 

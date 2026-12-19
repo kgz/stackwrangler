@@ -22,7 +22,7 @@ import {
   type VpcDnsFlags,
 } from './architectureMapPolicyDeny'
 import { config } from './config'
-import { emuCreds } from './emu'
+import { emuCreds, emuSendOpts } from './emu'
 import type { TopologyGap } from './topology'
 
 function isPolicyEval(v: unknown): v is PolicyEval {
@@ -30,7 +30,7 @@ function isPolicyEval(v: unknown): v is PolicyEval {
 }
 
 /** `iam:SimulateCustomPolicy` → the LocalEmu enforcer evaluator (localemu-patches 20-iam-simulate-policy). */
-export function simulateDecider(): PolicyDecider {
+export function simulateDecider(signal?: AbortSignal): PolicyDecider {
   const client = new IAMClient(emuCreds())
   return async (q) => {
     try {
@@ -46,6 +46,7 @@ export function simulateDecider(): PolicyDecider {
             ContextKeyType: 'string',
           })),
         }),
+        emuSendOpts(signal),
       )
       const r = out.EvaluationResults?.[0]
       if (!r || !isPolicyEval(r.EvalDecision)) return null
@@ -67,7 +68,11 @@ function errorName(err: unknown): string {
   return err instanceof Error ? err.name : ''
 }
 
-async function vpcDnsFlags(ec2: EC2Client, vpcId: string): Promise<VpcDnsFlags> {
+async function vpcDnsFlags(
+  ec2: EC2Client,
+  vpcId: string,
+  signal?: AbortSignal,
+): Promise<VpcDnsFlags> {
   const [support, hostnames] = await Promise.all([
     ec2
       .send(
@@ -75,6 +80,7 @@ async function vpcDnsFlags(ec2: EC2Client, vpcId: string): Promise<VpcDnsFlags> 
           VpcId: vpcId,
           Attribute: 'enableDnsSupport',
         }),
+        emuSendOpts(signal),
       )
       .then((o) => o.EnableDnsSupport?.Value)
       .catch(() => undefined),
@@ -84,6 +90,7 @@ async function vpcDnsFlags(ec2: EC2Client, vpcId: string): Promise<VpcDnsFlags> 
           VpcId: vpcId,
           Attribute: 'enableDnsHostnames',
         }),
+        emuSendOpts(signal),
       )
       .then((o) => o.EnableDnsHostnames?.Value)
       .catch(() => undefined),
@@ -99,6 +106,7 @@ export type PolicyFactsInput = {
   buckets: readonly string[]
   queues: ReadonlyArray<{ url: string }>
   limit: Limit
+  signal?: AbortSignal
 }
 
 export type PolicyFactsRead = {
@@ -110,7 +118,7 @@ export type PolicyFactsRead = {
 export async function collectPolicyFacts(
   input: PolicyFactsInput,
 ): Promise<PolicyFactsRead> {
-  const { limit } = input
+  const { limit, signal } = input
   const ec2 = new EC2Client(emuCreds())
   const s3 = new S3Client({
     ...emuCreds(),
@@ -129,7 +137,7 @@ export async function collectPolicyFacts(
       vpcIds.map(
         async (id): Promise<[string, VpcDnsFlags]> => [
           id,
-          await limit(() => vpcDnsFlags(ec2, id)),
+          await limit(() => vpcDnsFlags(ec2, id, signal)),
         ],
       ),
     ),
@@ -138,7 +146,10 @@ export async function collectPolicyFacts(
         const id = `s3:${name}`
         try {
           const out = await limit(() =>
-            s3.send(new GetBucketPolicyCommand({ Bucket: name })),
+            s3.send(
+              new GetBucketPolicyCommand({ Bucket: name }),
+              emuSendOpts(signal),
+            ),
           )
           return { id, doc: out.Policy ?? null, ok: true }
         } catch (err) {
@@ -158,6 +169,7 @@ export async function collectPolicyFacts(
                 QueueUrl: q.url,
                 AttributeNames: ['Policy'],
               }),
+              emuSendOpts(signal),
             ),
           )
           return { id, doc: out.Attributes?.Policy ?? null, ok: true }

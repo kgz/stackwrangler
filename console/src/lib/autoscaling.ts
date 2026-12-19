@@ -3,7 +3,7 @@ import {
   DescribeAutoScalingGroupsCommand,
   type AutoScalingGroup,
 } from '@aws-sdk/client-auto-scaling'
-import { emuCreds } from './emu'
+import { emuCreds, emuSendOpts } from './emu'
 
 let cached: AutoScalingClient | undefined
 function client() {
@@ -11,7 +11,9 @@ function client() {
   return cached
 }
 
-export async function listAutoScalingGroups(): Promise<AutoScalingGroup[]> {
+export async function listAutoScalingGroups(
+  signal?: AbortSignal,
+): Promise<AutoScalingGroup[]> {
   const groups: AutoScalingGroup[] = []
   let nextToken: string | undefined
   do {
@@ -20,6 +22,7 @@ export async function listAutoScalingGroups(): Promise<AutoScalingGroup[]> {
         NextToken: nextToken,
         MaxRecords: 100,
       }),
+      emuSendOpts(signal),
     )
     groups.push(...(out.AutoScalingGroups ?? []))
     nextToken = out.NextToken

@@ -20,7 +20,7 @@ import {
   type Vpc,
   type VpcEndpoint,
 } from '@aws-sdk/client-ec2'
-import { emuCreds } from './emu'
+import { emuCreds, emuSendOpts } from './emu'
 
 let cached: EC2Client | undefined
 function client() {
@@ -28,8 +28,11 @@ function client() {
   return cached
 }
 
-export async function listInstances(): Promise<Instance[]> {
-  const out = await client().send(new DescribeInstancesCommand({}))
+export async function listInstances(signal?: AbortSignal): Promise<Instance[]> {
+  const out = await client().send(
+    new DescribeInstancesCommand({}),
+    emuSendOpts(signal),
+  )
   const reservations: Reservation[] = out.Reservations ?? []
   const instances: Instance[] = []
   for (const r of reservations) {
@@ -77,8 +80,11 @@ export function securityGroupLabel(
     .join(', ')
 }
 
-export async function listVpcs(): Promise<Vpc[]> {
-  const out = await client().send(new DescribeVpcsCommand({}))
+export async function listVpcs(signal?: AbortSignal): Promise<Vpc[]> {
+  const out = await client().send(
+    new DescribeVpcsCommand({}),
+    emuSendOpts(signal),
+  )
   return out.Vpcs ?? []
 }
 
@@ -87,19 +93,24 @@ export async function describeVpc(vpcId: string): Promise<Vpc | null> {
   return out.Vpcs?.[0] ?? null
 }
 
-export async function listSubnets(vpcId?: string): Promise<Subnet[]> {
+export async function listSubnets(
+  vpcId?: string,
+  signal?: AbortSignal,
+): Promise<Subnet[]> {
   const out = await client().send(
     new DescribeSubnetsCommand(
       vpcId
         ? { Filters: [{ Name: 'vpc-id', Values: [vpcId] }] }
         : {},
     ),
+    emuSendOpts(signal),
   )
   return out.Subnets ?? []
 }
 
 export async function listInternetGateways(
   vpcId?: string,
+  signal?: AbortSignal,
 ): Promise<InternetGateway[]> {
   const out = await client().send(
     new DescribeInternetGatewaysCommand(
@@ -109,46 +120,70 @@ export async function listInternetGateways(
           }
         : {},
     ),
+    emuSendOpts(signal),
   )
   return out.InternetGateways ?? []
 }
 
-export async function listNatGateways(vpcId?: string): Promise<NatGateway[]> {
+export async function listNatGateways(
+  vpcId?: string,
+  signal?: AbortSignal,
+): Promise<NatGateway[]> {
   const out = await client().send(
     new DescribeNatGatewaysCommand(
       vpcId
         ? { Filter: [{ Name: 'vpc-id', Values: [vpcId] }] }
         : {},
     ),
+    emuSendOpts(signal),
   )
   return (out.NatGateways ?? []).filter(
     (n) => n.State !== 'deleted' && n.State !== 'deleting',
   )
 }
 
-export async function listRouteTables(vpcId?: string): Promise<RouteTable[]> {
+export async function listRouteTables(
+  vpcId?: string,
+  signal?: AbortSignal,
+): Promise<RouteTable[]> {
   const out = await client().send(
     new DescribeRouteTablesCommand(
       vpcId
         ? { Filters: [{ Name: 'vpc-id', Values: [vpcId] }] }
         : {},
     ),
+    emuSendOpts(signal),
   )
   return out.RouteTables ?? []
 }
 
-export async function listSecurityGroups(): Promise<SecurityGroup[]> {
-  const out = await client().send(new DescribeSecurityGroupsCommand({}))
+export async function listSecurityGroups(
+  signal?: AbortSignal,
+): Promise<SecurityGroup[]> {
+  const out = await client().send(
+    new DescribeSecurityGroupsCommand({}),
+    emuSendOpts(signal),
+  )
   return out.SecurityGroups ?? []
 }
 
-export async function listNetworkAcls(): Promise<NetworkAcl[]> {
-  const out = await client().send(new DescribeNetworkAclsCommand({}))
+export async function listNetworkAcls(
+  signal?: AbortSignal,
+): Promise<NetworkAcl[]> {
+  const out = await client().send(
+    new DescribeNetworkAclsCommand({}),
+    emuSendOpts(signal),
+  )
   return out.NetworkAcls ?? []
 }
 
-export async function listVpcEndpoints(): Promise<VpcEndpoint[]> {
-  const out = await client().send(new DescribeVpcEndpointsCommand({}))
+export async function listVpcEndpoints(
+  signal?: AbortSignal,
+): Promise<VpcEndpoint[]> {
+  const out = await client().send(
+    new DescribeVpcEndpointsCommand({}),
+    emuSendOpts(signal),
+  )
   return out.VpcEndpoints ?? []
 }
 

@@ -82,7 +82,7 @@ import {
   ListFunctionsCommand,
   type FunctionConfiguration,
 } from '@aws-sdk/client-lambda'
-import { emuCreds, emuLimit } from './emu'
+import { emuAbortReason, emuCreds, emuLimit, emuSendOpts } from './emu'
 import {
   ec2Reach,
   labFromTags,
@@ -93,6 +93,7 @@ import {
   tgReach,
 } from './architectureMapReach'
 import { isAccountTopology } from './topologyGuard'
+import { singleFlight } from './singleFlight'
 
 export { isAccountTopology }
 
@@ -490,7 +491,11 @@ function parsePolicyDocument(doc: unknown, proofs: string[], label: string): Set
   return services
 }
 
-async function loadRoleAllows(role: Role): Promise<RoleAllows | null> {
+async function loadRoleAllows(
+  role: Role,
+  limit: <T>(fn: () => Promise<T>) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<RoleAllows | null> {
   const roleName = role.RoleName
   const roleArn = role.Arn
   if (!roleName || !roleArn) return null
@@ -498,21 +503,32 @@ async function loadRoleAllows(role: Role): Promise<RoleAllows | null> {
   const proofs: string[] = []
 
   const [inlineSettled, attachedSettled] = await Promise.allSettled([
-    iamClient().send(new ListRolePoliciesCommand({ RoleName: roleName })),
-    iamClient().send(
-      new ListAttachedRolePoliciesCommand({ RoleName: roleName }),
+    limit(() =>
+      iamClient().send(
+        new ListRolePoliciesCommand({ RoleName: roleName }),
+        emuSendOpts(signal),
+      ),
+    ),
+    limit(() =>
+      iamClient().send(
+        new ListAttachedRolePoliciesCommand({ RoleName: roleName }),
+        emuSendOpts(signal),
+      ),
     ),
   ])
 
-  if (inlineSettled.status === 'fulfilled') {
+  if (inlineSettled.status === 'fulfilled' && !signal?.aborted) {
     await Promise.all(
       (inlineSettled.value.PolicyNames ?? []).map(async (policyName) => {
         try {
-          const got = await iamClient().send(
-            new GetRolePolicyCommand({
-              RoleName: roleName,
-              PolicyName: policyName,
-            }),
+          const got = await limit(() =>
+            iamClient().send(
+              new GetRolePolicyCommand({
+                RoleName: roleName,
+                PolicyName: policyName,
+              }),
+              emuSendOpts(signal),
+            ),
           )
           const doc = parseIamPolicyDocument(got.PolicyDocument)
           for (const s of parsePolicyDocument(
@@ -529,27 +545,34 @@ async function loadRoleAllows(role: Role): Promise<RoleAllows | null> {
     )
   }
 
-  if (attachedSettled.status === 'fulfilled') {
+  if (attachedSettled.status === 'fulfilled' && !signal?.aborted) {
     await Promise.all(
       (attachedSettled.value.AttachedPolicies ?? []).map(async (p) => {
         if (!p.PolicyArn) return
+        const policyArn = p.PolicyArn
         try {
-          const meta = await iamClient().send(
-            new GetPolicyCommand({ PolicyArn: p.PolicyArn }),
+          const meta = await limit(() =>
+            iamClient().send(
+              new GetPolicyCommand({ PolicyArn: policyArn }),
+              emuSendOpts(signal),
+            ),
           )
           const ver = meta.Policy?.DefaultVersionId
           if (!ver) return
-          const version = await iamClient().send(
-            new GetPolicyVersionCommand({
-              PolicyArn: p.PolicyArn,
-              VersionId: ver,
-            }),
+          const version = await limit(() =>
+            iamClient().send(
+              new GetPolicyVersionCommand({
+                PolicyArn: policyArn,
+                VersionId: ver,
+              }),
+              emuSendOpts(signal),
+            ),
           )
           const doc = parseIamPolicyDocument(version.PolicyVersion?.Document)
           for (const s of parsePolicyDocument(
             doc,
             proofs,
-            `attached:${p.PolicyName ?? p.PolicyArn}`,
+            `attached:${p.PolicyName ?? policyArn}`,
           )) {
             services.add(s)
           }
@@ -563,9 +586,10 @@ async function loadRoleAllows(role: Role): Promise<RoleAllows | null> {
   return { roleArn, roleName, services, proofs }
 }
 
-async function listWorkloadRoles(): Promise<Role[]> {
+async function listWorkloadRoles(signal?: AbortSignal): Promise<Role[]> {
   const out = await iamClient().send(
     new ListRolesCommand({ MaxItems: MAX_ROLES }),
+    emuSendOpts(signal),
   )
   return out.Roles ?? []
 }
@@ -585,16 +609,20 @@ function isWorkloadRoleName(name: string): boolean {
   )
 }
 
-async function listIamUsersCapped(): Promise<User[]> {
+async function listIamUsersCapped(signal?: AbortSignal): Promise<User[]> {
   const out = await iamClient().send(
     new ListUsersCommand({ MaxItems: MAX_IAM_USERS }),
+    emuSendOpts(signal),
   )
   return out.Users ?? []
 }
 
-async function listLambdasCapped(): Promise<FunctionConfiguration[]> {
+async function listLambdasCapped(
+  signal?: AbortSignal,
+): Promise<FunctionConfiguration[]> {
   const out = await lambdaClient().send(
     new ListFunctionsCommand({ MaxItems: MAX_LAMBDAS }),
+    emuSendOpts(signal),
   )
   return out.Functions ?? []
 }
@@ -1925,6 +1953,8 @@ export function buildEdges(
 async function enrichServicesAndRoles(
   clusters: Cluster[],
   roles: Role[],
+  limit: <T>(fn: () => Promise<T>) => Promise<T>,
+  signal?: AbortSignal,
 ): Promise<{
   services: Service[]
   roleAllows: RoleAllows[]
@@ -1940,14 +1970,15 @@ async function enrichServicesAndRoles(
     clusters.map(async (cluster): Promise<Service[]> => {
       const name = cluster.clusterName
       if (!name) return []
-      const arns = await listServiceArns(name)
+      const arns = await limit(() => listServiceArns(name, signal))
       if (arns.length === 0) return []
-      const described = await describeServices(name, arns)
+      const described = await limit(() => describeServices(name, arns, signal))
       await Promise.all(
         described.map(async (svc) => {
-          if (!svc.taskDefinition) return
+          const tdName = svc.taskDefinition
+          if (!tdName) return
           try {
-            const td = await describeTaskDefinition(svc.taskDefinition)
+            const td = await limit(() => describeTaskDefinition(tdName, signal))
             const proofs: Array<{ arn?: string; which: string }> = [
               { arn: td?.taskRoleArn, which: 'taskRoleArn' },
               { arn: td?.executionRoleArn, which: 'executionRoleArn' },
@@ -1957,7 +1988,7 @@ async function enrichServicesAndRoles(
               taskRoleEdges.push({
                 clusterName: name,
                 roleArn: p.arn,
-                proof: `ECS service ${svc.serviceName} task definition ${svc.taskDefinition} ${p.which}`,
+                proof: `ECS service ${svc.serviceName} task definition ${tdName} ${p.which}`,
               })
             }
           } catch {
@@ -1977,7 +2008,9 @@ async function enrichServicesAndRoles(
   })
 
   const roleAllows = (
-    await Promise.all(workload.map((role) => loadRoleAllows(role)))
+    await Promise.all(
+      workload.map((role) => loadRoleAllows(role, limit, signal)),
+    )
   ).filter((a): a is RoleAllows => a !== null)
 
   return { services, roleAllows, taskRoleEdges }
@@ -1986,11 +2019,12 @@ async function enrichServicesAndRoles(
 async function collectAttributes(
   arns: readonly string[],
   read: (arn: string) => Promise<Record<string, string> | undefined>,
+  limit: <T>(fn: () => Promise<T>) => Promise<T>,
 ): Promise<Record<string, Record<string, string>>> {
   const out: Record<string, Record<string, string>> = {}
   await Promise.all(
     arns.map((arn) =>
-      emuLimit(async () => {
+      limit(async () => {
         const attrs = await read(arn)
         if (attrs) out[arn] = attrs
       }),
@@ -1999,8 +2033,10 @@ async function collectAttributes(
   return out
 }
 
-let topologyInflight: Promise<AccountTopology> | null = null
 let topologyCache: { at: number; value: AccountTopology } | null = null
+const topologyFlight = singleFlight<AccountTopology>((value) => {
+  topologyCache = { at: Date.now(), value }
+})
 const TOPOLOGY_CACHE_MS = 5000
 
 /**
@@ -2042,7 +2078,7 @@ function warnTopologyBudget(fetchMs: number, source: TopologySource): void {
 }
 
 /** Single-flight + short cache — StrictMode/HMR must not stampede /aws-iam. */
-export async function fetchAccountTopology(opts?: {
+export function fetchAccountTopology(opts?: {
   force?: boolean
 }): Promise<AccountTopology> {
   const force = opts?.force === true
@@ -2051,18 +2087,14 @@ export async function fetchAccountTopology(opts?: {
     topologyCache &&
     Date.now() - topologyCache.at < TOPOLOGY_CACHE_MS
   ) {
-    return topologyCache.value
+    return Promise.resolve(topologyCache.value)
   }
-  if (topologyInflight) return topologyInflight
-  topologyInflight = fetchAccountTopologyUncached()
-    .then((value) => {
-      topologyCache = { at: Date.now(), value }
-      return value
-    })
-    .finally(() => {
-      topologyInflight = null
-    })
-  return topologyInflight
+  return topologyFlight.run((signal) => fetchAccountTopologyUncached(signal))
+}
+
+/** Server deadline hook (#977): aborts the hung run and frees the single-flight slot. */
+export function abandonTopologyInflight(target?: Promise<unknown>): boolean {
+  return topologyFlight.abandon(target)
 }
 
 function tgHealthGap(names: string[]): TopologyGap {
@@ -2138,11 +2170,18 @@ function vpcEndpointGap(): TopologyGap {
   }
 }
 
-async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
+async function fetchAccountTopologyUncached(
+  signal?: AbortSignal,
+): Promise<AccountTopology> {
   const fromSnapshot = await fetchTopologySnapshot()
   if (fromSnapshot) {
     warnTopologyBudget(fromSnapshot.fetchMs, 'server-snapshot')
     return fromSnapshot
+  }
+
+  const limit = <T>(fn: () => Promise<T>): Promise<T> => emuLimit(fn, signal)
+  const checkAborted = (): void => {
+    if (signal?.aborted) throw emuAbortReason(signal)
   }
 
   const t0 =
@@ -2170,27 +2209,28 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     networkAcls,
     vpcEndpoints,
   ] = await Promise.all([
-    emuLimit(() => listVpcs()),
-    emuLimit(() => listSubnets()),
-    emuLimit(() => listInternetGateways()),
-    emuLimit(() => listNatGateways()),
-    emuLimit(() => listRouteTables()),
-    emuLimit(() => listLoadBalancers()),
-    emuLimit(() => listTargetGroups()),
-    emuLimit(() => listClusterArns()),
-    emuLimit(() => listDbInstances()),
-    emuLimit(() => listQueueRefs()),
-    emuLimit(() => listBuckets()),
-    emuLimit(() => listWorkloadRoles()),
-    emuLimit(() => listIamUsersCapped()),
-    emuLimit(() => listLambdasCapped()),
-    emuLimit(() => listInstances()),
-    emuLimit(() => listHostedZones()),
-    emuLimit(() => listAutoScalingGroups()),
-    emuLimit(() => listSecurityGroups()),
-    emuLimit(() => readNetworkAcls(listNetworkAcls)),
-    emuLimit(() => listVpcEndpoints().catch(() => undefined)),
+    limit(() => listVpcs(signal)),
+    limit(() => listSubnets(undefined, signal)),
+    limit(() => listInternetGateways(undefined, signal)),
+    limit(() => listNatGateways(undefined, signal)),
+    limit(() => listRouteTables(undefined, signal)),
+    limit(() => listLoadBalancers(signal)),
+    limit(() => listTargetGroups(undefined, signal)),
+    limit(() => listClusterArns(signal)),
+    limit(() => listDbInstances(signal)),
+    limit(() => listQueueRefs(signal)),
+    limit(() => listBuckets(signal)),
+    limit(() => listWorkloadRoles(signal)),
+    limit(() => listIamUsersCapped(signal)),
+    limit(() => listLambdasCapped(signal)),
+    limit(() => listInstances(signal)),
+    limit(() => listHostedZones(signal)),
+    limit(() => listAutoScalingGroups(signal)),
+    limit(() => listSecurityGroups(signal)),
+    limit(() => readNetworkAcls(() => listNetworkAcls(signal))),
+    limit(() => listVpcEndpoints(signal).catch(() => undefined)),
   ])
+  checkAborted()
 
   const queues: SqsQueue[] = queueRows.map((q) => ({
     url: q.url,
@@ -2203,10 +2243,11 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
       .map((b) => b.Name)
       .filter((n): n is string => Boolean(n)),
     queues,
-    limit: emuLimit,
+    limit,
+    signal,
   })
 
-  const clusters = await describeClusters(clusterArns)
+  const clusters = await limit(() => describeClusters(clusterArns, signal))
 
   const lbArns = loadBalancers
     .map((lb) => lb.LoadBalancerArn)
@@ -2223,14 +2264,16 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     lbAttributes,
     tgAttributes,
   ] = await Promise.all([
-      enrichServicesAndRoles(clusters, allRoles),
+      enrichServicesAndRoles(clusters, allRoles, limit, signal),
       Promise.all(
         hostedZones.map(async (zone) => {
           const rawId = zone.Id ?? ''
           const zoneId = rawId.replace(/^\/hostedzone\//, '')
           if (!zoneId) return null
           try {
-            const records = await listResourceRecordSets(zoneId)
+            const records = await limit(() =>
+              listResourceRecordSets(zoneId, signal),
+            )
             return { zoneId, records }
           } catch {
             return null
@@ -2243,10 +2286,19 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
         ),
       ),
       collectTargetHealth(tgArns, describeTargetHealthForMap),
-      emuLimit(() => describeTagsForMap(lbArns)),
-      collectAttributes(lbArns, describeLoadBalancerAttributesForMap),
-      collectAttributes(tgArns, describeTargetGroupAttributesForMap),
+      limit(() => describeTagsForMap(lbArns, signal)),
+      collectAttributes(
+        lbArns,
+        (arn) => describeLoadBalancerAttributesForMap(arn, signal),
+        limit,
+      ),
+      collectAttributes(
+        tgArns,
+        (arn) => describeTargetGroupAttributesForMap(arn, signal),
+        limit,
+      ),
     ])
+  checkAborted()
   const { tgTargets, tgTargetStates, misses: tgHealthMisses } = health
   const attrMisses = elbAttributeMisses(
     loadBalancers,
@@ -2320,13 +2372,15 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   }
 
   const { facts: policyFacts, gaps: policyGaps } = await policyFactsRead
+  checkAborted()
   const withPolicy = await applyPolicyFacts(
     buildNodes(base),
     policyFacts,
     { region: config.region, account: config.accountId },
-    simulateDecider(),
-    emuLimit,
+    simulateDecider(signal),
+    limit,
   )
+  checkAborted()
   const nodes = withPolicy.nodes
   const { edges, gaps } = buildEdges(base, nodes, roleAllows)
 
