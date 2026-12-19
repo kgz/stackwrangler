@@ -22,6 +22,7 @@ CID_HELD="awsbox-rds-clheld-${TS}"
 # Mixed case + DeletionProtection: Moto lowercases ids and refuses protected deletes (#1014/#1016).
 ID_MIX="AwsBox-Rds-PortMix-${TS}"
 CID_MIX="AwsBox-Rds-ClMix-${TS}"
+ID_MY="awsbox-rds-mytls-${TS}"
 HOLD_PID=""
 USER="awsbox"
 PASS="AwsboxRds1!"
@@ -57,6 +58,7 @@ purge_docker_leftovers() {
 			| xargs -r docker rm -f >/dev/null 2>&1 || true
 		docker network rm "localemu-aurora-${lid}" >/dev/null 2>&1 || true
 		docker volume rm -f "localemu-rds-${lid}-data" >/dev/null 2>&1 || true
+		rm -rf "$ROOT/.awsbox/tls/rds-instances/${lid}"
 	done
 }
 
@@ -69,7 +71,7 @@ cleanup() {
 	aws rds delete-db-cluster --db-cluster-identifier "$CID_FREE" --skip-final-snapshot >/dev/null 2>&1 || true
 	aws rds delete-db-cluster --db-cluster-identifier "$CID_PIN" --skip-final-snapshot >/dev/null 2>&1 || true
 	local held
-	for held in "$ID2" "$ID_MIX"; do
+	for held in "$ID2" "$ID_MIX" "$ID_MY"; do
 		aws rds modify-db-instance --db-instance-identifier "$held" --no-deletion-protection --apply-immediately >/dev/null 2>&1 || true
 		aws rds delete-db-instance --db-instance-identifier "$held" --skip-final-snapshot >/dev/null 2>&1 || true
 	done
@@ -77,7 +79,7 @@ cleanup() {
 		aws rds modify-db-cluster --db-cluster-identifier "$held" --no-deletion-protection --apply-immediately >/dev/null 2>&1 || true
 		aws rds delete-db-cluster --db-cluster-identifier "$held" --skip-final-snapshot >/dev/null 2>&1 || true
 	done
-	purge_docker_leftovers "$ID2" "$ID_MIX" "$CID_HELD" "$CID_MIX"
+	purge_docker_leftovers "$ID2" "$ID_MIX" "$ID_MY" "$CID_HELD" "$CID_MIX"
 }
 trap cleanup EXIT
 
@@ -130,6 +132,11 @@ hold_host_port() {
 s=socket.socket(); s.bind(("0.0.0.0",int(sys.argv[1]))); s.listen(); time.sleep(300)' "$port" &
 	HOLD_PID=$!
 	for _ in $(seq 1 50); do
+		kill -0 "$HOLD_PID" 2>/dev/null || {
+			echo "FAIL: host listener on ${port} exited early" >&2
+			HOLD_PID=""
+			return 1
+		}
 		if ! python3 -c 'import socket,sys
 s=socket.socket()
 try: s.bind(("0.0.0.0",int(sys.argv[1])))
@@ -150,7 +157,7 @@ assert_port_in_use_err() {
 		echo "FAIL: expected ${what} to fail on host-held port" >&2
 		exit 1
 	}
-	echo "$err" | grep -qiE 'InvalidParameterValue.*Host port .* already in use' || {
+	grep -qiE 'InvalidParameterValue.*Host port .* already in use' <<<"$err" || {
 		echo "FAIL: ${what} host-held port error unclear: ${err}" >&2
 		exit 1
 	}
@@ -179,16 +186,16 @@ assert_no_docker_leftovers() {
 
 # create-db-instance on a host-held port: 400, no moto record, no Docker leftovers.
 expect_instance_held() {
-	local id="$1" port="$2"
-	shift 2
+	local id="$1" port="$2" engine="$3" engine_ver="$4"
+	shift 4
 	local err rc
 	hold_host_port "$port"
 	set +e
 	err="$(aws rds create-db-instance \
 		--db-instance-identifier "$id" \
 		--db-instance-class db.t3.micro \
-		--engine postgres \
-		--engine-version 16.3 \
+		--engine "$engine" \
+		--engine-version "$engine_ver" \
 		--master-username "$USER" \
 		--master-user-password "$PASS" \
 		--allocated-storage 20 \
@@ -202,7 +209,7 @@ expect_instance_held() {
 	err="$(aws rds describe-db-instances --db-instance-identifier "$id" 2>&1)"
 	rc=$?
 	set -e
-	if [[ "$rc" -eq 0 ]] || ! echo "$err" | grep -q 'DBInstanceNotFound'; then
+	if [[ "$rc" -eq 0 ]] || ! grep -q 'DBInstanceNotFound' <<<"$err"; then
 		echo "FAIL: ${id} instance record left behind: ${err}" >&2
 		exit 1
 	fi
@@ -231,7 +238,7 @@ expect_cluster_held() {
 	err="$(aws rds describe-db-clusters --db-cluster-identifier "$id" 2>&1)"
 	rc=$?
 	set -e
-	if [[ "$rc" -eq 0 ]] || ! echo "$err" | grep -q 'DBClusterNotFound'; then
+	if [[ "$rc" -eq 0 ]] || ! grep -q 'DBClusterNotFound' <<<"$err"; then
 		echo "FAIL: ${id} cluster record left behind: ${err}" >&2
 		exit 1
 	fi
@@ -288,7 +295,7 @@ set -e
 	echo "FAIL: expected port conflict to fail" >&2
 	exit 1
 }
-echo "$ERR" | grep -qiE 'Host port|already in use|InvalidParameterValue' || {
+grep -qiE 'Host port|already in use|InvalidParameterValue' <<<"$ERR" || {
 	echo "FAIL: conflict error unclear: ${ERR}" >&2
 	exit 1
 }
@@ -297,9 +304,32 @@ echo "$ERR" | grep -qiE 'Host port|already in use|InvalidParameterValue' || {
 # instead and must still surface as a clear 400 with nothing left behind (#1014).
 HOLD_PORT="$(rds_free_host_port $((CLUSTER_PORT + 2)))"
 echo "host-only listener on --port ${HOLD_PORT} returns clear error, no leftovers"
-expect_instance_held "$ID2" "$HOLD_PORT"
-echo "same for mixed-case id + --deletion-protection"
-expect_instance_held "$ID_MIX" "$HOLD_PORT" --deletion-protection
+expect_instance_held "$ID2" "$HOLD_PORT" postgres 16.3
+echo "same for mixed-case MySQL id + --deletion-protection (TLS leaf minted, then rolled back)"
+expect_instance_held "$ID_MIX" "$HOLD_PORT" mysql 8.0.39 --deletion-protection
+
+# Normal DeleteDBInstance drops the MySQL TLS leaf too.
+echo "delete-db-instance removes MySQL TLS leaf"
+aws rds create-db-instance \
+	--db-instance-identifier "$ID_MY" \
+	--db-instance-class db.t3.micro \
+	--engine mysql \
+	--engine-version 8.0.39 \
+	--master-username "$USER" \
+	--master-user-password "$PASS" \
+	--allocated-storage 20 \
+	--db-name "$DB" >/dev/null
+wait_endpoint "$ID_MY" >/dev/null
+[[ -d "$ROOT/.awsbox/tls/rds-instances/${ID_MY}" ]] || {
+	echo "FAIL: no TLS leaf minted for ${ID_MY}" >&2
+	exit 1
+}
+aws rds delete-db-instance --db-instance-identifier "$ID_MY" --skip-final-snapshot >/dev/null
+[[ ! -e "$ROOT/.awsbox/tls/rds-instances/${ID_MY}" ]] || {
+	echo "FAIL: TLS leaf left after delete-db-instance ${ID_MY}" >&2
+	exit 1
+}
+assert_no_docker_leftovers "$ID_MY"
 
 echo "create via stackwrangler:host-port tag → ${TAG_PORT}"
 aws rds create-db-instance \
