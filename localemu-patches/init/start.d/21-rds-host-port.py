@@ -191,6 +191,61 @@ def _drop_moto_instance(context, db_id: str) -> None:
         LOG.debug("moto cleanup after bind conflict failed for %s", db_id, exc_info=True)
 
 
+def _rollback_cluster(context, cluster_id: str) -> None:
+    """Undo a CreateDBCluster whose writer never started (#1016).
+
+    Upstream already ran ensure_cluster_network + orch.register_cluster and
+    20-rds-mysql stamped the reader-endpoint forwarder before we see the
+    conflict, so drop all of it alongside the moto record.
+    """
+    from localemu.utils.docker_utils import DOCKER_CLIENT
+
+    try:
+        import moto.backends as moto_backends
+
+        backend = moto_backends.get_backend("rds")[context.account_id][
+            context.region or "us-east-1"
+        ]
+        if cluster_id in backend.clusters:
+            backend.delete_db_cluster(cluster_id)
+    except Exception:
+        LOG.debug("moto cluster rollback failed for %s", cluster_id, exc_info=True)
+    try:
+        from localemu.services.rds.cluster_orchestrator import get_orchestrator
+        from localemu.services.rds.docker.cluster_init import make_docker_cluster_ops
+
+        get_orchestrator(make_docker_cluster_ops()).forget_cluster(cluster_id)
+    except Exception:
+        LOG.debug("orch rollback failed for %s", cluster_id, exc_info=True)
+    for name in (
+        f"localemu-rds-{cluster_id}-ro-endpoint",
+        f"localemu-rds-{cluster_id}-endpoint",
+        f"localemu-rds-{cluster_id}",
+    ):
+        try:
+            DOCKER_CLIENT.remove_container(name, force=True, check_existence=True)
+        except Exception:
+            LOG.debug("container rollback failed for %s", name, exc_info=True)
+    # 20-rds-mysql writes the reader-endpoint port file even without PERSISTENCE.
+    try:
+        from localemu import config
+
+        data = getattr(getattr(config, "dirs", None), "data", None)
+        if data:
+            ro_meta = Path(str(data)) / _RDS_META_DIRNAME / f"{cluster_id}-ro-endpoint.json"
+            ro_meta.unlink(missing_ok=True)
+    except Exception:
+        LOG.debug("reader endpoint meta rollback failed for %s", cluster_id, exc_info=True)
+    _delete_instance_meta(cluster_id)
+    _remove_instance_data_volume(cluster_id)
+    try:
+        from localemu.services.rds.docker.db_manager import cluster_network_name
+
+        DOCKER_CLIENT.delete_network(cluster_network_name(cluster_id))
+    except Exception:
+        LOG.debug("cluster network rollback failed for %s", cluster_id, exc_info=True)
+
+
 def _host_port_free(port: int, *, exclude_db_id: str | None = None) -> bool:
     from localemu.utils.net import port_can_be_bound
 
@@ -697,6 +752,10 @@ def _install() -> None:
                     _raise_port_in_use(exc.port)
                 _apply_preferred_to_request(request, preferred)
             result = orig_create_cluster(context, request)
+            conflict = _take_bind_conflict(cluster_id)
+            if conflict is not None:
+                _rollback_cluster(context, cluster_id)
+                _raise_port_in_use(conflict)
             _raise_if_port_alloc_failed(preferred)
             return result
         except HostPortInUse as exc:
