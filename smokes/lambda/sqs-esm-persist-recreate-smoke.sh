@@ -45,12 +45,12 @@ cleanup() {
 	rm -rf "$TMP"
 	if ! "${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
 		echo "FAIL: cleanup could not recreate localstack" >&2
-		rc=1
+		((rc)) || rc=1
 	fi
 	rm -f "$OVERRIDE"
 	docker volume rm -f "$VOL" >/dev/null 2>&1 || true
 	echo "== cleanup: wait for LocalEmu after recreate =="
-	localemu_wait_ready "$EMU" 180 || rc=1
+	localemu_wait_ready "$EMU" 180 || { ((rc)) || rc=1; }
 	exit "$rc"
 }
 trap cleanup EXIT

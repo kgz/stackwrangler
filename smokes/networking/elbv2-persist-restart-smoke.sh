@@ -53,9 +53,9 @@ restore_default_localstack() {
 	# -V: else compose carries the persist volume into the base container (image VOLUME).
 	if ! "${BASE_COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
 		echo "FAIL: cleanup could not recreate localstack" >&2
-		rc=1
+		((rc)) || rc=1
 	fi
-	localemu_wait_ready "$EP" 180 || rc=1
+	localemu_wait_ready "$EP" 180 || { ((rc)) || rc=1; }
 	docker volume rm -f "$STATE_VOL" >/dev/null 2>&1 || true
 	rm -rf "$WORK"
 }

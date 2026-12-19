@@ -9,6 +9,8 @@ export PATH="/usr/bin:/bin:/usr/local/bin:${PATH:-}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 FIXTURE="$ROOT/testdata/mirror/tagged-vpc.json"
 IMAGE_DIGEST_FILE="${AWSBOX_LOCALEMU_DIGEST_FILE:-$ROOT/localemu-patches/IMAGE_DIGEST}"
 CID=""
@@ -56,22 +58,8 @@ CID="$(
 port="$(docker port "$CID" 4566/tcp | awk -F: 'NR==1 {print $NF}')"
 [[ -n "$port" ]] || fail "no published port"
 EP="http://127.0.0.1:${port}"
-ready=0
-for _ in $(seq 1 90); do
-	if curl -sf --max-time 2 "${EP}/_localemu/health" >/dev/null 2>&1 \
-		|| curl -sf --max-time 2 "${EP}/_localstack/health" >/dev/null 2>&1; then
-		ready=1
-		break
-	fi
-	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-	if [[ "$code" =~ ^[12345][0-9][0-9]$ ]]; then
-		ready=1
-		break
-	fi
-	sleep 1
-done
-if [[ "$ready" -ne 1 ]]; then
-	docker logs "$CID" >&2 || true
+if ! LOCALEMU_READY_BASE_CALLS="sts get-caller-identity;ec2 describe-vpcs --max-results 5" localemu_wait_ready "$EP" 180; then
+	docker logs "$CID" 2>&1 | tail -80 >&2
 	fail "emulator did not become ready on ${EP}"
 fi
 docker logs "$CID" 2>&1 | grep -q 'mirror resource-id pin enabled' || {

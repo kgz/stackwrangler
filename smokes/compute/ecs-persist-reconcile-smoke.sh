@@ -142,10 +142,10 @@ cleanup() {
 	rm -f "$OVERRIDE"
 	if ! docker compose -f "${ROOT}/docker-compose.yml" up -d --no-deps --force-recreate localstack >/dev/null; then
 		echo "FAIL: cleanup could not recreate localstack" >&2
-		rc=1
+		((rc)) || rc=1
 	fi
 	echo "== cleanup: wait for LocalEmu after recreate =="
-	localemu_wait_ready "$EP" 180 || rc=1
+	localemu_wait_ready "$EP" 180 || { ((rc)) || rc=1; }
 	exit "$rc"
 }
 trap cleanup EXIT

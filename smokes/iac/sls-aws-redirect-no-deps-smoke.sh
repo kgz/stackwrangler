@@ -54,7 +54,11 @@ echo "==> up LocalEmu (+ s3) with PERSISTENCE=1 override (no aws-redirect yet)"
 # Only core services — ensure_aws_redirect brings up aws-redirect with --no-deps.
 compose up -d localstack s3
 
-localemu_wait_ready "$EP" 180
+if ! localemu_wait_ready "$EP" 180; then
+	id="$(docker compose -f "$BASE" ps -aq localstack 2>/dev/null | head -1 || true)"
+	[[ -n "$id" ]] && docker logs "$id" 2>&1 | tail -80 >&2
+	fail "LocalEmu did not become healthy"
+fi
 echo "ok  LocalEmu healthy"
 
 localstack_id() {

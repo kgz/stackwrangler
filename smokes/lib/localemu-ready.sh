@@ -42,15 +42,13 @@ localemu_init_ready() {
 # retry); exit 1 = call failed (retry).
 localemu_signed_ok() {
 	local ep="$1" deadline="${2:-$((SECONDS + 30))}" extra="${3:-}"
-	local -a calls=("sts get-caller-identity" "iam list-roles --max-items 1" "ec2 describe-vpcs --max-results 5")
-	local -a more=()
+	local base="${LOCALEMU_READY_BASE_CALLS:-sts get-caller-identity;iam list-roles --max-items 1;ec2 describe-vpcs --max-results 5}"
+	local -a calls=() more=()
 	local c
-	if [[ -n "$extra" ]]; then
-		IFS=';' read -r -a more <<<"$extra"
-		for c in "${more[@]}"; do
-			[[ -n "${c// /}" ]] && calls+=("$c")
-		done
-	fi
+	IFS=';' read -r -a more <<<"${base}${extra:+;${extra}}"
+	for c in "${more[@]}"; do
+		[[ -n "${c// /}" ]] && calls+=("$c")
+	done
 	(
 		ROOT="$_LOCALEMU_READY_ROOT"
 		# shellcheck disable=SC1091
@@ -95,6 +93,8 @@ localemu_signed_ok() {
 
 # localemu_wait_ready [endpoint] [timeout_s] [consecutive_passes] [extra calls]
 # Extra calls are ';'-separated aws CLI args, e.g. "lambda list-functions --max-items 1".
+# LOCALEMU_READY_BASE_CALLS replaces the default STS/IAM/EC2 set (same format) for
+# emulators started with a narrow SERVICES list.
 localemu_wait_ready() {
 	local ep="${1:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
 	local timeout="${2:-180}" need="${3:-3}" extra="${4:-}"
