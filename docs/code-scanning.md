@@ -23,7 +23,7 @@ Ignore lists cut mock/sample noise. **Existing** alerts under ignored paths may 
 ## Common LocalEmu false positives
 
 1. **Bind all interfaces** — private DNS, Transfer SFTP, ELBv2 listeners, ephemeral port allocate. Required so containers and host tooling can reach the emulator the way they reach AWS endpoints.
-2. **“Clear-text secret” logs** — variables named `secret` / proximity to `MasterUserPassword` when the log line prints an ARN, id list, or boolean.
+2. **“Clear-text secret” logs** — variables named `secret` / proximity to `MasterUserPassword` when the log line prints an ARN, id list, or boolean. A common trigger is a case-insensitive lookup that loops over every `request.items()` (e.g. `_request_flag`) after `MasterUserPassword` was written into that dict: CodeQL treats any returned value as the password. Read canonical keys with `request.get("DBClusterIdentifier")` before logging ids (`20-rds-mysql.py`, #988).
 3. **Local secret meta files** — e.g. RDS host-port JSON under the stack data dir so published ports survive restart. Local-only; not a cloud KMS story.
 4. **Design mocks** — static `design/stackwrangler-console/` JS using `innerHTML` for OD previews.
 5. **Example egress / SSRF** — smoke Lambdas that fetch `event.publicUrl` / `peerUrl` on purpose ([examples/serverless-v3-rest/slices/egress](../examples/serverless-v3-rest/slices/egress/)).
