@@ -4,7 +4,7 @@
 #   ./bin/coverage-report.sh           # human summary
 #   ./bin/coverage-report.sh --json    # machine
 #   ./bin/coverage-report.sh --gaps    # list open gaps (matrix no/debt, paths thin/missing/debt)
-#   ./bin/coverage-report.sh --self-test  # classifier + freeish unit checks
+#   ./bin/coverage-report.sh --self-test  # classifier + freeish + catalog parse unit checks
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -106,8 +106,62 @@ def freeish_cost_line(cost_line: str) -> bool:
     return ("$0" in low or "free-tier" in low or "~$0" in low) and not metered
 
 
+class CatalogError(Exception):
+    pass
+
+
+def parse_catalog(text: str) -> list:
+    """catalog.yaml → [{id, suites, cost_tier, script}]; same schema as bin/parity.
+
+    Zero parsed checks is an error so a format change can't read as 0% free-ci (#994).
+    """
+    try:
+        import yaml
+    except ImportError:
+        raise CatalogError("PyYAML missing (install python3-yaml)")
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        raise CatalogError(f"invalid YAML: {e}")
+    checks = data.get("checks") if isinstance(data, dict) else None
+    entries = []
+    for c in checks or []:
+        if not isinstance(c, dict) or not c.get("id"):
+            continue
+        entries.append(
+            {
+                "id": str(c["id"]),
+                "suites": [str(s) for s in (c.get("suites") or [])],
+                "cost_tier": str(c.get("cost_tier") or ""),
+                "script": str(c.get("script") or ""),
+            }
+        )
+    if not entries:
+        raise CatalogError("parsed 0 checks (expected top-level `checks:` list with `id:` entries)")
+    return entries
+
+
+def load_catalog(path: Path) -> list:
+    if not path.is_file():
+        raise CatalogError("missing (free-ci % needs the parity catalog)")
+    return parse_catalog(path.read_text(encoding="utf-8"))
+
+
+def free_ci_score(entries: list, uncatalogued_free: list) -> tuple:
+    """free-ci % = unique free-tier ids in free-ci / (unique free-tier ids + uncatalogued free legacy)."""
+    free_tier_ids = sorted({e["id"] for e in entries if e["cost_tier"] == "free"})
+    free_ci_ids = sorted(
+        {e["id"] for e in entries if e["cost_tier"] == "free" and "free-ci" in e["suites"]}
+    )
+    num = len(free_ci_ids)
+    denom = len(free_tier_ids) + len(uncatalogued_free)
+    if not denom:
+        raise CatalogError("free-ci denominator is 0 (no cost_tier: free checks or free legacy scripts)")
+    return free_ci_ids, free_tier_ids, num, denom, 100.0 * num / denom
+
+
 def run_self_test() -> int:
-    """Unit checks for matrix classifier + freeish detection (#676)."""
+    """Unit checks for matrix classifier, freeish detection (#676), catalog parse (#994)."""
     cases = [
         # covered prose (must not be greedy leading-token gaps)
         ("no default route; route removed", "covered"),
@@ -161,11 +215,94 @@ def run_self_test() -> int:
         if got != want:
             print(f"FAIL freeish: {line!r} -> {got!r} (want {want!r})", file=sys.stderr)
             failed += 1
+    catalog_cases = [
+        (
+            "block",
+            "version: 1\nchecks:\n- id: a\n  cost_tier: free\n  suites:\n  - iam\n  - free-ci\n"
+            "  script: smokes/parity/checks/a.sh\n- id: b\n  cost_tier: metered\n  suites:\n  - iam\n",
+            [("a", ["iam", "free-ci"], "free", "smokes/parity/checks/a.sh"), ("b", ["iam"], "metered", "")],
+        ),
+        (
+            "flow",
+            "version: 1\nchecks:\n  - id: a\n    cost_tier: free\n    suites: [iam, 'free-ci']\n"
+            "    script: smokes/parity/checks/a.sh\n",
+            [("a", ["iam", "free-ci"], "free", "smokes/parity/checks/a.sh")],
+        ),
+    ]
+    for name, text, want in catalog_cases:
+        try:
+            got = [(e["id"], e["suites"], e["cost_tier"], e["script"]) for e in parse_catalog(text)]
+        except CatalogError as e:
+            got = f"CatalogError: {e}"
+        if got != want:
+            print(f"FAIL catalog {name}: {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
+    catalog_errors = [
+        ("empty checks", "version: 1\nchecks: []\n"),
+        ("no checks key", "version: 1\n"),
+        ("checks without ids", "version: 1\nchecks:\n- title: x\n"),
+    ]
+    for name, text in catalog_errors:
+        try:
+            parse_catalog(text)
+        except CatalogError:
+            continue
+        print(f"FAIL catalog {name}: parsed without CatalogError", file=sys.stderr)
+        failed += 1
+    try:
+        load_catalog(Path("/nonexistent/smokes/parity/catalog.yaml"))
+        print("FAIL catalog missing file: loaded without CatalogError", file=sys.stderr)
+        failed += 1
+    except CatalogError:
+        pass
+
+    def ent(cid, tier, suites):
+        return {"id": cid, "suites": suites, "cost_tier": tier, "script": ""}
+
+    score_cases = [
+        (
+            "dedupe + metered excluded",
+            [
+                ent("a", "free", ["free-ci"]),
+                ent("a", "free", ["free-ci", "iam"]),
+                ent("b", "free", ["iam"]),
+                ent("m", "metered", ["free-ci"]),
+            ],
+            [],
+            (1, 2),
+        ),
+        ("uncatalogued free in denom", [ent("a", "free", ["free-ci"])], ["x.sh"], (1, 2)),
+    ]
+    for name, ents, unc, want in score_cases:
+        try:
+            _, _, num, denom, pct = free_ci_score(ents, unc)
+            got = (num, denom)
+            if pct > 100.0:
+                got = f"pct {pct} > 100"
+        except CatalogError as e:
+            got = f"CatalogError: {e}"
+        if got != want:
+            print(f"FAIL free-ci score {name}: {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
+    try:
+        free_ci_score([ent("m", "metered", ["free-ci"])], [])
+        print("FAIL free-ci score zero denominator: no CatalogError", file=sys.stderr)
+        failed += 1
+    except CatalogError:
+        pass
+    score_total = len(score_cases) + 2
     if failed:
         print(f"coverage-report self-test: {failed} failure(s)", file=sys.stderr)
         return 1
-    print(f"OK coverage-report self-test ({len(cases)} classify + {len(freeish_cases)} freeish)")
+    print(
+        f"OK coverage-report self-test ({len(cases)} classify + {len(freeish_cases)} freeish"
+        f" + {len(catalog_cases) + len(catalog_errors)} catalog + {score_total} catalog/score guards)"
+    )
     return 0
+
+
+if mode == "self_test":
+    sys.exit(run_self_test())
 
 matrix_gaps = []
 matrix = {"covered": 0, "gap": 0, "na": 0, "cells": 0, "rows": 0}
@@ -258,35 +395,12 @@ paths_pct = (100.0 * paths_score / applicable_p) if applicable_p else 0.0
 
 # --- free-ci catalog --------------------------------------------------------
 catalog_path = root / "smokes" / "parity" / "catalog.yaml"
-free_ci = []
-free_tier = []
-catalogued_scripts = set()
-if catalog_path.is_file():
-    text = catalog_path.read_text(encoding="utf-8")
-    # lightweight block parse — enough for our catalog shape
-    blocks = re.split(r"\n  - id:", text)
-    for i, block in enumerate(blocks):
-        if i == 0:
-            continue
-        bid_m = re.match(r"\s*([^\n]+)", block)
-        if not bid_m:
-            continue
-        cid = bid_m.group(1).strip()
-        suites_m = re.search(r"suites:\s*\[([^\]]*)\]", block)
-        tier_m = re.search(r"cost_tier:\s*(\w+)", block)
-        script_m = re.search(r"script:\s*(\S+)", block)
-        suites = []
-        if suites_m:
-            suites = [s.strip().strip("'\"") for s in suites_m.group(1).split(",") if s.strip()]
-        tier = tier_m.group(1) if tier_m else ""
-        script = script_m.group(1) if script_m else ""
-        if script:
-            catalogued_scripts.add(Path(script).name)
-        entry = {"id": cid, "suites": suites, "cost_tier": tier, "script": script}
-        if "free-ci" in suites:
-            free_ci.append(entry)
-        if tier == "free":
-            free_tier.append(entry)
+try:
+    entries = load_catalog(catalog_path)
+except CatalogError as e:
+    print(f"error: {catalog_path.relative_to(root)}: {e}", file=sys.stderr)
+    sys.exit(1)
+catalogued_scripts = {Path(e["script"]).name for e in entries if e["script"]}
 
 legacy_dir = root / "smokes" / "parity"
 uncatalogued_free = []
@@ -308,10 +422,11 @@ if legacy_dir.is_dir():
         else:
             uncatalogued_other.append(rel)
 
-# Denominator = free-tier in catalog + uncatalogued free legacy
-free_denom = len({e["id"] for e in free_tier}) + len(uncatalogued_free)
-free_num = len(free_ci)
-free_pct = (100.0 * free_num / free_denom) if free_denom else 0.0
+try:
+    free_ci_ids, free_tier_ids, free_num, free_denom, free_pct = free_ci_score(entries, uncatalogued_free)
+except CatalogError as e:
+    print(f"error: {catalog_path.relative_to(root)}: {e}", file=sys.stderr)
+    sys.exit(1)
 
 # overall: equal weight matrix + paths + free-ci inventory
 overall = (matrix_pct + paths_pct + free_pct) / 3.0
@@ -339,16 +454,13 @@ report = {
     "free_ci": {
         "pct": round(free_pct, 1),
         "in_suite": free_num,
-        "free_tier_catalogued": len(free_tier),
+        "free_tier_catalogued": len(free_tier_ids),
         "uncatalogued_free": uncatalogued_free,
         "uncatalogued_other": uncatalogued_other,
         "denominator": free_denom,
-        "ids": [e["id"] for e in free_ci],
+        "ids": free_ci_ids,
     },
 }
-
-if mode == "self_test":
-    sys.exit(run_self_test())
 
 if mode == "json":
     print(json.dumps(report, indent=2))
