@@ -45,8 +45,45 @@ updates:
       # This example exists to exercise Serverless v3; v4 is covered by the v4 examples.
       - dependency-name: serverless
         update-types: ["version-update:semver-major"]
+      # @serverless/dashboard-plugin calls require('simple-git')(); simple-git v4 dropped the CJS function export.
+      - dependency-name: simple-git
+        update-types: ["version-update:semver-major"]
+      # archiver-utils / yamljs under serverless v3 call glob(..., cb); glob v9+ removed callbacks.
+      - dependency-name: glob
+        update-types: ["version-update:semver-major"]
     groups:
       examples-v3:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /examples/serverless-v3-rest/slices/domain-manager
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    ignore:
+      # Slice exercises serverless-domain-manager v7 on Serverless v3 (#329).
+      - dependency-name: serverless
+        update-types: ["version-update:semver-major"]
+      - dependency-name: serverless-domain-manager
+        update-types: ["version-update:semver-major"]
+      # Same Serverless v3 transitive constraints as /examples/serverless-v3-rest.
+      - dependency-name: simple-git
+        update-types: ["version-update:semver-major"]
+      - dependency-name: glob
+        update-types: ["version-update:semver-major"]
+    groups:
+      examples-v3-domain-manager:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /examples/cdk/s3-lambda
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      examples-cdk:
         patterns: ["*"]
 
   - package-ecosystem: npm

@@ -97,7 +97,7 @@ export async function getObject(
   if (!body) {
     throw new Error('Empty object body')
   }
-  const bytes = await body.transformToByteArray()
+  const bytes = new Uint8Array(await body.transformToByteArray())
   const contentType = out.ContentType || guessContentType(key)
   return {
     blob: new Blob([bytes], { type: contentType }),
