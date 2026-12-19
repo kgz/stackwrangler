@@ -1504,7 +1504,7 @@ def _install() -> None:
                 request["MasterUserPassword"],
             )
         # Refresh reader forwarder targets when a cluster member is added.
-        cluster_id = _request_flag(request, "DBClusterIdentifier")
+        cluster_id = request.get("DBClusterIdentifier")
         if isinstance(cluster_id, str) and cluster_id:
             try:
                 _ensure_reader_endpoint(cluster_id)
