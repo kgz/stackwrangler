@@ -16,6 +16,7 @@ import { isAccountTopology } from '../src/lib/topologyGuard.ts'
 import {
   DEFAULT_TOPOLOGY_DEADLINE_MS,
   parseTopologyDeadlineMs,
+  TOPOLOGY_CANCEL_MESSAGE,
   TOPOLOGY_TIMEOUT_CODE,
   TopologyUnreachableError,
   unreachableFromSnapshotBody,
@@ -79,6 +80,7 @@ for (const bad of ['', '0', '-1', '1.5', '10s']) {
 const DEADLINE_MS = 250
 let hang = true
 let hungHits = 0
+let onHungHit: (() => void) | undefined
 let healthyHits = 0
 const openSockets = new Set<Socket>()
 
@@ -136,6 +138,7 @@ const fakeEmu = createNetServer((socket) => {
     handled = true
     if (hang) {
       hungHits += 1
+      onHungHit?.()
       return
     }
     healthyHits += 1
@@ -153,10 +156,24 @@ const emuAddr = fakeEmu.address()
 if (!emuAddr || typeof emuAddr === 'string') throw new Error('fakeEmu has no port')
 const emuUrl = `http://127.0.0.1:${emuAddr.port}`
 
-type SnapshotMode = 'plain-502' | 'timeout-502' | '404' | 'throw' | 'non-json-502' | 'hang'
+type SnapshotMode =
+  | 'plain-502'
+  | 'timeout-502'
+  | '404'
+  | 'throw'
+  | 'non-json-502'
+  | 'hang'
+  | 'gated-404'
 let snapshotMode: SnapshotMode = 'plain-502'
 let snapshotHits = 0
 let snapshotAborts = 0
+let snapshotGate: Promise<void> = Promise.resolve()
+let releaseSnapshotGate: () => void = () => {}
+function armSnapshotGate(): void {
+  snapshotGate = new Promise<void>((resolve) => {
+    releaseSnapshotGate = resolve
+  })
+}
 const realFetch = globalThis.fetch
 async function browserFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -166,6 +183,25 @@ async function browserFetch(input: string | URL | Request, init?: RequestInit): 
     if (snapshotMode === 'throw') throw new TypeError('fetch failed')
     if (snapshotMode === 'non-json-502') {
       return new Response('<html>Bad Gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } })
+    }
+    if (snapshotMode === 'gated-404') {
+      const signal = init?.signal
+      return new Promise<Response>((resolve, reject) => {
+        let settled = false
+        const onAbort = () => {
+          if (settled) return
+          settled = true
+          snapshotAborts += 1
+          reject(signal?.reason)
+        }
+        signal?.addEventListener('abort', onAbort, { once: true })
+        void snapshotGate.then(() => {
+          if (settled) return
+          settled = true
+          signal?.removeEventListener('abort', onAbort)
+          resolve(new Response('not found', { status: 404 }))
+        })
+      })
     }
     if (snapshotMode === 'hang') {
       const signal = init?.signal
@@ -327,7 +363,7 @@ try {
     `ms=${hungDev.ms} hungHits=${hungHits} aborts=${snapshotAborts} err=${errName(hungDev.value)}`,
   )
 
-  // Query cancel aborts the in-flight snapshot fetch and frees the slot.
+  // Query cancel aborts the in-flight snapshot fetch with a cancel reason (not timeout) and frees the slot.
   snapshotAborts = 0
   const cancel = new AbortController()
   const cancelled = settle(mod.fetchAccountTopology({ force: true, signal: cancel.signal }))
@@ -338,6 +374,11 @@ try {
     !c.ok && c.ms < DEADLINE_MS - 50 && snapshotAborts === 1 && !(c.value instanceof Error && c.value.name === 'TopologyUnreachableError'),
     `ok=${c.ok} ms=${c.ms} aborts=${snapshotAborts} err=${errName(c.value)}`,
   )
+  check(
+    'browser: Query cancel rejects with cancel reason, not timeout',
+    c.value instanceof Error && c.value.name === 'AbortError' && c.value.message === TOPOLOGY_CANCEL_MESSAGE,
+    errName(c.value),
+  )
   snapshotMode = '404'
   hang = false
   const afterCancel = await settle(mod.fetchAccountTopology({ force: true }))
@@ -346,6 +387,136 @@ try {
     afterCancel.ok && isAccountTopology(afterCancel.value),
     afterCancel.ok ? '' : errName(afterCancel.value),
   )
+
+  // Cancel after fallback fan-out started: in-flight SDK calls + queued emuLimit tasks abort, next call fresh.
+  snapshotMode = '404'
+  hang = true
+  hungHits = 0
+  const fanOutStarted = new Promise<void>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('fan-out did not reach 4 in-flight SDK calls')), 2000)
+    onHungHit = () => {
+      if (hungHits >= 4) {
+        onHungHit = undefined
+        clearTimeout(t)
+        resolve()
+      }
+    }
+  })
+  const fanOutCancel = new AbortController()
+  const cancelledFanOut = settle(mod.fetchAccountTopology({ force: true, signal: fanOutCancel.signal }))
+  await fanOutStarted
+  const socketsAtCancel = openSockets.size
+  fanOutCancel.abort()
+  const cf = await cancelledFanOut
+  const closeStart = Date.now()
+  while (openSockets.size > 0 && Date.now() - closeStart < 500) {
+    await new Promise((r) => setTimeout(r, 5))
+  }
+  check(
+    'browser: cancel during fan-out rejects with cancel reason before deadline',
+    !cf.ok &&
+      cf.ms < DEADLINE_MS - 30 &&
+      cf.value instanceof Error &&
+      cf.value.name === 'AbortError' &&
+      cf.value.message === TOPOLOGY_CANCEL_MESSAGE,
+    `ok=${cf.ok} ms=${cf.ms} err=${errName(cf.value)}`,
+  )
+  check(
+    'browser: cancel during fan-out aborts in-flight SDK sockets and queued emuLimit tasks',
+    socketsAtCancel === 4 && openSockets.size === 0 && hungHits === 4,
+    `socketsAtCancel=${socketsAtCancel} openNow=${openSockets.size} hungHits=${hungHits}`,
+  )
+  hang = false
+  healthyHits = 0
+  const afterFanOutCancel = await settle(mod.fetchAccountTopology({ force: true }))
+  check(
+    'browser: next call after fan-out cancel starts fresh',
+    afterFanOutCancel.ok &&
+      isAccountTopology(afterFanOutCancel.value) &&
+      afterFanOutCancel.value.source === 'client-fanout' &&
+      healthyHits >= 20,
+    `ok=${afterFanOutCancel.ok} healthyHits=${healthyHits} err=${afterFanOutCancel.ok ? '' : errName(afterFanOutCancel.value)}`,
+  )
+
+  // Shared-run cancel: signal-less joiner must survive when the other caller cancels (both orders).
+  snapshotMode = 'gated-404'
+  hang = false
+  {
+    armSnapshotGate()
+    snapshotAborts = 0
+    healthyHits = 0
+    const cStarter = new AbortController()
+    const pStarter = settle(mod.fetchAccountTopology({ force: true, signal: cStarter.signal }))
+    const pSignalLessJoiner = settle(mod.fetchAccountTopology({ force: true }))
+    cStarter.abort()
+    const rStarter = await pStarter
+    check(
+      'browser: shared-run starter cancel detaches starter without aborting flight',
+      !rStarter.ok &&
+        rStarter.value instanceof Error &&
+        rStarter.value.message === TOPOLOGY_CANCEL_MESSAGE &&
+        snapshotAborts === 0,
+      `aborts=${snapshotAborts} err=${errName(rStarter.value)}`,
+    )
+    releaseSnapshotGate()
+    const rJoiner = await pSignalLessJoiner
+    check(
+      'browser: signal-less joiner survives starter cancel and resolves',
+      rJoiner.ok && isAccountTopology(rJoiner.value) && rJoiner.value.source === 'client-fanout' && healthyHits >= 20,
+      `ok=${rJoiner.ok} healthyHits=${healthyHits} err=${rJoiner.ok ? '' : errName(rJoiner.value)}`,
+    )
+  }
+  {
+    armSnapshotGate()
+    snapshotAborts = 0
+    healthyHits = 0
+    const pSignalLessStarter = settle(mod.fetchAccountTopology({ force: true }))
+    const cJoiner = new AbortController()
+    const pJoiner = settle(mod.fetchAccountTopology({ force: true, signal: cJoiner.signal }))
+    cJoiner.abort()
+    const rJoiner = await pJoiner
+    check(
+      'browser: shared-run joiner cancel detaches joiner without aborting signal-less starter',
+      !rJoiner.ok &&
+        rJoiner.value instanceof Error &&
+        rJoiner.value.message === TOPOLOGY_CANCEL_MESSAGE &&
+        snapshotAborts === 0,
+      `aborts=${snapshotAborts} err=${errName(rJoiner.value)}`,
+    )
+    releaseSnapshotGate()
+    const rStarter = await pSignalLessStarter
+    check(
+      'browser: signal-less starter survives joiner cancel and resolves',
+      rStarter.ok && isAccountTopology(rStarter.value) && rStarter.value.source === 'client-fanout' && healthyHits >= 20,
+      `ok=${rStarter.ok} healthyHits=${healthyHits} err=${rStarter.ok ? '' : errName(rStarter.value)}`,
+    )
+  }
+  {
+    armSnapshotGate()
+    snapshotAborts = 0
+    const ca = new AbortController()
+    const cb = new AbortController()
+    const pa = settle(mod.fetchAccountTopology({ force: true, signal: ca.signal }))
+    const pb = settle(mod.fetchAccountTopology({ force: true, signal: cb.signal }))
+    ca.abort()
+    const ra = await pa
+    check(
+      'browser: shared-run stays alive while one signal caller remains',
+      !ra.ok && snapshotAborts === 0,
+      `aborts=${snapshotAborts} err=${errName(ra.value)}`,
+    )
+    cb.abort()
+    const rb = await pb
+    check(
+      'browser: shared-run abandons once all signal callers cancel',
+      !rb.ok &&
+        rb.value instanceof Error &&
+        rb.value.message === TOPOLOGY_CANCEL_MESSAGE &&
+        snapshotAborts === 1,
+      `aborts=${snapshotAborts} err=${errName(rb.value)}`,
+    )
+    releaseSnapshotGate()
+  }
 } finally {
   await vite.close()
   for (const s of openSockets) s.destroy()

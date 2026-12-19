@@ -96,6 +96,7 @@ import { isAccountTopology } from './topologyGuard'
 import { singleFlight } from './singleFlight'
 import {
   parseTopologyDeadlineMs,
+  topologyCancelError,
   TopologyUnreachableError,
   unreachableFromSnapshotBody,
   withTopologyDeadline,
@@ -2102,15 +2103,25 @@ function warnTopologyBudget(fetchMs: number, source: TopologySource): void {
   }
 }
 
+const flightJoiners = new WeakMap<
+  Promise<AccountTopology>,
+  { uncancelled: number }
+>()
+
 /**
  * Single-flight + short cache — StrictMode/HMR must not stampede /aws-iam.
- * `signal` (TanStack Query cancel) abandons the run: aborts the snapshot
- * fetch / fan-out and frees the slot.
+ * `signal` (TanStack Query cancel) detaches this caller with a cancel error and
+ * only abandons the underlying run once every joiner has cancelled (a
+ * signal-less joiner never gets the abort rejection).
  */
 export function fetchAccountTopology(opts?: {
   force?: boolean
   signal?: AbortSignal
 }): Promise<AccountTopology> {
+  const caller = opts?.signal
+  if (caller?.aborted) {
+    return Promise.reject(topologyCancelError())
+  }
   const force = opts?.force === true
   if (
     !force &&
@@ -2122,25 +2133,54 @@ export function fetchAccountTopology(opts?: {
   const run = topologyFlight.run((signal) =>
     fetchAccountTopologyUncached(signal),
   )
-  const caller = opts?.signal
-  if (caller) {
-    const onCancel = () => {
-      topologyFlight.abandon(run)
-    }
-    if (caller.aborted) onCancel()
-    else {
-      caller.addEventListener('abort', onCancel, { once: true })
-      void run
-        .finally(() => caller.removeEventListener('abort', onCancel))
-        .catch(() => {})
-    }
+  let state = flightJoiners.get(run)
+  if (!state) {
+    state = { uncancelled: 0 }
+    flightJoiners.set(run, state)
   }
-  return run
+  state.uncancelled += 1
+  if (!caller) return run
+
+  return new Promise<AccountTopology>((resolve, reject) => {
+    let settled = false
+    let cancelled = false
+    const onCancel = () => {
+      if (settled || cancelled) return
+      cancelled = true
+      const reason = topologyCancelError()
+      state.uncancelled -= 1
+      const abandoned =
+        state.uncancelled === 0 && topologyFlight.abandon(run, reason)
+      if (!abandoned) {
+        settled = true
+        reject(reason)
+      }
+    }
+    caller.addEventListener('abort', onCancel, { once: true })
+    run.then(
+      (value) => {
+        if (settled) return
+        settled = true
+        caller.removeEventListener('abort', onCancel)
+        if (cancelled) reject(topologyCancelError())
+        else resolve(value)
+      },
+      (err: unknown) => {
+        if (settled) return
+        settled = true
+        caller.removeEventListener('abort', onCancel)
+        reject(cancelled ? topologyCancelError() : err)
+      },
+    )
+  })
 }
 
 /** Server deadline hook (#977): aborts the hung run and frees the single-flight slot. */
-export function abandonTopologyInflight(target?: Promise<unknown>): boolean {
-  return topologyFlight.abandon(target)
+export function abandonTopologyInflight(
+  target?: Promise<unknown>,
+  reason?: unknown,
+): boolean {
+  return topologyFlight.abandon(target, reason)
 }
 
 function tgHealthGap(names: string[]): TopologyGap {
@@ -2267,6 +2307,7 @@ async function fetchBrowserTopologyWithDeadline(
     )
   } catch (err) {
     if (timedOut) throw new TopologyUnreachableError(ms)
+    if (parent.aborted) throw emuAbortReason(parent)
     throw err
   } finally {
     parent.removeEventListener('abort', onParentAbort)

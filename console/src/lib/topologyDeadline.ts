@@ -10,6 +10,11 @@ export function parseTopologyDeadlineMs(raw: string | undefined): number {
 
 /** Stable `code` on the /_awsl/topology 502 body when the server load hit its deadline. */
 export const TOPOLOGY_TIMEOUT_CODE = 'topology_timeout'
+export const TOPOLOGY_CANCEL_MESSAGE = 'Topology load cancelled'
+
+export function topologyCancelError(): DOMException {
+  return new DOMException(TOPOLOGY_CANCEL_MESSAGE, 'AbortError')
+}
 
 export class TopologyTimeoutError extends Error {
   readonly timeoutMs: number

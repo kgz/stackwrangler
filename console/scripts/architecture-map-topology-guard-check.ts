@@ -296,6 +296,23 @@ check('deadline: late result does not rewrite response', late.res.statusCode ===
     return new Promise<number>(() => {})
   })
   check('flight: abandon aborts the run signal', f.abandon() && seenSignal?.aborted === true)
+  check(
+    'flight: default abandon reason names timeout',
+    seenSignal?.reason instanceof Error && seenSignal.reason.message === 'Topology load timed out',
+    String(seenSignal?.reason),
+  )
+  let cancelSignal: AbortSignal | undefined
+  const fc = singleFlight<number>(() => {})
+  const pc = fc.run((sig) => {
+    cancelSignal = sig
+    return new Promise<number>(() => {})
+  })
+  const customReason = new DOMException('Topology load cancelled', 'AbortError')
+  check(
+    'flight: abandon forwards explicit cancel reason',
+    fc.abandon(pc, customReason) && cancelSignal?.reason === customReason,
+    String(cancelSignal?.reason),
+  )
 }
 
 {
