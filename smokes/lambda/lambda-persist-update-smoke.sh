@@ -9,6 +9,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 EMU="${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}"
 REGION="${STACKWRANGLER_REGION:-${AWSBOX_REGION:-us-east-1}}"
@@ -35,13 +37,20 @@ aws_emu() {
 }
 
 cleanup() {
+	local rc=$?
 	aws_emu lambda delete-function --function-name "$FN" >/dev/null 2>&1 || true
 	aws_emu iam delete-role --role-name "$ROLE_NAME" >/dev/null 2>&1 || true
 	rm -f "$ZIP1" "$ZIP2" "$OUT"
 	# Drop override first so recreate does not keep the named persist volume.
 	rm -f "$OVERRIDE"
-	"${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null 2>&1 || true
+	if ! "${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
+		echo "FAIL: cleanup could not recreate localstack" >&2
+		((rc)) || rc=1
+	fi
 	docker volume rm -f "$VOL" >/dev/null 2>&1 || true
+	echo "== cleanup: wait for LocalEmu after recreate =="
+	localemu_wait_ready "$EMU" 180 3 "lambda list-functions --max-items 1" || { ((rc)) || rc=1; }
+	exit "$rc"
 }
 trap cleanup EXIT
 
@@ -55,25 +64,6 @@ code = b"""exports.handler = async () => ({ marker: "${marker}" });
 with zipfile.ZipFile("${path}", "w", compression=zipfile.ZIP_DEFLATED) as z:
     z.writestr("index.js", code)
 PY
-}
-
-wait_ready() {
-	# Prefer /_localemu/health — any HTTP on / races mid --force-recreate
-	# (dying gateway still answers; create then lands on a wiped process →
-	# get-function empty State for the whole wait_state loop).
-	local body=""
-	for _ in $(seq 1 90); do
-		body="$(curl -sf --max-time 2 "$EMU/_localemu/health" 2>/dev/null || true)"
-		if [[ "$body" == *'"services"'* ]]; then
-			if aws_emu iam list-roles --max-items 1 >/dev/null 2>&1 \
-				&& aws_emu lambda list-functions --max-items 1 >/dev/null 2>&1; then
-				return 0
-			fi
-		fi
-		sleep 2
-	done
-	echo "FAIL: LocalEmu not ready (health/IAM/Lambda)" >&2
-	return 1
 }
 
 wait_state() {
@@ -122,7 +112,7 @@ recreate_localemu() {
 	"${COMPOSE[@]}" -f "$OVERRIDE" stop localstack >/dev/null
 	wipe_persisted_s3_bodies
 	"${COMPOSE[@]}" -f "$OVERRIDE" up -d --force-recreate --no-deps localstack >/dev/null
-	wait_ready
+	localemu_wait_ready "$EMU" 180 3 "lambda list-functions --max-items 1"
 }
 
 cat >"$OVERRIDE" <<EOF
@@ -142,7 +132,7 @@ EOF
 
 echo "== #713 PERSISTENCE=1 recreate volume ${VOL} =="
 "${COMPOSE[@]}" -f "$OVERRIDE" up -d --force-recreate --no-deps localstack >/dev/null
-wait_ready
+localemu_wait_ready "$EMU" 180 3 "lambda list-functions --max-items 1"
 
 TRUST='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
 aws_emu iam create-role --role-name "$ROLE_NAME" --assume-role-policy-document "$TRUST" >/dev/null

@@ -9,6 +9,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 EMU="${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}"
 REGION="${STACKWRANGLER_REGION:-${AWSBOX_REGION:-us-east-1}}"
@@ -20,11 +22,18 @@ COMPOSE=(docker compose -p "$PROJECT" -f "$ROOT/docker-compose.yml")
 OVERRIDE="$(mktemp "${TMPDIR:-/tmp}/sw-persist-s3-XXXXXX.yml")"
 
 cleanup() {
+	local rc=$?
 	aws --endpoint-url "$EMU" --region "$REGION" s3 rb "s3://${BUCKET}" --force >/dev/null 2>&1 || true
 	# Drop the persist override so the volume can be removed (and leave hermetic PERSISTENCE=0).
-	"${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null 2>&1 || true
+	if ! "${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
+		echo "FAIL: cleanup could not recreate localstack" >&2
+		((rc)) || rc=1
+	fi
 	rm -f "$OVERRIDE"
 	docker volume rm -f "$VOL" >/dev/null 2>&1 || true
+	echo "== cleanup: wait for LocalEmu after recreate =="
+	localemu_wait_ready "$EMU" 180 || { ((rc)) || rc=1; }
+	exit "$rc"
 }
 trap cleanup EXIT
 
@@ -43,17 +52,7 @@ EOF
 echo "== persistence override (volume ${VOL}) =="
 "${COMPOSE[@]}" -f "$OVERRIDE" up -d --force-recreate --no-deps localstack >/dev/null
 
-wait_ready() {
-	local code=""
-	for _ in $(seq 1 90); do
-		code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$EMU/" || true)"
-		[[ "$code" =~ ^[12345][0-9][0-9]$ ]] && return 0
-		sleep 2
-	done
-	echo "FAIL: LocalEmu not ready (${code:-none})" >&2
-	return 1
-}
-wait_ready
+localemu_wait_ready "$EMU" 180
 
 aws_emu() { command aws --endpoint-url "$EMU" --region "$REGION" "$@"; }
 
@@ -63,7 +62,7 @@ echo "before-recreate" | aws_emu s3 cp - "s3://${BUCKET}/k" >/dev/null
 # Flush ON_SHUTDOWN save, then recreate so /tmp is wiped but the volume stays.
 "${COMPOSE[@]}" -f "$OVERRIDE" stop localstack >/dev/null
 "${COMPOSE[@]}" -f "$OVERRIDE" up -d --force-recreate --no-deps localstack >/dev/null
-wait_ready
+localemu_wait_ready "$EMU" 180
 
 got="$(aws_emu s3 cp "s3://${BUCKET}/k" -)"
 [[ "$got" == "before-recreate" ]] || {

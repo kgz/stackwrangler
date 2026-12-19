@@ -9,6 +9,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 HOST_PORT="${AWSBOX_VPCE_HOST_PORT:-24568}"
 CREDS_PORT="${AWSBOX_VPCE_ECS_CREDS_PORT:-24571}"
@@ -78,13 +80,7 @@ trap cleanup EXIT
 
 echo "endpoint ${EP}"
 docker compose -f "$ROOT/docker-compose.yml" up -d --force-recreate --no-deps localstack
-for _ in $(seq 1 90); do
-	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-	[[ "$code" =~ ^[12345][0-9][0-9]$ ]] && break
-	sleep 2
-done
-code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-[[ "$code" =~ ^[12345][0-9][0-9]$ ]] || fail "LocalEmu not ready at ${EP} (${code})"
+localemu_wait_ready "$EP" 180 || fail "LocalEmu not ready at ${EP}"
 
 LS="$(docker compose -f "$ROOT/docker-compose.yml" ps -q localstack)"
 [[ -n "$LS" ]] || fail "localstack container missing"

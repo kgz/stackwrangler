@@ -43,13 +43,13 @@ cleanup() {
 	rm -f "$OVERRIDE"
 	if ! "${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
 		echo "FAIL: cleanup could not recreate localstack" >&2
-		rc=1
+		((rc)) || rc=1
 	fi
 	docker volume rm -f "$VOL" >/dev/null 2>&1 || true
 	echo "== cleanup: wait for LocalEmu after recreate =="
 	if ! localemu_wait_ready "$EMU" 180; then
 		echo "FAIL: cleanup left LocalEmu unready" >&2
-		rc=1
+		((rc)) || rc=1
 	fi
 	exit "$rc"
 }
