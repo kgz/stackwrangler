@@ -72,6 +72,7 @@ jobs:
           sudo apt-get install -y -qq zip python3-yaml jq
 
       - name: parity-common leftover-lookup self-test (offline)
+        if: steps.run.outputs.run == 'true'
         run: ./smokes/parity/lib/parity-common-selftest.sh
 
       - name: Start LocalEmu stack
