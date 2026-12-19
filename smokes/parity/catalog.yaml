@@ -229,6 +229,7 @@ checks:
   - platform
   - free-ci
   script: smokes/parity/checks/core-mode-local.sh
+  own_stack: true
   targets:
   - local
 - id: persist-save-fail-local
