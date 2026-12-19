@@ -44,6 +44,11 @@ _PORT_ALLOC_ERROR: contextvars.ContextVar[int | None] = contextvars.ContextVar(
     default=None,
 )
 
+# port_can_be_bound runs in LocalEmu's netns, so host-only listeners (IDE
+# port-forwarders, other stacks) only surface as a Docker start failure on the
+# worker thread. Keyed by DB instance id; guarded by _PENDING_LOCK (#1014).
+_BIND_CONFLICTS: dict[str, int] = {}
+
 _HOST_PORT_TAG_KEYS = ("stackwrangler:host-port", "awsbox:host-port")
 
 
@@ -131,19 +136,167 @@ def _resolve_preferred_host_port(request) -> int | None:
     return _tag_host_port(request)
 
 
-def _set_pending_host_port(db_id: object, port: int | None) -> None:
+def _norm_id(db_id: object) -> str | None:
+    # Moto lowercases DB instance / cluster ids; upstream passes the lowered id
+    # to the Docker manager while handlers still see the request's casing.
     if not isinstance(db_id, str) or not db_id:
+        return None
+    return db_id.lower()
+
+
+def _set_pending_host_port(db_id: object, port: int | None) -> None:
+    key = _norm_id(db_id)
+    if key is None:
         return
     with _PENDING_LOCK:
         if port is None:
-            _PENDING_HOST_PORTS.pop(db_id, None)
+            _PENDING_HOST_PORTS.pop(key, None)
         else:
-            _PENDING_HOST_PORTS[db_id] = int(port)
+            _PENDING_HOST_PORTS[key] = int(port)
 
 
 def _take_pending_host_port(db_id: str) -> int | None:
+    key = _norm_id(db_id)
+    if key is None:
+        return None
     with _PENDING_LOCK:
-        return _PENDING_HOST_PORTS.pop(db_id, None)
+        return _PENDING_HOST_PORTS.pop(key, None)
+
+
+def _bind_conflict_text(exc: BaseException) -> str | None:
+    # start_container raises a bare ContainerException() from the APIError, so
+    # the daemon text lives on __cause__ and str(exc) is empty.
+    cur: BaseException | None = exc
+    for _ in range(5):
+        if cur is None:
+            break
+        text = f"{getattr(cur, 'message', '') or ''} {cur}"
+        low = text.lower()
+        if "address already in use" in low or "port is already allocated" in low:
+            return text.strip()
+        cur = cur.__cause__ or cur.__context__
+    return None
+
+
+def _record_bind_conflict(db_id: str, port: int) -> None:
+    key = _norm_id(db_id)
+    if key is None:
+        return
+    with _PENDING_LOCK:
+        _BIND_CONFLICTS[key] = int(port)
+
+
+def _take_bind_conflict(db_id: object) -> int | None:
+    key = _norm_id(db_id)
+    if key is None:
+        return None
+    with _PENDING_LOCK:
+        return _BIND_CONFLICTS.pop(key, None)
+
+
+def _moto_rds_backend(context):
+    import moto.backends as moto_backends
+
+    return moto_backends.get_backend("rds")[context.account_id][context.region or "us-east-1"]
+
+
+def _remove_containers(*names: str) -> None:
+    from localemu.utils.docker_utils import DOCKER_CLIENT
+
+    for name in names:
+        try:
+            DOCKER_CLIENT.remove_container(name, force=True, check_existence=True)
+        except Exception:
+            LOG.warning("rollback: container %s removal failed", name, exc_info=True)
+
+
+def _remove_tls_leaf(db_id: str) -> None:
+    try:
+        from localemu.services.rds import provider
+
+        hook = getattr(provider, "_awsbox_remove_rds_tls_leaf", None)
+        if callable(hook):
+            hook(db_id)
+    except Exception:
+        LOG.warning("rollback: TLS leaf removal failed for %s", db_id, exc_info=True)
+
+
+def _rollback_instance(context, db_id: str) -> None:
+    """Undo a CreateDBInstance whose container never started (#1014).
+
+    Create already made the data volume, TLS leaf and (PERSISTENCE) host-port
+    meta; with the moto record gone a later DeleteDBInstance 404s first, so
+    nothing else would ever reclaim them.
+    """
+    key = _norm_id(db_id)
+    if key is None:
+        return
+    try:
+        backend = _moto_rds_backend(context)
+        moto_db = backend.databases.get(key)
+        if moto_db is not None:
+            # Rollback of a create the caller never got, so protection doesn't apply.
+            moto_db.deletion_protection = False
+            backend.delete_db_instance(key)
+    except Exception:
+        LOG.warning("rollback: moto instance %s delete failed", key, exc_info=True)
+    _remove_containers(f"localemu-rds-{key}")
+    _delete_instance_meta(key)
+    _remove_instance_data_volume(key)
+    _remove_tls_leaf(key)
+
+
+def _rollback_cluster(context, cluster_id: str) -> None:
+    """Undo a CreateDBCluster whose writer never started (#1016).
+
+    Upstream already ran ensure_cluster_network + orch.register_cluster and
+    20-rds-mysql stamped the reader-endpoint forwarder before we see the
+    conflict, so drop all of it alongside the moto record.
+    """
+    from localemu.utils.docker_utils import DOCKER_CLIENT
+
+    key = _norm_id(cluster_id)
+    if key is None:
+        return
+    try:
+        backend = _moto_rds_backend(context)
+        cluster = backend.clusters.get(key)
+        if cluster is not None:
+            cluster.deletion_protection = False
+            backend.delete_db_cluster(key)
+    except Exception:
+        LOG.warning("rollback: moto cluster %s delete failed", key, exc_info=True)
+    try:
+        from localemu.services.rds.cluster_orchestrator import get_orchestrator
+        from localemu.services.rds.docker.cluster_init import make_docker_cluster_ops
+
+        get_orchestrator(make_docker_cluster_ops()).forget_cluster(key)
+    except Exception:
+        LOG.warning("rollback: orchestrator forget failed for %s", key, exc_info=True)
+    _remove_containers(
+        f"localemu-rds-{key}-ro-endpoint",
+        f"localemu-rds-{key}-endpoint",
+        f"localemu-rds-{key}",
+    )
+    # 20-rds-mysql writes the reader-endpoint port file even without PERSISTENCE.
+    try:
+        from localemu import config
+
+        data = getattr(getattr(config, "dirs", None), "data", None)
+        if data:
+            ro_meta = Path(str(data)) / _RDS_META_DIRNAME / f"{key}-ro-endpoint.json"
+            ro_meta.unlink(missing_ok=True)
+    except Exception:
+        LOG.warning("rollback: reader endpoint meta removal failed for %s", key, exc_info=True)
+    _delete_instance_meta(key)
+    _remove_instance_data_volume(key)
+    _remove_tls_leaf(key)
+    try:
+        from localemu.services.rds.docker.db_manager import cluster_network_name
+
+        DOCKER_CLIENT.delete_network(cluster_network_name(key))
+    except Exception:
+        LOG.warning("rollback: cluster network removal failed for %s", key, exc_info=True)
 
 
 def _host_port_free(port: int, *, exclude_db_id: str | None = None) -> bool:
@@ -218,9 +371,10 @@ def _meta_dir() -> Path | None:
 
 def _meta_path(db_id: str) -> Path | None:
     root = _meta_dir()
-    if root is None:
+    key = _norm_id(db_id)
+    if root is None or key is None:
         return None
-    safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in db_id)
+    safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in key)
     return root / f"{safe}.json"
 
 
@@ -278,9 +432,10 @@ def _remove_instance_data_volume(db_id: str) -> None:
     ``docs/dev-mode.md`` says delete removes the volume in both modes.
     Never raise — delete API success must not depend on volume cleanup.
     """
-    if not db_id:
+    key = _norm_id(db_id)
+    if key is None:
         return
-    volume_name = f"localemu-rds-{db_id}-data"
+    volume_name = f"localemu-rds-{key}-data"
     try:
         import docker as docker_sdk
 
@@ -591,6 +746,15 @@ def _install() -> None:
             return orig_do(self, db_instance_id, engine, *args, **kwargs)
         except HostPortInUse:
             raise
+        except Exception as exc:
+            detail = _bind_conflict_text(exc) if preferred is not None else None
+            if detail is not None:
+                LOG.warning(
+                    "RDS %s: host port %s is held outside LocalEmu (%s)",
+                    db_instance_id, preferred, detail,
+                )
+                _record_bind_conflict(db_instance_id, preferred)
+            raise
         finally:
             _PREFERRED_HOST_PORT.reset(token)
 
@@ -610,6 +774,10 @@ def _install() -> None:
                     _raise_port_in_use(exc.port)
                 _apply_preferred_to_request(request, preferred)
             result = orig_create_instance(context, request)
+            conflict = _take_bind_conflict(db_id)
+            if conflict is not None:
+                _rollback_instance(context, db_id)
+                _raise_port_in_use(conflict)
             _raise_if_port_alloc_failed(preferred)
             return result
         except HostPortInUse as exc:
@@ -639,6 +807,10 @@ def _install() -> None:
                     _raise_port_in_use(exc.port)
                 _apply_preferred_to_request(request, preferred)
             result = orig_create_cluster(context, request)
+            conflict = _take_bind_conflict(cluster_id)
+            if conflict is not None:
+                _rollback_cluster(context, cluster_id)
+                _raise_port_in_use(conflict)
             _raise_if_port_alloc_failed(preferred)
             return result
         except HostPortInUse as exc:

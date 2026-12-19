@@ -102,6 +102,26 @@ def ensure_instance_leaf(
     return ca_crt, leaf_crt, leaf_key
 
 
+def remove_instance_leaf(db_instance_id: str) -> None:
+    """Drop ``rds-instances/<id>`` once the instance is deleted or never started."""
+    safe = _norm_leaf_id(db_instance_id)
+    if not safe:
+        return
+    import shutil
+
+    root = (TLS_DIR / INSTANCES_DIRNAME).resolve()
+    inst_dir = (root / safe).resolve()
+    if inst_dir.parent != root:
+        LOG.warning("rds TLS leaf cleanup refused for %r -> %s", db_instance_id, inst_dir)
+        return
+    try:
+        shutil.rmtree(inst_dir)
+    except FileNotFoundError:
+        return
+    except Exception:
+        LOG.warning("rds TLS leaf cleanup failed for %s", db_instance_id, exc_info=True)
+
+
 def apply_mysql_tls(container_config, db_instance_id: str) -> bool:
     """Bind-mount certs and inject mysqld SSL flags. Returns True if applied."""
     from localemu.utils.container_utils.container_client import BindMount
@@ -163,8 +183,15 @@ def is_mysql_family(engine: str) -> bool:
     return e in ("mysql", "mariadb") or e.startswith("aurora-mysql")
 
 
+def _norm_leaf_id(db_instance_id: str) -> str:
+    # RDS ids are [a-z0-9-] and Moto lowercases them; anything else (dots,
+    # slashes) must never reach a filesystem path.
+    raw = (db_instance_id or "").lower()
+    return re.sub(r"[^a-z0-9-]+", "-", raw).strip("-")[:128]
+
+
 def _safe_id(db_instance_id: str) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", db_instance_id)[:128] or "db"
+    return _norm_leaf_id(db_instance_id) or "db"
 
 
 def _endpoint_hostname(db_instance_id: str, region: str) -> str:

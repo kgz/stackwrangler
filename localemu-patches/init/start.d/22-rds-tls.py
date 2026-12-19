@@ -39,7 +39,28 @@ def _install() -> None:
 
     setattr(create_container_from_config, "_awsbox_rds_tls", True)
     DOCKER_CLIENT.create_container_from_config = create_container_from_config
+    _install_leaf_cleanup(rds_tls)
     LOG.info("awsbox rds TLS patch applied (#765)")
+
+
+def _install_leaf_cleanup(rds_tls) -> None:
+    """Remove per-instance leaf dirs on DeleteDB* and failed-create rollback."""
+    from localemu.services.rds import provider
+    from localemu.services.rds.docker.db_manager import DockerDbManager
+
+    provider._awsbox_remove_rds_tls_leaf = rds_tls.remove_instance_leaf
+    orig_delete = DockerDbManager.delete_db_instance
+    if getattr(orig_delete, "_awsbox_rds_tls_leaf", False):
+        return
+
+    def delete_db_instance(self, db_instance_id, *args, **kwargs):
+        try:
+            return orig_delete(self, db_instance_id, *args, **kwargs)
+        finally:
+            rds_tls.remove_instance_leaf(db_instance_id)
+
+    setattr(delete_db_instance, "_awsbox_rds_tls_leaf", True)
+    DockerDbManager.delete_db_instance = delete_db_instance
 
 
 try:
