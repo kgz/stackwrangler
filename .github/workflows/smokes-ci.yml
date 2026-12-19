@@ -71,6 +71,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq zip python3-yaml jq curl openssh-client
 
+      - name: Offline RDS checks (no stack)
+        if: steps.run.outputs.run == 'true'
+        run: |
+          ./bin/check-rds-engine-map.sh
+          ./bin/check-rds-tls-leaf-path.sh
+
       - name: Start LocalEmu stack
         if: steps.run.outputs.run == 'true'
         run: |

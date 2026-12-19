@@ -571,7 +571,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Aurora MySQL writer+reader SQL + cluster endpoints after hard PERSISTENCE recreate (`docker rm`) | happy | covered | `./smokes/data/rds-aurora-mysql-persist-recreate-smoke.sh` · [#743](https://github.com/kgz/stackwrangler/issues/743) |
 | RDS EngineVersion → pinned Docker image (`mysql:8.0.37`, Aurora 3.05.2 → `mysql:8.0.32`) | happy | covered | `./smokes/data/rds-engine-version-smoke.sh` · [rds.md](rds.md) · [#704](https://github.com/kgz/stackwrangler/issues/704) |
 | **RDS unknown EngineVersion → InvalidParameterCombination** | sad/other | covered | `./smokes/data/rds-engine-version-smoke.sh` |
-| RDS engine map vs `describe-db-engine-versions` testdata | happy | covered | `./bin/check-rds-engine-map.sh` |
+| RDS engine map vs `describe-db-engine-versions` testdata | happy | covered | `./bin/check-rds-engine-map.sh` (smokes-ci offline step) |
+| **RDS TLS leaf path: lowercased `[a-z0-9-]` id, `.`/`..`/`../x`/symlinked leaves never delete outside `rds-instances/<id>`** | sad/other | covered | `./bin/check-rds-tls-leaf-path.sh` (no stack; smokes-ci offline step) · [#1014](https://github.com/kgz/stackwrangler/issues/1014) |
 | RDS parameter group Terraform converge (`Source=user`) | happy | covered | `./smokes/data/rds-parameter-group-smoke.sh` · [#710](https://github.com/kgz/stackwrangler/issues/710) |
 | RDS DB / cluster parameter groups → container | happy | covered | `./smokes/data/rds-param-groups-smoke.sh` · [#703](https://github.com/kgz/stackwrangler/issues/703) |
 | RDS Create→Describe no multi-minute hang | happy | covered | `./smokes/data/rds-tf-create-describe-smoke.sh` · [#718](https://github.com/kgz/stackwrangler/issues/718) |
@@ -634,6 +635,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 ./smokes/data/rds-aurora-mysql-persist-recreate-smoke.sh  # Aurora writer+reader · #743
 ./smokes/data/rds-engine-version-smoke.sh  # pinned images + unknown reject
 ./bin/check-rds-engine-map.sh           # map vs testdata (no stack)
+./bin/check-rds-tls-leaf-path.sh       # TLS leaf path confinement (no stack) · #1014
 ./smokes/data/rds-parameter-group-smoke.sh  # TF converge (#710)
 ./smokes/data/rds-param-groups-smoke.sh # needs mysql + psql (#703)
 ./smokes/data/rds-tf-create-describe-smoke.sh  # Create→Describe bound (#718)
