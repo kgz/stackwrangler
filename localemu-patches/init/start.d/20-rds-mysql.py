@@ -1430,7 +1430,7 @@ def _install() -> None:
         cluster_id = request.get("DBClusterIdentifier")
         if isinstance(cluster_id, str) and cluster_id:
             try:
-                _ensure_reader_endpoint(cluster_id)
+                _ensure_reader_endpoint(cluster_id.lower())
             except Exception:
                 LOG.debug(
                     "reader endpoint refresh after create instance skipped",
@@ -1474,8 +1474,13 @@ def _install() -> None:
         )
         from localemu.services.rds.docker.cluster_init import make_docker_cluster_ops
 
+        # Moto lowercases ids; orchestrator topology / Docker names use the lowered id.
         cluster_id = request.get("DBClusterIdentifier")
+        if isinstance(cluster_id, str):
+            cluster_id = cluster_id.lower()
         target = request.get("TargetDBInstanceIdentifier") or None
+        if isinstance(target, str):
+            target = target.lower()
         orch = get_orchestrator(make_docker_cluster_ops())
         topo = orch.topology(cluster_id) if cluster_id else None
         if topo is None or not _is_mysql(topo.engine):
