@@ -2,6 +2,43 @@
 
 Product cuts. GitHub Releases: [kgz/stackwrangler/releases](https://github.com/kgz/stackwrangler/releases). Versioning: [docs/versioning.md](https://github.com/kgz/stackwrangler/blob/main/docs/versioning.md).
 
+## v1.0.1 — Hosting-company patch (2026-12-19)
+
+A safety and speed patch. The map no longer hangs when topology is slow, Aurora and RDS fail clearly when a pinned host port is taken, the real-AWS networking parity checks have now been run, and CI skips tests whose code hasn't changed.
+
+### Fixes
+
+- Topology load has a deadline: `/_awsl/topology` and `/api/draft/spec` return a clear 502 on timeout and the console stops retrying per-service ([#977](https://github.com/kgz/stackwrangler/issues/977), [#1000](https://github.com/kgz/stackwrangler/issues/1000))
+- Aurora reader endpoint is host-mapped under `PERSISTENCE=1`; a pinned RDS or Aurora host port already held by another process now returns a clear 400 and cleans up its container, volume and TLS files ([#1014](https://github.com/kgz/stackwrangler/issues/1014), [#1016](https://github.com/kgz/stackwrangler/issues/1016), [#1001](https://github.com/kgz/stackwrangler/issues/1001))
+- `coverage-report` free-ci was always 0%; now parses block-style catalog YAML and table rows across blank lines ([#994](https://github.com/kgz/stackwrangler/issues/994), [#1011](https://github.com/kgz/stackwrangler/issues/1011))
+- Account mirror smokes work again; `awsl apply` refuses crafted loopback-looking endpoints ([#1020](https://github.com/kgz/stackwrangler/issues/1020))
+
+### Prove
+
+- Real-AWS parity for NLB data plane, Route 53 private zone and ECS-on-EC2 ran and passed in `ap-southeast-2`, with no leftovers ([#302](https://github.com/kgz/stackwrangler/issues/302), [#980](https://github.com/kgz/stackwrangler/issues/980))
+- More free checks run in `free-ci`; core-mode and multi-account get their own CI paths ([#998](https://github.com/kgz/stackwrangler/issues/998), [#1003](https://github.com/kgz/stackwrangler/issues/1003), [#1004](https://github.com/kgz/stackwrangler/issues/1004))
+- Shared LocalEmu readiness wait across smokes and `bin/parity` ([#1006](https://github.com/kgz/stackwrangler/issues/1006))
+- `bin/batch-resource-gate.sh up` serialises LocalEmu stacks across worktrees ([#1018](https://github.com/kgz/stackwrangler/issues/1018))
+- SIGPIPE-safe `grep -q` under `pipefail`, with an offline lint in CI ([#1022](https://github.com/kgz/stackwrangler/issues/1022))
+
+### Platform / deps
+
+- CI pass cache: tests whose inputs haven't changed are not re-run ([#992](https://github.com/kgz/stackwrangler/issues/992))
+- Cut hygiene: code scanning and Dependabot cleared or dismissed with reasons ([#988](https://github.com/kgz/stackwrangler/issues/988), [#989](https://github.com/kgz/stackwrangler/issues/989))
+
+### Install this cut
+
+```bash
+mkdir -p ~/.stackwrangler ~/.aws
+docker pull ghcr.io/kgz/stackwrangler:v1.0.1
+docker run --rm --network host \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/.stackwrangler:/data" \
+  -v "$HOME/.aws:/root/.aws" \
+  ghcr.io/kgz/stackwrangler:v1.0.1 up
+```
+
+
 ## v1.0.0 — Hosting-company ready (2026-12-19)
 
 The map now finds the next set of networking traps on its own, the Serverless Framework workflow works without editing `serverless.yml`, and every Dependabot bump is gated by a console + docs-site build on PRs. Trace Path extends the v0.1.9 hairpin story to the traps operators hit next. See [Architecture map](/guide/architecture-map) · [Trace Path / reachability](/guide/interactions/architecture-map-trace-path).

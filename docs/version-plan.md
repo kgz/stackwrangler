@@ -183,7 +183,7 @@ Declaration cut after `v0.1.9` map productization (and prior `v0.1.4`–`v0.1.8`
 
 **Next after ship:** `v1.0.1` patch — cut hygiene (open Code scanning alerts + remaining Dependabot) plus any escaped defects. Theme width stays unlabelled. See [versioning.md — Cut hygiene](versioning.md#cut-hygiene-every-cut--code-scanning--dependabot).
 
-### v1.0.1 — Hosting-company patch *(active — `CURRENT_RELEASE`)*
+### v1.0.1 — Hosting-company patch *(shipped 2026-12-19)*
 
 Cut hygiene + leftovers from `v1.0.0`. Gate: Impact ≥ 3 escaped defects, hygiene, or deferred v1.0.0 scope.
 
@@ -194,6 +194,12 @@ Cut hygiene + leftovers from `v1.0.0`. Gate: Impact ≥ 3 escaped defects, hygie
 - Real-AWS parity scripts for NLB / R53 private zone / ECS-on-EC2 [#980](https://github.com/kgz/stackwrangler/issues/980) → closes [#302](https://github.com/kgz/stackwrangler/issues/302) once run (separate cost approval).
 
 **Ship bar:** no open critical/high Dependabot alert on `console/` / `docs-site/`; every open Dependabot PR merged or closed with reason; code-scanning alerts fixed or dismissed; `main` CI green.
+
+**Next after ship:** `v1.0.2` patch: cut hygiene (the Dependabot PRs opened after this batch, plus any new code-scanning alerts) and escaped defects. [#1013](https://github.com/kgz/stackwrangler/issues/1013) (GitHub-runner VPC `RunInstances` drops `:4566`) is parked until its effort is scored.
+
+### v1.0.2 — Hosting-company patch *(active — `CURRENT_RELEASE`)*
+
+Cut hygiene + escaped defects from `v1.0.1`. Gate: Impact ≥ 3 escaped defects or hygiene.
 
 ---
 
