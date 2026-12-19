@@ -4,13 +4,14 @@
  * /aws-iam SDK fan-out hangs on a node:net fake LocalEmu → rejects with
  * TopologyUnreachableError within the deadline, and the next call starts fresh.
  * A 502 carrying code "topology_timeout" fails fast without any SDK calls;
- * 404 / uncoded 502 still fall back to the fan-out.
+ * 404 / uncoded or non-JSON 502 / network error still fall back to the fan-out;
+ * a hung /_awsl/topology sits under the same deadline and a caller cancel aborts it.
  * No LocalEmu, no real browser (window is stubbed so topology.ts takes the
  * browser branch; Vite SSR loads the real topology/emu/singleFlight modules).
  */
 import { createServer as createNetServer, type Socket } from 'node:net'
 import { fileURLToPath } from 'node:url'
-import { createServer as createViteServer } from 'vite'
+import { createServer as createViteServer, resolveConfig } from 'vite'
 import { isAccountTopology } from '../src/lib/topologyGuard.ts'
 import {
   DEFAULT_TOPOLOGY_DEADLINE_MS,
@@ -45,6 +46,34 @@ for (const bad of ['', '0', '-1', '1.5', '10s']) {
   )
   check('error: uncoded 502 body → fall back', unreachableFromSnapshotBody({ error: 'topology load timed out after 9000ms' }) === null)
   check('error: non-object body → fall back', unreachableFromSnapshotBody(null) === null)
+}
+
+{
+  const prevServer = process.env.STACKWRANGLER_TOPOLOGY_TIMEOUT_MS
+  const prevBrowser = process.env.VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS
+  const configFile = fileURLToPath(new URL('../vite.config.ts', import.meta.url))
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const defineFor = async (): Promise<unknown> => {
+    const cfg = await resolveConfig({ configFile, root, logLevel: 'silent' }, 'serve')
+    return cfg.define?.['import.meta.env.VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS']
+  }
+  try {
+    delete process.env.VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS
+    delete process.env.STACKWRANGLER_TOPOLOGY_TIMEOUT_MS
+    const none = await defineFor()
+    check('vite: no env → no define (browser default 10s)', none === undefined, String(none))
+    process.env.STACKWRANGLER_TOPOLOGY_TIMEOUT_MS = '4321'
+    const fromServer = await defineFor()
+    check('vite: browser deadline defaults to server env', fromServer === '"4321"', String(fromServer))
+    process.env.VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS = '1234'
+    const explicit = await defineFor()
+    check('vite: explicit VITE_ deadline wins', explicit === '"1234"', String(explicit))
+  } finally {
+    if (prevServer === undefined) delete process.env.STACKWRANGLER_TOPOLOGY_TIMEOUT_MS
+    else process.env.STACKWRANGLER_TOPOLOGY_TIMEOUT_MS = prevServer
+    if (prevBrowser === undefined) delete process.env.VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS
+    else process.env.VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS = prevBrowser
+  }
 }
 
 const DEADLINE_MS = 250
@@ -124,15 +153,33 @@ const emuAddr = fakeEmu.address()
 if (!emuAddr || typeof emuAddr === 'string') throw new Error('fakeEmu has no port')
 const emuUrl = `http://127.0.0.1:${emuAddr.port}`
 
-type SnapshotMode = 'plain-502' | 'timeout-502' | '404'
+type SnapshotMode = 'plain-502' | 'timeout-502' | '404' | 'throw' | 'non-json-502' | 'hang'
 let snapshotMode: SnapshotMode = 'plain-502'
 let snapshotHits = 0
+let snapshotAborts = 0
 const realFetch = globalThis.fetch
 async function browserFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   if (url === '/_awsl/topology') {
     snapshotHits += 1
     if (snapshotMode === '404') return new Response('not found', { status: 404 })
+    if (snapshotMode === 'throw') throw new TypeError('fetch failed')
+    if (snapshotMode === 'non-json-502') {
+      return new Response('<html>Bad Gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } })
+    }
+    if (snapshotMode === 'hang') {
+      const signal = init?.signal
+      return new Promise<Response>((_, reject) => {
+        signal?.addEventListener(
+          'abort',
+          () => {
+            snapshotAborts += 1
+            reject(signal.reason)
+          },
+          { once: true },
+        )
+      })
+    }
     const body =
       snapshotMode === 'timeout-502'
         ? { error: 'topology load timed out after 10000ms', source: 'server-snapshot', code: TOPOLOGY_TIMEOUT_CODE, timeoutMs: 10_000 }
@@ -163,7 +210,7 @@ const vite = await createViteServer({
 })
 
 type BrowserTopologyModule = {
-  fetchAccountTopology: (opts?: { force?: boolean }) => Promise<unknown>
+  fetchAccountTopology: (opts?: { force?: boolean; signal?: AbortSignal }) => Promise<unknown>
   browserTopologyDeadlineMs: () => number
 }
 
@@ -246,13 +293,58 @@ try {
     `ok=${ok.ok} ms=${ok.ms} healthyHits=${healthyHits} err=${ok.ok ? '' : errName(ok.value)}`,
   )
 
-  snapshotMode = '404'
-  const before = healthyHits
-  const viaPreview = await settle(mod.fetchAccountTopology({ force: true }))
+  const fallbacks: Array<[SnapshotMode, string]> = [
+    ['404', '404 (preview / no snapshot route)'],
+    ['throw', 'network error (fetch throws)'],
+    ['non-json-502', 'non-JSON 502 body'],
+  ]
+  for (const [mode, label] of fallbacks) {
+    snapshotMode = mode
+    const before = healthyHits
+    const r = await settle(mod.fetchAccountTopology({ force: true }))
+    check(
+      `browser: ${label} still falls back to fan-out`,
+      r.ok && isAccountTopology(r.value) && r.value.source === 'client-fanout' && healthyHits > before,
+      `ok=${r.ok} err=${r.ok ? '' : errName(r.value)}`,
+    )
+  }
+
+  // Hung dev server: the snapshot fetch itself sits under the deadline.
+  snapshotMode = 'hang'
+  hang = true
+  hungHits = 0
+  snapshotAborts = 0
+  const hungDev = await settle(mod.fetchAccountTopology({ force: true }))
   check(
-    'browser: 404 (preview / no snapshot route) still falls back to fan-out',
-    viaPreview.ok && isAccountTopology(viaPreview.value) && viaPreview.value.source === 'client-fanout' && healthyHits > before,
-    `ok=${viaPreview.ok} err=${viaPreview.ok ? '' : errName(viaPreview.value)}`,
+    'browser: hung /_awsl/topology → unreachable within deadline, no SDK calls',
+    !hungDev.ok &&
+      hungDev.value instanceof Error &&
+      hungDev.value.name === 'TopologyUnreachableError' &&
+      hungDev.ms >= DEADLINE_MS - 20 &&
+      hungDev.ms < 2000 &&
+      hungHits === 0 &&
+      snapshotAborts === 1,
+    `ms=${hungDev.ms} hungHits=${hungHits} aborts=${snapshotAborts} err=${errName(hungDev.value)}`,
+  )
+
+  // Query cancel aborts the in-flight snapshot fetch and frees the slot.
+  snapshotAborts = 0
+  const cancel = new AbortController()
+  const cancelled = settle(mod.fetchAccountTopology({ force: true, signal: cancel.signal }))
+  setTimeout(() => cancel.abort(), 30)
+  const c = await cancelled
+  check(
+    'browser: Query cancel aborts the snapshot fetch well under the deadline',
+    !c.ok && c.ms < DEADLINE_MS - 50 && snapshotAborts === 1 && !(c.value instanceof Error && c.value.name === 'TopologyUnreachableError'),
+    `ok=${c.ok} ms=${c.ms} aborts=${snapshotAborts} err=${errName(c.value)}`,
+  )
+  snapshotMode = '404'
+  hang = false
+  const afterCancel = await settle(mod.fetchAccountTopology({ force: true }))
+  check(
+    'browser: next call after cancel starts fresh',
+    afterCancel.ok && isAccountTopology(afterCancel.value),
+    afterCancel.ok ? '' : errName(afterCancel.value),
   )
 } finally {
   await vite.close()

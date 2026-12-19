@@ -5,8 +5,10 @@ import { TopologyUnreachableError } from './topologyDeadline'
 
 export const ACCOUNT_TOPOLOGY_KEY = ['account-topology'] as const
 
-export async function loadAccountTopology(): Promise<AccountTopology> {
-  const topo = await fetchAccountTopology({ force: true })
+export async function loadAccountTopology(opts?: {
+  signal?: AbortSignal
+}): Promise<AccountTopology> {
+  const topo = await fetchAccountTopology({ force: true, signal: opts?.signal })
   return attachNodeAlerts(
     topo,
     defaultAlertCollectors({
@@ -23,7 +25,7 @@ export async function loadAccountTopology(): Promise<AccountTopology> {
 export function useAccountTopology(opts: { live: boolean }) {
   return useQuery({
     queryKey: ACCOUNT_TOPOLOGY_KEY,
-    queryFn: loadAccountTopology,
+    queryFn: ({ signal }) => loadAccountTopology({ signal }),
     staleTime: 5_000,
     refetchInterval: opts.live ? 8_000 : false,
     refetchOnMount: true,

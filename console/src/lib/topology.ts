@@ -2049,28 +2049,35 @@ const TOPOLOGY_CACHE_MS = 5000
  * Prefer console host snapshot (#913). Browser-only — SSR must not recurse
  * into /_awsl/topology while assembling it. null = endpoint unavailable
  * (preview / 404, dev server unreachable, non-timeout 5xx, bad body) → fan-out.
- * Throws TopologyUnreachableError when the server already hit its deadline.
+ * Throws TopologyUnreachableError when the server already hit its deadline,
+ * and the abort reason once `signal` aborts (deadline / Query cancel).
  */
-async function fetchTopologySnapshot(): Promise<AccountTopology | null> {
-  if (typeof window === 'undefined') return null
+async function fetchTopologySnapshot(
+  signal: AbortSignal,
+): Promise<AccountTopology | null> {
   const t0 = performance.now()
+  const unavailable = (): null => {
+    if (signal.aborted) throw emuAbortReason(signal)
+    return null
+  }
   let res: Response
   try {
     res = await fetch('/_awsl/topology', {
       headers: { accept: 'application/json' },
+      signal,
     })
   } catch {
-    return null
+    return unavailable()
   }
   if (!res.ok) {
     const errBody: unknown = await res.json().catch(() => null)
     const unreachable = unreachableFromSnapshotBody(errBody)
     if (unreachable) throw unreachable
-    return null
+    return unavailable()
   }
   try {
     const body: unknown = await res.json()
-    if (!isAccountTopology(body)) return null
+    if (!isAccountTopology(body)) return unavailable()
     const roundTrip = Math.round(performance.now() - t0)
     return {
       ...body,
@@ -2078,7 +2085,7 @@ async function fetchTopologySnapshot(): Promise<AccountTopology | null> {
       source: 'server-snapshot',
     }
   } catch {
-    return null
+    return unavailable()
   }
 }
 
@@ -2095,9 +2102,14 @@ function warnTopologyBudget(fetchMs: number, source: TopologySource): void {
   }
 }
 
-/** Single-flight + short cache — StrictMode/HMR must not stampede /aws-iam. */
+/**
+ * Single-flight + short cache — StrictMode/HMR must not stampede /aws-iam.
+ * `signal` (TanStack Query cancel) abandons the run: aborts the snapshot
+ * fetch / fan-out and frees the slot.
+ */
 export function fetchAccountTopology(opts?: {
   force?: boolean
+  signal?: AbortSignal
 }): Promise<AccountTopology> {
   const force = opts?.force === true
   if (
@@ -2107,7 +2119,23 @@ export function fetchAccountTopology(opts?: {
   ) {
     return Promise.resolve(topologyCache.value)
   }
-  return topologyFlight.run((signal) => fetchAccountTopologyUncached(signal))
+  const run = topologyFlight.run((signal) =>
+    fetchAccountTopologyUncached(signal),
+  )
+  const caller = opts?.signal
+  if (caller) {
+    const onCancel = () => {
+      topologyFlight.abandon(run)
+    }
+    if (caller.aborted) onCancel()
+    else {
+      caller.addEventListener('abort', onCancel, { once: true })
+      void run
+        .finally(() => caller.removeEventListener('abort', onCancel))
+        .catch(() => {})
+    }
+  }
+  return run
 }
 
 /** Server deadline hook (#977): aborts the hung run and frees the single-flight slot. */
@@ -2197,22 +2225,29 @@ export function browserTopologyDeadlineMs(): number {
 async function fetchAccountTopologyUncached(
   signal: AbortSignal,
 ): Promise<AccountTopology> {
-  const fromSnapshot = await fetchTopologySnapshot()
+  // SSR is already bounded by the snapshot plugin's deadline.
+  if (typeof window === 'undefined') return fetchAccountTopologyFanOut(signal)
+  return fetchBrowserTopologyWithDeadline(signal, browserTopologyDeadlineMs())
+}
+
+async function fetchBrowserTopology(
+  signal: AbortSignal,
+): Promise<AccountTopology> {
+  const fromSnapshot = await fetchTopologySnapshot(signal)
   if (fromSnapshot) {
     warnTopologyBudget(fromSnapshot.fetchMs, 'server-snapshot')
     return fromSnapshot
   }
-  // SSR is already bounded by the snapshot plugin's deadline.
-  if (typeof window === 'undefined') return fetchAccountTopologyFanOut(signal)
-  return fetchFanOutWithDeadline(signal, browserTopologyDeadlineMs())
+  return fetchAccountTopologyFanOut(signal)
 }
 
 /**
- * Browser fallback when /_awsl/topology fails: abort the whole /aws-iam fan-out
- * (in-flight SDK calls + queued emuLimit slots) at the deadline so the
- * single-flight slot frees and the next refetch starts fresh.
+ * Browser load (snapshot fetch, then /aws-iam fallback) under one deadline:
+ * abort the snapshot request / fan-out (in-flight SDK calls + queued emuLimit
+ * slots) when it passes so the single-flight slot frees and the next refetch
+ * starts fresh.
  */
-async function fetchFanOutWithDeadline(
+async function fetchBrowserTopologyWithDeadline(
   parent: AbortSignal,
   ms: number,
 ): Promise<AccountTopology> {
@@ -2223,7 +2258,7 @@ async function fetchFanOutWithDeadline(
   let timedOut = false
   try {
     return await withTopologyDeadline(
-      fetchAccountTopologyFanOut(controller.signal),
+      fetchBrowserTopology(controller.signal),
       ms,
       () => {
         timedOut = true
