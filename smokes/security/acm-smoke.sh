@@ -114,7 +114,7 @@ DENY_OUT="$(
 DENY_RC=$?
 set -e
 [[ "$DENY_RC" -ne 0 ]] || fail "RequestCertificate succeeded for deny user"
-echo "$DENY_OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny' || fail "$DENY_OUT"
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny' <<<"$DENY_OUT" || fail "$DENY_OUT"
 echo "OK: acm RequestCertificate AccessDenied"
 
 echo "==> VPC for private hosted zone + ALB"

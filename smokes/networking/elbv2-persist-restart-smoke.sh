@@ -15,6 +15,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 EP="${STACKWRANGLER_IAM_ENDPOINT:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
 KEY="${STACKWRANGLER_ACCESS_KEY:-${AWSBOX_ACCESS_KEY:-stackwrangler}}"
@@ -46,26 +48,20 @@ fail() {
 	exit 1
 }
 
-wait_localemu() {
-	local code=""
-	for _ in $(seq 1 90); do
-		code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-		[[ "$code" =~ ^[12345][0-9][0-9]$ ]] && return 0
-		sleep 2
-	done
-	fail "LocalEmu not ready (http ${code:-none})"
-}
-
 restore_default_localstack() {
 	rm -f "$OVERRIDE"
 	# -V: else compose carries the persist volume into the base container (image VOLUME).
-	"${BASE_COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null 2>&1 || true
-	wait_localemu >/dev/null 2>&1 || true
+	if ! "${BASE_COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
+		echo "FAIL: cleanup could not recreate localstack" >&2
+		((rc)) || rc=1
+	fi
+	localemu_wait_ready "$EP" 180 || { ((rc)) || rc=1; }
 	docker volume rm -f "$STATE_VOL" >/dev/null 2>&1 || true
 	rm -rf "$WORK"
 }
 
 cleanup() {
+	local rc=$?
 	[[ "$KEEP" == "1" ]] && return 0
 	docker rm -f "$TARGET_NAME" >/dev/null 2>&1 || true
 	[[ -n "${LIS:-}" ]] && aws elbv2 delete-listener --listener-arn "$LIS" >/dev/null 2>&1 || true
@@ -78,6 +74,7 @@ cleanup() {
 	[[ -n "${SUB_B:-}" ]] && aws ec2 delete-subnet --subnet-id "$SUB_B" >/dev/null 2>&1 || true
 	[[ -n "${VPC:-}" ]] && aws ec2 delete-vpc --vpc-id "$VPC" >/dev/null 2>&1 || true
 	restore_default_localstack
+	exit "$rc"
 }
 trap cleanup EXIT
 
@@ -99,7 +96,7 @@ YAML
 start_localstack_persist() {
 	echo "start localstack (PERSISTENCE=1)"
 	"${COMPOSE[@]}" up -d --no-deps localstack >/dev/null
-	wait_localemu
+	localemu_wait_ready "$EP" 180
 	sleep 3
 }
 
@@ -107,7 +104,7 @@ restart_localstack_persist() {
 	echo "restart localstack (PERSISTENCE=1, graceful)"
 	"${COMPOSE[@]}" stop localstack >/dev/null
 	"${COMPOSE[@]}" up -d --no-deps localstack >/dev/null
-	wait_localemu
+	localemu_wait_ready "$EP" 180
 	# Router rebuild + VPC join can lag briefly after hooks fire.
 	sleep 5
 }
@@ -224,7 +221,7 @@ hit_listener() {
 }
 
 BEFORE="$(hit_listener)"
-echo "$BEFORE" | grep -q "$MARKER" || fail "pre-restart request missed target (got ${BEFORE})"
+grep -q "$MARKER" <<<"$BEFORE" || fail "pre-restart request missed target (got ${BEFORE})"
 echo "OK: pre-restart HTTPS request reached target"
 
 echo "== LocalEmu restart keeps ELBv2 =="
@@ -232,16 +229,16 @@ restart_localstack_persist
 
 # Target container is outside LocalEmu — keep it; only the API/router must restore.
 aws elbv2 describe-load-balancers --load-balancer-arns "$LB" \
-	--query 'LoadBalancers[0].LoadBalancerArn' --output text | grep -q "$LB" \
+	--query 'LoadBalancers[0].LoadBalancerArn' --output text | grep "$LB" >/dev/null \
 	|| fail "LoadBalancerNotFound after restart"
 aws elbv2 describe-target-groups --target-group-arns "$TG" \
-	--query 'TargetGroups[0].TargetGroupArn' --output text | grep -q "$TG" \
+	--query 'TargetGroups[0].TargetGroupArn' --output text | grep "$TG" >/dev/null \
 	|| fail "target group missing after restart"
 aws elbv2 describe-listeners --listener-arns "$LIS" \
-	--query 'Listeners[0].ListenerArn' --output text | grep -q "$LIS" \
+	--query 'Listeners[0].ListenerArn' --output text | grep "$LIS" >/dev/null \
 	|| fail "listener missing after restart"
 aws elbv2 describe-rules --rule-arns "$RULE" \
-	--query 'Rules[0].RuleArn' --output text | grep -q "$RULE" \
+	--query 'Rules[0].RuleArn' --output text | grep "$RULE" >/dev/null \
 	|| fail "rule missing after restart"
 TG_COUNT="$(aws elbv2 describe-target-groups --query 'length(TargetGroups)' --output text)"
 [[ "$TG_COUNT" -ge 1 ]] || fail "describe-target-groups empty after restart"
@@ -258,7 +255,7 @@ echo "OK: acm list-certificates kept the imported and requested certs"
 # DNS may need a moment for hosts republish after restore.
 for _ in $(seq 1 20); do
 	AFTER="$(hit_listener)"
-	if echo "$AFTER" | grep -q "$MARKER"; then
+	if grep -q "$MARKER" <<<"$AFTER"; then
 		echo "OK: post-restart HTTPS request reached target without re-apply (cert verified)"
 		echo "OK: elbv2-persist-restart (#770, #809)"
 		exit 0

@@ -651,6 +651,8 @@ async def main():
     await srv.serve_forever()
 asyncio.run(main())
 """
+# ponytail: reuse the warm EC2 base image (has python3, built by ``up``) instead
+# of pulling a proxy image; swap for a slim image if it ever matters.
 _ENDPOINT_IMAGE = "localemu/ec2-base:v4"
 _READER_PORT_TAG = "stackwrangler:reader-endpoint-port"
 
@@ -868,9 +870,6 @@ async def main():
     await srv.serve_forever()
 asyncio.run(main())
 """
-# ponytail: reuse the warm EC2 base image (has python3, built by ``up``) instead
-# of pulling a proxy image; swap for a slim image if it ever matters.
-_ENDPOINT_IMAGE = "localemu/ec2-base:v4"
 
 
 def _endpoint_container(cluster_id: str) -> str:
@@ -1216,82 +1215,6 @@ def _restore_failover_cluster(mgr, cluster_id: str, cluster, region: str, meta: 
         return False
 
 
-# Tiny TCP forwarder: resolves the target per connection, so it follows the
-# ``<cluster>-writer`` network alias across later failovers too.
-_ENDPOINT_PROXY_PY = """
-import asyncio, sys
-T = sys.argv[1]
-async def pipe(r, w):
-    try:
-        while True:
-            d = await r.read(65536)
-            if not d:
-                break
-            w.write(d)
-            await w.drain()
-    except Exception:
-        pass
-    finally:
-        w.close()
-async def handle(cr, cw):
-    try:
-        ur, uw = await asyncio.open_connection(T, 3306)
-    except OSError:
-        cw.close()
-        return
-    await asyncio.gather(pipe(cr, uw), pipe(ur, cw))
-async def main():
-    srv = await asyncio.start_server(handle, "0.0.0.0", 3306)
-    await srv.serve_forever()
-asyncio.run(main())
-"""
-# ponytail: reuse the warm EC2 base image (has python3, built by ``up``) instead
-# of pulling a proxy image; swap for a slim image if it ever matters.
-_ENDPOINT_IMAGE = "localemu/ec2-base:v4"
-
-
-def _endpoint_container(cluster_id: str) -> str:
-    return f"localemu-rds-{cluster_id}-endpoint"
-
-
-def _start_cluster_endpoint(cluster_id: str, host_port: int) -> bool:
-    """Hold the cluster endpoint port and forward it to the current writer."""
-    from localemu.services.rds.docker.db_manager import cluster_network_name
-    from localemu.utils.container_utils.container_client import PortMappings
-    from localemu.utils.docker_utils import DOCKER_CLIENT
-
-    name = _endpoint_container(cluster_id)
-    try:
-        if DOCKER_CLIENT.is_container_running(name):
-            return True
-    except Exception:
-        pass
-    ports = PortMappings()
-    ports.add(int(host_port), 3306)
-    last = ""
-    # The old writer was just stopped; give Docker a moment to free the port.
-    for _ in range(10):
-        try:
-            DOCKER_CLIENT.remove_container(name, force=True, check_existence=True)
-            DOCKER_CLIENT.run_container(
-                _ENDPOINT_IMAGE,
-                name=name,
-                entrypoint="python3",
-                command=["-c", _ENDPOINT_PROXY_PY, f"{cluster_id}-writer"],
-                ports=ports,
-                network=cluster_network_name(cluster_id),
-                detach=True,
-                labels={"localemu.rds-cluster-endpoint": cluster_id},
-            )
-            LOG.info("cluster %s endpoint port %s now forwards to the writer", cluster_id, host_port)
-            return True
-        except Exception as exc:
-            last = str(exc)
-            time.sleep(1)
-    LOG.warning("cluster %s endpoint forwarder on %s failed: %s", cluster_id, host_port, last)
-    return False
-
-
 def _publish_managed_secret(context, resource: dict, username: str, password: str) -> None:
     from moto.secretsmanager import secretsmanager_backends
 
@@ -1504,10 +1427,10 @@ def _install() -> None:
                 request["MasterUserPassword"],
             )
         # Refresh reader forwarder targets when a cluster member is added.
-        cluster_id = _request_flag(request, "DBClusterIdentifier")
+        cluster_id = request.get("DBClusterIdentifier")
         if isinstance(cluster_id, str) and cluster_id:
             try:
-                _ensure_reader_endpoint(cluster_id)
+                _ensure_reader_endpoint(cluster_id.lower())
             except Exception:
                 LOG.debug(
                     "reader endpoint refresh after create instance skipped",
@@ -1551,8 +1474,13 @@ def _install() -> None:
         )
         from localemu.services.rds.docker.cluster_init import make_docker_cluster_ops
 
+        # Moto lowercases ids; orchestrator topology / Docker names use the lowered id.
         cluster_id = request.get("DBClusterIdentifier")
+        if isinstance(cluster_id, str):
+            cluster_id = cluster_id.lower()
         target = request.get("TargetDBInstanceIdentifier") or None
+        if isinstance(target, str):
+            target = target.lower()
         orch = get_orchestrator(make_docker_cluster_ops())
         topo = orch.topology(cluster_id) if cluster_id else None
         if topo is None or not _is_mysql(topo.engine):
@@ -1602,10 +1530,11 @@ def _install() -> None:
 
         cluster_id = request.get("DBClusterIdentifier")
         result = orig_delete_cluster(context, request)
-        if not cluster_id:
+        if not isinstance(cluster_id, str) or not cluster_id:
             return result
-        if isinstance(cluster_id, str):
-            _cleanup_reader_endpoint(cluster_id)
+        # Moto lowercases ids; Docker names / meta files use the lowered id.
+        cluster_id = cluster_id.lower()
+        _cleanup_reader_endpoint(cluster_id)
         _delete_failover_meta(cluster_id)
         # Moto already dropped the cluster: log cleanup errors, never fail the call.
         try:

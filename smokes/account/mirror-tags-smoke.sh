@@ -9,6 +9,8 @@ export PATH="/usr/bin:/bin:/usr/local/bin:${PATH:-}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 FIXTURE="$ROOT/testdata/mirror/tagged-vpc.json"
 IMAGE_DIGEST_FILE="${AWSBOX_LOCALEMU_DIGEST_FILE:-$ROOT/localemu-patches/IMAGE_DIGEST}"
 CID=""
@@ -56,26 +58,21 @@ CID="$(
 port="$(docker port "$CID" 4566/tcp | awk -F: 'NR==1 {print $NF}')"
 [[ -n "$port" ]] || fail "no published port"
 EP="http://127.0.0.1:${port}"
-ready=0
-for _ in $(seq 1 90); do
-	if curl -sf --max-time 2 "${EP}/_localemu/health" >/dev/null 2>&1 \
-		|| curl -sf --max-time 2 "${EP}/_localstack/health" >/dev/null 2>&1; then
-		ready=1
-		break
-	fi
-	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-	if [[ "$code" =~ ^[12345][0-9][0-9]$ ]]; then
-		ready=1
+if ! LOCALEMU_READY_BASE_CALLS="sts get-caller-identity;ec2 describe-vpcs --max-results 5" localemu_wait_ready "$EP" 180; then
+	docker logs "$CID" 2>&1 | tail -80 >&2
+	fail "emulator did not become ready on ${EP}"
+fi
+# No `grep -q` on a live pipe: under pipefail an early grep exit makes docker logs fail.
+pin_loaded=0
+for _ in $(seq 1 30); do
+	if docker logs "$CID" 2>&1 | grep 'mirror resource-id pin enabled' >/dev/null; then
+		pin_loaded=1
 		break
 	fi
 	sleep 1
 done
-if [[ "$ready" -ne 1 ]]; then
-	docker logs "$CID" >&2 || true
-	fail "emulator did not become ready on ${EP}"
-fi
-docker logs "$CID" 2>&1 | grep -q 'mirror resource-id pin enabled' || {
-	docker logs "$CID" >&2 || true
+[[ "$pin_loaded" -eq 1 ]] || {
+	docker logs "$CID" 2>&1 | tail -80 >&2
 	fail "resource-id pin hook did not load"
 }
 
@@ -85,8 +82,8 @@ export AWS_DEFAULT_REGION=us-east-1
 export AWS_EC2_METADATA_DISABLED=true
 unset AWS_PROFILE AWS_ENDPOINT_URL AWS_SESSION_TOKEN || true
 
-AWSBOX_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
-AWSBOX_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
+STACKWRANGLER_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
+STACKWRANGLER_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
 
 python3 - "$FIXTURE" "$EP" <<'PY'
 import json, os, subprocess, sys

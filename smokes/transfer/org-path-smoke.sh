@@ -147,7 +147,7 @@ for _ in $(seq 1 90); do
 		if rds_endpoint_ready "$RDS_HOST"; then
 			break
 		fi
-		if docker ps --format '{{.Names}}' | grep -q "localemu-rds-${RDS_ID}"; then
+		if docker ps --format '{{.Names}}' | grep "localemu-rds-${RDS_ID}" >/dev/null; then
 			break
 		fi
 	fi
@@ -419,7 +419,7 @@ EXIT_OK="$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_OK" \
 	--query 'tasks[0].containers[0].exitCode' --output text 2>/dev/null || echo '')"
 LOG_OK=""
 [[ -n "$CTR_OK" ]] && LOG_OK="$(docker logs "$CTR_OK" 2>&1 || true)"
-if [[ "$EXIT_OK" == "0" ]] || echo "$LOG_OK" | grep -q "ORG_PATH_WORKER_OK note=happy"; then
+if [[ "$EXIT_OK" == "0" ]] || grep -q "ORG_PATH_WORKER_OK note=happy" <<<"$LOG_OK"; then
 	check "ECS happy worker ran" 0
 else
 	check "ECS happy worker ran" 1
@@ -449,8 +449,8 @@ EXIT_DENY="$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_DENY" \
 LOG_DENY=""
 [[ -n "$CTR_DENY" ]] && LOG_DENY="$(docker logs "$CTR_DENY" 2>&1 || true)"
 DENY_OK=1
-if [[ "$EXIT_DENY" != "0" ]] && ! echo "$LOG_DENY" | grep -q "ORG_PATH_WORKER_OK note=deny-no-s3-get"; then
-	if echo "$LOG_DENY" | grep -qiE 'AccessDenied|not authorized|Forbidden|Unable to locate credentials|An error occurred'; then
+if [[ "$EXIT_DENY" != "0" ]] && ! grep -q "ORG_PATH_WORKER_OK note=deny-no-s3-get" <<<"$LOG_DENY"; then
+	if grep -qiE 'AccessDenied|not authorized|Forbidden|Unable to locate credentials|An error occurred' <<<"$LOG_DENY"; then
 		DENY_OK=0
 	elif [[ "$EXIT_DENY" != "0" && "$EXIT_DENY" != "None" && -n "$EXIT_DENY" ]]; then
 		DENY_OK=0

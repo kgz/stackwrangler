@@ -179,7 +179,7 @@ fi
 # --- ECS ---
 CLUSTER="${NAME_PREFIX}-app"
 if ! aws ecs describe-clusters --clusters "$CLUSTER" \
-	--query 'clusters[?status==`ACTIVE`].clusterName' --output text 2>/dev/null | grep -q "$CLUSTER"; then
+	--query 'clusters[?status==`ACTIVE`].clusterName' --output text 2>/dev/null | grep "$CLUSTER" >/dev/null; then
 	aws ecs create-cluster --cluster-name "$CLUSTER" \
 		--tags "key=${TAG_SCOPE},value=1" "key=Name,value=${CLUSTER}" >/dev/null
 	echo "  ecs cluster $CLUSTER"

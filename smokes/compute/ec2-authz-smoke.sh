@@ -49,6 +49,6 @@ fi
 RC=$?
 set -e
 [[ "$RC" -ne 0 ]] || { echo "FAIL: run-instances succeeded" >&2; exit 1; }
-echo "$OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation' || { echo "FAIL: $OUT" >&2; exit 1; }
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation' <<<"$OUT" || { echo "FAIL: $OUT" >&2; exit 1; }
 echo "OK: ec2 RunInstances AccessDenied"
 echo "$OUT" | head -2

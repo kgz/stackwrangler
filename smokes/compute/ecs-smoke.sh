@@ -146,7 +146,7 @@ fi
 
 BODY="$(curl -sS -m 15 "$URL")"
 echo "$BODY" | head -3
-echo "$BODY" | grep -qi 'html\|nginx\|welcome'
+grep -qi 'html\|nginx\|welcome' <<<"$BODY"
 echo "OK: ecs nginx at ${URL} (cluster=${CLUSTER})"
 
 aws --endpoint-url "$EP" ecs stop-task --cluster "$CLUSTER" --task "$TASK_ARN" >/dev/null 2>&1 || true

@@ -178,7 +178,7 @@ create_reader() {
 	ro_rc=$?
 	set -e
 	[[ "$ro_rc" -ne 0 ]]
-	echo "$ro" | grep -qiE 'read-only|read only|ERROR 1290' || {
+	grep -qiE 'read-only|read only|ERROR 1290' <<<"$ro" || {
 		echo "FAIL: reader ${id} accepted a write: $ro" >&2
 		exit 1
 	}
@@ -223,7 +223,7 @@ for _ in $(seq 1 12); do
 	ro_rc=$?
 	set -e
 	[[ "$ro_rc" -ne 0 ]]
-	echo "$ro" | grep -qiE 'read-only|read only|ERROR 1290' || {
+	grep -qiE 'read-only|read only|ERROR 1290' <<<"$ro" || {
 		echo "FAIL: reader endpoint accepted a write: $ro" >&2
 		exit 1
 	}

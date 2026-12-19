@@ -112,7 +112,7 @@ sad="$(aws ec2 create-vpc --cidr-block 10.9.0.0/16 \
 sad_rc=$?
 set -e
 [[ "$sad_rc" -ne 0 ]]
-echo "$sad" | grep -q 'InvalidParameterValue'
+grep -q 'InvalidParameterValue' <<<"$sad"
 echo "ok bad _custom_id_ rejected"
 
 sts="$(aws sts get-caller-identity --query Account --output text)"

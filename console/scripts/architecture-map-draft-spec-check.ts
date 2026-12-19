@@ -130,13 +130,14 @@ check(
 // --- HTTP round trip ---
 type Handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => Promise<void>
 
-function installMiddleware(loadTopology: () => Promise<unknown>): Handler {
+function installMiddleware(loadTopology: () => Promise<unknown>, timeoutMs?: number): Handler {
   const plugin = draftSpecPlugin({
     loadTopology: async () => {
       const topo = await loadTopology()
       if (!isAccountTopology(topo)) throw new Error('fixture topology malformed')
       return topo
     },
+    timeoutMs,
   })
   const hook = plugin.configureServer
   if (typeof hook !== 'function') throw new Error('configureServer must be a function')
@@ -302,6 +303,51 @@ try {
   server.close()
 }
 
+// --- baseline deadline (#977): LocalEmu hung, draft active ---
+const hungHandler = installMiddleware(() => new Promise<never>(() => {}), 150)
+const hungServer = createServer((req, res) => {
+  void hungHandler(req, res, () => {
+    res.statusCode = 404
+    res.end()
+  })
+})
+await new Promise<void>((resolve) => {
+  hungServer.listen(0, '127.0.0.1', () => resolve())
+})
+const hungAddr = hungServer.address()
+if (!hungAddr || typeof hungAddr === 'string') throw new Error('no address')
+const hungUrl = `http://127.0.0.1:${hungAddr.port}/api/draft/spec`
+try {
+  const put = await fetch(hungUrl, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(fixture),
+  })
+  check('hung baseline: PUT 200 (no topology on write)', put.status === 200, String(put.status))
+  const t0 = Date.now()
+  const r = await fetch(hungUrl, { signal: AbortSignal.timeout(5000) })
+  const ms = Date.now() - t0
+  const body: unknown = await r.json()
+  check('hung baseline: GET 200', r.status === 200, String(r.status))
+  check('hung baseline: answers within deadline', ms >= 140 && ms < 2000, `${ms}ms`)
+  check(
+    'hung baseline: unavailable with timeout error',
+    isRecord(body) &&
+      isRecord(body.current_baseline) &&
+      body.current_baseline.status === 'unavailable' &&
+      body.current_baseline.error === 'topology load timed out after 150ms',
+    JSON.stringify(isRecord(body) ? body.current_baseline : body),
+  )
+  check(
+    'hung baseline: draft still carried',
+    isRecord(body) && isRecord(body.draft) && body.draft.active === true,
+  )
+  const hungErrors = validateAgainstSchema(schema, body)
+  check('hung baseline: matches schema', hungErrors.length === 0, hungErrors.join('; '))
+} finally {
+  hungServer.close()
+}
+
 // --- real Vite dev servers ---
 type RawResponse = {
   status: number
@@ -377,6 +423,61 @@ const viteApp = await createViteServer({
 try {
   await viteApp.listen()
   const port = listeningPort(viteApp)
+  // Server-side SDK clients for the topology fan-out must time out hung calls (#977).
+  const emu: unknown = await viteApp.ssrLoadModule('/src/lib/emu.ts')
+  const creds: unknown = isRecord(emu) && typeof emu.emuCreds === 'function' ? emu.emuCreds() : null
+  const handler = isRecord(creds) ? creds.requestHandler : null
+  check(
+    'vite ssr: emuCreds bounds server-side SDK requests',
+    isRecord(emu) &&
+      isRecord(handler) &&
+      typeof handler.requestTimeout === 'number' &&
+      handler.requestTimeout > 0 &&
+      handler.requestTimeout === emu.EMU_SERVER_REQUEST_TIMEOUT_MS &&
+      typeof handler.connectionTimeout === 'number' &&
+      handler.connectionTimeout > 0 &&
+      handler.connectionTimeout === emu.EMU_SERVER_CONNECT_TIMEOUT_MS &&
+      handler.throwOnRequestTimeout === true,
+    JSON.stringify(handler),
+  )
+  const abandonHook: unknown = await viteApp.ssrLoadModule('/src/lib/topology.ts')
+  check(
+    'vite ssr: topology exposes abandonTopologyInflight',
+    isRecord(abandonHook) && typeof abandonHook.abandonTopologyInflight === 'function',
+  )
+  const s3Mod: unknown = await viteApp.ssrLoadModule('/src/lib/s3.ts')
+  const s3Cfg: unknown =
+    isRecord(s3Mod) && isRecord(s3Mod.s3) && isRecord(s3Mod.s3.config) ? s3Mod.s3.config : null
+  const s3MaxAttempts: unknown =
+    isRecord(s3Cfg) && typeof s3Cfg.maxAttempts === 'function' ? await s3Cfg.maxAttempts() : null
+  check('vite ssr: s3 client uses emuCreds maxAttempts=2', s3MaxAttempts === 2, String(s3MaxAttempts))
+
+  // emuLimit: queued task of an aborted run skips without taking a slot (#977).
+  if (isRecord(emu) && typeof emu.emuLimit === 'function') {
+    const runLimit = emu.emuLimit
+    const releaseHolders: Array<() => void> = []
+    const holders: Array<Promise<unknown>> = []
+    for (let i = 0; i < 12; i += 1) {
+      holders.push(
+        runLimit(() => new Promise<void>((resolve) => { releaseHolders.push(resolve) })),
+      )
+    }
+    let queuedRan = false
+    const ac = new AbortController()
+    const queued: Promise<unknown> = runLimit(async () => {
+      queuedRan = true
+    }, ac.signal)
+    ac.abort(new Error('aborted while queued'))
+    let queuedErr = false
+    try {
+      await queued
+    } catch {
+      queuedErr = true
+    }
+    for (const rel of releaseHolders) rel()
+    await Promise.all(holders)
+    check('emuLimit: aborted queued task rejects immediately without running', queuedErr && !queuedRan)
+  }
   const main = await rawRequest(port, 'GET', '/src/main.tsx', { host: evil })
   check('vite: bad Host refused on other paths', main.status === 403, String(main.status))
   for (const method of ['PUT', 'GET', 'HEAD', 'DELETE']) {

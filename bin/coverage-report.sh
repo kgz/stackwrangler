@@ -3,8 +3,9 @@
 # Usage:
 #   ./bin/coverage-report.sh           # human summary
 #   ./bin/coverage-report.sh --json    # machine
-#   ./bin/coverage-report.sh --gaps    # list open gaps (matrix no/debt, paths thin/missing/debt)
-#   ./bin/coverage-report.sh --self-test  # classifier + freeish unit checks
+#   ./bin/coverage-report.sh --gaps    # list open gaps (matrix no/debt, paths thin/missing/debt, free-ci missing/uncatalogued)
+#   ./bin/coverage-report.sh --self-test  # classifier + freeish + catalog + table parse unit checks
+#   ./bin/coverage-report.sh --check      # exit 1 if a table row's cell count ≠ its header's
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,8 +15,9 @@ for arg in "$@"; do
 	--json) MODE=json ;;
 	--gaps) MODE=gaps ;;
 	--self-test) MODE=self_test ;;
+	--check) MODE=check ;;
 	-h | --help)
-		sed -n '2,9p' "$0"
+		sed -n '2,8p' "$0"
 		exit 0
 		;;
 	*)
@@ -106,8 +108,143 @@ def freeish_cost_line(cost_line: str) -> bool:
     return ("$0" in low or "free-tier" in low or "~$0" in low) and not metered
 
 
+HEADING = re.compile(r"^#{1,6}(?:\s|$)")
+FENCE = re.compile(r"^\s*(```|~~~)")
+SEPARATOR = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
+CELL_SPLIT = re.compile(r"(?<!\\)\|")
+
+
+def is_separator(line: str) -> bool:
+    """Table delimiter row; needs a `|` so a bare `---` thematic break isn't one."""
+    return "|" in line and bool(SEPARATOR.match(line))
+
+
+def split_cells(line: str) -> list:
+    return [p.strip().replace("\\|", "|") for p in CELL_SPLIT.split(line.strip().strip("|"))]
+
+
+def iter_table_rows(text: str, header_prefix: str, shape_errors=None):
+    """Yield (lineno, cells) for rows of tables whose header starts with header_prefix.
+
+    Blank lines inside a table don't end it — only the next markdown heading (outside a
+    code fence) or a different table's header (row followed by a separator) does (#1011).
+    Rows whose cell count differs from the header's go to shape_errors as (lineno, got, want).
+    """
+    lines = text.splitlines()
+    in_table = False
+    width = 0
+    fence = None
+    for i, line in enumerate(lines):
+        m = FENCE.match(line)
+        if fence:
+            if m and m.group(1) == fence:
+                fence = None
+            continue
+        if m:
+            fence = m.group(1)
+            continue
+        if HEADING.match(line):
+            in_table = False
+            continue
+        if not line.startswith("|") or is_separator(line):
+            continue
+        if (i + 1 < len(lines) and is_separator(lines[i + 1])) or line.startswith(header_prefix):
+            in_table = line.startswith(header_prefix)
+            width = len(split_cells(line))
+            continue
+        if in_table:
+            cells = split_cells(line)
+            if shape_errors is not None and len(cells) != width:
+                shape_errors.append((i + 1, len(cells), width))
+            yield i + 1, cells
+
+
+NA_TOKEN = re.compile(r"(?:—|-|–|n/?a|n\.a\.?)", re.I)
+PATH_STATUS_NA = re.compile(r"^(?:n/?a|out of scope)$")
+
+
+def classify_path_status(raw: str) -> str:
+    """test-paths Status cell → covered/thin/missing/debt/na/other; na = out of scope, not scored."""
+    s = BOLD.sub("", raw).strip().lower()
+    if s in ("covered", "thin", "missing", "debt"):
+        return s
+    if PATH_STATUS_NA.match(s):
+        return "na"
+    return "other"
+
+
+def classify_path_row(parts: list) -> str:
+    """Row status; `n/a` without a How/rationale (blank or —) counts as missing."""
+    status = classify_path_status(parts[2])
+    if status == "na":
+        how = parts[3] if len(parts) > 3 else ""
+        if not how or NA_TOKEN.fullmatch(how.strip()):
+            return "missing"
+    return status
+
+
+class CatalogError(Exception):
+    pass
+
+
+def parse_catalog(text: str) -> list:
+    """catalog.yaml → [{id, suites, cost_tier, script}]; same schema as bin/parity.
+
+    Zero parsed checks is an error so a format change can't read as 0% free-ci (#994).
+    """
+    try:
+        import yaml
+    except ImportError:
+        raise CatalogError("PyYAML missing (install python3-yaml)")
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        raise CatalogError(f"invalid YAML: {e}")
+    checks = data.get("checks") if isinstance(data, dict) else None
+    if checks is not None and not isinstance(checks, list):
+        raise CatalogError("invalid `checks:` (expected list)")
+    entries = []
+    for c in checks or []:
+        if not isinstance(c, dict) or not c.get("id"):
+            continue
+        raw_suites = c.get("suites")
+        if raw_suites is not None and not isinstance(raw_suites, list):
+            raise CatalogError(f"invalid `suites:` on {c['id']} (expected list)")
+        entries.append(
+            {
+                "id": str(c["id"]),
+                "suites": [str(s) for s in (raw_suites or [])],
+                "cost_tier": str(c.get("cost_tier") or ""),
+                "script": str(c.get("script") or ""),
+            }
+        )
+    if not entries:
+        raise CatalogError("parsed 0 checks (expected top-level `checks:` list with `id:` entries)")
+    return entries
+
+
+def load_catalog(path: Path) -> list:
+    if not path.is_file():
+        raise CatalogError("missing (free-ci % needs the parity catalog)")
+    return parse_catalog(path.read_text(encoding="utf-8"))
+
+
+def free_ci_score(entries: list, uncatalogued_free: list) -> tuple:
+    """free-ci % = unique free-tier ids in free-ci / (unique free-tier ids + uncatalogued free legacy)."""
+    free_tier_ids = sorted({e["id"] for e in entries if e["cost_tier"] == "free"})
+    free_ci_ids = sorted(
+        {e["id"] for e in entries if e["cost_tier"] == "free" and "free-ci" in e["suites"]}
+    )
+    missing_free_ci_ids = sorted(set(free_tier_ids) - set(free_ci_ids))
+    num = len(free_ci_ids)
+    denom = len(free_tier_ids) + len(uncatalogued_free)
+    if not denom:
+        raise CatalogError("free-ci denominator is 0 (no cost_tier: free checks or free legacy scripts)")
+    return free_ci_ids, free_tier_ids, missing_free_ci_ids, num, denom, 100.0 * num / denom
+
+
 def run_self_test() -> int:
-    """Unit checks for matrix classifier + freeish detection (#676)."""
+    """Unit checks for matrix classifier, freeish detection (#676), catalog parse (#994)."""
     cases = [
         # covered prose (must not be greedy leading-token gaps)
         ("no default route; route removed", "covered"),
@@ -161,29 +298,195 @@ def run_self_test() -> int:
         if got != want:
             print(f"FAIL freeish: {line!r} -> {got!r} (want {want!r})", file=sys.stderr)
             failed += 1
+    catalog_cases = [
+        (
+            "block",
+            "version: 1\nchecks:\n- id: a\n  cost_tier: free\n  suites:\n  - iam\n  - free-ci\n"
+            "  script: smokes/parity/checks/a.sh\n- id: b\n  cost_tier: metered\n  suites:\n  - iam\n",
+            [("a", ["iam", "free-ci"], "free", "smokes/parity/checks/a.sh"), ("b", ["iam"], "metered", "")],
+        ),
+        (
+            "flow",
+            "version: 1\nchecks:\n  - id: a\n    cost_tier: free\n    suites: [iam, 'free-ci']\n"
+            "    script: smokes/parity/checks/a.sh\n",
+            [("a", ["iam", "free-ci"], "free", "smokes/parity/checks/a.sh")],
+        ),
+    ]
+    for name, text, want in catalog_cases:
+        try:
+            got = [(e["id"], e["suites"], e["cost_tier"], e["script"]) for e in parse_catalog(text)]
+        except CatalogError as e:
+            got = f"CatalogError: {e}"
+        if got != want:
+            print(f"FAIL catalog {name}: {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
+    catalog_errors = [
+        ("empty checks", "version: 1\nchecks: []\n"),
+        ("no checks key", "version: 1\n"),
+        ("checks without ids", "version: 1\nchecks:\n- title: x\n"),
+        ("scalar checks", "version: 1\nchecks: 42\n"),
+        ("scalar suites", "version: 1\nchecks:\n- id: a\n  cost_tier: free\n  suites: free-ci\n"),
+    ]
+    for name, text in catalog_errors:
+        try:
+            parse_catalog(text)
+        except CatalogError:
+            continue
+        print(f"FAIL catalog {name}: parsed without CatalogError", file=sys.stderr)
+        failed += 1
+    try:
+        load_catalog(Path("/nonexistent/smokes/parity/catalog.yaml"))
+        print("FAIL catalog missing file: loaded without CatalogError", file=sys.stderr)
+        failed += 1
+    except CatalogError:
+        pass
+
+    def ent(cid, tier, suites):
+        return {"id": cid, "suites": suites, "cost_tier": tier, "script": ""}
+
+    score_cases = [
+        (
+            "dedupe + metered excluded + missing listed",
+            [
+                ent("a", "free", ["free-ci"]),
+                ent("a", "free", ["free-ci", "iam"]),
+                ent("b", "free", ["iam"]),
+                ent("m", "metered", ["free-ci"]),
+                ent("m2", "low", ["ecs"]),
+            ],
+            [],
+            (1, 2, ["b"]),
+        ),
+        ("uncatalogued free in denom", [ent("a", "free", ["free-ci"])], ["x.sh"], (1, 2, [])),
+    ]
+    for name, ents, unc, want in score_cases:
+        try:
+            _, _, missing_ids, num, denom, pct = free_ci_score(ents, unc)
+            got = (num, denom, missing_ids)
+            if pct > 100.0:
+                got = f"pct {pct} > 100"
+        except CatalogError as e:
+            got = f"CatalogError: {e}"
+        if got != want:
+            print(f"FAIL free-ci score {name}: {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
+    try:
+        free_ci_score([ent("m", "metered", ["free-ci"])], [])
+        print("FAIL free-ci score zero denominator: no CatalogError", file=sys.stderr)
+        failed += 1
+    except CatalogError:
+        pass
+    score_total = len(score_cases) + 2
+    table_cases = [
+        (
+            "blank line inside table",
+            "| Path / scenario | Kind | Status | How |\n|---|---|---|---|\n"
+            "| a | happy | covered | x |\n\n| b | happy | missing | y |\n\n"
+            "| c | ui | covered | z |\n\n---\n\n## Next\n\n| d | happy | covered | w |\n",
+            "| Path / scenario |",
+            ["a", "b", "c"],
+        ),
+        (
+            "prose before header ignored",
+            "| d | x | y |\n\n| Surface | Happy |\n|---|---|\n| s1 | yes |\n\n| s2 | no |\n# End\n| s3 | yes |\n",
+            "| Surface |",
+            ["s1", "s2"],
+        ),
+        (
+            "alignment separators + other table header",
+            "| Path / scenario | Kind | Status |\n|:---|:---:|---:|\n| a | happy | covered |\n\n"
+            "| Other | Cols |\n| --- | --- |\n| x | y |\n\n| Path / scenario | Kind | Status |\n"
+            "| --- | --- | --- |\n| b | ui | covered |\n",
+            "| Path / scenario |",
+            ["a", "b"],
+        ),
+        (
+            "heading inside code fence",
+            "| Path / scenario | Kind | Status |\n|---|---|---|\n| a | happy | covered |\n"
+            "```bash\n# not a heading\n| fenced | x | y |\n```\n| b | happy | covered |\n## End\n| c | x | y |\n",
+            "| Path / scenario |",
+            ["a", "b"],
+        ),
+        (
+            "thematic break right after last row",
+            "| Path / scenario | Kind | Status |\n|---|---|---|\n| a | happy | covered |\n| b | ui | covered |\n---\n",
+            "| Path / scenario |",
+            ["a", "b"],
+        ),
+    ]
+    for name, text, header, want in table_cases:
+        got = [cells[0] for _, cells in iter_table_rows(text, header)]
+        if got != want:
+            print(f"FAIL table {name}: {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
+    status_cases = [
+        ("covered", "covered"),
+        ("**Debt**", "debt"),
+        ("missing", "missing"),
+        ("thin", "thin"),
+        ("n/a", "na"),
+        ("N/A", "na"),
+        ("out of scope", "na"),
+        ("covered (currently fails)", "other"),
+    ]
+    for cell, want in status_cases:
+        got = classify_path_status(cell)
+        if got != want:
+            print(f"FAIL path status: {cell!r} -> {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
+    escaped = list(
+        iter_table_rows(
+            "| Path / scenario | Kind | Status | How |\n|---|---|---|---|\n| `up --test\\|--dev` | happy | covered | x |\n",
+            "| Path / scenario |",
+        )
+    )
+    row_cases = [
+        ("escaped pipe stays in path cell", escaped[0][1][:3] if escaped else [], ["`up --test|--dev`", "happy", "covered"]),
+    ]
+    for cells, want_status in (
+        (["p", "happy", "n/a", "out of scope: real-account only"], "na"),
+        (["p", "happy", "n/a", ""], "missing"),
+        (["p", "happy", "n/a", "—"], "missing"),
+        (["p", "happy", "n/a", "n/a"], "missing"),
+        (["p", "happy", "n/a", "n/a (real-account only)"], "na"),
+        (["p", "happy", "n/a"], "missing"),
+        (["p", "happy", "skipped (cost)", "x"], "other"),
+        (["p", "happy", "covered", ""], "covered"),
+    ):
+        row_cases.append((f"row {cells!r}", classify_path_row(cells), want_status))
+    shape = []
+    list(
+        iter_table_rows(
+            "| Surface | Happy | Script |\n|---|---|---|\n| ok | yes | `a\\|b.sh` |\n| bad | yes | `a|b.sh` |\n",
+            "| Surface |",
+            shape,
+        )
+    )
+    row_cases.append(("unescaped pipe → shape error", shape, [(4, 4, 3)]))
+    for name, got, want in row_cases:
+        if got != want:
+            print(f"FAIL path row {name}: {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
     if failed:
         print(f"coverage-report self-test: {failed} failure(s)", file=sys.stderr)
         return 1
-    print(f"OK coverage-report self-test ({len(cases)} classify + {len(freeish_cases)} freeish)")
+    print(
+        f"OK coverage-report self-test ({len(cases)} classify + {len(freeish_cases)} freeish"
+        f" + {len(catalog_cases) + len(catalog_errors)} catalog + {score_total} catalog/score guards + {len(table_cases)} table parse + {len(status_cases)} path status + {len(row_cases)} path row)"
+    )
     return 0
 
+
+if mode == "self_test":
+    sys.exit(run_self_test())
+
 matrix_gaps = []
+matrix_shape = []
+paths_shape = []
 matrix = {"covered": 0, "gap": 0, "na": 0, "cells": 0, "rows": 0}
 matrix_path = root / "docs" / "smoke-matrix.md"
 if matrix_path.is_file():
-    in_table = False
-    for lineno, line in enumerate(matrix_path.read_text(encoding="utf-8").splitlines(), 1):
-        if line.startswith("| Surface |"):
-            in_table = True
-            continue
-        if in_table and line.startswith("|---"):
-            continue
-        if in_table and not line.startswith("|"):
-            in_table = False
-            continue
-        if not in_table or not line.startswith("|"):
-            continue
-        parts = [p.strip() for p in line.strip().strip("|").split("|")]
+    for lineno, parts in iter_table_rows(matrix_path.read_text(encoding="utf-8"), "| Surface |", matrix_shape):
         if len(parts) < 5:
             continue
         surface = parts[0]
@@ -214,42 +517,34 @@ applicable_m = matrix["covered"] + matrix["gap"]
 matrix_pct = (100.0 * matrix["covered"] / applicable_m) if applicable_m else 0.0
 
 # --- test-paths -------------------------------------------------------------
-paths = {"covered": 0, "thin": 0, "missing": 0, "debt": 0, "other": 0, "rows": 0}
+paths = {"covered": 0, "thin": 0, "missing": 0, "debt": 0, "na": 0, "other": 0, "rows": 0}
 path_gaps = []
+path_other = []
 paths_file = root / "docs" / "test-paths.md"
 if paths_file.is_file():
-    in_table = False
-    for lineno, line in enumerate(paths_file.read_text(encoding="utf-8").splitlines(), 1):
-        if line.startswith("| Path / scenario |"):
-            in_table = True
-            continue
-        if in_table and line.startswith("|---"):
-            continue
-        if in_table and not line.startswith("|"):
-            in_table = False
-            continue
-        if not in_table or not line.startswith("|"):
-            continue
-        parts = [p.strip() for p in line.strip().strip("|").split("|")]
+    for lineno, parts in iter_table_rows(paths_file.read_text(encoding="utf-8"), "| Path / scenario |", paths_shape):
         if len(parts) < 3:
             continue
         if parts[0].lower().startswith("path"):
             continue
-        status = parts[2].lower()
+        status = classify_path_row(parts)
         paths["rows"] += 1
-        if status == "covered":
-            paths["covered"] += 1
-        elif status == "thin":
-            paths["thin"] += 1
-            path_gaps.append({"file": "docs/test-paths.md", "line": lineno, "path": parts[0], "status": status})
-        elif status == "missing":
-            paths["missing"] += 1
-            path_gaps.append({"file": "docs/test-paths.md", "line": lineno, "path": parts[0], "status": status})
-        elif status == "debt":
-            paths["debt"] += 1
-            path_gaps.append({"file": "docs/test-paths.md", "line": lineno, "path": parts[0], "status": status})
-        else:
-            paths["other"] += 1
+        paths[status] += 1
+        raw = classify_path_status(parts[2])
+        label = status if raw == status else f"{status} ({parts[2]} without rationale)"
+        if status == "other":
+            label = parts[2]
+        entry = {"file": "docs/test-paths.md", "line": lineno, "path": parts[0], "status": label}
+        if status in ("thin", "missing", "debt"):
+            path_gaps.append(entry)
+        elif status == "other":
+            path_other.append(entry)
+
+parse_errors = [
+    {"file": f, "line": ln, "cells": got, "header_cells": want}
+    for f, errs in (("docs/smoke-matrix.md", matrix_shape), ("docs/test-paths.md", paths_shape))
+    for ln, got, want in errs
+]
 
 applicable_p = paths["covered"] + paths["thin"] + paths["missing"] + paths["debt"]
 # thin counts half toward covered for % (partial credit); missing/debt = 0
@@ -258,35 +553,12 @@ paths_pct = (100.0 * paths_score / applicable_p) if applicable_p else 0.0
 
 # --- free-ci catalog --------------------------------------------------------
 catalog_path = root / "smokes" / "parity" / "catalog.yaml"
-free_ci = []
-free_tier = []
-catalogued_scripts = set()
-if catalog_path.is_file():
-    text = catalog_path.read_text(encoding="utf-8")
-    # lightweight block parse — enough for our catalog shape
-    blocks = re.split(r"\n  - id:", text)
-    for i, block in enumerate(blocks):
-        if i == 0:
-            continue
-        bid_m = re.match(r"\s*([^\n]+)", block)
-        if not bid_m:
-            continue
-        cid = bid_m.group(1).strip()
-        suites_m = re.search(r"suites:\s*\[([^\]]*)\]", block)
-        tier_m = re.search(r"cost_tier:\s*(\w+)", block)
-        script_m = re.search(r"script:\s*(\S+)", block)
-        suites = []
-        if suites_m:
-            suites = [s.strip().strip("'\"") for s in suites_m.group(1).split(",") if s.strip()]
-        tier = tier_m.group(1) if tier_m else ""
-        script = script_m.group(1) if script_m else ""
-        if script:
-            catalogued_scripts.add(Path(script).name)
-        entry = {"id": cid, "suites": suites, "cost_tier": tier, "script": script}
-        if "free-ci" in suites:
-            free_ci.append(entry)
-        if tier == "free":
-            free_tier.append(entry)
+try:
+    entries = load_catalog(catalog_path)
+except CatalogError as e:
+    print(f"error: {catalog_path.relative_to(root)}: {e}", file=sys.stderr)
+    sys.exit(1)
+catalogued_scripts = {Path(e["script"]).name for e in entries if e["script"]}
 
 legacy_dir = root / "smokes" / "parity"
 uncatalogued_free = []
@@ -308,16 +580,25 @@ if legacy_dir.is_dir():
         else:
             uncatalogued_other.append(rel)
 
-# Denominator = free-tier in catalog + uncatalogued free legacy
-free_denom = len({e["id"] for e in free_tier}) + len(uncatalogued_free)
-free_num = len(free_ci)
-free_pct = (100.0 * free_num / free_denom) if free_denom else 0.0
+try:
+    (
+        free_ci_ids,
+        free_tier_ids,
+        missing_free_ci_ids,
+        free_num,
+        free_denom,
+        free_pct,
+    ) = free_ci_score(entries, uncatalogued_free)
+except CatalogError as e:
+    print(f"error: {catalog_path.relative_to(root)}: {e}", file=sys.stderr)
+    sys.exit(1)
 
 # overall: equal weight matrix + paths + free-ci inventory
 overall = (matrix_pct + paths_pct + free_pct) / 3.0
 
 report = {
     "overall_pct": round(overall, 1),
+    "parse_errors": parse_errors,
     "matrix": {
         "pct": round(matrix_pct, 1),
         "covered": matrix["covered"],
@@ -332,6 +613,9 @@ report = {
         "thin": paths["thin"],
         "missing": paths["missing"],
         "debt": paths["debt"],
+        "na": paths["na"],
+        "other": paths["other"],
+        "other_rows": path_other,
         "applicable": applicable_p,
         "rows": paths["rows"],
         "score": round(paths_score, 1),
@@ -339,16 +623,31 @@ report = {
     "free_ci": {
         "pct": round(free_pct, 1),
         "in_suite": free_num,
-        "free_tier_catalogued": len(free_tier),
+        "free_tier_catalogued": len(free_tier_ids),
+        "missing_from_suite": missing_free_ci_ids,
         "uncatalogued_free": uncatalogued_free,
         "uncatalogued_other": uncatalogued_other,
         "denominator": free_denom,
-        "ids": [e["id"] for e in free_ci],
+        "ids": free_ci_ids,
     },
 }
 
-if mode == "self_test":
-    sys.exit(run_self_test())
+def print_parse_errors(stream) -> None:
+    for e in parse_errors:
+        print(
+            f"{e['file']}:{e['line']}: parse error: {e['cells']} cells, header has {e['header_cells']}"
+            " (unescaped `|`?)",
+            file=stream,
+        )
+
+
+if mode == "check":
+    print_parse_errors(sys.stderr)
+    if parse_errors:
+        print(f"coverage-report check: {len(parse_errors)} table parse error(s)", file=sys.stderr)
+        sys.exit(1)
+    print("OK coverage-report check (table shapes)")
+    sys.exit(0)
 
 if mode == "json":
     print(json.dumps(report, indent=2))
@@ -356,6 +655,10 @@ if mode == "json":
 
 if mode == "gaps":
     print(f"=== Coverage gaps (overall {report['overall_pct']}%) ===")
+    print(f"\n-- table parse errors ({len(parse_errors)}) --")
+    print_parse_errors(sys.stdout)
+    if not parse_errors:
+        print("(none)")
     print(f"\n-- smoke-matrix ({matrix['gap']} gap cells) --")
     for g in matrix_gaps[:80]:
         print(f"{g['file']}:{g['line']}: [{g['column']}] {g['surface']}: {g['cell']}")
@@ -366,6 +669,22 @@ if mode == "gaps":
         print(f"{g['file']}:{g['line']}: {g['status']}: {g['path']}")
     if len(path_gaps) > 80:
         print(f"... {len(path_gaps) - 80} more")
+    print(f"\n-- test-paths unrecognised status ({len(path_other)}; not scored) --")
+    for g in path_other:
+        print(f"{g['file']}:{g['line']}: {g['status']}: {g['path']}")
+    if not path_other:
+        print("(none)")
+    print(f"\n-- free-ci catalogued free missing from suite ({len(missing_free_ci_ids)}) --")
+    script_by_id = {
+        e["id"]: e["script"]
+        for e in entries
+        if e["cost_tier"] == "free" and e.get("script")
+    }
+    for cid in missing_free_ci_ids:
+        scr = script_by_id.get(cid)
+        print(f"{cid} ({scr})" if scr else cid)
+    if not missing_free_ci_ids:
+        print("(none)")
     print(f"\n-- free-ci uncatalogued free legacy --")
     for u in uncatalogued_free:
         print(u)
@@ -387,15 +706,18 @@ print(
 )
 print(
     f"Test-paths:  {report['paths']['pct']}%  "
-    f"(covered={paths['covered']} thin={paths['thin']} missing={paths['missing']} debt={paths['debt']}; "
+    f"(covered={paths['covered']} thin={paths['thin']} missing={paths['missing']} debt={paths['debt']} n/a={paths['na']} other={paths['other']}; "
     f"thin=0.5)"
 )
 print(
     f"Free-ci:     {report['free_ci']['pct']}%  "
     f"({free_num} in free-ci / {free_denom} free-tier+uncatalogued-free; "
+    f"missing_from_suite={len(missing_free_ci_ids)} "
     f"uncatalogued_free={len(uncatalogued_free)} other={len(uncatalogued_other)})"
 )
+if parse_errors:
+    print(f"Parse errors: {len(parse_errors)} table row(s) with wrong cell count — see --gaps")
 print()
-print("Raise % by: close matrix no/debt cells, cover thin/missing paths, catalogue free legacy into free-ci.")
+print("Raise % by: close matrix no/debt cells, cover thin/missing paths, promote/catalogue free into free-ci.")
 print("Docs: docs/smoke-matrix.md · docs/test-paths.md · smokes/parity/catalog.yaml · docs/parity-suites.md")
 PY

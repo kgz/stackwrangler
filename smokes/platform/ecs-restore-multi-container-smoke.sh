@@ -93,7 +93,7 @@ listed="$(aws ecs list-tasks --cluster "$CLUSTER" --desired-status RUNNING --que
 [[ "$listed" == *"$PAIR_ARN"* && "$listed" == *"$SOLO_ARN"* ]] || fail "restored tasks not listed as RUNNING: $listed"
 
 out="$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$SOLO" --launch-type EC2 --output json)"
-echo "$out" | grep -q '"RESOURCE:PORTS"' || fail "RunTask on a held host port did not report RESOURCE:PORTS: $out"
+grep -q '"RESOURCE:PORTS"' <<<"$out" || fail "RunTask on a held host port did not report RESOURCE:PORTS: $out"
 echo "OK: held host port → failures RESOURCE:PORTS"
 
 aws ecs stop-task --cluster "$CLUSTER" --task "$SOLO_ARN" >/dev/null

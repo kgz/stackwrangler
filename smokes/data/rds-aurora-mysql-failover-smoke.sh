@@ -151,7 +151,7 @@ RO="$(mysql_q 127.0.0.1 "$R_PORT" "$W_USER" "$W_PASS" \
 RO_RC=$?
 set -e
 [[ "$RO_RC" -ne 0 ]]
-echo "$RO" | grep -qiE 'read-only|read only|ERROR 1290' || {
+grep -qiE 'read-only|read only|ERROR 1290' <<<"$RO" || {
 	echo "FAIL: reader accepted a write before failover: $RO" >&2
 	exit 1
 }

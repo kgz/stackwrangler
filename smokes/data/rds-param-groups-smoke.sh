@@ -254,7 +254,7 @@ wait_pg "$P_HOST" "$P_PORT"
 WM="$(PGPASSWORD="$PASS" psql -h "$P_HOST" -p "$P_PORT" -U "$USER" -d "$DB" -Atc 'SHOW work_mem')"
 # 4096 (kB) or 4MB depending on server formatting
 echo "postgres work_mem=${WM}"
-echo "$WM" | grep -qiE '^(4096|4MB|4 MB)$' || {
+grep -qiE '^(4096|4MB|4 MB)$' <<<"$WM" || {
 	echo "FAIL: expected work_mem 4096/4MB got: ${WM}" >&2
 	exit 1
 }
@@ -267,7 +267,7 @@ aws rds modify-db-parameter-group \
 aws rds reboot-db-instance --db-instance-identifier "$PG_ID" >/dev/null
 wait_pg "$P_HOST" "$P_PORT"
 WM2="$(PGPASSWORD="$PASS" psql -h "$P_HOST" -p "$P_PORT" -U "$USER" -d "$DB" -Atc 'SHOW work_mem')"
-echo "$WM2" | grep -qiE '^(8192|8MB|8 MB)$' || {
+grep -qiE '^(8192|8MB|8 MB)$' <<<"$WM2" || {
 	echo "FAIL: after modify+reboot expected work_mem 8192/8MB got: ${WM2}" >&2
 	exit 1
 }

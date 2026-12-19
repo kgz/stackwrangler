@@ -93,7 +93,7 @@ run_side() {
 	local list=""
 	list="$(aws_cli s3 ls "s3://${bucket}/writes/" || true)"
 	echo "$list"
-	if ! echo "$list" | grep -q .; then
+	if ! grep -q . <<<"$list"; then
 		echo "FAIL (${label}): no objects under s3://${bucket}/writes/" >&2
 		teardown_side "$label" "$stack" "$bucket" "$code_bucket" "$fn"
 		return 1

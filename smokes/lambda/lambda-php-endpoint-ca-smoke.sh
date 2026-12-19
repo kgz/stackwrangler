@@ -226,7 +226,7 @@ EOF
 aws ecr create-repository --repository-name "$REPO" >/dev/null
 URI="$(aws ecr describe-repositories --repository-names "$REPO" --query 'repositories[0].repositoryUri' --output text)"
 echo "URI=${URI}"
-echo "$URI" | grep -qE '^[0-9]+\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/' \
+grep -qE '^[0-9]+\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/' <<<"$URI" \
 	|| fail "repositoryUri is not an ECR hostname: ${URI}"
 
 PASS="$(aws ecr get-login-password)"
@@ -241,10 +241,10 @@ echo "OK: pushed ${REGISTRY}/${REPO}:latest"
 DESCRIBED=""
 for _ in $(seq 1 30); do
 	DESCRIBED="$(aws ecr describe-images --repository-name "$REPO" --query 'imageDetails[].imageTags[]' --output text 2>/dev/null || true)"
-	echo "$DESCRIBED" | grep -qw latest && break
+	grep -qw latest <<<"$DESCRIBED" && break
 	sleep 1
 done
-echo "$DESCRIBED" | grep -qw latest || fail "describe-images missing tag latest (${DESCRIBED:-empty})"
+grep -qw latest <<<"$DESCRIBED" || fail "describe-images missing tag latest (${DESCRIBED:-empty})"
 
 TRUST='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
 aws iam create-role --role-name "$ROLE" --assume-role-policy-document "$TRUST" >/dev/null

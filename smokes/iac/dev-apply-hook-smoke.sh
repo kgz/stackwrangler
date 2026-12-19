@@ -34,8 +34,8 @@ chmod +x "$OK_HOOK"
 
 export STACKWRANGLER_DEV_APPLY_HOOK="$OK_HOOK"
 out="$(run_dev_apply_hook 2>&1)" || fail "ok hook should succeed"
-echo "$out" | grep -q 'dev apply hook:' || fail "missing hook banner"
-echo "$out" | grep -q 'apply-ok' || fail "ok hook body missing"
+grep -q 'dev apply hook:' <<<"$out" || fail "missing hook banner"
+grep -q 'apply-ok' <<<"$out" || fail "ok hook body missing"
 unset STACKWRANGLER_DEV_APPLY_HOOK
 echo "ok: STACKWRANGLER_DEV_APPLY_HOOK success"
 
@@ -53,8 +53,8 @@ err="$(run_dev_apply_hook 2>&1)"
 rc=$?
 set -e
 [[ "$rc" -eq 7 ]] || fail "expected exit 7, got $rc"
-echo "$err" | grep -q 'dev apply hook failed' || fail "missing failure message"
-echo "$err" | grep -q 'apply-boom' || fail "hook stderr missing"
+grep -q 'dev apply hook failed' <<<"$err" || fail "missing failure message"
+grep -q 'apply-boom' <<<"$err" || fail "hook stderr missing"
 unset AWSBOX_DEV_APPLY_HOOK
 echo "ok: AWSBOX_DEV_APPLY_HOOK failure propagates"
 
@@ -68,7 +68,7 @@ chmod +x "$CFG_HOOK"
 printf '%s\n' "# demo hook" "$CFG_HOOK" >"$WORKDIR/.awsbox/dev-apply-hook"
 
 out="$(run_dev_apply_hook 2>&1)" || fail "config-file hook should succeed"
-echo "$out" | grep -q 'from-config' || fail "config hook body missing"
+grep -q 'from-config' <<<"$out" || fail "config hook body missing"
 echo "ok: .awsbox/dev-apply-hook config"
 
 MISSING="$WORKDIR/missing.sh"
@@ -78,7 +78,7 @@ err="$(run_dev_apply_hook 2>&1)"
 rc=$?
 set -e
 [[ "$rc" -ne 0 ]] || fail "missing hook should fail"
-echo "$err" | grep -q 'not found' || fail "missing-path message"
+grep -q 'not found' <<<"$err" || fail "missing-path message"
 unset STACKWRANGLER_DEV_APPLY_HOOK
 echo "ok: missing hook path fails"
 

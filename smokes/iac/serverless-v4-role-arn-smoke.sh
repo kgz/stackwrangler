@@ -4,7 +4,8 @@
 # Happy: --role-arn with Allow * succeeds (topic + consumer).
 # Sad: deploy role with logs:DescribeLogGroups scoped to /aws/lambda/*
 #   → AccessDenied on describe-log-groups as that principal.
-# CFN resource handlers still elevate (#524); stack-event deny is follow-up.
+# CFN resource handlers run as the caller (#524); the stack-event deny for this
+#   policy is asserted in cfn-caller-iam-smoke.sh.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -166,8 +167,8 @@ PY
 
 # Looks granted on Lambda log groups, but DescribeLogGroups has no resource-level
 # perms on AWS — LocalEmu authorizes against log-group:* so /aws/lambda/* never
-# matches (same denial you'd hit live). CFN resource handlers still elevate today
-# (#524); smoke asserts the API deny under the deploy role.
+# matches (same denial you'd hit live). Smoke asserts the API deny under the deploy
+# role; the CFN stack-event deny is in cfn-caller-iam-smoke.sh (#524).
 python3 - "$OUT/bad-policy.json" <<'PY'
 import json, sys
 json.dump({
@@ -316,14 +317,14 @@ events="$(aws cloudformation describe-stack-events --stack-name "$CONSUMER_STACK
 printf '%s\n' "$events" >"$OUT/sad-events.txt"
 
 if [[ "$sad_rc" -eq 0 ]]; then
-	# LocalEmu CFN resource handlers currently elevate (#524). API deny above
-	# still proves the role is wrong; deploy succeeding here is the known gap.
+	# Serverless may not touch DescribeLogGroups for this stack; the API deny above
+	# still proves the role is wrong. Stack-event deny: cfn-caller-iam-smoke.sh (#524).
 	CONSUMER_DEPLOYED=1
 	if grep -qiE 'AccessDenied|not authorized' "$OUT/sad-events.txt"; then
 		echo "error: deploy succeeded but stack events show AccessDenied (inconsistent)" >&2
 		exit 1
 	fi
-	echo "ok   sad deploy: CFN elevated (no stack-event AccessDenied yet — see #524)"
+	echo "ok   sad deploy: succeeded without a stack-event deny (covered by cfn-caller-iam-smoke.sh, #524)"
 else
 	if ! grep -qiE 'AccessDenied|not authorized|User: .* is not authorized' \
 		"$OUT/sad-events.txt" "$OUT/deploy-consumer-sad.log"; then

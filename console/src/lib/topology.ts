@@ -82,7 +82,7 @@ import {
   ListFunctionsCommand,
   type FunctionConfiguration,
 } from '@aws-sdk/client-lambda'
-import { emuCreds, emuLimit } from './emu'
+import { emuAbortReason, emuCreds, emuLimit, emuSendOpts } from './emu'
 import {
   ec2Reach,
   labFromTags,
@@ -93,6 +93,14 @@ import {
   tgReach,
 } from './architectureMapReach'
 import { isAccountTopology } from './topologyGuard'
+import { singleFlight } from './singleFlight'
+import {
+  parseTopologyDeadlineMs,
+  topologyCancelError,
+  TopologyUnreachableError,
+  unreachableFromSnapshotBody,
+  withTopologyDeadline,
+} from './topologyDeadline'
 
 export { isAccountTopology }
 
@@ -490,7 +498,11 @@ function parsePolicyDocument(doc: unknown, proofs: string[], label: string): Set
   return services
 }
 
-async function loadRoleAllows(role: Role): Promise<RoleAllows | null> {
+async function loadRoleAllows(
+  role: Role,
+  limit: <T>(fn: () => Promise<T>) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<RoleAllows | null> {
   const roleName = role.RoleName
   const roleArn = role.Arn
   if (!roleName || !roleArn) return null
@@ -498,21 +510,32 @@ async function loadRoleAllows(role: Role): Promise<RoleAllows | null> {
   const proofs: string[] = []
 
   const [inlineSettled, attachedSettled] = await Promise.allSettled([
-    iamClient().send(new ListRolePoliciesCommand({ RoleName: roleName })),
-    iamClient().send(
-      new ListAttachedRolePoliciesCommand({ RoleName: roleName }),
+    limit(() =>
+      iamClient().send(
+        new ListRolePoliciesCommand({ RoleName: roleName }),
+        emuSendOpts(signal),
+      ),
+    ),
+    limit(() =>
+      iamClient().send(
+        new ListAttachedRolePoliciesCommand({ RoleName: roleName }),
+        emuSendOpts(signal),
+      ),
     ),
   ])
 
-  if (inlineSettled.status === 'fulfilled') {
+  if (inlineSettled.status === 'fulfilled' && !signal?.aborted) {
     await Promise.all(
       (inlineSettled.value.PolicyNames ?? []).map(async (policyName) => {
         try {
-          const got = await iamClient().send(
-            new GetRolePolicyCommand({
-              RoleName: roleName,
-              PolicyName: policyName,
-            }),
+          const got = await limit(() =>
+            iamClient().send(
+              new GetRolePolicyCommand({
+                RoleName: roleName,
+                PolicyName: policyName,
+              }),
+              emuSendOpts(signal),
+            ),
           )
           const doc = parseIamPolicyDocument(got.PolicyDocument)
           for (const s of parsePolicyDocument(
@@ -529,27 +552,34 @@ async function loadRoleAllows(role: Role): Promise<RoleAllows | null> {
     )
   }
 
-  if (attachedSettled.status === 'fulfilled') {
+  if (attachedSettled.status === 'fulfilled' && !signal?.aborted) {
     await Promise.all(
       (attachedSettled.value.AttachedPolicies ?? []).map(async (p) => {
         if (!p.PolicyArn) return
+        const policyArn = p.PolicyArn
         try {
-          const meta = await iamClient().send(
-            new GetPolicyCommand({ PolicyArn: p.PolicyArn }),
+          const meta = await limit(() =>
+            iamClient().send(
+              new GetPolicyCommand({ PolicyArn: policyArn }),
+              emuSendOpts(signal),
+            ),
           )
           const ver = meta.Policy?.DefaultVersionId
           if (!ver) return
-          const version = await iamClient().send(
-            new GetPolicyVersionCommand({
-              PolicyArn: p.PolicyArn,
-              VersionId: ver,
-            }),
+          const version = await limit(() =>
+            iamClient().send(
+              new GetPolicyVersionCommand({
+                PolicyArn: policyArn,
+                VersionId: ver,
+              }),
+              emuSendOpts(signal),
+            ),
           )
           const doc = parseIamPolicyDocument(version.PolicyVersion?.Document)
           for (const s of parsePolicyDocument(
             doc,
             proofs,
-            `attached:${p.PolicyName ?? p.PolicyArn}`,
+            `attached:${p.PolicyName ?? policyArn}`,
           )) {
             services.add(s)
           }
@@ -563,9 +593,10 @@ async function loadRoleAllows(role: Role): Promise<RoleAllows | null> {
   return { roleArn, roleName, services, proofs }
 }
 
-async function listWorkloadRoles(): Promise<Role[]> {
+async function listWorkloadRoles(signal?: AbortSignal): Promise<Role[]> {
   const out = await iamClient().send(
     new ListRolesCommand({ MaxItems: MAX_ROLES }),
+    emuSendOpts(signal),
   )
   return out.Roles ?? []
 }
@@ -585,16 +616,20 @@ function isWorkloadRoleName(name: string): boolean {
   )
 }
 
-async function listIamUsersCapped(): Promise<User[]> {
+async function listIamUsersCapped(signal?: AbortSignal): Promise<User[]> {
   const out = await iamClient().send(
     new ListUsersCommand({ MaxItems: MAX_IAM_USERS }),
+    emuSendOpts(signal),
   )
   return out.Users ?? []
 }
 
-async function listLambdasCapped(): Promise<FunctionConfiguration[]> {
+async function listLambdasCapped(
+  signal?: AbortSignal,
+): Promise<FunctionConfiguration[]> {
   const out = await lambdaClient().send(
     new ListFunctionsCommand({ MaxItems: MAX_LAMBDAS }),
+    emuSendOpts(signal),
   )
   return out.Functions ?? []
 }
@@ -1925,6 +1960,8 @@ export function buildEdges(
 async function enrichServicesAndRoles(
   clusters: Cluster[],
   roles: Role[],
+  limit: <T>(fn: () => Promise<T>) => Promise<T>,
+  signal?: AbortSignal,
 ): Promise<{
   services: Service[]
   roleAllows: RoleAllows[]
@@ -1940,14 +1977,15 @@ async function enrichServicesAndRoles(
     clusters.map(async (cluster): Promise<Service[]> => {
       const name = cluster.clusterName
       if (!name) return []
-      const arns = await listServiceArns(name)
+      const arns = await limit(() => listServiceArns(name, signal))
       if (arns.length === 0) return []
-      const described = await describeServices(name, arns)
+      const described = await limit(() => describeServices(name, arns, signal))
       await Promise.all(
         described.map(async (svc) => {
-          if (!svc.taskDefinition) return
+          const tdName = svc.taskDefinition
+          if (!tdName) return
           try {
-            const td = await describeTaskDefinition(svc.taskDefinition)
+            const td = await limit(() => describeTaskDefinition(tdName, signal))
             const proofs: Array<{ arn?: string; which: string }> = [
               { arn: td?.taskRoleArn, which: 'taskRoleArn' },
               { arn: td?.executionRoleArn, which: 'executionRoleArn' },
@@ -1957,7 +1995,7 @@ async function enrichServicesAndRoles(
               taskRoleEdges.push({
                 clusterName: name,
                 roleArn: p.arn,
-                proof: `ECS service ${svc.serviceName} task definition ${svc.taskDefinition} ${p.which}`,
+                proof: `ECS service ${svc.serviceName} task definition ${tdName} ${p.which}`,
               })
             }
           } catch {
@@ -1977,7 +2015,9 @@ async function enrichServicesAndRoles(
   })
 
   const roleAllows = (
-    await Promise.all(workload.map((role) => loadRoleAllows(role)))
+    await Promise.all(
+      workload.map((role) => loadRoleAllows(role, limit, signal)),
+    )
   ).filter((a): a is RoleAllows => a !== null)
 
   return { services, roleAllows, taskRoleEdges }
@@ -1986,11 +2026,12 @@ async function enrichServicesAndRoles(
 async function collectAttributes(
   arns: readonly string[],
   read: (arn: string) => Promise<Record<string, string> | undefined>,
+  limit: <T>(fn: () => Promise<T>) => Promise<T>,
 ): Promise<Record<string, Record<string, string>>> {
   const out: Record<string, Record<string, string>> = {}
   await Promise.all(
     arns.map((arn) =>
-      emuLimit(async () => {
+      limit(async () => {
         const attrs = await read(arn)
         if (attrs) out[arn] = attrs
       }),
@@ -1999,24 +2040,45 @@ async function collectAttributes(
   return out
 }
 
-let topologyInflight: Promise<AccountTopology> | null = null
 let topologyCache: { at: number; value: AccountTopology } | null = null
+const topologyFlight = singleFlight<AccountTopology>((value) => {
+  topologyCache = { at: Date.now(), value }
+})
 const TOPOLOGY_CACHE_MS = 5000
 
 /**
  * Prefer console host snapshot (#913). Browser-only — SSR must not recurse
- * into /_awsl/topology while assembling it.
+ * into /_awsl/topology while assembling it. null = endpoint unavailable
+ * (preview / 404, dev server unreachable, non-timeout 5xx, bad body) → fan-out.
+ * Throws TopologyUnreachableError when the server already hit its deadline,
+ * and the abort reason once `signal` aborts (deadline / Query cancel).
  */
-async function fetchTopologySnapshot(): Promise<AccountTopology | null> {
-  if (typeof window === 'undefined') return null
+async function fetchTopologySnapshot(
+  signal: AbortSignal,
+): Promise<AccountTopology | null> {
   const t0 = performance.now()
+  const unavailable = (): null => {
+    if (signal.aborted) throw emuAbortReason(signal)
+    return null
+  }
+  let res: Response
   try {
-    const res = await fetch('/_awsl/topology', {
+    res = await fetch('/_awsl/topology', {
       headers: { accept: 'application/json' },
+      signal,
     })
-    if (!res.ok) return null
+  } catch {
+    return unavailable()
+  }
+  if (!res.ok) {
+    const errBody: unknown = await res.json().catch(() => null)
+    const unreachable = unreachableFromSnapshotBody(errBody)
+    if (unreachable) throw unreachable
+    return unavailable()
+  }
+  try {
     const body: unknown = await res.json()
-    if (!isAccountTopology(body)) return null
+    if (!isAccountTopology(body)) return unavailable()
     const roundTrip = Math.round(performance.now() - t0)
     return {
       ...body,
@@ -2024,7 +2086,7 @@ async function fetchTopologySnapshot(): Promise<AccountTopology | null> {
       source: 'server-snapshot',
     }
   } catch {
-    return null
+    return unavailable()
   }
 }
 
@@ -2041,28 +2103,84 @@ function warnTopologyBudget(fetchMs: number, source: TopologySource): void {
   }
 }
 
-/** Single-flight + short cache — StrictMode/HMR must not stampede /aws-iam. */
-export async function fetchAccountTopology(opts?: {
+const flightJoiners = new WeakMap<
+  Promise<AccountTopology>,
+  { uncancelled: number }
+>()
+
+/**
+ * Single-flight + short cache — StrictMode/HMR must not stampede /aws-iam.
+ * `signal` (TanStack Query cancel) detaches this caller with a cancel error and
+ * only abandons the underlying run once every joiner has cancelled (a
+ * signal-less joiner never gets the abort rejection).
+ */
+export function fetchAccountTopology(opts?: {
   force?: boolean
+  signal?: AbortSignal
 }): Promise<AccountTopology> {
+  const caller = opts?.signal
+  if (caller?.aborted) {
+    return Promise.reject(topologyCancelError())
+  }
   const force = opts?.force === true
   if (
     !force &&
     topologyCache &&
     Date.now() - topologyCache.at < TOPOLOGY_CACHE_MS
   ) {
-    return topologyCache.value
+    return Promise.resolve(topologyCache.value)
   }
-  if (topologyInflight) return topologyInflight
-  topologyInflight = fetchAccountTopologyUncached()
-    .then((value) => {
-      topologyCache = { at: Date.now(), value }
-      return value
-    })
-    .finally(() => {
-      topologyInflight = null
-    })
-  return topologyInflight
+  const run = topologyFlight.run((signal) =>
+    fetchAccountTopologyUncached(signal),
+  )
+  let state = flightJoiners.get(run)
+  if (!state) {
+    state = { uncancelled: 0 }
+    flightJoiners.set(run, state)
+  }
+  state.uncancelled += 1
+  if (!caller) return run
+
+  return new Promise<AccountTopology>((resolve, reject) => {
+    let settled = false
+    let cancelled = false
+    const onCancel = () => {
+      if (settled || cancelled) return
+      cancelled = true
+      const reason = topologyCancelError()
+      state.uncancelled -= 1
+      const abandoned =
+        state.uncancelled === 0 && topologyFlight.abandon(run, reason)
+      if (!abandoned) {
+        settled = true
+        reject(reason)
+      }
+    }
+    caller.addEventListener('abort', onCancel, { once: true })
+    run.then(
+      (value) => {
+        if (settled) return
+        settled = true
+        caller.removeEventListener('abort', onCancel)
+        if (cancelled) reject(topologyCancelError())
+        else resolve(value)
+      },
+      (err: unknown) => {
+        if (settled) return
+        settled = true
+        caller.removeEventListener('abort', onCancel)
+        reject(cancelled ? topologyCancelError() : err)
+      },
+    )
+  })
+}
+
+/** Server deadline hook (#977): aborts the hung run and frees the single-flight slot. */
+export function abandonTopologyInflight(
+  target?: Promise<unknown>,
+  reason?: unknown,
+): boolean {
+  return topologyFlight.abandon(target, reason)
 }
 
 function tgHealthGap(names: string[]): TopologyGap {
@@ -2138,11 +2256,70 @@ function vpcEndpointGap(): TopologyGap {
   }
 }
 
-async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
-  const fromSnapshot = await fetchTopologySnapshot()
+export function browserTopologyDeadlineMs(): number {
+  return parseTopologyDeadlineMs(
+    import.meta.env.VITE_STACKWRANGLER_TOPOLOGY_TIMEOUT_MS,
+  )
+}
+
+async function fetchAccountTopologyUncached(
+  signal: AbortSignal,
+): Promise<AccountTopology> {
+  // SSR is already bounded by the snapshot plugin's deadline.
+  if (typeof window === 'undefined') return fetchAccountTopologyFanOut(signal)
+  return fetchBrowserTopologyWithDeadline(signal, browserTopologyDeadlineMs())
+}
+
+async function fetchBrowserTopology(
+  signal: AbortSignal,
+): Promise<AccountTopology> {
+  const fromSnapshot = await fetchTopologySnapshot(signal)
   if (fromSnapshot) {
     warnTopologyBudget(fromSnapshot.fetchMs, 'server-snapshot')
     return fromSnapshot
+  }
+  return fetchAccountTopologyFanOut(signal)
+}
+
+/**
+ * Browser load (snapshot fetch, then /aws-iam fallback) under one deadline:
+ * abort the snapshot request / fan-out (in-flight SDK calls + queued emuLimit
+ * slots) when it passes so the single-flight slot frees and the next refetch
+ * starts fresh.
+ */
+async function fetchBrowserTopologyWithDeadline(
+  parent: AbortSignal,
+  ms: number,
+): Promise<AccountTopology> {
+  const controller = new AbortController()
+  const onParentAbort = () => controller.abort(emuAbortReason(parent))
+  if (parent.aborted) onParentAbort()
+  else parent.addEventListener('abort', onParentAbort, { once: true })
+  let timedOut = false
+  try {
+    return await withTopologyDeadline(
+      fetchBrowserTopology(controller.signal),
+      ms,
+      () => {
+        timedOut = true
+        controller.abort(new TopologyUnreachableError(ms))
+      },
+    )
+  } catch (err) {
+    if (timedOut) throw new TopologyUnreachableError(ms)
+    if (parent.aborted) throw emuAbortReason(parent)
+    throw err
+  } finally {
+    parent.removeEventListener('abort', onParentAbort)
+  }
+}
+
+async function fetchAccountTopologyFanOut(
+  signal: AbortSignal,
+): Promise<AccountTopology> {
+  const limit = <T>(fn: () => Promise<T>): Promise<T> => emuLimit(fn, signal)
+  const checkAborted = (): void => {
+    if (signal?.aborted) throw emuAbortReason(signal)
   }
 
   const t0 =
@@ -2170,27 +2347,28 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     networkAcls,
     vpcEndpoints,
   ] = await Promise.all([
-    emuLimit(() => listVpcs()),
-    emuLimit(() => listSubnets()),
-    emuLimit(() => listInternetGateways()),
-    emuLimit(() => listNatGateways()),
-    emuLimit(() => listRouteTables()),
-    emuLimit(() => listLoadBalancers()),
-    emuLimit(() => listTargetGroups()),
-    emuLimit(() => listClusterArns()),
-    emuLimit(() => listDbInstances()),
-    emuLimit(() => listQueueRefs()),
-    emuLimit(() => listBuckets()),
-    emuLimit(() => listWorkloadRoles()),
-    emuLimit(() => listIamUsersCapped()),
-    emuLimit(() => listLambdasCapped()),
-    emuLimit(() => listInstances()),
-    emuLimit(() => listHostedZones()),
-    emuLimit(() => listAutoScalingGroups()),
-    emuLimit(() => listSecurityGroups()),
-    emuLimit(() => readNetworkAcls(listNetworkAcls)),
-    emuLimit(() => listVpcEndpoints().catch(() => undefined)),
+    limit(() => listVpcs(signal)),
+    limit(() => listSubnets(undefined, signal)),
+    limit(() => listInternetGateways(undefined, signal)),
+    limit(() => listNatGateways(undefined, signal)),
+    limit(() => listRouteTables(undefined, signal)),
+    limit(() => listLoadBalancers(signal)),
+    limit(() => listTargetGroups(undefined, signal)),
+    limit(() => listClusterArns(signal)),
+    limit(() => listDbInstances(signal)),
+    limit(() => listQueueRefs(signal)),
+    limit(() => listBuckets(signal)),
+    limit(() => listWorkloadRoles(signal)),
+    limit(() => listIamUsersCapped(signal)),
+    limit(() => listLambdasCapped(signal)),
+    limit(() => listInstances(signal)),
+    limit(() => listHostedZones(signal)),
+    limit(() => listAutoScalingGroups(signal)),
+    limit(() => listSecurityGroups(signal)),
+    limit(() => readNetworkAcls(() => listNetworkAcls(signal))),
+    limit(() => listVpcEndpoints(signal).catch(() => undefined)),
   ])
+  checkAborted()
 
   const queues: SqsQueue[] = queueRows.map((q) => ({
     url: q.url,
@@ -2203,10 +2381,11 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
       .map((b) => b.Name)
       .filter((n): n is string => Boolean(n)),
     queues,
-    limit: emuLimit,
+    limit,
+    signal,
   })
 
-  const clusters = await describeClusters(clusterArns)
+  const clusters = await limit(() => describeClusters(clusterArns, signal))
 
   const lbArns = loadBalancers
     .map((lb) => lb.LoadBalancerArn)
@@ -2223,14 +2402,16 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
     lbAttributes,
     tgAttributes,
   ] = await Promise.all([
-      enrichServicesAndRoles(clusters, allRoles),
+      enrichServicesAndRoles(clusters, allRoles, limit, signal),
       Promise.all(
         hostedZones.map(async (zone) => {
           const rawId = zone.Id ?? ''
           const zoneId = rawId.replace(/^\/hostedzone\//, '')
           if (!zoneId) return null
           try {
-            const records = await listResourceRecordSets(zoneId)
+            const records = await limit(() =>
+              listResourceRecordSets(zoneId, signal),
+            )
             return { zoneId, records }
           } catch {
             return null
@@ -2243,10 +2424,19 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
         ),
       ),
       collectTargetHealth(tgArns, describeTargetHealthForMap),
-      emuLimit(() => describeTagsForMap(lbArns)),
-      collectAttributes(lbArns, describeLoadBalancerAttributesForMap),
-      collectAttributes(tgArns, describeTargetGroupAttributesForMap),
+      limit(() => describeTagsForMap(lbArns, signal)),
+      collectAttributes(
+        lbArns,
+        (arn) => describeLoadBalancerAttributesForMap(arn, signal),
+        limit,
+      ),
+      collectAttributes(
+        tgArns,
+        (arn) => describeTargetGroupAttributesForMap(arn, signal),
+        limit,
+      ),
     ])
+  checkAborted()
   const { tgTargets, tgTargetStates, misses: tgHealthMisses } = health
   const attrMisses = elbAttributeMisses(
     loadBalancers,
@@ -2320,13 +2510,15 @@ async function fetchAccountTopologyUncached(): Promise<AccountTopology> {
   }
 
   const { facts: policyFacts, gaps: policyGaps } = await policyFactsRead
+  checkAborted()
   const withPolicy = await applyPolicyFacts(
     buildNodes(base),
     policyFacts,
     { region: config.region, account: config.accountId },
-    simulateDecider(),
-    emuLimit,
+    simulateDecider(signal),
+    limit,
   )
+  checkAborted()
   const nodes = withPolicy.nodes
   const { edges, gaps } = buildEdges(base, nodes, roleAllows)
 

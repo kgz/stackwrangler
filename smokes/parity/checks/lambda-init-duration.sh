@@ -83,8 +83,8 @@ aws lambda invoke \
 LOG_B64="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("LogResult") or "")' "$WORK/cold-invoke.json")"
 [[ -n "$LOG_B64" ]] || parity_die "missing LogResult on cold invoke"
 COLD_REPORT="$(decode_log "$LOG_B64")"
-echo "$COLD_REPORT" | grep -q 'REPORT RequestId:' || parity_die "no REPORT in cold LogResult: $COLD_REPORT"
-echo "$COLD_REPORT" | grep -q 'Init Duration:' || parity_die "cold REPORT missing Init Duration: $COLD_REPORT"
+grep -q 'REPORT RequestId:' <<<"$COLD_REPORT" || parity_die "no REPORT in cold LogResult: $COLD_REPORT"
+grep -q 'Init Duration:' <<<"$COLD_REPORT" || parity_die "cold REPORT missing Init Duration: $COLD_REPORT"
 
 INIT_MS="$(echo "$COLD_REPORT" | sed -n 's/.*Init Duration: \([0-9][0-9]*\.[0-9][0-9]*\) ms.*/\1/p' | tail -1)"
 [[ -n "$INIT_MS" ]] || parity_die "could not parse Init Duration: $COLD_REPORT"
@@ -107,8 +107,8 @@ aws lambda invoke \
 WARM_B64="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("LogResult") or "")' "$WORK/warm-invoke.json")"
 [[ -n "$WARM_B64" ]] || parity_die "missing LogResult on warm invoke"
 WARM_REPORT="$(decode_log "$WARM_B64")"
-echo "$WARM_REPORT" | grep -q 'REPORT RequestId:' || parity_die "no REPORT in warm LogResult: $WARM_REPORT"
-if echo "$WARM_REPORT" | grep -q 'Init Duration:'; then
+grep -q 'REPORT RequestId:' <<<"$WARM_REPORT" || parity_die "no REPORT in warm LogResult: $WARM_REPORT"
+if grep -q 'Init Duration:' <<<"$WARM_REPORT"; then
 	parity_die "warm REPORT unexpectedly has Init Duration: $WARM_REPORT"
 fi
 parity_pass "warm REPORT has no Init Duration"

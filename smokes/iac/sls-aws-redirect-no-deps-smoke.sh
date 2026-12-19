@@ -9,6 +9,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 BASE="$ROOT/docker-compose.yml"
 OVERRIDE="${TMPDIR:-/tmp}/sw714-compose-override-$$.yml"
@@ -52,23 +54,11 @@ echo "==> up LocalEmu (+ s3) with PERSISTENCE=1 override (no aws-redirect yet)"
 # Only core services — ensure_aws_redirect brings up aws-redirect with --no-deps.
 compose up -d localstack s3
 
-wait_localemu() {
-	local i id
-	for i in $(seq 1 120); do
-		id="$(docker compose -f "$BASE" ps -q localstack 2>/dev/null | head -1 || true)"
-		if [[ -n "$id" ]] \
-			&& [[ "$(docker inspect -f '{{.State.Running}}' "$id" 2>/dev/null || true)" == "true" ]] \
-			&& { curl -sf --max-time 1 "${EP}/_localemu/health" >/dev/null 2>&1 \
-				|| curl -sf --max-time 1 "${EP}/_localstack/health" >/dev/null 2>&1; }; then
-			return 0
-		fi
-		sleep 1
-	done
+if ! localemu_wait_ready "$EP" 180; then
 	id="$(docker compose -f "$BASE" ps -aq localstack 2>/dev/null | head -1 || true)"
-	[[ -n "$id" ]] && docker logs "$id" >&2 | tail -80 || true
+	[[ -n "$id" ]] && docker logs "$id" 2>&1 | tail -80 >&2
 	fail "LocalEmu did not become healthy"
-}
-wait_localemu
+fi
 echo "ok  LocalEmu healthy"
 
 localstack_id() {
@@ -115,7 +105,7 @@ ERR_OUT="$(call_ensure 2>&1 >/dev/null)"
 RC=$?
 set -e
 [[ "$RC" -ne 0 ]] || fail "ensure_aws_redirect succeeded while localstack stopped"
-echo "$ERR_OUT" | grep -q 'localstack is not running' \
+grep -q 'localstack is not running' <<<"$ERR_OUT" \
 	|| fail "missing clear 'localstack is not running' message: ${ERR_OUT}"
 RUNNING_NOW="$(localstack_id)"
 if [[ -n "$RUNNING_NOW" ]]; then

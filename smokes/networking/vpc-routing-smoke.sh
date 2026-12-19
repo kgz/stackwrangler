@@ -79,7 +79,7 @@ dump_net() {
 	docker exec "localemu-ec2-${iid}" cat /var/log/awsbox-httpd.log >&2 || true
 }
 
-if ! ip -4 addr show dev lo | grep -q "${PUB_IP}/"; then
+if ! ip -4 addr show dev lo | grep "${PUB_IP}/" >/dev/null; then
 	sudo -n ip addr add "${PUB_IP}/32" dev lo
 	ADDED_IP=1
 fi
@@ -90,7 +90,7 @@ PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("'"${PUB_IP}"'", 0
 python3 -m http.server "$PORT" --bind "$PUB_IP" --directory "$WORKDIR" >/dev/null 2>&1 &
 SERVER_PID=$!
 sleep 0.2
-curl -sf --max-time 2 "http://${PUB_IP}:${PORT}/" | grep -q 'public-ok' || {
+curl -sf --max-time 2 "http://${PUB_IP}:${PORT}/" | grep 'public-ok' >/dev/null || {
 	echo "FAIL: public host ${PUB_IP}:${PORT} not reachable from this shell" >&2
 	exit 1
 }

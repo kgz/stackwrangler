@@ -96,15 +96,15 @@ VPC_NET="localemu-vpc-${VPC_ID}"
 NETS="$(docker inspect "$CTR" --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}')"
 echo "bridge task ${CTR} networks: ${NETS}"
 
-echo "$NETS" | grep -qw "$VPC_NET" || {
+grep -qw "$VPC_NET" <<<"$NETS" || {
 	echo "FAIL: bridge task not on ${VPC_NET} (nets=${NETS})" >&2
 	exit 1
 }
 
 # Host-port publish stays on the default docker bridge (or compose net).
 ON_DEFAULT=0
-echo "$NETS" | grep -Eq '(^|[[:space:]])bridge([[:space:]]|$)' && ON_DEFAULT=1
-echo "$NETS" | grep -Eq '_default([[:space:]]|$)' && ON_DEFAULT=1
+grep -Eq '(^|[[:space:]])bridge([[:space:]]|$)' <<<"$NETS" && ON_DEFAULT=1
+grep -Eq '_default([[:space:]]|$)' <<<"$NETS" && ON_DEFAULT=1
 [[ "$ON_DEFAULT" == "1" ]] || {
 	echo "FAIL: bridge task left default/compose bridge (nets=${NETS})" >&2
 	exit 1
@@ -113,7 +113,7 @@ echo "$NETS" | grep -Eq '_default([[:space:]]|$)' && ON_DEFAULT=1
 # Route sync from _connect_bridge_to_vpc → _sync_subnet_routes.
 RULES="$(docker run --rm --privileged --network "container:${CTR}" localemu/awsbox-rt:latest \
 	iptables -t mangle -S AWSBOX-RT 2>/dev/null || true)"
-echo "$RULES" | grep -q 'AWSBOX-RT' || {
+grep -q 'AWSBOX-RT' <<<"$RULES" || {
 	echo "FAIL: bridge task missing AWSBOX-RT mangle chain: ${RULES}" >&2
 	exit 1
 }

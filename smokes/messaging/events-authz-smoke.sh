@@ -40,6 +40,6 @@ OUT="$(AWS_ACCESS_KEY_ID="$DENIED_KEY" AWS_SECRET_ACCESS_KEY="$DENIED_SECRET" aw
 RC=$?
 set -e
 [[ "$RC" -ne 0 ]] || { echo "FAIL: put-events succeeded" >&2; exit 1; }
-echo "$OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny' || { echo "FAIL: $OUT" >&2; exit 1; }
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny' <<<"$OUT" || { echo "FAIL: $OUT" >&2; exit 1; }
 echo "OK: events PutEvents AccessDenied"
 echo "$OUT" | head -2

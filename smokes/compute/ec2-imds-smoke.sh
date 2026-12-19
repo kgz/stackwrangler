@@ -108,7 +108,7 @@ for _ in $(seq 1 30); do
 	[[ -n "$HELLO" ]] && break
 	sleep 1
 done
-echo "$HELLO" | grep -qx 'awsbox-userdata-ok' || {
+grep -qx 'awsbox-userdata-ok' <<<"$HELLO" || {
 	echo "FAIL: user data did not write /tmp/awsbox-userdata.txt (${HELLO:-empty})" >&2
 	exit 1
 }
@@ -128,9 +128,9 @@ TOKEN=$(curl -sf --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -
 ROLE=$(curl -sf --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/iam/security-credentials/)
 [ "$ROLE" = "$ROLE_NAME" ]
 IDENT=$(curl -sf --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/dynamic/instance-identity/document)
-echo "$IDENT" | grep -q "$LOCALEMU_INSTANCE_ID"
+grep -q "$LOCALEMU_INSTANCE_ID" <<<"$IDENT"
 if [ "$CHECK_NAME" = "1" ]; then
-	curl -sf --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/tags/instance/Name | grep -qx awsbox-imds
+	curl -sf --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/tags/instance/Name | grep -x awsbox-imds >/dev/null
 fi
 CREDS=$(curl -sf --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" "http://169.254.169.254/latest/meta-data/iam/security-credentials/${ROLE}")
 export AWS_ACCESS_KEY_ID=$(printf "%s" "$CREDS" | python3 -c "import json,sys; print(json.load(sys.stdin)[\"AccessKeyId\"])")
@@ -162,7 +162,7 @@ DENY_OUT="$(read_secret "$CNAME_DENY" "$ROLE_DENY" 2>&1)"
 DENY_RC=$?
 set -e
 [[ "$DENY_RC" -ne 0 ]] || { echo "FAIL: deny role read the secret (${DENY_OUT})" >&2; exit 1; }
-echo "$DENY_OUT" | grep -qiE 'AccessDenied|not authorized' || {
+grep -qiE 'AccessDenied|not authorized' <<<"$DENY_OUT" || {
 	echo "FAIL: deny role was not AccessDenied" >&2
 	echo "$DENY_OUT" >&2
 	exit 1
@@ -190,7 +190,7 @@ for _ in $(seq 1 20); do
 	sleep 1
 done
 [[ "$STATUS" == "Success" ]] || { echo "FAIL: ssm status ${STATUS}" >&2; exit 1; }
-printf '%s' "$STDOUT" | grep -q 'ssm-ok-208' || { echo "FAIL: ssm stdout '${STDOUT}'" >&2; exit 1; }
+printf '%s' "$STDOUT" | grep 'ssm-ok-208' >/dev/null || { echo "FAIL: ssm stdout '${STDOUT}'" >&2; exit 1; }
 echo "OK: ssm send-command"
 
 aws iam create-user --user-name "$SSM_USER" >/dev/null
@@ -204,7 +204,7 @@ SSM_DENY="$(AWS_ACCESS_KEY_ID="$DENIED_KEY" AWS_SECRET_ACCESS_KEY="$DENIED_SECRE
 SSM_RC=$?
 set -e
 [[ "$SSM_RC" -ne 0 ]] || { echo "FAIL: ssm send-command succeeded without permission" >&2; exit 1; }
-echo "$SSM_DENY" | grep -qiE 'AccessDenied|not authorized' || {
+grep -qiE 'AccessDenied|not authorized' <<<"$SSM_DENY" || {
 	echo "FAIL: ssm deny was not AccessDenied" >&2
 	echo "$SSM_DENY" >&2
 	exit 1

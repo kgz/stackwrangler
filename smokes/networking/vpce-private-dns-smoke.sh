@@ -9,6 +9,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 HOST_PORT="${AWSBOX_VPCE_HOST_PORT:-24568}"
 CREDS_PORT="${AWSBOX_VPCE_ECS_CREDS_PORT:-24571}"
@@ -78,13 +80,7 @@ trap cleanup EXIT
 
 echo "endpoint ${EP}"
 docker compose -f "$ROOT/docker-compose.yml" up -d --force-recreate --no-deps localstack
-for _ in $(seq 1 90); do
-	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-	[[ "$code" =~ ^[12345][0-9][0-9]$ ]] && break
-	sleep 2
-done
-code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-[[ "$code" =~ ^[12345][0-9][0-9]$ ]] || fail "LocalEmu not ready at ${EP} (${code})"
+localemu_wait_ready "$EP" 180 || fail "LocalEmu not ready at ${EP}"
 
 LS="$(docker compose -f "$ROOT/docker-compose.yml" ps -q localstack)"
 [[ -n "$LS" ]] || fail "localstack container missing"
@@ -216,17 +212,17 @@ for pair in "${SERVICES[@]}"; do
 	want="${HOST_TO_IP[$host]}"
 	got="$(resolve_ips "$CID_A" "$host" || true)"
 	echo "A ${host} -> ${got:-<none>} (want ${want})"
-	printf '%s\n' "$got" | grep -qx "$want" || fail "VPC A did not resolve ${host} to ${want} (got: ${got:-none})"
+	grep -qx "$want" <<<"$got" || fail "VPC A did not resolve ${host} to ${want} (got: ${got:-none})"
 
 	# Any HTTP response from the proxy proves the call reached LocalEmu
 	# (root GET may be empty 200 or 500 with a Host: amazonaws.com header).
 	hdr="$(docker exec "$CID_A" wget -S -O /dev/null --timeout=4 "http://${host}:4566/" 2>&1 || true)"
-	printf '%s\n' "$hdr" | grep -qiE 'HTTP/[0-9]|x-localemu|TwistedWeb' \
+	grep -qiE 'HTTP/[0-9]|x-localemu|TwistedWeb' <<<"$hdr" \
 		|| fail "VPC A call to ${host}:4566 did not reach awsbox (${hdr:-none})"
 
 	other="$(resolve_ips "$CID_B" "$host" || true)"
 	echo "B ${host} -> ${other:-<none>}"
-	if printf '%s\n' "$other" | grep -qx "$want"; then
+	if grep -qx "$want" <<<"$other"; then
 		fail "VPC B resolved ${host} to VPC A endpoint IP ${want}"
 	fi
 done

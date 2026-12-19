@@ -79,6 +79,6 @@ grep -q '"ok": *true\|"ok":true' /tmp/awsbox-cdk-out.json
 
 LIST="$(aws s3 ls "s3://${BUCKET}/writes/" || true)"
 echo "$LIST"
-echo "$LIST" | grep -q .
+grep -q . <<<"$LIST"
 
 echo "OK: cdk→cfn S3+Lambda (${STACK} / ${BUCKET} / ${FN})"

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Dual-target parity suite runner (local LocalEmu + real AWS).
 # Usage:
-#   ./bin/parity list [--suite S] [--tier T]
-#   ./bin/parity run  [--suite S] [--tier T] [--id ID ...] --target local|real|both [--approve-cost] [--keep]
+#   ./bin/parity list [--suite S] [--tier T] [--exclude-id ID ...]
+#   ./bin/parity run  [--suite S] [--tier T] [--id ID ...] [--exclude-id ID ...] --target local|real|both [--approve-cost] [--keep]
 # Docs: docs/parity-suites.md
 set -euo pipefail
 
@@ -12,8 +12,8 @@ CATALOG="$ROOT/smokes/parity/catalog.yaml"
 usage() {
 	cat <<'EOF'
 Usage:
-  bin/parity list [--suite S] [--tier free|low|high]
-  bin/parity run  [--suite S] [--tier T] [--id ID ...] --target local|real|both [--approve-cost] [--keep]
+  bin/parity list [--suite S] [--tier free|low|high] [--exclude-id ID ...]
+  bin/parity run  [--suite S] [--tier T] [--id ID ...] [--exclude-id ID ...] --target local|real|both [--approve-cost] [--keep]
 
 Cost tiers: free | low | high
 Real AWS (--target real|both) requires --approve-cost.
@@ -36,6 +36,7 @@ TARGET=""
 APPROVE=0
 KEEP=0
 IDS=()
+EXCLUDE_IDS=()
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -71,6 +72,14 @@ while [[ $# -gt 0 ]]; do
 		IDS+=("${1#*=}")
 		shift
 		;;
+	--exclude-id)
+		EXCLUDE_IDS+=("${2:?}")
+		shift 2
+		;;
+	--exclude-id=*)
+		EXCLUDE_IDS+=("${1#*=}")
+		shift
+		;;
 	--approve-cost)
 		APPROVE=1
 		shift
@@ -95,30 +104,48 @@ filter_json() {
 	SUITE="$SUITE" TIER="$TIER" IDS_CSV="$(
 		IFS=,
 		echo "${IDS[*]-}"
+	)" EXCLUDE_IDS_CSV="$(
+		IFS=,
+		echo "${EXCLUDE_IDS[*]-}"
 	)" python3 -c '
 import json, os, sys, yaml
 data = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
 suite = os.environ.get("SUITE") or ""
 tier = os.environ.get("TIER") or ""
 ids = [x for x in (os.environ.get("IDS_CSV") or "").split(",") if x]
+exclude_ids = [x for x in (os.environ.get("EXCLUDE_IDS_CSV") or "").split(",") if x]
+known = {c.get("id") for c in data.get("checks") or []}
+unknown = [x for x in ids if x not in known]
+if unknown:
+    sys.stderr.write("error: --id not in catalog: %s\n" % " ".join(unknown))
+    sys.exit(2)
+unknown = [x for x in exclude_ids if x not in known]
+if unknown:
+    sys.stderr.write("error: --exclude-id not in catalog: %s\n" % " ".join(unknown))
+    sys.exit(2)
 out = []
 for c in data.get("checks") or []:
     if ids and c.get("id") not in ids:
+        continue
+    if exclude_ids and c.get("id") in exclude_ids:
         continue
     if suite and suite not in (c.get("suites") or []):
         continue
     if tier and c.get("cost_tier") != tier:
         continue
     out.append(c)
+# Checks that recreate the localstack container go last so a slow restart
+# cannot bleed into the next check.
+out.sort(key=lambda c: bool(c.get("recreates_stack")))
 print(json.dumps(out))
 ' "$CATALOG"
 }
 
-CHECKS_JSON="$(filter_json)"
+CHECKS_JSON="$(filter_json)" || exit $?
 COUNT="$(CHECKS_JSON="$CHECKS_JSON" python3 -c 'import json,os; print(len(json.loads(os.environ["CHECKS_JSON"])))')"
 
 if [[ "$COUNT" -eq 0 ]]; then
-	echo "no checks matched filters (suite=${SUITE:-*} tier=${TIER:-*} ids=${IDS[*]-*})" >&2
+	echo "no checks matched filters (suite=${SUITE:-*} tier=${TIER:-*} ids=${IDS[*]-*} exclude_ids=${EXCLUDE_IDS[*]-none})" >&2
 	exit 1
 fi
 
@@ -182,12 +209,33 @@ for c in json.loads(os.environ["CHECKS_JSON"]):
 		echo "========================================"
 	fi
 
+	# parity_setup refuses PARITY_TARGET=real without this marker.
+	if [[ "$APPROVE" -eq 1 && ( "$TARGET" == "real" || "$TARGET" == "both" ) ]]; then
+		export PARITY_COST_APPROVED=1
+	else
+		unset PARITY_COST_APPROVED || true
+	fi
+
 	TARGETS=()
 	case "$TARGET" in
 	local) TARGETS=(local) ;;
 	real) TARGETS=(real) ;;
 	both) TARGETS=(local real) ;;
 	esac
+
+	# shellcheck disable=SC1091
+	source "$ROOT/smokes/lib/localemu-ready.sh"
+	LOCAL_EP="${STACKWRANGLER_IAM_ENDPOINT:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
+	local_ready_gate() {
+		localemu_health_ok "$LOCAL_EP" && return 0
+		echo "---- local endpoint ${LOCAL_EP} not answering before id=$1; waiting up to 120s ----" >&2
+		local t0=$SECONDS
+		if localemu_wait_ready "$LOCAL_EP" 120; then
+			echo "---- local endpoint ready after $((SECONDS - t0))s ----" >&2
+			return 0
+		fi
+		return 1
+	}
 
 	FAIL=0
 	FAILED_IDS=()
@@ -197,6 +245,7 @@ for c in json.loads(os.environ["CHECKS_JSON"]):
 		title="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("title") or "")' "$line")"
 		script="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["script"])' "$line")"
 		legacy="$(python3 -c 'import json,sys; print("1" if json.loads(sys.argv[1]).get("legacy") else "0")' "$line")"
+		own_stack="$(python3 -c 'import json,sys; print("1" if json.loads(sys.argv[1]).get("own_stack") else "0")' "$line")"
 		path="$ROOT/$script"
 		[[ -f "$path" ]] || {
 			echo "FAIL: id=${id} name=${title:-?} missing script $path" >&2
@@ -213,6 +262,12 @@ for c in json.loads(os.environ["CHECKS_JSON"]):
 				continue
 			fi
 			echo "======== RUN id=${id} name=${title:-?} target=${t} ========"
+			if [[ "$t" == "local" && "$own_stack" != "1" ]] && ! local_ready_gate "$id"; then
+				echo "FAIL: id=${id} name=${title:-?} target=${t} (local endpoint not ready)" >&2
+				FAILED_IDS+=("$id")
+				FAIL=1
+				continue
+			fi
 			if [[ "$legacy" == "1" ]]; then
 				env_args=()
 				[[ "$KEEP" == "1" ]] && env_args+=(AWSBOX_PARITY_KEEP=1)

@@ -103,7 +103,7 @@ print(json.dumps(t))
 			echo "$at"
 			return 0
 		}
-		if echo "$out" | grep -qi 'must allow AWS EventBridge Scheduler to assume'; then
+		if grep -qi 'must allow AWS EventBridge Scheduler to assume' <<<"$out"; then
 			echo "NOTE: Scheduler trust not visible yet for ${sched}; retry…" >&2
 			sleep 5
 			continue
@@ -127,7 +127,7 @@ wait_body() {
 				--message-attribute-names All \
 				--output json
 		)"
-		echo "$recv" | grep -q "$body" && {
+		grep -q "$body" <<<"$recv" && {
 			echo "ok: ${label}"
 			printf '%s\n' "$recv"
 			return 0
@@ -192,7 +192,7 @@ print(json.dumps({
 		check "${label}: CreateSchedule succeeded"
 		return 1
 	}
-	echo "$out" | grep -qiE 'must allow AWS EventBridge Scheduler to assume|ValidationException|AccessDenied|not authorized' \
+	grep -qiE 'must allow AWS EventBridge Scheduler to assume|ValidationException|AccessDenied|not authorized' <<<"$out" \
 		|| {
 			check "${label}: unexpected CreateSchedule error: ${out}"
 			return 1
@@ -215,12 +215,12 @@ else
 	DLQ_ACCT_ARN="$MAKE_QUEUE_ARN"
 	AT_BAD_ACCT="$(fire_once "sw-parity-sch-src-badacct-${TS}" "$ROLE_BAD_ACCT_ARN" "$Q_BAD_ACCT_ARN" "$BODY_BAD_ACCT" "$DLQ_ACCT_ARN")"
 	DLQ_ACCT_MSG="$(wait_body "$DLQ_ACCT_URL" "$BODY_BAD_ACCT" "wrong SourceAccount → DLQ" "$AT_BAD_ACCT")" || true
-	if echo "$DLQ_ACCT_MSG" | grep -q "$BODY_BAD_ACCT"; then
+	if grep -q "$BODY_BAD_ACCT" <<<"$DLQ_ACCT_MSG"; then
 		leak="$(aws sqs receive-message --queue-url "$Q_BAD_ACCT_URL" --max-number-of-messages 1 --wait-time-seconds 1 --output json || true)"
-		if echo "$leak" | grep -q "$BODY_BAD_ACCT"; then
+		if grep -q "$BODY_BAD_ACCT" <<<"$leak"; then
 			check "wrong SourceAccount delivered to target queue"
 		fi
-		if ! echo "$DLQ_ACCT_MSG" | grep -q 'scheduler.amazonaws.com'; then
+		if ! grep -q 'scheduler.amazonaws.com' <<<"$DLQ_ACCT_MSG"; then
 			check "wrong SourceAccount DLQ ERROR_MESSAGE should name scheduler.amazonaws.com (not root)"
 		fi
 	fi
@@ -241,12 +241,12 @@ else
 	DLQ_ARN_ARN="$MAKE_QUEUE_ARN"
 	AT_BAD_ARN="$(fire_once "sw-parity-sch-src-badarn-${TS}" "$ROLE_BAD_ARN_ARN" "$Q_BAD_ARN_ARN" "$BODY_BAD_ARN" "$DLQ_ARN_ARN")"
 	DLQ_ARN_MSG="$(wait_body "$DLQ_ARN_URL" "$BODY_BAD_ARN" "wrong SourceArn group → DLQ" "$AT_BAD_ARN")" || true
-	if echo "$DLQ_ARN_MSG" | grep -q "$BODY_BAD_ARN"; then
+	if grep -q "$BODY_BAD_ARN" <<<"$DLQ_ARN_MSG"; then
 		leak="$(aws sqs receive-message --queue-url "$Q_BAD_ARN_URL" --max-number-of-messages 1 --wait-time-seconds 1 --output json || true)"
-		if echo "$leak" | grep -q "$BODY_BAD_ARN"; then
+		if grep -q "$BODY_BAD_ARN" <<<"$leak"; then
 			check "wrong SourceArn delivered to target queue"
 		fi
-		if ! echo "$DLQ_ARN_MSG" | grep -q 'scheduler.amazonaws.com'; then
+		if ! grep -q 'scheduler.amazonaws.com' <<<"$DLQ_ARN_MSG"; then
 			check "wrong SourceArn DLQ ERROR_MESSAGE should name scheduler.amazonaws.com (not root)"
 		fi
 	fi

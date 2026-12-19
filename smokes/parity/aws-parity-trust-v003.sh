@@ -437,7 +437,7 @@ EOF
 			aws --region "$AWS_DEFAULT_REGION" logs describe-log-groups 2>&1)"
 		rc=$?
 		set -e
-		echo "$out" | grep -qiE 'InvalidAccessKeyId|does not exist in our records' && { sleep 2; continue; }
+		grep -qiE 'InvalidAccessKeyId|does not exist in our records' <<<"$out" && { sleep 2; continue; }
 		break
 	done
 	# Resource-level DescribeLogGroups on AWS is often ignored → may succeed; document.
@@ -592,7 +592,7 @@ EOF
 			aws --region "$AWS_DEFAULT_REGION" kms decrypt --ciphertext-blob "$blob" 2>&1)"
 		rc=$?
 		set -e
-		echo "$out" | grep -qiE 'InvalidAccessKeyId|does not exist' && { sleep 2; continue; }
+		grep -qiE 'InvalidAccessKeyId|does not exist' <<<"$out" && { sleep 2; continue; }
 		break
 	done
 	[[ "$rc" -ne 0 ]] || fail "#223 direct kms:Decrypt succeeded without ViaService"

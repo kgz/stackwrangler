@@ -22,6 +22,7 @@ import {
 } from '../lib/topology'
 import { countAlerts, worstSeverity } from '../lib/nodeAlerts'
 import { useAccountTopology } from '../lib/useAccountTopology'
+import { TopologyUnreachableError } from '../lib/topologyDeadline'
 import {
   EMPTY_LAYOUT,
   edgesForMindMap,
@@ -1083,7 +1084,9 @@ export function ArchitectureMapPage() {
             ? 'Loading…'
             : topo
               ? `Updated ${new Date(topo.fetchedAt).toLocaleTimeString()} · ${topo.fetchMs}ms`
-              : null}
+              : topologyQuery.error instanceof TopologyUnreachableError
+                ? 'LocalEmu unreachable'
+                : null}
         </span>
         <button
           type="button"

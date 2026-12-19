@@ -104,7 +104,7 @@ cleanup() {
 		aws iam delete-access-key --user-name "$DENY_USER" --access-key-id "$DENY_KEY" >/dev/null 2>&1 || true
 	fi
 	[[ -n "$DENY_USER" ]] && aws iam delete-user --user-name "$DENY_USER" >/dev/null 2>&1 || true
-	if docker ps -q --filter "name=awsbox-elbv2-iptables" | grep -q .; then
+	if docker ps -q --filter "name=awsbox-elbv2-iptables" | grep . >/dev/null; then
 		docker exec awsbox-elbv2-iptables nsenter -t 1 -m -n -- iptables -t nat -F AWSBOX-ELBV2 >/dev/null 2>&1 || true
 		docker exec awsbox-elbv2-iptables nsenter -t 1 -m -n -- iptables -t nat -D PREROUTING -j AWSBOX-ELBV2 >/dev/null 2>&1 || true
 		docker exec awsbox-elbv2-iptables nsenter -t 1 -m -n -- iptables -t nat -D OUTPUT -j AWSBOX-ELBV2 >/dev/null 2>&1 || true
@@ -128,7 +128,7 @@ DENY_OUT="$(
 )"
 DENY_RC=$?
 set -e
-echo "$DENY_OUT" | grep -q 'AccessDenied' || fail "expected AccessDenied, rc=${DENY_RC} out=${DENY_OUT}"
+grep -q 'AccessDenied' <<<"$DENY_OUT" || fail "expected AccessDenied, rc=${DENY_RC} out=${DENY_OUT}"
 echo "OK: CreateLoadBalancer AccessDenied"
 
 echo "==> vpc + instances"
@@ -414,8 +414,8 @@ wait_healthy "$TG_TLS" 1
 
 echo "==> DNS from a VPC workload"
 for i in $(seq 1 20); do
-	if docker exec "$CC" getent hosts "$DNS_EDGE" | grep -q . \
-		&& docker exec "$CC" getent hosts "$DNS_INT" | grep -q .; then
+	if docker exec "$CC" getent hosts "$DNS_EDGE" | grep . >/dev/null \
+		&& docker exec "$CC" getent hosts "$DNS_INT" | grep . >/dev/null; then
 		break
 	fi
 	sleep 1
@@ -434,8 +434,8 @@ if sudo -n true 2>/dev/null; then
 		echo "${ip} ${name} # awsbox-elbv2-smoke-${TS}" | sudo tee -a /etc/hosts >/dev/null
 	done <"$HOSTS_FILE"
 	HOSTS_ADDED=1
-	getent hosts "$DNS_EDGE" | grep -q . || fail "host did not resolve ${DNS_EDGE}"
-	getent hosts "$DNS_INT" | grep -q . || fail "host did not resolve ${DNS_INT}"
+	getent hosts "$DNS_EDGE" | grep . >/dev/null || fail "host did not resolve ${DNS_EDGE}"
+	getent hosts "$DNS_INT" | grep . >/dev/null || fail "host did not resolve ${DNS_INT}"
 	echo "OK: host DNS"
 else
 	fail "sudo required to prove host DNS via /etc/hosts"
@@ -460,8 +460,8 @@ for _ in $(seq 1 12); do
 	echo "  ${line}"
 	EDGE_NAMES="${EDGE_NAMES} ${line%% *}"
 done
-echo "$EDGE_NAMES" | grep -q A443 || fail "NLB :443 missed A443 (${EDGE_NAMES})"
-echo "$EDGE_NAMES" | grep -q B443 || fail "NLB :443 missed B443 (${EDGE_NAMES})"
+grep -q A443 <<<"$EDGE_NAMES" || fail "NLB :443 missed A443 (${EDGE_NAMES})"
+grep -q B443 <<<"$EDGE_NAMES" || fail "NLB :443 missed B443 (${EDGE_NAMES})"
 echo "OK: both instance targets on :443"
 
 echo "==> internal NLB not on the edge address"
@@ -490,8 +490,8 @@ print("NAMES " + " ".join(sorted(names)))
 PY
 )"
 echo "$INT_OUT"
-echo "$INT_OUT" | grep -q A181 || fail "internal NLB missed A181"
-echo "$INT_OUT" | grep -q B182 || fail "internal NLB missed B182"
+grep -q A181 <<<"$INT_OUT" || fail "internal NLB missed A181"
+grep -q B182 <<<"$INT_OUT" || fail "internal NLB missed B182"
 echo "OK: internal NLB both ports"
 
 echo "==> client source IP through NLB"
@@ -537,11 +537,11 @@ HIT_HOST="$(http_once "$EDGE" nope.example /v1/hello)"
 echo "  api/v1=${HIT_A}"
 echo "  api/other=${HIT_PATH}"
 echo "  nope/v1=${HIT_HOST}"
-echo "$HIT_A" | grep -q '^TGA' || fail "host+path should hit TGA (${HIT_A})"
-echo "$HIT_A" | grep -q 'host=api.example' || fail "ALB should forward the client Host (${HIT_A})"
-echo "$HIT_PATH" | grep -q '^TGB' || fail "path miss should hit default TGB (${HIT_PATH})"
-echo "$HIT_HOST" | grep -q '^TGB' || fail "host miss should hit default TGB (${HIT_HOST})"
-echo "$HIT_HOST" | grep -q 'host=nope.example' || fail "ALB should forward the client Host (${HIT_HOST})"
+grep -q '^TGA' <<<"$HIT_A" || fail "host+path should hit TGA (${HIT_A})"
+grep -q 'host=api.example' <<<"$HIT_A" || fail "ALB should forward the client Host (${HIT_A})"
+grep -q '^TGB' <<<"$HIT_PATH" || fail "path miss should hit default TGB (${HIT_PATH})"
+grep -q '^TGB' <<<"$HIT_HOST" || fail "host miss should hit default TGB (${HIT_HOST})"
+grep -q 'host=nope.example' <<<"$HIT_HOST" || fail "ALB should forward the client Host (${HIT_HOST})"
 echo "OK: ALB rules"
 
 echo "==> NLB TLS :${TLS_PORT}"
@@ -558,7 +558,7 @@ sys.stdout.write(data.decode())
 PY
 )"
 echo "  ${TLS_BODY}"
-echo "$TLS_BODY" | grep -q BTLS || fail "TLS listener did not reach BTLS (${TLS_BODY})"
+grep -q BTLS <<<"$TLS_BODY" || fail "TLS listener did not reach BTLS (${TLS_BODY})"
 echo "OK: TLS forward"
 
 echo "==> TLS presents ACM certificate (#242)"
@@ -656,8 +656,8 @@ PY
 	echo "  ${line}"
 	HC_AFTER="${HC_AFTER} ${line}"
 done
-echo "$HC_AFTER" | grep -q TGA && fail "HTTP-unhealthy TGA still received traffic (${HC_AFTER})"
-echo "$HC_AFTER" | grep -q TGB || fail "healthy TGB got no traffic (${HC_AFTER})"
+grep -q TGA <<<"$HC_AFTER" && fail "HTTP-unhealthy TGA still received traffic (${HC_AFTER})"
+grep -q TGB <<<"$HC_AFTER" || fail "healthy TGB got no traffic (${HC_AFTER})"
 docker exec "$CA" sh -c 'echo 200 > /tmp/health-8080.status'
 HC_OK=""
 for i in $(seq 1 30); do
@@ -776,8 +776,8 @@ for _ in $(seq 1 8); do
 	echo "  ${line}"
 	AFTER="${AFTER} ${line%% *}"
 done
-echo "$AFTER" | grep -q A443 && fail "unhealthy A443 still received traffic (${AFTER})"
-echo "$AFTER" | grep -q B443 || fail "healthy B443 got no traffic (${AFTER})"
+grep -q A443 <<<"$AFTER" && fail "unhealthy A443 still received traffic (${AFTER})"
+grep -q B443 <<<"$AFTER" || fail "healthy B443 got no traffic (${AFTER})"
 echo "OK: unhealthy target dropped"
 
 echo "OK: elbv2 smoke"

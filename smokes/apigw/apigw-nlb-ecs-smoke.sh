@@ -244,7 +244,7 @@ PROBE_OK=0
 for _ in $(seq 1 30); do
 	if docker run --rm --network "localemu-vpc-${VPC}" curlimages/curl:8.5.0 \
 		-s -m 3 -o /dev/null -w '%{http_code}' \
-		-H "X-Internal-Token: ${SVC_TOKEN}" "http://${TASK_IP}:8080/" 2>/dev/null | grep -qx 200
+		-H "X-Internal-Token: ${SVC_TOKEN}" "http://${TASK_IP}:8080/" 2>/dev/null | grep -x 200 >/dev/null
 	then
 		PROBE_OK=1
 		break

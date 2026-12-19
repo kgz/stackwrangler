@@ -4,6 +4,7 @@
 # Sad create: role with only cloudformation:* → CREATE_FAILED / IAM message in events.
 # Happy create: same role plus iam/sqs/logs create perms → CREATE_COMPLETE.
 # Sad delete: role without iam:DeleteRole → DELETE_FAILED.
+# Sad create: logs:DescribeLogGroups scoped to a log-group ARN → LogGroup deny in events.
 # Admin create still succeeds.
 set -euo pipefail
 
@@ -29,6 +30,8 @@ STACK_DENY="awsbox-cfn-caller-deny-${TS}"
 STACK_OK="awsbox-cfn-caller-ok-${TS}"
 STACK_ADMIN="awsbox-cfn-caller-admin-${TS}"
 STACK_DEL="awsbox-cfn-caller-del-${TS}"
+STACK_SCOPED="awsbox-cfn-caller-scoped-${TS}"
+SCOPED_ROLE="awsbox-cfn-caller-scoped-${TS}"
 PROBE_ROLE="awsbox-cfn-probe-role-${TS}"
 PROBE_QUEUE="awsbox-cfn-probe-q-${TS}"
 PROBE_LG="/awsbox/cfn-caller-${TS}"
@@ -42,7 +45,8 @@ cleanup() {
 	aws_admin cloudformation delete-stack --stack-name "$STACK_OK" >/dev/null 2>&1 || true
 	aws_admin cloudformation delete-stack --stack-name "$STACK_ADMIN" >/dev/null 2>&1 || true
 	aws_admin cloudformation delete-stack --stack-name "$STACK_DEL" >/dev/null 2>&1 || true
-	for r in "$CFN_ONLY_ROLE" "$FULL_ROLE" "$NODELETE_ROLE" \
+	aws_admin cloudformation delete-stack --stack-name "$STACK_SCOPED" >/dev/null 2>&1 || true
+	for r in "$CFN_ONLY_ROLE" "$FULL_ROLE" "$NODELETE_ROLE" "$SCOPED_ROLE" \
 		"awsbox-cfn-svc-${TS}" "awsbox-cfn-passer-${TS}" "awsbox-cfn-svc-limited-${TS}"; do
 		aws_admin iam delete-role-policy --role-name "$r" --policy-name inline >/dev/null 2>&1 || true
 		aws_admin iam delete-role --role-name "$r" >/dev/null 2>&1 || true
@@ -240,7 +244,7 @@ case "$ST" in
 		;;
 esac
 BLOB="$(events_blob "$STACK_DENY")"
-echo "$BLOB" | grep -qiE 'not authorized|AccessDenied|iam:CreateRole|sqs:CreateQueue|logs:CreateLogGroup' || {
+grep -qiE 'not authorized|AccessDenied|iam:CreateRole|sqs:CreateQueue|logs:CreateLogGroup' <<<"$BLOB" || {
 	echo "FAIL: expected IAM deny in stack events:" >&2
 	echo "$BLOB" >&2
 	exit 1
@@ -313,12 +317,54 @@ echo "    delete status=${ST}"
 	exit 1
 }
 BLOB="$(events_blob "$STACK_DEL")"
-echo "$BLOB" | grep -qiE 'not authorized|AccessDenied|iam:DeleteRole' || {
+grep -qiE 'not authorized|AccessDenied|iam:DeleteRole' <<<"$BLOB" || {
 	echo "FAIL: expected iam:DeleteRole deny in delete events:" >&2
 	echo "$BLOB" >&2
 	exit 1
 }
 echo "OK: delete without iam:DeleteRole → DELETE_FAILED"
+
+echo "==> sad: create-stack with logs:DescribeLogGroups scoped to the stack's log-group ARN"
+# DescribeLogGroups has no resource-level perms on AWS (authorized against log-group:*),
+# so a policy scoped to the log group's own ARN still denies the LogGroup handler.
+python3 - "$WORKDIR/full.json" "$WORKDIR/scoped.json" "arn:aws:logs:${REGION}:${ACCOUNT}:log-group:${PROBE_LG}-g:*" <<'PY2'
+import json, sys
+doc = json.load(open(sys.argv[1]))
+st = doc["Statement"][0]
+st["Action"] = [a for a in st["Action"] if a != "logs:DescribeLogGroups"]
+doc["Statement"].append({"Effect": "Allow", "Action": "logs:DescribeLogGroups", "Resource": sys.argv[3]})
+json.dump(doc, open(sys.argv[2], "w"))
+PY2
+aws_admin iam create-role --role-name "$SCOPED_ROLE" \
+	--assume-role-policy-document "file://${WORKDIR}/trust.json" >/dev/null
+aws_admin iam put-role-policy --role-name "$SCOPED_ROLE" --policy-name inline \
+	--policy-document "file://${WORKDIR}/scoped.json" >/dev/null
+assume_env "arn:aws:iam::${ACCOUNT}:role/${SCOPED_ROLE}" cfn-scoped
+aws_as cloudformation create-stack \
+	--stack-name "$STACK_SCOPED" \
+	--template-body "file://${EX}/template.yaml" \
+	--capabilities CAPABILITY_NAMED_IAM \
+	--parameters \
+	"ParameterKey=RoleName,ParameterValue=${PROBE_ROLE}-g" \
+	"ParameterKey=QueueName,ParameterValue=${PROBE_QUEUE}-g" \
+	"ParameterKey=LogGroupName,ParameterValue=${PROBE_LG}-g" >/dev/null
+ST="$(wait_stack_terminal "$STACK_SCOPED" 90)"
+echo "    status=${ST}"
+case "$ST" in
+	CREATE_FAILED|*ROLLBACK*) ;;
+	*)
+		echo "FAIL: scoped DescribeLogGroups expected CREATE_FAILED/ROLLBACK, got ${ST}" >&2
+		events_blob "$STACK_SCOPED" >&2
+		exit 1
+		;;
+esac
+BLOB="$(events_blob "$STACK_SCOPED")"
+echo "$BLOB" | grep -i 'DeployProbeLogGroup' | grep -i 'DescribeLogGroups' >/dev/null || {
+	echo "FAIL: expected logs:DescribeLogGroups deny on DeployProbeLogGroup in stack events:" >&2
+	echo "$BLOB" >&2
+	exit 1
+}
+echo "OK: scoped logs:DescribeLogGroups → LogGroup deny in stack events"
 
 echo "==> RoleARN: create-stack uses service role (caller needs iam:PassRole)"
 SVC_ROLE="awsbox-cfn-svc-${TS}"
@@ -407,7 +453,7 @@ case "$ST" in
 		;;
 esac
 BLOB="$(events_blob "$STACK_ADMIN_ROLEARN")"
-echo "$BLOB" | grep -qiE 'not authorized|AccessDenied|iam:CreateRole|sqs:CreateQueue|logs:CreateLogGroup' || {
+grep -qiE 'not authorized|AccessDenied|iam:CreateRole|sqs:CreateQueue|logs:CreateLogGroup' <<<"$BLOB" || {
 	echo "FAIL: expected IAM deny under limited RoleARN (admin must not use internal sentinel):" >&2
 	echo "$BLOB" >&2
 	exit 1

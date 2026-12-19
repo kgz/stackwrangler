@@ -10,6 +10,8 @@ Run a smoke by path:
 
 `./bin/e2e.sh` invokes the broad local set via `./smokes/<area>/…` directly. CI runs the curated subset via `./bin/ci-smokes.sh` (`.github/workflows/smokes-ci.yml`, #807).
 
+**CI pass cache.** `smokes-ci`, `parity-free` and `core-mode` hash the tracked files that can change their result (`./bin/ci-pass-cache.sh key`, which leaves out `docs/`, `docs-site/`, `design/`, `openspec/`, `*.md` and unrelated workflows; `core-mode` instead uses `--only` for its image / console / patch / Core Mode smoke inputs, which includes the `design/` paths baked into the console image). If that hash already passed, the job reports green without bringing LocalEmu up: either the Actions cache has a pass marker, or on `main` the merged PR's head passed with the same hash and that check run completed in the current UTC ISO week. Any code, smoke, patch or lockfile change reruns in full. To force a rerun everywhere, bump `CI_PASS_SALT` in `bin/ci-pass-cache.sh` (default `1`; the key also hashes the UTC ISO week, `date -u +%G-W%V`, so every pass marker expires weekly and floating base images / apt packages get a full rerun) or delete the `ci-pass-*` caches under **Actions → Caches** (`gh cache list --key ci-pass` then `gh cache delete <key>`).
+
 Inside a smoke, the repo root is two levels up:
 
 ```bash

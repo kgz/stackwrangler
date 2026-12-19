@@ -218,7 +218,7 @@ def _resolve_create_params(context, request, *, cluster: bool) -> dict[str, str]
 
     cid = _request_get(request, "DBClusterIdentifier")
     if isinstance(cid, str) and cid:
-        params = _params_for_cluster(backend, cid)
+        params = _params_for_cluster(backend, cid.lower())
         if params:
             return params
 

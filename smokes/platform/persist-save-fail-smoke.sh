@@ -8,6 +8,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 EMU="${STACKWRANGLER_IAM_ENDPOINT:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
 REGION="${STACKWRANGLER_REGION:-${AWSBOX_REGION:-us-east-1}}"
@@ -29,13 +31,27 @@ fail() {
 	exit 1
 }
 
+aws_emu() { command aws --endpoint-url "$EMU" --region "$REGION" "$@"; }
+
+wait_ready() { localemu_wait_ready "$EMU" "${1:-180}" || fail "LocalEmu not ready"; }
+
 cleanup() {
+	local rc=$?
 	aws --endpoint-url "$EMU" --region "$REGION" s3 rb "s3://${BUCKET}" --force >/dev/null 2>&1 || true
 	aws --endpoint-url "$EMU" --region "$REGION" secretsmanager delete-secret --secret-id "$SECRET_NAME" --force-delete-without-recovery >/dev/null 2>&1 || true
 	aws --endpoint-url "$EMU" --region "$REGION" ssm delete-parameter --name "$SSM_NAME" >/dev/null 2>&1 || true
-	"${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null 2>&1 || true
 	rm -f "$OVERRIDE"
+	if ! "${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
+		echo "FAIL: cleanup could not recreate localstack" >&2
+		((rc)) || rc=1
+	fi
 	docker volume rm -f "$VOL" >/dev/null 2>&1 || true
+	echo "== cleanup: wait for LocalEmu after recreate =="
+	if ! localemu_wait_ready "$EMU" 180; then
+		echo "FAIL: cleanup left LocalEmu unready" >&2
+		((rc)) || rc=1
+	fi
+	exit "$rc"
 }
 trap cleanup EXIT
 
@@ -53,22 +69,6 @@ volumes:
   persist_localemu:
     name: ${VOL}
 EOF
-}
-
-aws_emu() { command aws --endpoint-url "$EMU" --region "$REGION" "$@"; }
-
-wait_ready() {
-	local body=""
-	for _ in $(seq 1 90); do
-		body="$(curl -sf --max-time 2 "$EMU/_localemu/health" 2>/dev/null || true)"
-		if [[ "$body" == *'"services"'* ]]; then
-			if aws_emu iam list-roles --max-items 1 >/dev/null 2>&1; then
-				return 0
-			fi
-		fi
-		sleep 2
-	done
-	fail "LocalEmu not ready (health/IAM)"
 }
 
 localstack_cid() {
@@ -100,9 +100,9 @@ echo "== graceful stop (forced ${FAIL_STORE} save fail) =="
 "${COMPOSE[@]}" -f "$OVERRIDE" stop localstack >/dev/null
 
 LOGS="$(docker logs "$CID" 2>&1 || true)"
-echo "$LOGS" | grep -q "Failed to save moto backend ssm:" \
+grep -q "Failed to save moto backend ssm:" <<<"$LOGS" \
 	|| fail "missing per-store ERROR for ssm (Forced fail not logged)"
-echo "$LOGS" | grep -E -q "will be lost on restart:.*ssm\.moto" \
+grep -E -q "will be lost on restart:.*ssm\.moto" <<<"$LOGS" \
 	|| fail "missing summary ERROR naming ${FAIL_STORE}"
 
 MANIFEST="$(read_manifest)" || fail "could not read _manifest.json from volume"
@@ -133,7 +133,7 @@ got="$(aws_emu s3 cp "s3://${BUCKET}/obj" -)" || fail "S3 object missing after r
 
 sec="$(aws_emu secretsmanager get-secret-value --secret-id "$SECRET_NAME" --query 'SecretString' --output text)" \
 	|| fail "secret missing after recreate"
-echo "$sec" | grep -q "$MARKER" || fail "secret value mismatch (${sec})"
+grep -q "$MARKER" <<<"$sec" || fail "secret value mismatch (${sec})"
 
 if aws_emu ssm get-parameter --name "$SSM_NAME" >/dev/null 2>&1; then
 	fail "SSM parameter survived despite ${FAIL_STORE} save failure"

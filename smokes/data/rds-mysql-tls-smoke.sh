@@ -96,13 +96,13 @@ text="$(
 	openssl s_client -starttls mysql -connect "127.0.0.1:${port}" </dev/null 2>/dev/null \
 		| openssl x509 -noout -text 2>/dev/null || true
 )"
-echo "$text" | grep -q 'DNS:localhost' || {
+grep -q 'DNS:localhost' <<<"$text" || {
 	echo "FAIL: presented cert missing DNS:localhost SAN" >&2
 	echo "$text" | grep -A3 'Subject Alternative Name' >&2 || echo "$text" | head -40 >&2
 	exit 1
 }
 # #846: Describe Address is host.docker.internal — leaf must cover it.
-echo "$text" | grep -q 'DNS:host.docker.internal' || {
+grep -q 'DNS:host.docker.internal' <<<"$text" || {
 	echo "FAIL: presented cert missing DNS:host.docker.internal SAN (#846)" >&2
 	echo "$text" | grep -A3 'Subject Alternative Name' >&2 || echo "$text" | head -40 >&2
 	exit 1
@@ -111,11 +111,11 @@ echo "$text" | grep -q 'DNS:host.docker.internal' || {
 	echo "FAIL: Endpoint.Address=${host} want host.docker.internal (#846)" >&2
 	exit 1
 }
-echo "$text" | grep -q 'IP Address:127.0.0.1' || {
+grep -q 'IP Address:127.0.0.1' <<<"$text" || {
 	echo "FAIL: presented cert missing IP:127.0.0.1 SAN" >&2
 	exit 1
 }
-echo "$text" | grep -qi 'Auto_Generated_Server_Certificate' && {
+grep -qi 'Auto_Generated_Server_Certificate' <<<"$text" && {
 	echo "FAIL: still serving MySQL auto-generated server cert" >&2
 	exit 1
 }
@@ -123,11 +123,11 @@ echo "$text" | grep -qi 'Auto_Generated_Server_Certificate' && {
 echo "mysql VERIFY_IDENTITY via 127.0.0.1 + rds-ca.pem"
 MYSQL_PWD="$PASS" mysql --protocol=tcp --connect-timeout=5 \
 	--ssl-mode=VERIFY_IDENTITY --ssl-ca="$CA_PATH" \
-	-h 127.0.0.1 -P "$port" -u awsbox "$DB" -N -e 'SELECT 1' | grep -qx 1
+	-h 127.0.0.1 -P "$port" -u awsbox "$DB" -N -e 'SELECT 1' | grep -x 1 >/dev/null
 
 echo "mysql VERIFY_IDENTITY via localhost + rds-ca.pem"
 MYSQL_PWD="$PASS" mysql --protocol=tcp --connect-timeout=5 \
 	--ssl-mode=VERIFY_IDENTITY --ssl-ca="$CA_PATH" \
-	-h localhost -P "$port" -u awsbox "$DB" -N -e 'SELECT 1' | grep -qx 1
+	-h localhost -P "$port" -u awsbox "$DB" -N -e 'SELECT 1' | grep -x 1 >/dev/null
 
 echo "OK rds-mysql-tls-smoke (${host}:${port})"

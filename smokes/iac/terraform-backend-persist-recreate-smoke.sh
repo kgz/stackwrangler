@@ -13,6 +13,8 @@ APP="$ROOT/examples/terraform/stackwrangler-backend/app"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 EP="${STACKWRANGLER_IAM_ENDPOINT:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
 KEY="${STACKWRANGLER_ACCESS_KEY:-${AWSBOX_ACCESS_KEY:-stackwrangler}}"
@@ -37,6 +39,7 @@ fail() {
 }
 
 cleanup() {
+	local rc=$?
 	if [[ -d "$APP" ]]; then
 		(
 			cd "$APP"
@@ -66,10 +69,16 @@ cleanup() {
 		)
 	fi
 	# Drop persist override so hermetic PERSISTENCE=0 returns.
-	"${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null 2>&1 || true
+	if ! "${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
+		echo "FAIL: cleanup could not recreate localstack" >&2
+		((rc)) || rc=1
+	fi
 	rm -f "$OVERRIDE"
 	rm -rf "$WORKDIR"
 	docker volume rm -f "$VOL" >/dev/null 2>&1 || true
+	echo "== cleanup: wait for LocalEmu after recreate =="
+	localemu_wait_ready "$EP" 180 || { ((rc)) || rc=1; }
+	exit "$rc"
 }
 trap cleanup EXIT
 
@@ -131,16 +140,6 @@ unset AWS_ENDPOINT_URL || true
 
 aws_emu() { command aws --endpoint-url "$EP" --region "$REGION" "$@"; }
 
-wait_ready() {
-	local code=""
-	for _ in $(seq 1 90); do
-		code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$EP/" || true)"
-		[[ "$code" =~ ^[12345][0-9][0-9]$ ]] && return 0
-		sleep 2
-	done
-	fail "LocalEmu not ready (${code:-none})"
-}
-
 cat >"$OVERRIDE" <<EOF
 services:
   localstack:
@@ -155,7 +154,7 @@ EOF
 
 echo "== persistence override (volume ${VOL}) =="
 "${COMPOSE[@]}" -f "$OVERRIDE" up -d --force-recreate --no-deps localstack >/dev/null
-wait_ready
+localemu_wait_ready "$EP" 180
 
 echo "bootstrap: bucket=${STATE_BUCKET} lock=${LOCK_TABLE}"
 cd "$BOOT"
@@ -214,19 +213,19 @@ echo "== assert state object + lock table before recreate =="
 aws_emu s3api head-object --bucket "$STATE_BUCKET" --key "$STATE_KEY" >/dev/null \
 	|| fail "state object missing before recreate"
 aws_emu dynamodb describe-table --table-name "$LOCK_TABLE" \
-	--query 'Table.TableStatus' --output text | grep -qx ACTIVE \
+	--query 'Table.TableStatus' --output text | grep -x ACTIVE >/dev/null \
 	|| fail "lock table not ACTIVE before recreate"
 
 echo "== recreate LocalEmu (PERSISTENCE volume kept) =="
 "${COMPOSE[@]}" -f "$OVERRIDE" stop localstack >/dev/null
 "${COMPOSE[@]}" -f "$OVERRIDE" up -d --force-recreate --no-deps localstack >/dev/null
-wait_ready
+localemu_wait_ready "$EP" 180
 
 echo "== assert state object + lock table after recreate =="
 aws_emu s3api head-object --bucket "$STATE_BUCKET" --key "$STATE_KEY" >/dev/null \
 	|| fail "state object missing after recreate"
 aws_emu dynamodb describe-table --table-name "$LOCK_TABLE" \
-	--query 'Table.TableStatus' --output text | grep -qx ACTIVE \
+	--query 'Table.TableStatus' --output text | grep -x ACTIVE >/dev/null \
 	|| fail "lock table not ACTIVE after recreate"
 
 echo "app: plan after recreate (expect no changes)"

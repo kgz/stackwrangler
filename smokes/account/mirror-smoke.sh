@@ -7,6 +7,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 FIXTURE="$ROOT/testdata/mirror/synthetic-vpc.json"
 IMAGE_DIGEST_FILE="${AWSBOX_LOCALEMU_DIGEST_FILE:-$ROOT/localemu-patches/IMAGE_DIGEST}"
 CID=""
@@ -44,8 +46,8 @@ chmod +x "$FAKE_DIR/aws"
 
 echo "sad: dry-run lists reads and does not call aws"
 DRY="$(PATH="$FAKE_DIR:$PATH" "$ROOT/bin/awsl" mirror dry-run)"
-printf '%s\n' "$DRY" | grep -q 'ec2:DescribeVpcs' || fail "dry-run missing DescribeVpcs"
-printf '%s\n' "$DRY" | grep -q 'secretsmanager:ListSecrets' || fail "dry-run missing ListSecrets"
+grep -q 'ec2:DescribeVpcs' <<<"$DRY" || fail "dry-run missing DescribeVpcs"
+grep -q 'secretsmanager:ListSecrets' <<<"$DRY" || fail "dry-run missing ListSecrets"
 python3 - "$DRY" <<'PY'
 import sys
 text = sys.argv[1]
@@ -84,7 +86,7 @@ grep -q 'nothing was written' "$FAKE_DIR/ign.err" || fail "gitignored message mi
 
 echo "sad: apply refuses a non-local endpoint"
 set +e
-AWSBOX_IAM_ENDPOINT="https://ec2.us-east-1.amazonaws.com" \
+STACKWRANGLER_IAM_ENDPOINT="https://ec2.us-east-1.amazonaws.com" \
 	PATH="$FAKE_DIR:$PATH" \
 	"$ROOT/bin/awsl" apply "$FIXTURE" >"$FAKE_DIR/ep.out" 2>"$FAKE_DIR/ep.err"
 ep_rc=$?
@@ -92,6 +94,42 @@ set -e
 [[ "$ep_rc" -eq 1 ]] || fail "non-local apply exit $ep_rc"
 grep -q 'endpoint is not local' "$FAKE_DIR/ep.err" || fail "non-local message missing"
 [[ ! -s "$INVOCATIONS" ]] || fail "non-local apply invoked aws"
+
+echo "sad: apply refuses a non-local STACKWRANGLER_ endpoint behind a local AWSBOX_ one"
+set +e
+STACKWRANGLER_IAM_ENDPOINT="https://ec2.us-east-1.amazonaws.com" \
+	AWSBOX_IAM_ENDPOINT="http://127.0.0.1:4566" \
+	PATH="$FAKE_DIR:$PATH" \
+	"$ROOT/bin/awsl" apply "$FIXTURE" >"$FAKE_DIR/ep2.out" 2>"$FAKE_DIR/ep2.err"
+ep2_rc=$?
+set -e
+[[ "$ep2_rc" -eq 1 ]] || fail "shadowed non-local apply exit $ep2_rc"
+grep -q 'endpoint is not local' "$FAKE_DIR/ep2.err" || fail "shadowed non-local message missing"
+[[ ! -s "$INVOCATIONS" ]] || fail "shadowed non-local apply invoked aws"
+
+echo "sad: apply refuses a non-local AWSBOX_ fallback endpoint"
+set +e
+env -u STACKWRANGLER_IAM_ENDPOINT \
+	AWSBOX_IAM_ENDPOINT="https://ec2.us-east-1.amazonaws.com" \
+	PATH="$FAKE_DIR:$PATH" \
+	"$ROOT/bin/awsl" apply "$FIXTURE" >"$FAKE_DIR/ep3.out" 2>"$FAKE_DIR/ep3.err"
+ep3_rc=$?
+set -e
+[[ "$ep3_rc" -eq 1 ]] || fail "fallback non-local apply exit $ep3_rc"
+grep -q 'endpoint is not local' "$FAKE_DIR/ep3.err" || fail "fallback non-local message missing"
+[[ ! -s "$INVOCATIONS" ]] || fail "fallback non-local apply invoked aws"
+
+echo "sad: apply refuses crafted loopback-looking endpoints"
+for bad in 'http://198.51.100.1\@127.0.0.1:4566' 'http://user:pw@127.0.0.1:4566'; do
+	set +e
+	STACKWRANGLER_IAM_ENDPOINT="$bad" PATH="$FAKE_DIR:$PATH" \
+		"$ROOT/bin/awsl" apply "$FIXTURE" >"$FAKE_DIR/ep4.out" 2>"$FAKE_DIR/ep4.err"
+	ep4_rc=$?
+	set -e
+	[[ "$ep4_rc" -eq 1 ]] || fail "crafted endpoint $bad exit $ep4_rc"
+	grep -q 'endpoint is not local' "$FAKE_DIR/ep4.err" || fail "crafted endpoint $bad message missing"
+	[[ ! -s "$INVOCATIONS" ]] || fail "crafted endpoint $bad invoked aws"
+done
 
 echo "happy: ephemeral LocalEmu + apply + describe"
 digest="$(grep -E '^sha256:[0-9a-f]{64}$' "$IMAGE_DIGEST_FILE" | tail -n 1)"
@@ -112,26 +150,21 @@ CID="$(
 port="$(docker port "$CID" 4566/tcp | awk -F: 'NR==1 {print $NF}')"
 [[ -n "$port" ]] || fail "no published port"
 EP="http://127.0.0.1:${port}"
-ready=0
-for _ in $(seq 1 90); do
-	if curl -sf --max-time 2 "${EP}/_localemu/health" >/dev/null 2>&1 \
-		|| curl -sf --max-time 2 "${EP}/_localstack/health" >/dev/null 2>&1; then
-		ready=1
-		break
-	fi
-	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-	if [[ "$code" =~ ^[12345][0-9][0-9]$ ]]; then
-		ready=1
+if ! LOCALEMU_READY_BASE_CALLS="ec2 describe-vpcs --max-results 5" localemu_wait_ready "$EP" 180; then
+	docker logs "$CID" 2>&1 | tail -80 >&2
+	fail "emulator did not become ready on ${EP}"
+fi
+# No `grep -q` on a live pipe: under pipefail an early grep exit makes docker logs fail.
+pin_loaded=0
+for _ in $(seq 1 30); do
+	if docker logs "$CID" 2>&1 | grep 'mirror resource-id pin enabled' >/dev/null; then
+		pin_loaded=1
 		break
 	fi
 	sleep 1
 done
-if [[ "$ready" -ne 1 ]]; then
-	docker logs "$CID" >&2 || true
-	fail "emulator did not become ready on ${EP}"
-fi
-docker logs "$CID" 2>&1 | grep -q 'mirror resource-id pin enabled' || {
-	docker logs "$CID" >&2 || true
+[[ "$pin_loaded" -eq 1 ]] || {
+	docker logs "$CID" 2>&1 | tail -80 >&2
 	fail "resource-id pin hook did not load"
 }
 
@@ -141,8 +174,8 @@ export AWS_DEFAULT_REGION=us-east-1
 export AWS_EC2_METADATA_DISABLED=true
 unset AWS_PROFILE AWS_ENDPOINT_URL AWS_SESSION_TOKEN || true
 
-AWSBOX_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
-AWSBOX_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
+STACKWRANGLER_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
+STACKWRANGLER_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
 
 python3 - "$FIXTURE" "$EP" <<'PY'
 import json, os, subprocess, sys

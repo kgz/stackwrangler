@@ -49,7 +49,7 @@ OUT="$(AWS_ACCESS_KEY_ID="$DENIED_KEY" AWS_SECRET_ACCESS_KEY="$DENIED_SECRET" \
 RC=$?
 set -e
 [[ "$RC" -ne 0 ]] || { echo "FAIL: create-application succeeded" >&2; exit 1; }
-echo "$OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation' || {
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation' <<<"$OUT" || {
 	echo "FAIL: $OUT" >&2
 	exit 1
 }

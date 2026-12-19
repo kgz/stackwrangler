@@ -68,7 +68,7 @@ expect_invalid_filter() {
 		--attribute-name FilterPolicy --attribute-value "$policy" 2>&1)"; then
 		fail "$scope $label accepted"
 	fi
-	printf '%s' "$out" | grep -qiE 'InvalidParameter' \
+	printf '%s' "$out" | grep -iE 'InvalidParameter' >/dev/null \
 		|| fail "$scope $label reject missing InvalidParameter: $out"
 	ok "$scope rejects $label"
 }

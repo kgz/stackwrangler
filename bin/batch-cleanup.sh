@@ -63,7 +63,7 @@ cmd_check_primary() {
 		exit 1
 	fi
 	# Ensure local-only notes still exist if exclude lists them and dir was expected
-	if protected_paths | grep -qx 'local-only-notes'; then
+	if protected_paths | grep -x 'local-only-notes' >/dev/null; then
 		if [[ ! -d "$ROOT/local-only-notes" ]]; then
 			echo "warn: local-only-notes/ missing (excluded locally; was it wiped by git clean?)" >&2
 			echo "       recreate from backup; do not add to public .gitignore." >&2
@@ -117,7 +117,7 @@ cmd_worktrees() {
 			echo "keep orphan-name $d"
 			continue
 		fi
-		if git worktree list --porcelain | grep -Fq "worktree $d"; then
+		if git worktree list --porcelain | grep -F "worktree $d" >/dev/null; then
 			continue
 		fi
 		echo "rm orphan $d"
@@ -142,12 +142,12 @@ cmd_branches() {
 	while IFS= read -r b; do
 		[[ "$b" == "main" || "$b" == "$base" || "$b" == "feature/389-architecture-map" ]] && continue
 		# skip branches checked out in a remaining worktree
-		if git worktree list | grep -q "\[$b\]"; then
+		if git worktree list | grep "\[$b\]" >/dev/null; then
 			echo "skip checked-out $b"
 			continue
 		fi
 		# keep if open PR
-		if gh pr list --head "$b" --state open --json number --jq 'length' 2>/dev/null | grep -vq '^0$'; then
+		if gh pr list --head "$b" --state open --json number --jq 'length' 2>/dev/null | grep -v '^0$' >/dev/null; then
 			echo "skip open-PR $b"
 			continue
 		fi

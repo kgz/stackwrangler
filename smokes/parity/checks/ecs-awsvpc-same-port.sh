@@ -173,8 +173,8 @@ ARN_B="${B[3]}"
 [[ "$IP_A" != "$IP_B" ]] || parity_die "expected distinct ENI IPs, both ${IP_A}"
 # Real Fargate often omits networkBindings on awsvpc; LocalEmu reports hostPort=containerPort.
 if [[ "$PARITY_TARGET" == "local" ]]; then
-	echo "$BIND_A" | grep -q "${PORT}->${PORT}" || parity_die "A missing ${PORT}->${PORT} (${BIND_A})"
-	echo "$BIND_B" | grep -q "${PORT}->${PORT}" || parity_die "B missing ${PORT}->${PORT} (${BIND_B})"
+	grep -q "${PORT}->${PORT}" <<<"$BIND_A" || parity_die "A missing ${PORT}->${PORT} (${BIND_A})"
+	grep -q "${PORT}->${PORT}" <<<"$BIND_B" || parity_die "B missing ${PORT}->${PORT} (${BIND_B})"
 	parity_pass "two awsvpc tasks RUNNING on distinct IPs with DescribeTasks bindings"
 else
 	parity_pass "two awsvpc tasks RUNNING on distinct ENI IPs (real omits networkBindings)"

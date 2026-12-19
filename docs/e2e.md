@@ -15,7 +15,8 @@ Standard for browser e2e on React apps: real Chromium, file upload, traces on fa
 
 | Layer | When | What |
 |-------|------|------|
-| Free-ci parity | PRs + `main` | `.github/workflows/parity-free.yml` → `./bin/parity run --suite free-ci --target local` (#675) |
+| Free-ci parity | PRs + `main` | `.github/workflows/parity-free.yml` → `./bin/parity run --suite free-ci --exclude-id core-mode-local --target local` (#675) |
+| Core Mode parity | PRs + `main` | `.github/workflows/core-mode.yml` → `./bin/parity run --id core-mode-local --target local` (#1003) — builds release images + boots single-container Core Mode without Full Mode `up` |
 | Curated smokes | PRs + `main` | `.github/workflows/smokes-ci.yml` → `./bin/ci-smokes.sh` (#807) — org-path + core happy/authz; LocalEmu only |
 | Console + docs-site build | PRs + `main` | `.github/workflows/web-build.yml` — `yarn tsc -b && yarn vite build` (console), `pnpm build` (docs-site); no LocalEmu (#957) |
 | Full e2e | Local only | `./bin/e2e.sh` — broader smokes + Playwright (+ optional ELBv2 / Prowler) |

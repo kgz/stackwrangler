@@ -44,8 +44,8 @@ probe STACKWRANGLER_ACCESS_KEY=custom-key STACKWRANGLER_SECRET_KEY=custom-secret
 
 start=$SECONDS
 out="$(probe || true)"
-echo "$out" | grep -q "rejected access key 'stackwrangler'" || fail "key mismatch not reported: $out"
-echo "$out" | grep -q 'disk full' && fail "key mismatch reported as disk full"
+grep -q "rejected access key 'stackwrangler'" <<<"$out" || fail "key mismatch not reported: $out"
+grep -q 'disk full' <<<"$out" && fail "key mismatch reported as disk full"
 ((SECONDS - start < 10)) || fail "key mismatch should fail fast, took $((SECONDS - start))s"
 
 echo "ok up-env-keys"

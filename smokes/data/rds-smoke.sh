@@ -59,7 +59,7 @@ for _ in $(seq 1 90); do
 			break
 		fi
 		# Docker backend should rewrite to localhost; if still fake ARN host, wait.
-		if docker ps --format '{{.Names}}' | grep -q "localemu-rds-${ID}"; then
+		if docker ps --format '{{.Names}}' | grep "localemu-rds-${ID}" >/dev/null; then
 			HOST=127.0.0.1
 			break
 		fi

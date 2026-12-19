@@ -17,7 +17,7 @@ import {
   type Task,
   type TaskDefinition,
 } from '@aws-sdk/client-ecs'
-import { emuCreds } from './emu'
+import { emuCreds, emuSendOpts } from './emu'
 
 let cached: ECSClient | undefined
 function client() {
@@ -58,17 +58,19 @@ export function parseCsvIds(raw: string): string[] {
     .filter(Boolean)
 }
 
-export async function listClusterArns(): Promise<string[]> {
-  const out = await client().send(new ListClustersCommand({}))
+export async function listClusterArns(signal?: AbortSignal): Promise<string[]> {
+  const out = await client().send(new ListClustersCommand({}), emuSendOpts(signal))
   return out.clusterArns ?? []
 }
 
 export async function describeClusters(
   clusterArns: string[],
+  signal?: AbortSignal,
 ): Promise<Cluster[]> {
   if (clusterArns.length === 0) return []
   const out = await client().send(
     new DescribeClustersCommand({ clusters: clusterArns }),
+    emuSendOpts(signal),
   )
   return out.clusters ?? []
 }
@@ -84,9 +86,13 @@ export async function createCluster(clusterName: string): Promise<Cluster> {
   return cluster
 }
 
-export async function listServiceArns(cluster: string): Promise<string[]> {
+export async function listServiceArns(
+  cluster: string,
+  signal?: AbortSignal,
+): Promise<string[]> {
   const out = await client().send(
     new ListServicesCommand({ cluster }),
+    emuSendOpts(signal),
   )
   return out.serviceArns ?? []
 }
@@ -94,10 +100,12 @@ export async function listServiceArns(cluster: string): Promise<string[]> {
 export async function describeServices(
   cluster: string,
   serviceArns: string[],
+  signal?: AbortSignal,
 ): Promise<Service[]> {
   if (serviceArns.length === 0) return []
   const out = await client().send(
     new DescribeServicesCommand({ cluster, services: serviceArns }),
+    emuSendOpts(signal),
   )
   return out.services ?? []
 }
@@ -128,9 +136,11 @@ export async function describeTask(
 
 export async function describeTaskDefinition(
   taskDefinition: string,
+  signal?: AbortSignal,
 ): Promise<TaskDefinition | null> {
   const out = await client().send(
     new DescribeTaskDefinitionCommand({ taskDefinition }),
+    emuSendOpts(signal),
   )
   return out.taskDefinition ?? null
 }
