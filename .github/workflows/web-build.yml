@@ -34,11 +34,11 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$EVENT" != "pull_request" ] \
-            || git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(console/|console/scripts/|bin/architecture-map-|\.github/workflows/web-build\.yml$)'; then
+            || git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(console/|bin/architecture-map-|testdata/architecture-map/|\.github/workflows/web-build\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "No console/** changes; skipping."
+            echo "No console/**, bin/architecture-map-*, testdata/architecture-map/** or web-build.yml changes; skipping."
           fi
 
       - name: Setup Node.js
