@@ -16,7 +16,7 @@ They are **not** in `free-ci`. They sit in the `low` tier with suite tag `paid-a
 ./bin/parity run --suite p302 --target real --approve-cost
 ```
 
-Run standalone, a script delegates to `bin/parity run --id <id>` (default `--target local`), so a direct call can never skip the `--approve-cost` gate. Real region: `AWSBOX_PARITY_REGION` (default `ap-southeast-2`).
+Run standalone, a script delegates to `bin/parity run --id <id>` (default `--target local`). Setting `PARITY_TARGET=real` directly does not bypass the gate either. `parity_setup` refuses real unless `PARITY_COST_APPROVED=1`, which `bin/parity` exports only with `--approve-cost`. Real region: `AWSBOX_PARITY_REGION` (default `ap-southeast-2`).
 
 ## What each check asserts
 
@@ -45,7 +45,7 @@ No NAT gateway, no EIP, no KMS CMK in any script. `nlb-dataplane` and `ecs-ec2` 
 ## Teardown and leftovers
 
 - Every taggable resource gets `sw-parity-run=<run id>` and `sw-parity-check=<id>`. LB and target group names are derived from the run id.
-- Teardown runs in the parity `EXIT` trap even when an assertion fails. It waits for NLB delete and instance termination on real, and retries SG, subnet and VPC deletes through ENI and dependency lag.
+- Teardown runs in the parity `EXIT` trap even when an assertion fails. On real it waits for NLB delete, standalone ECS task stop and instance termination. It then deletes the subnet, route table, IGW (detach + delete) and VPC in that order, each retried through ENI lag, because internet-facing NLB ENIs keep mapped public IPv4s for 1–5 min and block `DetachInternetGateway` (`parity_delete_vpc_stack`). Instances and NLB/TG are also looked up by run tag or name if an id was never captured.
 - After teardown, `PARITY_LEFTOVER_CHECK` lists anything still present (instances, volumes, NLB/TG, cluster, IAM role/profile, VPC/IGW, hosted zone, new EIPs). If anything remains, the run fails with `LEFTOVER …` lines. Sweep by the printed IDs or by tag.
 - `--keep` / `AWSBOX_PARITY_KEEP=1` skips both teardown and the leftover check. Never use it on real without a plan to delete by hand.
 

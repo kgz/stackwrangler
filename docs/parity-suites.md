@@ -83,6 +83,7 @@ Raising free-ci %: catalogue free `aws-parity-*.sh` leftovers into `catalog.yaml
 | Var | Meaning |
 |-----|---------|
 | `PARITY_TARGET` | `local` / `real` (set by runner) |
+| `PARITY_COST_APPROVED` | `1` only with `bin/parity … --approve-cost`; `parity_setup` refuses `PARITY_TARGET=real` without it |
 | `AWSBOX_PARITY_REGION` / `STACKWRANGLER_PARITY_REGION` | Real region (default `ap-southeast-2`) |
 | `AWSBOX_PARITY_KEEP=1` / `--keep` | Skip teardown |
 | `AWSBOX_PARITY_KMS_KEY_ID` | Override ViaService fixture alias |

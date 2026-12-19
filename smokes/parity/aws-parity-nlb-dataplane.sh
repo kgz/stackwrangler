@@ -34,7 +34,7 @@ fi
 # shellcheck disable=SC1091
 source "$ROOT/smokes/parity/lib/parity-common.sh"
 parity_setup
-parity_run_id
+parity_run_id "$CHECK_ID"
 
 APP_PORT=8080
 LB_PORT=80
@@ -45,68 +45,56 @@ LB_NAME="swn-${SHORT}"
 TG_NAME="swt-${SHORT}"
 INSTANCE_TYPE="${STACKWRANGLER_PARITY_NLB_INSTANCE_TYPE:-t3.micro}"
 MARKER="sw-nlb-ok-${PARITY_RUN_ID}"
-TAGS="[{Key=sw-parity-run,Value=${PARITY_RUN_ID}},{Key=sw-parity-check,Value=${CHECK_ID}}]"
+TAGS="$PARITY_TAGS"
 
 VPC="" SUB="" IGW="" RTB="" SG="" IID="" LB="" TG="" LIS="" UD=""
-EIP_BEFORE=""
 
-eip_ids() {
-	aws ec2 describe-addresses --query 'Addresses[].AllocationId' --output text 2>/dev/null | tr '\t' '\n' | sort
+lb_by_name() {
+	aws elbv2 describe-load-balancers --names "$LB_NAME" \
+		--query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null | grep -v '^None$' || true
+}
+
+tg_by_name() {
+	aws elbv2 describe-target-groups --names "$TG_NAME" \
+		--query 'TargetGroups[0].TargetGroupArn' --output text 2>/dev/null | grep -v '^None$' || true
 }
 
 teardown() {
+	[[ -n "$LB" ]] || LB="$(lb_by_name)"
+	[[ -n "$TG" ]] || TG="$(tg_by_name)"
 	[[ -n "$LIS" ]] && aws elbv2 delete-listener --listener-arn "$LIS"
 	if [[ -n "$LB" ]]; then
 		aws elbv2 delete-load-balancer --load-balancer-arn "$LB"
 		[[ "$PARITY_TARGET" == "real" ]] && aws elbv2 wait load-balancers-deleted --load-balancer-arns "$LB"
 	fi
 	[[ -n "$TG" ]] && parity_retry 6 10 aws elbv2 delete-target-group --target-group-arn "$TG"
+	[[ -n "$IID" ]] || IID="$(parity_tagged_instances)"
 	if [[ -n "$IID" ]]; then
-		aws ec2 terminate-instances --instance-ids "$IID"
-		[[ "$PARITY_TARGET" == "real" ]] && aws ec2 wait instance-terminated --instance-ids "$IID"
+		# shellcheck disable=SC2086
+		aws ec2 terminate-instances --instance-ids $IID
+		# shellcheck disable=SC2086
+		[[ "$PARITY_TARGET" == "real" ]] && aws ec2 wait instance-terminated --instance-ids $IID
 	fi
 	[[ -n "$SG" ]] && parity_retry 12 10 aws ec2 delete-security-group --group-id "$SG"
-	if [[ -n "$IGW" ]]; then
-		aws ec2 detach-internet-gateway --internet-gateway-id "$IGW" --vpc-id "$VPC"
-		aws ec2 delete-internet-gateway --internet-gateway-id "$IGW"
-	fi
-	[[ -n "$SUB" ]] && parity_retry 30 10 aws ec2 delete-subnet --subnet-id "$SUB"
-	[[ -n "$RTB" ]] && aws ec2 delete-route-table --route-table-id "$RTB"
-	[[ -n "$VPC" ]] && parity_retry 30 10 aws ec2 delete-vpc --vpc-id "$VPC"
+	parity_delete_vpc_stack "$VPC" "$SUB" "$RTB" "$IGW"
 	[[ -n "$UD" ]] && rm -f "$UD"
 	return 0
 }
 
 leftovers() {
 	local bad=0 out
-	if [[ -n "$LB" ]] && out="$(aws elbv2 describe-load-balancers --load-balancer-arns "$LB" \
-		--query 'LoadBalancers[].LoadBalancerArn' --output text 2>/dev/null)" && [[ -n "$out" && "$out" != "None" ]]; then
-		echo "LEFTOVER NLB: ${out}" >&2
-		bad=1
-	fi
-	if [[ -n "$TG" ]] && out="$(aws elbv2 describe-target-groups --target-group-arns "$TG" \
-		--query 'TargetGroups[].TargetGroupArn' --output text 2>/dev/null)" && [[ -n "$out" && "$out" != "None" ]]; then
-		echo "LEFTOVER target group: ${out}" >&2
-		bad=1
-	fi
-	out="$(aws ec2 describe-instances --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
-		"Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down" \
-		--query 'Reservations[].Instances[].InstanceId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER instance: ${out}" >&2; bad=1; }
-	out="$(aws ec2 describe-vpcs --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
-		--query 'Vpcs[].VpcId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER VPC: ${out}" >&2; bad=1; }
-	out="$(aws ec2 describe-internet-gateways --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
-		--query 'InternetGateways[].InternetGatewayId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER IGW: ${out}" >&2; bad=1; }
-	out="$(comm -13 <(echo "$EIP_BEFORE") <(eip_ids) | tr '\n' ' ')"
-	[[ -z "${out// /}" ]] || { echo "LEFTOVER EIP allocated during run: ${out}" >&2; bad=1; }
+	out="$(lb_by_name)"
+	[[ -z "$out" ]] || { echo "LEFTOVER NLB ${LB_NAME}: ${out}" >&2; bad=1; }
+	out="$(tg_by_name)"
+	[[ -z "$out" ]] || { echo "LEFTOVER target group ${TG_NAME}: ${out}" >&2; bad=1; }
+	parity_ec2_tag_leftovers || bad=1
+	parity_eip_leftovers || bad=1
 	return "$bad"
 }
 
 on_cleanup teardown
 PARITY_LEFTOVER_CHECK=leftovers
-EIP_BEFORE="$(eip_ids)"
+parity_eip_snapshot
 
 if [[ "$PARITY_TARGET" == "real" ]]; then
 	SCHEME="internet-facing"

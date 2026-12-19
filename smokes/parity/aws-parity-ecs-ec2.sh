@@ -37,7 +37,7 @@ fi
 # shellcheck disable=SC1091
 source "$ROOT/smokes/parity/lib/parity-common.sh"
 parity_setup
-parity_run_id
+parity_run_id "$CHECK_ID"
 
 CIDR="10.234.0.0/16"
 SUB_CIDR="10.234.1.0/24"
@@ -46,30 +46,37 @@ SVC="${PARITY_RUN_ID}-svc"
 FAMILY="${PARITY_RUN_ID}-td"
 ROLE="${PARITY_RUN_ID}-ecs-inst"
 INSTANCE_TYPE="${STACKWRANGLER_PARITY_ECS_INSTANCE_TYPE:-t3.micro}"
-TAGS="[{Key=sw-parity-run,Value=${PARITY_RUN_ID}},{Key=sw-parity-check,Value=${CHECK_ID}}]"
+TAGS="$PARITY_TAGS"
 ECS_POLICY="arn:aws:iam::aws:policy/service-role/AmazonEC2ContainerServiceforEC2Role"
 
 VPC="" SUB="" IGW="" RTB="" SG="" IID="" UD=""
 ROLE_MADE=0 PROFILE_MADE=0 CLUSTER_MADE=0 SVC_MADE=0
 TD=""
-EIP_BEFORE=""
-
-eip_ids() {
-	aws ec2 describe-addresses --query 'Addresses[].AllocationId' --output text 2>/dev/null | tr '\t' '\n' | sort
-}
 
 teardown() {
+	local ci t tasks
 	if [[ "$SVC_MADE" == "1" ]]; then
 		aws ecs update-service --cluster "$CLUSTER" --service "$SVC" --desired-count 0
 		aws ecs delete-service --cluster "$CLUSTER" --service "$SVC" --force
 		[[ "$PARITY_TARGET" == "real" ]] && aws ecs wait services-inactive --cluster "$CLUSTER" --services "$SVC"
 	fi
+	# Standalone tasks (e.g. an unexpected RunTask success) hold ENIs and block delete-cluster.
+	if [[ "$CLUSTER_MADE" == "1" ]]; then
+		tasks="$(aws ecs list-tasks --cluster "$CLUSTER" --query 'taskArns[]' --output text 2>/dev/null | grep -v '^None$' || true)"
+		for t in $tasks; do
+			aws ecs stop-task --cluster "$CLUSTER" --task "$t" --reason "sw-parity teardown"
+		done
+		# shellcheck disable=SC2086
+		[[ -n "$tasks" && "$PARITY_TARGET" == "real" ]] && aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks $tasks
+	fi
+	[[ -n "$IID" ]] || IID="$(parity_tagged_instances)"
 	if [[ -n "$IID" ]]; then
-		aws ec2 terminate-instances --instance-ids "$IID"
-		[[ "$PARITY_TARGET" == "real" ]] && aws ec2 wait instance-terminated --instance-ids "$IID"
+		# shellcheck disable=SC2086
+		aws ec2 terminate-instances --instance-ids $IID
+		# shellcheck disable=SC2086
+		[[ "$PARITY_TARGET" == "real" ]] && aws ec2 wait instance-terminated --instance-ids $IID
 	fi
 	if [[ "$CLUSTER_MADE" == "1" ]]; then
-		local ci
 		for ci in $(aws ecs list-container-instances --cluster "$CLUSTER" --query 'containerInstanceArns[]' --output text); do
 			aws ecs deregister-container-instance --cluster "$CLUSTER" --container-instance "$ci" --force
 		done
@@ -85,26 +92,13 @@ teardown() {
 		aws iam delete-role --role-name "$ROLE"
 	fi
 	[[ -n "$SG" ]] && parity_retry 12 10 aws ec2 delete-security-group --group-id "$SG"
-	if [[ -n "$IGW" ]]; then
-		aws ec2 detach-internet-gateway --internet-gateway-id "$IGW" --vpc-id "$VPC"
-		aws ec2 delete-internet-gateway --internet-gateway-id "$IGW"
-	fi
-	[[ -n "$SUB" ]] && parity_retry 18 10 aws ec2 delete-subnet --subnet-id "$SUB"
-	[[ -n "$RTB" ]] && aws ec2 delete-route-table --route-table-id "$RTB"
-	[[ -n "$VPC" ]] && parity_retry 18 10 aws ec2 delete-vpc --vpc-id "$VPC"
+	parity_delete_vpc_stack "$VPC" "$SUB" "$RTB" "$IGW"
 	[[ -n "$UD" ]] && rm -f "$UD"
 	return 0
 }
 
 leftovers() {
 	local bad=0 out
-	out="$(aws ec2 describe-instances --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
-		"Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down" \
-		--query 'Reservations[].Instances[].InstanceId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER instance: ${out}" >&2; bad=1; }
-	out="$(aws ec2 describe-volumes --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
-		--query 'Volumes[].VolumeId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER EBS volume: ${out}" >&2; bad=1; }
 	out="$(aws ecs describe-clusters --clusters "$CLUSTER" \
 		--query "clusters[?status=='ACTIVE'].clusterArn" --output text 2>/dev/null || true)"
 	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER ECS cluster: ${out}" >&2; bad=1; }
@@ -116,20 +110,14 @@ leftovers() {
 		echo "LEFTOVER IAM role: ${ROLE}" >&2
 		bad=1
 	fi
-	out="$(aws ec2 describe-vpcs --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
-		--query 'Vpcs[].VpcId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER VPC: ${out}" >&2; bad=1; }
-	out="$(aws ec2 describe-internet-gateways --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
-		--query 'InternetGateways[].InternetGatewayId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER IGW: ${out}" >&2; bad=1; }
-	out="$(comm -13 <(echo "$EIP_BEFORE") <(eip_ids) | tr '\n' ' ')"
-	[[ -z "${out// /}" ]] || { echo "LEFTOVER EIP allocated during run: ${out}" >&2; bad=1; }
+	parity_ec2_tag_leftovers || bad=1
+	parity_eip_leftovers || bad=1
 	return "$bad"
 }
 
 on_cleanup teardown
 PARITY_LEFTOVER_CHECK=leftovers
-EIP_BEFORE="$(eip_ids)"
+parity_eip_snapshot
 
 if [[ "$PARITY_TARGET" == "real" ]]; then
 	AMI="$(aws ssm get-parameter --name /aws/service/ecs/optimized-ami/amazon-linux-2023/recommended/image_id \
@@ -185,13 +173,19 @@ RUN_ARGS=(ec2 run-instances --image-id "$AMI" --instance-type "$INSTANCE_TYPE" -
 	--query 'Instances[0].InstanceId' --output text)
 [[ "$PARITY_TARGET" == "real" ]] && RUN_ARGS+=(--associate-public-ip-address)
 # A fresh instance profile can be "invalid" for a few seconds on real.
+RUN_ERR=""
 for _ in $(seq 1 6); do
-	IID="$(aws "${RUN_ARGS[@]}" 2>/dev/null || true)"
-	[[ -n "$IID" && "$IID" != "None" ]] && break
+	if IID="$(aws "${RUN_ARGS[@]}" 2>"${UD}.err")" && [[ -n "$IID" && "$IID" != "None" ]]; then
+		break
+	fi
 	IID=""
+	RUN_ERR="$(cat "${UD}.err" 2>/dev/null || true)"
+	echo "RunInstances retry: ${RUN_ERR}" >&2
+	[[ "$RUN_ERR" == *"instance profile"* || "$RUN_ERR" == *InvalidParameterValue* ]] || break
 	sleep 10
 done
-[[ -n "$IID" ]] || parity_die "RunInstances failed (instance profile ${ROLE})"
+rm -f "${UD}.err"
+[[ -n "$IID" ]] || parity_die "RunInstances failed: ${RUN_ERR:-no instance id}"
 echo "instance ${IID}"
 
 CDEF="$(IMAGE="$IMAGE" python3 -c '

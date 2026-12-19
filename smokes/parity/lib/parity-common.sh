@@ -7,8 +7,12 @@
 #
 # Provides: aws(), pass/fail, on_cleanup/run_cleanup, parity_account,
 #           parity_resolve_kms_fixture (sets KEY_ID/KEY_ARN/CREATED_EPHEMERAL_CMK),
-#           parity_run_id (PARITY_RUN_ID/PARITY_RUN_TAG), parity_retry,
+#           parity_run_id <check> (PARITY_RUN_ID / PARITY_TAGS), parity_retry,
+#           parity_eip_snapshot / parity_eip_leftovers, parity_ec2_tag_leftovers,
 #           PARITY_LEFTOVER_CHECK=<fn> (runs after teardown; non-zero fails the run).
+#
+# PARITY_TARGET=real requires PARITY_COST_APPROVED=1 (bin/parity exports it only
+# with --approve-cost). A direct real call must opt in explicitly the same way.
 
 : "${ROOT:?ROOT must be set to the repo root}"
 : "${PARITY_TARGET:?PARITY_TARGET must be local or real}"
@@ -59,10 +63,66 @@ run_cleanup() {
 	exit "$rc"
 }
 
-# Unique per-run id + tag for leftover sweeps (sw-parity-run=<id>).
+# Unique per-run id + EC2 TagSpecifications list for leftover sweeps.
+# Args: <check_id>
 parity_run_id() {
 	PARITY_RUN_ID="sw-par-$(date +%s)-$((RANDOM % 9000 + 1000))"
-	PARITY_RUN_TAG="Key=sw-parity-run,Value=${PARITY_RUN_ID}"
+	PARITY_TAGS="[{Key=sw-parity-run,Value=${PARITY_RUN_ID}},{Key=sw-parity-check,Value=${1:-unknown}}]"
+}
+
+parity_eip_ids() {
+	aws ec2 describe-addresses --query 'Addresses[].AllocationId' --output text 2>/dev/null | tr '\t' '\n' | sort
+}
+
+parity_eip_snapshot() {
+	PARITY_EIP_BEFORE="$(parity_eip_ids)"
+}
+
+# Fails when an EIP was allocated after parity_eip_snapshot.
+parity_eip_leftovers() {
+	local out
+	out="$(comm -13 <(echo "${PARITY_EIP_BEFORE:-}") <(parity_eip_ids) | tr '\n' ' ')"
+	[[ -z "${out// /}" ]] && return 0
+	echo "LEFTOVER EIP allocated during run: ${out}" >&2
+	return 1
+}
+
+# Non-terminated instance ids tagged with this run (teardown fallback when an id was not captured).
+parity_tagged_instances() {
+	aws ec2 describe-instances --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
+		"Name=instance-state-name,Values=pending,running,stopping,stopped" \
+		--query 'Reservations[].Instances[].InstanceId' --output text 2>/dev/null | grep -v '^None$' || true
+}
+
+# Live instances / volumes / VPCs / IGWs tagged sw-parity-run=$PARITY_RUN_ID.
+parity_ec2_tag_leftovers() {
+	local bad=0 out filter="Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}"
+	out="$(aws ec2 describe-instances --filters "$filter" \
+		"Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down" \
+		--query 'Reservations[].Instances[].InstanceId' --output text 2>/dev/null || true)"
+	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER instance: ${out}" >&2; bad=1; }
+	out="$(aws ec2 describe-volumes --filters "$filter" --query 'Volumes[].VolumeId' --output text 2>/dev/null || true)"
+	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER EBS volume: ${out}" >&2; bad=1; }
+	out="$(aws ec2 describe-vpcs --filters "$filter" --query 'Vpcs[].VpcId' --output text 2>/dev/null || true)"
+	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER VPC: ${out}" >&2; bad=1; }
+	out="$(aws ec2 describe-internet-gateways --filters "$filter" \
+		--query 'InternetGateways[].InternetGatewayId' --output text 2>/dev/null || true)"
+	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER IGW: ${out}" >&2; bad=1; }
+	return "$bad"
+}
+
+# Subnet → route table → IGW → VPC. Internet-facing NLB / public-IP ENIs linger
+# after delete, so DetachInternetGateway and subnet delete must retry.
+parity_delete_vpc_stack() {
+	local vpc="$1" sub="${2:-}" rtb="${3:-}" igw="${4:-}"
+	[[ -n "$sub" ]] && parity_retry 30 10 aws ec2 delete-subnet --subnet-id "$sub"
+	[[ -n "$rtb" ]] && parity_retry 6 10 aws ec2 delete-route-table --route-table-id "$rtb"
+	if [[ -n "$igw" ]]; then
+		[[ -n "$vpc" ]] && parity_retry 30 10 aws ec2 detach-internet-gateway --internet-gateway-id "$igw" --vpc-id "$vpc"
+		parity_retry 6 10 aws ec2 delete-internet-gateway --internet-gateway-id "$igw"
+	fi
+	[[ -n "$vpc" ]] && parity_retry 30 10 aws ec2 delete-vpc --vpc-id "$vpc"
+	return 0
 }
 
 # parity_retry <tries> <sleep_s> cmd... — for delete paths with AWS lag (ENIs, IAM).
@@ -93,6 +153,8 @@ parity_setup() {
 		unset AWS_SESSION_TOKEN || true
 		;;
 	real)
+		[[ "${PARITY_COST_APPROVED:-0}" == "1" ]] || parity_die \
+			"real AWS needs cost approval: ./bin/parity run --id <id> --target real --approve-cost (sets PARITY_COST_APPROVED=1)"
 		# Drop local stack creds so ~/.aws / env default principal is used.
 		unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN || true
 		unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_ENDPOINT_URL || true

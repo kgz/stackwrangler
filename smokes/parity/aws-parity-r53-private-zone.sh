@@ -30,10 +30,10 @@ fi
 # shellcheck disable=SC1091
 source "$ROOT/smokes/parity/lib/parity-common.sh"
 parity_setup
-parity_run_id
+parity_run_id "$CHECK_ID"
 
 ZONE_NAME="${PARITY_RUN_ID}.sw-parity.internal"
-TAGS="[{Key=sw-parity-run,Value=${PARITY_RUN_ID}},{Key=sw-parity-check,Value=${CHECK_ID}}]"
+TAGS="$PARITY_TAGS"
 REC_NAME="app.${ZONE_NAME}."
 REC_IP="10.232.1.10"
 VPC_A="" VPC_B="" ZONE_ID=""
@@ -72,27 +72,28 @@ leftovers() {
 	out="$(aws route53 list-hosted-zones-by-name --dns-name "$ZONE_NAME" --max-items 5 \
 		--query "HostedZones[?Name=='${ZONE_NAME}.'].Id" --output text 2>/dev/null || true)"
 	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER hosted zone ${ZONE_NAME}: ${out} (\$0.50/mo)" >&2; bad=1; }
-	out="$(aws ec2 describe-vpcs --filters "Name=tag:sw-parity-run,Values=${PARITY_RUN_ID}" \
-		--query 'Vpcs[].VpcId' --output text 2>/dev/null || true)"
-	[[ -z "$out" || "$out" == "None" ]] || { echo "LEFTOVER VPC: ${out}" >&2; bad=1; }
+	parity_ec2_tag_leftovers || bad=1
 	return "$bad"
 }
 
 on_cleanup teardown
 PARITY_LEFTOVER_CHECK=leftovers
 
-mk_vpc() {
-	local cidr="$1" id
-	id="$(aws ec2 create-vpc --cidr-block "$cidr" \
-		--tag-specifications "ResourceType=vpc,Tags=${TAGS}" --query Vpc.VpcId --output text)"
-	aws ec2 modify-vpc-attribute --vpc-id "$id" --enable-dns-support >/dev/null
-	aws ec2 modify-vpc-attribute --vpc-id "$id" --enable-dns-hostnames >/dev/null
-	echo "$id"
+create_vpc() {
+	aws ec2 create-vpc --cidr-block "$1" \
+		--tag-specifications "ResourceType=vpc,Tags=${TAGS}" --query Vpc.VpcId --output text
+}
+
+enable_vpc_dns() {
+	aws ec2 modify-vpc-attribute --vpc-id "$1" --enable-dns-support >/dev/null
+	aws ec2 modify-vpc-attribute --vpc-id "$1" --enable-dns-hostnames >/dev/null
 }
 
 echo "==> run=${PARITY_RUN_ID} zone=${ZONE_NAME}"
-VPC_A="$(mk_vpc 10.232.0.0/16)"
-VPC_B="$(mk_vpc 10.233.0.0/16)"
+VPC_A="$(create_vpc 10.232.0.0/16)"
+enable_vpc_dns "$VPC_A"
+VPC_B="$(create_vpc 10.233.0.0/16)"
+enable_vpc_dns "$VPC_B"
 
 ZONE_ID="$(zid "$(aws route53 create-hosted-zone --name "$ZONE_NAME" --caller-reference "$PARITY_RUN_ID" \
 	--hosted-zone-config "PrivateZone=true,Comment=${PARITY_RUN_ID}" \
