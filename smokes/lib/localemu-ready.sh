@@ -74,6 +74,7 @@ localemu_signed_ok() {
 			exit 2
 			;;
 		esac
+		[[ -n "${_LOCALEMU_PREFLIGHT:-}" ]] && exit 0
 		export AWS_MAX_ATTEMPTS=1 AWS_RETRY_MODE=standard
 		set -f
 		for call in "${calls[@]}"; do
@@ -99,6 +100,10 @@ localemu_wait_ready() {
 	local ep="${1:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
 	local timeout="${2:-180}" need="${3:-3}" extra="${4:-}"
 	local start=$SECONDS deadline=$((SECONDS + timeout)) streak=0 last="" why rc
+	if ! why="$(_LOCALEMU_PREFLIGHT=1 localemu_signed_ok "$ep" "$deadline")"; then
+		echo "FAIL: LocalEmu readiness probe refused after 0s: ${why}" >&2
+		return 1
+	fi
 	while ((SECONDS < deadline)); do
 		if ! localemu_health_ok "$ep" "$(_localemu_budget "$deadline" 2)"; then
 			last="health"
