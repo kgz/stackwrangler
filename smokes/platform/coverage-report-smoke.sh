@@ -7,5 +7,6 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
 "$ROOT/bin/coverage-report.sh" --self-test
+"$ROOT/bin/coverage-report.sh" --check
 
 echo "OK coverage-report-smoke"
