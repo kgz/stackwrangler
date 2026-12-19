@@ -18,6 +18,7 @@ ID2="awsbox-rds-port2-${TS}"
 IDT="awsbox-rds-portt-${TS}"
 CID_FREE="awsbox-rds-clfree-${TS}"
 CID_PIN="awsbox-rds-clpin-${TS}"
+CID_HELD="awsbox-rds-clheld-${TS}"
 USER="awsbox"
 PASS="AwsboxRds1!"
 DB="awsbox"
@@ -43,6 +44,7 @@ cleanup() {
 	aws rds delete-db-instance --db-instance-identifier "$IDT" --skip-final-snapshot >/dev/null 2>&1 || true
 	aws rds delete-db-cluster --db-cluster-identifier "$CID_FREE" --skip-final-snapshot >/dev/null 2>&1 || true
 	aws rds delete-db-cluster --db-cluster-identifier "$CID_PIN" --skip-final-snapshot >/dev/null 2>&1 || true
+	aws rds delete-db-cluster --db-cluster-identifier "$CID_HELD" --skip-final-snapshot >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -261,5 +263,52 @@ PIN_PORT="$(wait_cluster_port "$CID_PIN" "$CLUSTER_PORT")"
 }
 wait_mysql "$PIN_PORT"
 echo "OK: pinned cluster writer on ${CLUSTER_PORT}"
+
+# Same host-only conflict for the cluster writer: 400 and nothing left (#1016).
+CL_HOLD_PORT="$(rds_free_host_port $((HOLD_PORT + 2)))"
+echo "CreateDBCluster on host-held --port ${CL_HOLD_PORT} returns clear error, no leftovers"
+python3 -c 'import socket,sys,time
+s=socket.socket(); s.bind(("0.0.0.0",int(sys.argv[1]))); s.listen(); time.sleep(300)' "$CL_HOLD_PORT" &
+HOLD_PID=$!
+sleep 1
+set +e
+ERR="$(aws rds create-db-cluster \
+	--db-cluster-identifier "$CID_HELD" \
+	--engine aurora-mysql \
+	--engine-version 8.0 \
+	--master-username "$USER" \
+	--master-user-password "$PASS" \
+	--database-name "$DB" \
+	--port "$CL_HOLD_PORT" 2>&1)"
+RC=$?
+set -e
+kill "$HOLD_PID" 2>/dev/null || true
+wait "$HOLD_PID" 2>/dev/null || true
+[[ "$RC" -ne 0 ]] || {
+	echo "FAIL: expected host-held cluster port to fail" >&2
+	exit 1
+}
+echo "$ERR" | grep -qiE 'InvalidParameterValue.*Host port .* already in use' || {
+	echo "FAIL: host-held cluster port error unclear: ${ERR}" >&2
+	exit 1
+}
+set +e
+ERR="$(aws rds describe-db-clusters --db-cluster-identifier "$CID_HELD" 2>&1)"
+RC=$?
+set -e
+if [[ "$RC" -eq 0 ]] || ! echo "$ERR" | grep -q 'DBClusterNotFound'; then
+	echo "FAIL: ${CID_HELD} cluster record left behind: ${ERR}" >&2
+	exit 1
+fi
+LEFT="$(docker ps -a --format '{{.Names}}' | grep -F "localemu-rds-${CID_HELD}" || true)"
+[[ -z "$LEFT" ]] || {
+	echo "FAIL: containers left behind: ${LEFT}" >&2
+	exit 1
+}
+if docker network inspect "localemu-aurora-${CID_HELD}" >/dev/null 2>&1; then
+	echo "FAIL: cluster network localemu-aurora-${CID_HELD} left behind" >&2
+	exit 1
+fi
+echo "OK: host-held cluster port ${CL_HOLD_PORT} → 400, no leftovers"
 
 echo "OK: rds stable host-port ${ID}@${HOST_PORT} tag=${TAG_PORT} reboot+conflict cluster free=${FREE_PORT} pin=${CLUSTER_PORT}"
