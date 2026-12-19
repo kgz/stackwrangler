@@ -21,6 +21,7 @@ Smokes live in `smokes/<area>/` ([smokes.md](smokes.md)). Paths below are `./smo
 | thin | Partial / incidental only |
 | missing | No automated check |
 | debt | Tracked gap (link the issue) |
+| n/a | Out of scope — listed for search, not scored |
 
 Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 
@@ -314,7 +315,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | **Network Firewall deny-user CreateRuleGroup → AccessDenied** | sad/authz | covered | `./smokes/networking/network-firewall-fms-authz-smoke.sh` · [#440](https://github.com/kgz/stackwrangler/issues/440) |
 | **Firewall Manager deny-user PutPolicy → AccessDenied** | sad/authz | covered | `./smokes/networking/network-firewall-fms-authz-smoke.sh` · [#440](https://github.com/kgz/stackwrangler/issues/440) |
 | WAFv2 console Web ACLs list + detail | ui | covered | `console/e2e/wafv2-web-acls.spec.ts` · [#324](https://github.com/kgz/stackwrangler/issues/324) |
-| WAFv2 rule evaluation blocks/allows HTTP | happy | covered | `./smokes/networking/waf-rule-eval-smoke.sh` · [waf.md](waf.md) |
+| WAFv2 rule evaluation blocks/allows HTTP | happy | covered | `./smokes/networking/waf-rule-eval-smoke.sh` · [#326](https://github.com/kgz/awsl/issues/326) · [waf.md](waf.md) |
 | CFN `AWS::WAFv2::WebACL` / Association deploy (create/update/delete) | happy | covered | `./smokes/networking/waf-smoke.sh` · [#325](https://github.com/kgz/stackwrangler/issues/325) · [waf.md](waf.md) |
 | CFN/CDK/SAM deploy S3+Lambda write | happy | covered | `./smokes/iac/cfn-smoke.sh`, `./smokes/iac/cdk-smoke.sh`, `./smokes/iac/sam-smoke.sh` |
 | CFN create as deploy role with only `cloudformation:*` → resource `AccessDenied` in stack events | sad/authz | covered | `./smokes/iac/cfn-caller-iam-smoke.sh` · [#524](https://github.com/kgz/awsl/issues/524) |
@@ -345,7 +346,6 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | `sls` / `ensure_aws_redirect` does not recreate LocalEmu (user compose override `PERSISTENCE` / volume kept) | happy | covered | `./smokes/iac/sls-aws-redirect-no-deps-smoke.sh` · [serverless-stackwrangler.md](serverless-stackwrangler.md) · [#714](https://github.com/kgz/awsl/issues/714) |
 | `ensure_aws_redirect` fails clearly when localstack is not running (does not start it) | sad/other | covered | `./smokes/iac/sls-aws-redirect-no-deps-smoke.sh` · [#714](https://github.com/kgz/awsl/issues/714) |
 | Serverless v3 http-event REQUEST authorizer | happy | missing | [#328](https://github.com/kgz/awsl/issues/328) |
-| Serverless v3 smoke deliberate failure | sad/other | missing | [#330](https://github.com/kgz/awsl/issues/330) |
 | CFN failed create → `ROLLBACK_COMPLETE`, created resources removed, delete + recreate | sad/other | covered | `./smokes/iac/cfn-lifecycle-smoke.sh` |
 | CFN delete-stack removes resources; `DeletionPolicy: Retain` kept | happy | covered | `./smokes/iac/cfn-lifecycle-smoke.sh` |
 | CFN failed update → `UPDATE_ROLLBACK_COMPLETE` (not `UPDATE_COMPLETE`) | sad/other | covered | `./smokes/iac/cfn-lifecycle-smoke.sh` |
@@ -443,8 +443,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | DynamoDB duplicate conditional put / failed update condition → `ConditionalCheckFailedException` | sad/other | covered | `./smokes/data/dynamodb-depth-smoke.sh` |
 | DynamoDB cancelled transaction → `TransactionCanceledException`, no partial write | sad/other | covered | `./smokes/data/dynamodb-depth-smoke.sh` |
 | DynamoDB Allow on index ARN only / table ARN only / Deny on index ARN | sad/authz | covered | `./smokes/data/dynamodb-depth-smoke.sh` |
-| DynamoDB `aws:ResourceTag` on index ARN | sad/authz | covered | `./smokes/data/dynamodb-depth-smoke.sh` |
-| DynamoDB Batch*/Transact* under table-scoped policy | sad/authz | covered | `./smokes/data/dynamodb-depth-smoke.sh` |
+| DynamoDB `aws:ResourceTag` on index ARN | sad/authz | covered | `./smokes/data/dynamodb-depth-smoke.sh` · [#307](https://github.com/kgz/awsl/issues/307) |
+| DynamoDB Batch*/Transact* under table-scoped policy | sad/authz | covered | `./smokes/data/dynamodb-depth-smoke.sh` · [#306](https://github.com/kgz/awsl/issues/306) |
 | Step Functions Pass execution | happy | covered | `./smokes/messaging/sfn-smoke.sh` |
 | Step Functions deny StartExecution | sad/authz | covered | `./smokes/messaging/sfn-authz-smoke.sh` |
 | Step Functions console state machines list | happy | covered | console e2e `sfn-state-machines.spec.ts` |
@@ -547,7 +547,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | RDS stable host port (`--port` / tag, reboot keep, conflict; CreateDBCluster unpinned ≠ 3306/5432 + pinned writer) | happy+sad | covered | `./smokes/data/rds-stable-host-port-smoke.sh` · [#705](https://github.com/kgz/stackwrangler/issues/705) |
 | RDS host port survives LocalEmu restart + PERSISTENCE recreate | happy | covered | `./smokes/data/rds-host-port-restart-persist-smoke.sh` · [#705](https://github.com/kgz/stackwrangler/issues/705) |
 | **RDS wrong password → auth denied** | sad/authz | covered | `./smokes/data/rds-authz-smoke.sh` |
-| RDS IAM DB auth | sad/authz | missing | out of scope (password connect covered by `rds-authz-smoke.sh`) |
+| RDS IAM DB auth | sad/authz | n/a | out of scope (password connect covered by `rds-authz-smoke.sh`) |
 | RDS MySQL instance + managed secret | happy | covered | `./smokes/data/rds-mysql-smoke.sh` |
 | RDS delete removes `localemu-rds-<id>-data` (instance + Aurora writer/reader) | happy | covered | `./smokes/data/rds-delete-volume-cleanup-smoke.sh` · [#844](https://github.com/kgz/stackwrangler/issues/844) |
 | RDS MySQL TLS VERIFY_IDENTITY with `.awsbox/tls/rds-ca.pem` | happy | covered | `./smokes/data/rds-mysql-tls-smoke.sh` · [#765](https://github.com/kgz/stackwrangler/issues/765) |

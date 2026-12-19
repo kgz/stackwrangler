@@ -107,24 +107,54 @@ def freeish_cost_line(cost_line: str) -> bool:
 
 
 HEADING = re.compile(r"^#{1,6}(?:\s|$)")
+FENCE = re.compile(r"^\s*(```|~~~)")
+SEPARATOR = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
 
 def iter_table_rows(text: str, header_prefix: str):
     """Yield (lineno, cells) for rows of tables whose header starts with header_prefix.
 
-    Blank lines inside a table don't end it — only the next markdown heading does (#1011).
+    Blank lines inside a table don't end it — only the next markdown heading (outside a
+    code fence) or a different table's header (row followed by a separator) does (#1011).
     """
+    lines = text.splitlines()
     in_table = False
-    for lineno, line in enumerate(text.splitlines(), 1):
-        if line.startswith(header_prefix):
-            in_table = True
+    fence = None
+    for i, line in enumerate(lines):
+        m = FENCE.match(line)
+        if fence:
+            if m and m.group(1) == fence:
+                fence = None
+            continue
+        if m:
+            fence = m.group(1)
             continue
         if HEADING.match(line):
             in_table = False
             continue
-        if not in_table or not line.startswith("|") or line.startswith("|---"):
+        if not line.startswith("|") or SEPARATOR.match(line):
             continue
-        yield lineno, [p.strip() for p in line.strip().strip("|").split("|")]
+        if i + 1 < len(lines) and SEPARATOR.match(lines[i + 1]):
+            in_table = line.startswith(header_prefix)
+            continue
+        if line.startswith(header_prefix):
+            in_table = True
+            continue
+        if in_table:
+            yield i + 1, [p.strip() for p in line.strip().strip("|").split("|")]
+
+
+PATH_STATUS_NA = re.compile(r"^(?:n/?a|out of scope)$")
+
+
+def classify_path_status(raw: str) -> str:
+    """test-paths Status cell → covered/thin/missing/debt/na/other; na = out of scope, not scored."""
+    s = BOLD.sub("", raw).strip().lower()
+    if s in ("covered", "thin", "missing", "debt"):
+        return s
+    if PATH_STATUS_NA.match(s):
+        return "na"
+    return "other"
 
 
 class CatalogError(Exception):
@@ -327,18 +357,48 @@ def run_self_test() -> int:
             "| Surface |",
             ["s1", "s2"],
         ),
+        (
+            "alignment separators + other table header",
+            "| Path / scenario | Kind | Status |\n|:---|:---:|---:|\n| a | happy | covered |\n\n"
+            "| Other | Cols |\n| --- | --- |\n| x | y |\n\n| Path / scenario | Kind | Status |\n"
+            "| --- | --- | --- |\n| b | ui | covered |\n",
+            "| Path / scenario |",
+            ["a", "b"],
+        ),
+        (
+            "heading inside code fence",
+            "| Path / scenario | Kind | Status |\n|---|---|---|\n| a | happy | covered |\n"
+            "```bash\n# not a heading\n| fenced | x | y |\n```\n| b | happy | covered |\n## End\n| c | x | y |\n",
+            "| Path / scenario |",
+            ["a", "b"],
+        ),
     ]
     for name, text, header, want in table_cases:
         got = [cells[0] for _, cells in iter_table_rows(text, header)]
         if got != want:
             print(f"FAIL table {name}: {got!r} (want {want!r})", file=sys.stderr)
             failed += 1
+    status_cases = [
+        ("covered", "covered"),
+        ("**Debt**", "debt"),
+        ("missing", "missing"),
+        ("thin", "thin"),
+        ("n/a", "na"),
+        ("N/A", "na"),
+        ("out of scope", "na"),
+        ("covered (currently fails)", "other"),
+    ]
+    for cell, want in status_cases:
+        got = classify_path_status(cell)
+        if got != want:
+            print(f"FAIL path status: {cell!r} -> {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
     if failed:
         print(f"coverage-report self-test: {failed} failure(s)", file=sys.stderr)
         return 1
     print(
         f"OK coverage-report self-test ({len(cases)} classify + {len(freeish_cases)} freeish"
-        f" + {len(catalog_cases) + len(catalog_errors)} catalog + {score_total} catalog/score guards + {len(table_cases)} table parse)"
+        f" + {len(catalog_cases) + len(catalog_errors)} catalog + {score_total} catalog/score guards + {len(table_cases)} table parse + {len(status_cases)} path status)"
     )
     return 0
 
@@ -381,7 +441,7 @@ applicable_m = matrix["covered"] + matrix["gap"]
 matrix_pct = (100.0 * matrix["covered"] / applicable_m) if applicable_m else 0.0
 
 # --- test-paths -------------------------------------------------------------
-paths = {"covered": 0, "thin": 0, "missing": 0, "debt": 0, "other": 0, "rows": 0}
+paths = {"covered": 0, "thin": 0, "missing": 0, "debt": 0, "na": 0, "other": 0, "rows": 0}
 path_gaps = []
 paths_file = root / "docs" / "test-paths.md"
 if paths_file.is_file():
@@ -390,21 +450,11 @@ if paths_file.is_file():
             continue
         if parts[0].lower().startswith("path"):
             continue
-        status = parts[2].lower()
+        status = classify_path_status(parts[2])
         paths["rows"] += 1
-        if status == "covered":
-            paths["covered"] += 1
-        elif status == "thin":
-            paths["thin"] += 1
+        paths[status] += 1
+        if status in ("thin", "missing", "debt"):
             path_gaps.append({"file": "docs/test-paths.md", "line": lineno, "path": parts[0], "status": status})
-        elif status == "missing":
-            paths["missing"] += 1
-            path_gaps.append({"file": "docs/test-paths.md", "line": lineno, "path": parts[0], "status": status})
-        elif status == "debt":
-            paths["debt"] += 1
-            path_gaps.append({"file": "docs/test-paths.md", "line": lineno, "path": parts[0], "status": status})
-        else:
-            paths["other"] += 1
 
 applicable_p = paths["covered"] + paths["thin"] + paths["missing"] + paths["debt"]
 # thin counts half toward covered for % (partial credit); missing/debt = 0
@@ -465,6 +515,7 @@ report = {
         "thin": paths["thin"],
         "missing": paths["missing"],
         "debt": paths["debt"],
+        "na": paths["na"],
         "applicable": applicable_p,
         "rows": paths["rows"],
         "score": round(paths_score, 1),
@@ -517,7 +568,7 @@ print(
 )
 print(
     f"Test-paths:  {report['paths']['pct']}%  "
-    f"(covered={paths['covered']} thin={paths['thin']} missing={paths['missing']} debt={paths['debt']}; "
+    f"(covered={paths['covered']} thin={paths['thin']} missing={paths['missing']} debt={paths['debt']} n/a={paths['na']}; "
     f"thin=0.5)"
 )
 print(
