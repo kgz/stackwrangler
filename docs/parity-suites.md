@@ -62,6 +62,7 @@ Prefer existing fixture aliases (see [AGENTS.md](../AGENTS.md) / aws-cost-approv
 3. Optionally thin-wrap a local smoke: `PARITY_TARGET=local; exec …/checks/<id>.sh`.
 4. Document any sticky residual honestly — prefer designs that reuse fixtures.
 5. Billable checks: tag with `parity_run_id` (`sw-parity-run=<id>`) and set `PARITY_LEFTOVER_CHECK=<fn>` so a teardown miss fails the run (pattern: `smokes/parity/aws-parity-nlb-dataplane.sh`).
+6. If the check recreates the `localstack` container (persistence / restart smokes), set `recreates_stack: true`. `bin/parity` runs those last, and the smoke's cleanup must leave the stack ready via `localemu_wait_ready` in [`smokes/lib/localemu-ready.sh`](../smokes/lib/localemu-ready.sh) (`localemu_wait_ready <endpoint> [timeout=180] [passes=3] [extra calls]`: health + init READY + signed STS/IAM/EC2 with local keys only, each probe capped to the remaining budget; the optional 4th argument adds `;`-separated aws CLI calls, e.g. `"lambda list-functions --max-items 1"`; a local-emu-env refusal such as a real-looking key or non-loopback endpoint fails at once), failing the check rather than swallowing a timeout. Before each `--target local` check, `bin/parity` does one health probe and waits up to 120s (logged) if the endpoint isn't answering.
 
 ## Suites (tags)
 
@@ -80,7 +81,11 @@ Raising free-ci %: catalogue free `aws-parity-*.sh` leftovers into `catalog.yaml
 
 Free-ci % = unique `cost_tier: free` ids in `free-ci` ÷ (unique `cost_tier: free` ids + uncatalogued free `aws-parity-*.sh`). Metered checks in `free-ci` don't count.
 
-`free-ci` (local CI / free re-runs): dual-mode v0.0.5 checks, v0.1.4–v0.1.8 free checks (`persist-save-fail-local`, `console-surface-apis-local`, `lambda-init-duration`, `esm-failed-fn-get-local`, `elbv2-rule-transforms-local`, `wafv2-bytematch-apigw`, `nfw-evaluate-packet-local`, `fms-sg-common-local` [#1004], `core-mode-local` — runs in its own `core-mode.yml` job; `parity-free` passes `--exclude-id core-mode-local`), and free legacy (`iam-denied`, `batch10`, `cfn-s3-lambda`, `cfn-authz`, `cfn-path-scoped-role` [#679], `sg-prefixlist-description` [#682], `trust-v003`). `legacy-hf-cheap` stays `low` (real schedule wait) until split. List: `./bin/parity list --suite free-ci`.
+`free-ci` (local CI / free re-runs): dual-mode v0.0.5 checks, v0.1.4–v0.1.8 free checks (`persist-save-fail-local`, `console-surface-apis-local`, `lambda-init-duration`, `esm-failed-fn-get-local`, `wafv2-bytematch-apigw`, `nfw-evaluate-packet-local`, `fms-sg-common-local` [#1004], `core-mode-local` — runs in its own `core-mode.yml` job; `parity-free` passes `--exclude-id core-mode-local`), and free legacy (`iam-denied`, `batch10`, `cfn-s3-lambda`, `cfn-authz`, `cfn-path-scoped-role` [#679], `sg-prefixlist-description` [#682], `trust-v003`). `legacy-hf-cheap` stays `low` (real schedule wait) until split. List: `./bin/parity list --suite free-ci`.
+
+Catalogued `cost_tier: free` check currently left out of `free-ci` (kept in the denominator because it is CI-eligible once fixed):
+
+- `elbv2-rule-transforms-local` ([#1013](https://github.com/kgz/stackwrangler/issues/1013)): passes locally, but on GitHub `ubuntu-latest` the first `ec2 run-instances` into a VPC (pubport bridge + instance start) drops host connections to `127.0.0.1:4566` for a few seconds while LocalEmu stays healthy, so the aws CLI fails with `Could not connect`. It goes back into `free-ci` once VPC EC2 is stable on the runner.
 
 ## Env
 

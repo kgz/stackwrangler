@@ -427,3 +427,4 @@
 1003	in-review	Debt: standalone CI job for core-mode-local parity check (from #998)
 1004	in-review	Debt: multi-account CI path for fms-sg-common-local parity check (from #998)
 1001	in-review	Debt: dedupe shadowed _start_cluster_endpoint (from #988)
+1013	backlog	Debt: VPC RunInstances on GitHub runner drops 127.0.0.1:4566 (from #998)

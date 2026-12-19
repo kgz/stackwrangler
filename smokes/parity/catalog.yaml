@@ -233,6 +233,7 @@ checks:
   - local
 - id: persist-save-fail-local
   title: Persist save-fail honesty (#843)
+  recreates_stack: true
   issues:
   - 843
   covers:
@@ -390,6 +391,7 @@ checks:
   legacy: true
 - id: console-surface-apis-local
   title: v0.1.5 console surface APIs (DDB/Secrets/KMS/ECR)
+  recreates_stack: true
   issues:
   - 549
   - 606
@@ -428,6 +430,7 @@ checks:
   - real
 - id: esm-failed-fn-get-local
   title: ESM Get/Update when function Failed (#842)
+  recreates_stack: true
   issues:
   - 842
   covers:
@@ -455,7 +458,6 @@ checks:
   - v017
   - elbv2
   - networking
-  - free-ci
   script: smokes/parity/checks/elbv2-rule-transforms-local.sh
   targets:
   - local
