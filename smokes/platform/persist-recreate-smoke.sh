@@ -9,6 +9,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 EMU="${STACKWRANGLER_IAM_ENDPOINT:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
 REGION="${STACKWRANGLER_REGION:-${AWSBOX_REGION:-us-east-1}}"
@@ -35,15 +37,22 @@ fail() {
 }
 
 cleanup() {
+	local rc=$?
 	aws --endpoint-url "$EMU" --region "$REGION" s3 rb "s3://${BUCKET}" --force >/dev/null 2>&1 || true
 	aws --endpoint-url "$EMU" --region "$REGION" lambda delete-function --function-name "$FN" >/dev/null 2>&1 || true
 	aws --endpoint-url "$EMU" --region "$REGION" dynamodb delete-table --table-name "$TABLE" >/dev/null 2>&1 || true
 	aws --endpoint-url "$EMU" --region "$REGION" secretsmanager delete-secret --secret-id "$SECRET_NAME" --force-delete-without-recovery >/dev/null 2>&1 || true
 	aws --endpoint-url "$EMU" --region "$REGION" ssm delete-parameter --name "$SSM_NAME" >/dev/null 2>&1 || true
 	aws --endpoint-url "$EMU" --region "$REGION" iam delete-role --role-name "$ROLE_NAME" >/dev/null 2>&1 || true
-	"${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null 2>&1 || true
+	if ! "${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
+		echo "FAIL: cleanup could not recreate localstack" >&2
+		rc=1
+	fi
 	rm -f "$OVERRIDE" "$ZIP" "$OUT"
 	docker volume rm -f "$VOL" >/dev/null 2>&1 || true
+	echo "== cleanup: wait for LocalEmu after recreate =="
+	localemu_wait_ready "$EMU" 180 || rc=1
+	exit "$rc"
 }
 trap cleanup EXIT
 
@@ -61,16 +70,6 @@ EOF
 
 echo "== persistence override (volume ${VOL}) =="
 "${COMPOSE[@]}" -f "$OVERRIDE" up -d --force-recreate --no-deps localstack >/dev/null
-
-wait_ready() {
-	local code=""
-	for _ in $(seq 1 90); do
-		code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$EMU/" || true)"
-		[[ "$code" =~ ^[12345][0-9][0-9]$ ]] && return 0
-		sleep 2
-	done
-	fail "LocalEmu not ready (${code:-none})"
-}
 
 wait_lambda_active() {
 	local state=""
@@ -97,7 +96,7 @@ with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as z:
 PY
 }
 
-wait_ready
+localemu_wait_ready "$EMU" 180
 
 TRUST='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
 
@@ -139,7 +138,7 @@ grep -q "$MARKER" "$OUT" || fail "pre-recreate invoke missing marker: $(cat "$OU
 echo "== recreate LocalEmu (PERSISTENCE volume kept) =="
 "${COMPOSE[@]}" -f "$OVERRIDE" stop localstack >/dev/null
 "${COMPOSE[@]}" -f "$OVERRIDE" up -d --force-recreate --no-deps localstack >/dev/null
-wait_ready
+localemu_wait_ready "$EMU" 180
 
 echo "== assert restored =="
 got="$(aws_emu s3 cp "s3://${BUCKET}/obj" -)" || fail "S3 object missing after recreate"

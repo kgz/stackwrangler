@@ -10,6 +10,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 EP="${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}"
 REGION="${STACKWRANGLER_REGION:-${AWSBOX_REGION:-us-east-1}}"
@@ -37,17 +39,6 @@ TASK_ARNS=()
 
 localemu_cid() {
 	docker ps --format '{{.Names}}' | grep -E 'localstack-1$' | head -1
-}
-
-wait_localemu() {
-	local code=""
-	for _ in $(seq 1 90); do
-		code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$EP/" || true)"
-		[[ "$code" =~ ^[12345][0-9][0-9]$ ]] && return 0
-		sleep 2
-	done
-	echo "FAIL: LocalEmu not ready (${code:-empty})" >&2
-	return 1
 }
 
 task_container() {
@@ -125,7 +116,7 @@ services:
       - ${STATE_DIR}:/var/lib/localemu
 EOF
 	"${COMPOSE[@]}" up -d --no-deps --force-recreate localstack >/dev/null
-	wait_localemu
+	localemu_wait_ready "$EP" 180
 }
 
 restart_localemu() {
@@ -136,10 +127,11 @@ restart_localemu() {
 		exit 1
 	}
 	docker restart "$cid" >/dev/null
-	wait_localemu
+	localemu_wait_ready "$EP" 180
 }
 
 cleanup() {
+	local rc=$?
 	[[ "$KEEP" == "1" ]] && return 0
 	for arn in "${TASK_ARNS[@]:-}"; do
 		aws ecs stop-task --cluster "$CLUSTER" --task "$arn" >/dev/null 2>&1 || true
@@ -148,7 +140,13 @@ cleanup() {
 	docker ps -aq --filter "label=localemu.cluster=${CLUSTER}" | xargs -r docker rm -f >/dev/null 2>&1 || true
 	# Restore non-persistent LocalEmu for other smokes on this stack.
 	rm -f "$OVERRIDE"
-	docker compose -f "${ROOT}/docker-compose.yml" up -d --no-deps --force-recreate localstack >/dev/null 2>&1 || true
+	if ! docker compose -f "${ROOT}/docker-compose.yml" up -d --no-deps --force-recreate localstack >/dev/null; then
+		echo "FAIL: cleanup could not recreate localstack" >&2
+		rc=1
+	fi
+	echo "== cleanup: wait for LocalEmu after recreate =="
+	localemu_wait_ready "$EP" 180 || rc=1
+	exit "$rc"
 }
 trap cleanup EXIT
 

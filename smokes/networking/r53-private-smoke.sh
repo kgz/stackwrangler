@@ -16,6 +16,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 HOST_PORT="${AWSBOX_R53_HOST_PORT:-24566}"
 EP="${AWSBOX_R53_ENDPOINT:-http://127.0.0.1:${HOST_PORT}}"
@@ -149,13 +151,7 @@ if [[ "$RECREATE" == "1" ]]; then
 else
 	docker compose "${COMPOSE[@]}" up -d --no-deps localstack
 fi
-for _ in $(seq 1 90); do
-	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-	[[ "$code" =~ ^[12345][0-9][0-9]$ ]] && break
-	sleep 2
-done
-code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-[[ "$code" =~ ^[12345][0-9][0-9]$ ]] || fail "LocalEmu not ready at ${EP} (${code})"
+localemu_wait_ready "$EP" 180 || fail "LocalEmu not ready at ${EP}"
 
 LS="$(docker compose "${COMPOSE[@]}" ps -q localstack)"
 [[ -n "$LS" ]] || fail "localstack container missing"

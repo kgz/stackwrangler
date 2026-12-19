@@ -10,6 +10,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 EP="${STACKWRANGLER_IAM_ENDPOINT:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
 KEY="${STACKWRANGLER_ACCESS_KEY:-${AWSBOX_ACCESS_KEY:-stackwrangler}}"
@@ -35,31 +37,25 @@ aws() {
 	command aws --endpoint-url "$EP" "$@"
 }
 
-wait_localemu() {
-	local code=""
-	for _ in $(seq 1 90); do
-		code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "${EP}/" || true)"
-		[[ "$code" =~ ^[12345][0-9][0-9]$ ]] && return 0
-		sleep 2
-	done
-	echo "FAIL: LocalEmu not ready (http ${code:-none})" >&2
-	return 1
-}
-
 restore_default_localstack() {
 	# Drop PERSISTENCE=1 / state-volume override so the shared stack is left
 	# as compose defaults (PERSISTENCE=0).
 	rm -f "$OVERRIDE"
-	"${BASE_COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null 2>&1 || true
-	wait_localemu >/dev/null 2>&1 || true
+	if ! "${BASE_COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
+		echo "FAIL: cleanup could not recreate localstack" >&2
+		rc=1
+	fi
+	localemu_wait_ready "$EP" 180 || rc=1
 	docker volume rm "$STATE_VOL" >/dev/null 2>&1 || true
 }
 
 cleanup() {
+	local rc=$?
 	[[ "$KEEP" == "1" ]] && return 0
 	aws rds delete-db-instance --db-instance-identifier "$ID" --skip-final-snapshot >/dev/null 2>&1 || true
 	docker rm -f "localemu-rds-${ID}" >/dev/null 2>&1 || true
 	restore_default_localstack
+	exit "$rc"
 }
 trap cleanup EXIT
 
@@ -112,7 +108,7 @@ wait_psql() {
 start_localstack_persist() {
 	echo "start localstack (PERSISTENCE=1)"
 	"${COMPOSE[@]}" up -d --no-deps localstack >/dev/null
-	wait_localemu
+	localemu_wait_ready "$EP" 180
 	sleep 3
 }
 
@@ -121,14 +117,14 @@ restart_localstack_persist() {
 	echo "restart localstack (PERSISTENCE=1, graceful)"
 	"${COMPOSE[@]}" stop localstack >/dev/null
 	"${COMPOSE[@]}" up -d --no-deps localstack >/dev/null
-	wait_localemu
+	localemu_wait_ready "$EP" 180
 	sleep 3
 }
 
 recreate_localstack_persist() {
 	echo "recreate localstack (PERSISTENCE=1, force)"
 	"${COMPOSE[@]}" up -d --force-recreate --no-deps localstack >/dev/null
-	wait_localemu
+	localemu_wait_ready "$EP" 180
 	sleep 5
 }
 
