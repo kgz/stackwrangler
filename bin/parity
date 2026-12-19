@@ -115,6 +115,10 @@ tier = os.environ.get("TIER") or ""
 ids = [x for x in (os.environ.get("IDS_CSV") or "").split(",") if x]
 exclude_ids = [x for x in (os.environ.get("EXCLUDE_IDS_CSV") or "").split(",") if x]
 known = {c.get("id") for c in data.get("checks") or []}
+unknown = [x for x in ids if x not in known]
+if unknown:
+    sys.stderr.write("error: --id not in catalog: %s\n" % " ".join(unknown))
+    sys.exit(2)
 unknown = [x for x in exclude_ids if x not in known]
 if unknown:
     sys.stderr.write("error: --exclude-id not in catalog: %s\n" % " ".join(unknown))
