@@ -31,6 +31,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Path / scenario | Kind | Status | How |
 |-----------------|------|--------|-----|
 | Prove coverage report: matrix cell classifier (prose ≠ gap) + freeish/uncatalogued detection | happy + sad | covered | `./smokes/platform/coverage-report-smoke.sh` (`./bin/coverage-report.sh --self-test`) · [#676](https://github.com/kgz/stackwrangler/issues/676) |
+| Prove coverage report: test-paths / smoke-matrix tables keep counting across blank lines (stop at next heading) | happy | covered | `./smokes/platform/coverage-report-smoke.sh` (`./bin/coverage-report.sh --self-test`) · [#1011](https://github.com/kgz/stackwrangler/issues/1011) |
 | Mode CLI: `up --test|--dev`, `status` mode line, wipe-path markers, compose test/dev (no LocalEmu) | happy | covered | `./smokes/platform/mode-cli-smoke.sh` · [dev-mode.md](dev-mode.md) · [#288](https://github.com/kgz/stackwrangler/issues/288) |
 | `up` keeps compose overrides (`COMPOSE_EXTRA` / `override.yml` / `.awsbox/compose.local.yml`; dev `restart: unless-stopped`) | happy | covered | `./smokes/platform/up-compose-extra-smoke.sh` · [dev-mode.md](dev-mode.md) · [#748](https://github.com/kgz/stackwrangler/issues/748) |
 | Dev mode: core compose + RDS containers get `restart: unless-stopped`; ephemeral `--test` stays `no` | happy + sad/other | covered | `./smokes/platform/dev-restart-policy-smoke.sh` · [dev-mode.md](dev-mode.md) · [#763](https://github.com/kgz/stackwrangler/issues/763) |
@@ -248,11 +249,9 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Private ECS task reaches a public host only through an egress proxy (`HTTP_PROXY`) | happy | covered | `./smokes/networking/egress-proxy-smoke.sh` |
 | Same task with proxy env unset cannot reach the public host directly | sad/other | covered | `./smokes/networking/egress-proxy-smoke.sh` |
 | Egress proxy allowlist refuses another host (task sees 403) | sad/authz | covered | `./smokes/networking/egress-proxy-smoke.sh` |
-| Private ECS task reaches the emulator endpoint without the proxy (`NO_PROXY`) | happy | covered | `./smokes/networking/egress-proxy-smoke.sh` |
-| Private ECS task reaches the emulator endpoint without the proxy (`NO_PROXY`) | happy | covered (currently fails) | `./smokes/networking/egress-proxy-smoke.sh` |
+| Private ECS task reaches the emulator endpoint without the proxy (`NO_PROXY`) | happy | covered | `./smokes/networking/egress-proxy-smoke.sh` · [#269](https://github.com/kgz/awsl/issues/269) |
 | Non-root image in private subnet (no default route) cannot reach a public host | sad/other | covered | `./smokes/networking/egress-proxy-smoke.sh` · [#270](https://github.com/kgz/awsl/issues/270) |
 | ECS `awsvpc` task is not on the default docker bridge (`ip route` / networks) | sad/other | covered | `./smokes/networking/egress-proxy-smoke.sh` · [#271](https://github.com/kgz/awsl/issues/271) |
-| Private ECS task reaches the emulator endpoint without the proxy (`NO_PROXY`) | happy | covered (currently fails) | `./smokes/networking/egress-proxy-smoke.sh` · [#269](https://github.com/kgz/awsl/issues/269) |
 | Interface VPCE `PrivateDnsEnabled`: service hostname resolves in-VPC and call reaches awsbox (ecr/logs/ssm/sts/ecs) | happy | covered | `./smokes/networking/vpce-private-dns-smoke.sh` · [vpce-private-dns.md](vpce-private-dns.md) |
 | Same service hostname from another VPC does not resolve to that endpoint IP | sad/other | covered | `./smokes/networking/vpce-private-dns-smoke.sh` |
 | Gateway endpoint prefix-list route | sad/other | covered | `./smokes/networking/vpc-egress-smoke.sh` · [#230](https://github.com/kgz/awsl/issues/230) |
@@ -295,7 +294,6 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ELBv2 console list / listeners / target health | ui | covered | `console/e2e/services-detail.spec.ts` · [#241](https://github.com/kgz/stackwrangler/issues/241) |
 | ELBv2 TLS listener presents its ACM certificate | happy | covered | `./smokes/networking/elbv2-smoke.sh` · [#242](https://github.com/kgz/awsl/issues/242) |
 | ELBv2 ModifyListener reloads default ACM keypair; Add first-default only | happy | covered | `./smokes/networking/elbv2-smoke.sh` · [#594](https://github.com/kgz/awsl/issues/594) |
-| ELBv2 TLS listener presents its ACM certificate | happy | missing | [#242](https://github.com/kgz/awsl/issues/242) |
 | ELBv2 RemoveListenerCertificates secondary no-flip; clear-default → LocalEmu PEM | happy | covered | `./smokes/networking/elbv2-smoke.sh` · [#628](https://github.com/kgz/awsl/issues/628) |
 | ELBv2 HTTPS ALB ModifyListener / Add first-default ACM reload | happy | covered | `./smokes/networking/elbv2-smoke.sh` · [#629](https://github.com/kgz/awsl/issues/629) |
 | ACM request DNS-validated cert → PendingValidation + DomainValidationOptions CNAME | happy | covered | `./smokes/security/acm-smoke.sh` · [acm.md](acm.md) · [#339](https://github.com/kgz/stackwrangler/issues/339) |
@@ -310,23 +308,13 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Network Firewall create rule group + firewall policy; describe/list | happy | covered | `./smokes/networking/network-firewall-fms-smoke.sh` · [network-firewall.md](network-firewall.md) |
 | Firewall Manager put/get/list policy stub | happy | covered | `./smokes/networking/network-firewall-fms-smoke.sh` · [network-firewall.md](network-firewall.md) |
 | Firewall Manager console security policies list + detail | ui | covered | `console/e2e/fms-policies.spec.ts` · [network-firewall.md](network-firewall.md) · [#439](https://github.com/kgz/stackwrangler/issues/439) |
-| Network Firewall packet filtering | happy | missing | [#441](https://github.com/kgz/stackwrangler/issues/441) · [network-firewall.md](network-firewall.md) |
-
 | Network Firewall packet filtering (`EvaluatePacket` pass/drop + Suricata) | happy | covered | `./smokes/networking/network-firewall-packet-smoke.sh` · [#441](https://github.com/kgz/stackwrangler/issues/441) · [network-firewall.md](network-firewall.md) |
-| Firewall Manager org policy enforcement | happy | missing | [#442](https://github.com/kgz/stackwrangler/issues/442) · [network-firewall.md](network-firewall.md) |
-
 | Firewall Manager org policy enforcement (SECURITY_GROUPS_COMMON → member SG) | happy | covered | `./smokes/networking/fms-org-enforcement-smoke.sh` · [network-firewall.md](network-firewall.md) · [#442](https://github.com/kgz/stackwrangler/issues/442) |
 | **WAFv2 deny-user CreateWebACL → AccessDenied** | sad/authz | covered | `./smokes/networking/waf-authz-smoke.sh` |
 | **Network Firewall deny-user CreateRuleGroup → AccessDenied** | sad/authz | covered | `./smokes/networking/network-firewall-fms-authz-smoke.sh` · [#440](https://github.com/kgz/stackwrangler/issues/440) |
 | **Firewall Manager deny-user PutPolicy → AccessDenied** | sad/authz | covered | `./smokes/networking/network-firewall-fms-authz-smoke.sh` · [#440](https://github.com/kgz/stackwrangler/issues/440) |
-| WAFv2 rule evaluation blocks/allows HTTP | happy | missing | [#326](https://github.com/kgz/awsl/issues/326) · [waf.md](waf.md) |
 | WAFv2 console Web ACLs list + detail | ui | covered | `console/e2e/wafv2-web-acls.spec.ts` · [#324](https://github.com/kgz/stackwrangler/issues/324) |
-
 | WAFv2 rule evaluation blocks/allows HTTP | happy | covered | `./smokes/networking/waf-rule-eval-smoke.sh` · [waf.md](waf.md) |
-| WAFv2 console | ui | missing | [#324](https://github.com/kgz/awsl/issues/324) |
-| CFN `AWS::WAFv2::WebACL` / Association deploy | happy | missing | [#325](https://github.com/kgz/awsl/issues/325) |
-
-| WAFv2 console | ui | missing | [#324](https://github.com/kgz/awsl/issues/324) |
 | CFN `AWS::WAFv2::WebACL` / Association deploy (create/update/delete) | happy | covered | `./smokes/networking/waf-smoke.sh` · [#325](https://github.com/kgz/stackwrangler/issues/325) · [waf.md](waf.md) |
 | CFN/CDK/SAM deploy S3+Lambda write | happy | covered | `./smokes/iac/cfn-smoke.sh`, `./smokes/iac/cdk-smoke.sh`, `./smokes/iac/sam-smoke.sh` |
 | CFN create as deploy role with only `cloudformation:*` → resource `AccessDenied` in stack events | sad/authz | covered | `./smokes/iac/cfn-caller-iam-smoke.sh` · [#524](https://github.com/kgz/awsl/issues/524) |
@@ -410,8 +398,6 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ESM `ScalingConfig.MaximumConcurrency` vs reserved concurrency (lower wins) | sad/other | covered | `./smokes/lambda/lambda-reserved-concurrency-smoke.sh` |
 | ESM `ScalingConfig.MaximumConcurrency` alone (reserved unset) → in-flight ≤ MaximumConcurrency | happy | covered | `./smokes/lambda/lambda-reserved-concurrency-smoke.sh` |
 | SQS FIFO ESM + MaximumConcurrency: in-group order + cross-group concurrency ≤ MC | happy | covered | `./smokes/lambda/sqs-lambda-fifo-esm-mc-smoke.sh` |
-| SNS console Topics list | ui | covered | `console/e2e/sns-topics.spec.ts` · #172 |
-| SNS console Topics list/create/detail | ui | covered | `console/e2e/sns-topics.spec.ts` · #172 / #546 |
 | SNS console Topics list/create/detail/delete/subscribe | ui | covered | `console/e2e/sns-topics.spec.ts` · #172 / #546 / #622 |
 | SNS create/publish | happy | covered | `./smokes/messaging/sns-smoke.sh` |
 | SNS deny Publish | sad/authz | covered | `./smokes/messaging/sns-authz-smoke.sh` |
@@ -457,10 +443,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | DynamoDB duplicate conditional put / failed update condition → `ConditionalCheckFailedException` | sad/other | covered | `./smokes/data/dynamodb-depth-smoke.sh` |
 | DynamoDB cancelled transaction → `TransactionCanceledException`, no partial write | sad/other | covered | `./smokes/data/dynamodb-depth-smoke.sh` |
 | DynamoDB Allow on index ARN only / table ARN only / Deny on index ARN | sad/authz | covered | `./smokes/data/dynamodb-depth-smoke.sh` |
-| DynamoDB Batch*/Transact* under table-scoped policy | sad/authz | missing | [#306](https://github.com/kgz/awsl/issues/306) |
 | DynamoDB `aws:ResourceTag` on index ARN | sad/authz | covered | `./smokes/data/dynamodb-depth-smoke.sh` |
 | DynamoDB Batch*/Transact* under table-scoped policy | sad/authz | covered | `./smokes/data/dynamodb-depth-smoke.sh` |
-| DynamoDB `aws:ResourceTag` on index ARN | sad/authz | missing | [#307](https://github.com/kgz/awsl/issues/307) |
 | Step Functions Pass execution | happy | covered | `./smokes/messaging/sfn-smoke.sh` |
 | Step Functions deny StartExecution | sad/authz | covered | `./smokes/messaging/sfn-authz-smoke.sh` |
 | Step Functions console state machines list | happy | covered | console e2e `sfn-state-machines.spec.ts` |

@@ -4,7 +4,7 @@
 #   ./bin/coverage-report.sh           # human summary
 #   ./bin/coverage-report.sh --json    # machine
 #   ./bin/coverage-report.sh --gaps    # list open gaps (matrix no/debt, paths thin/missing/debt)
-#   ./bin/coverage-report.sh --self-test  # classifier + freeish + catalog parse unit checks
+#   ./bin/coverage-report.sh --self-test  # classifier + freeish + catalog + table parse unit checks
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -104,6 +104,27 @@ def freeish_cost_line(cost_line: str) -> bool:
         )
     )
     return ("$0" in low or "free-tier" in low or "~$0" in low) and not metered
+
+
+HEADING = re.compile(r"^#{1,6}(?:\s|$)")
+
+
+def iter_table_rows(text: str, header_prefix: str):
+    """Yield (lineno, cells) for rows of tables whose header starts with header_prefix.
+
+    Blank lines inside a table don't end it — only the next markdown heading does (#1011).
+    """
+    in_table = False
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if line.startswith(header_prefix):
+            in_table = True
+            continue
+        if HEADING.match(line):
+            in_table = False
+            continue
+        if not in_table or not line.startswith("|") or line.startswith("|---"):
+            continue
+        yield lineno, [p.strip() for p in line.strip().strip("|").split("|")]
 
 
 class CatalogError(Exception):
@@ -291,12 +312,33 @@ def run_self_test() -> int:
     except CatalogError:
         pass
     score_total = len(score_cases) + 2
+    table_cases = [
+        (
+            "blank line inside table",
+            "| Path / scenario | Kind | Status | How |\n|---|---|---|---|\n"
+            "| a | happy | covered | x |\n\n| b | happy | missing | y |\n\n"
+            "| c | ui | covered | z |\n\n---\n\n## Next\n\n| d | happy | covered | w |\n",
+            "| Path / scenario |",
+            ["a", "b", "c"],
+        ),
+        (
+            "prose before header ignored",
+            "| d | x | y |\n\n| Surface | Happy |\n|---|---|\n| s1 | yes |\n\n| s2 | no |\n# End\n| s3 | yes |\n",
+            "| Surface |",
+            ["s1", "s2"],
+        ),
+    ]
+    for name, text, header, want in table_cases:
+        got = [cells[0] for _, cells in iter_table_rows(text, header)]
+        if got != want:
+            print(f"FAIL table {name}: {got!r} (want {want!r})", file=sys.stderr)
+            failed += 1
     if failed:
         print(f"coverage-report self-test: {failed} failure(s)", file=sys.stderr)
         return 1
     print(
         f"OK coverage-report self-test ({len(cases)} classify + {len(freeish_cases)} freeish"
-        f" + {len(catalog_cases) + len(catalog_errors)} catalog + {score_total} catalog/score guards)"
+        f" + {len(catalog_cases) + len(catalog_errors)} catalog + {score_total} catalog/score guards + {len(table_cases)} table parse)"
     )
     return 0
 
@@ -308,19 +350,7 @@ matrix_gaps = []
 matrix = {"covered": 0, "gap": 0, "na": 0, "cells": 0, "rows": 0}
 matrix_path = root / "docs" / "smoke-matrix.md"
 if matrix_path.is_file():
-    in_table = False
-    for lineno, line in enumerate(matrix_path.read_text(encoding="utf-8").splitlines(), 1):
-        if line.startswith("| Surface |"):
-            in_table = True
-            continue
-        if in_table and line.startswith("|---"):
-            continue
-        if in_table and not line.startswith("|"):
-            in_table = False
-            continue
-        if not in_table or not line.startswith("|"):
-            continue
-        parts = [p.strip() for p in line.strip().strip("|").split("|")]
+    for lineno, parts in iter_table_rows(matrix_path.read_text(encoding="utf-8"), "| Surface |"):
         if len(parts) < 5:
             continue
         surface = parts[0]
@@ -355,19 +385,7 @@ paths = {"covered": 0, "thin": 0, "missing": 0, "debt": 0, "other": 0, "rows": 0
 path_gaps = []
 paths_file = root / "docs" / "test-paths.md"
 if paths_file.is_file():
-    in_table = False
-    for lineno, line in enumerate(paths_file.read_text(encoding="utf-8").splitlines(), 1):
-        if line.startswith("| Path / scenario |"):
-            in_table = True
-            continue
-        if in_table and line.startswith("|---"):
-            continue
-        if in_table and not line.startswith("|"):
-            in_table = False
-            continue
-        if not in_table or not line.startswith("|"):
-            continue
-        parts = [p.strip() for p in line.strip().strip("|").split("|")]
+    for lineno, parts in iter_table_rows(paths_file.read_text(encoding="utf-8"), "| Path / scenario |"):
         if len(parts) < 3:
             continue
         if parts[0].lower().startswith("path"):
