@@ -422,3 +422,6 @@
 612	backlog	Debt: API Gateway REST authorizer + Actions controls (from #543)
 899	backlog	Doc: WAFv2 console Web ACLs screenshot (from #324)
 905	backlog	Doc: Firewall Manager console screenshots (from #439)
+998	in-review	Debt: promote free-tier parity checks into free-ci (from #994)
+1003	backlog	Debt: standalone CI job for core-mode-local parity check (from #998)
+1004	backlog	Debt: multi-account CI path for fms-sg-common-local parity check (from #998)
