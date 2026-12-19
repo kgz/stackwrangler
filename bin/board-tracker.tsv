@@ -429,3 +429,4 @@
 1001	in-review	Debt: dedupe shadowed _start_cluster_endpoint (from #988)
 1014	in-review	defect: host-held pinned RDS port swallowed; smokes N+1 ports
 1016	in-review	Debt: CreateDBCluster pinned port held outside LocalEmu (from #1014)
+1013	backlog	Debt: VPC RunInstances on GitHub runner drops 127.0.0.1:4566 (from #998)

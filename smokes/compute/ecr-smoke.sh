@@ -356,16 +356,9 @@ echo "OK: execution role without ecr:BatchGetImage → STOPPED (${DENY_REASON:0:
 echo "== #684 restart catalog resync =="
 COMPOSE=(docker compose -f "$ROOT/docker-compose.yml")
 "${COMPOSE[@]}" up -d --force-recreate --no-deps localstack >/dev/null
-for _ in $(seq 1 90); do
-	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$EP/" || true)"
-	[[ "$code" =~ ^[12345][0-9][0-9]$ ]] && break
-	sleep 2
-done
-code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$EP/" || true)"
-if [[ ! "$code" =~ ^[12345][0-9][0-9]$ ]]; then
-	echo "FAIL: LocalEmu not ready after recreate (${code})" >&2
-	exit 1
-fi
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
+localemu_wait_ready "$EP" 180 || exit 1
 
 RESYNC_TAGS=""
 for _ in $(seq 1 60); do

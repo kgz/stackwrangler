@@ -8,6 +8,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [[ -f "$ROOT/.env" ]] && set -a && source "$ROOT/.env" && set +a
 # shellcheck disable=SC1091
 source "$ROOT/smokes/lib/local-emu-env.sh"
+# shellcheck disable=SC1091
+source "$ROOT/smokes/lib/localemu-ready.sh"
 
 EMU="${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}"
 REGION="${STACKWRANGLER_REGION:-${AWSBOX_REGION:-us-east-1}}"
@@ -31,6 +33,7 @@ FN=""
 UUID=""
 
 cleanup() {
+	local rc=$?
 	[[ -n "$UUID" ]] && aws_emu lambda delete-event-source-mapping --uuid "$UUID" >/dev/null 2>&1 || true
 	[[ -n "$FN" ]] && aws_emu lambda delete-function --function-name "$FN" >/dev/null 2>&1 || true
 	[[ -n "$QURL" ]] && aws_emu sqs delete-queue --queue-url "$QURL" >/dev/null 2>&1 || true
@@ -40,9 +43,15 @@ cleanup() {
 		aws_emu iam delete-role --role-name "$ROLE" >/dev/null 2>&1 || true
 	fi
 	rm -rf "$TMP"
-	"${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null 2>&1 || true
+	if ! "${COMPOSE[@]}" up -d --force-recreate -V --no-deps localstack >/dev/null; then
+		echo "FAIL: cleanup could not recreate localstack" >&2
+		((rc)) || rc=1
+	fi
 	rm -f "$OVERRIDE"
 	docker volume rm -f "$VOL" >/dev/null 2>&1 || true
+	echo "== cleanup: wait for LocalEmu after recreate =="
+	localemu_wait_ready "$EMU" 180 || { ((rc)) || rc=1; }
+	exit "$rc"
 }
 trap cleanup EXIT
 
@@ -61,23 +70,7 @@ EOF
 echo "== persistence override (volume ${VOL}) =="
 "${COMPOSE[@]}" -f "$OVERRIDE" up -d --force-recreate --no-deps localstack >/dev/null
 
-wait_ready() {
-	# Prefer /_localemu/health (any HTTP on / can race mid-recreate).
-	local body=""
-	for _ in $(seq 1 90); do
-		body="$(curl -sf --max-time 2 "$EMU/_localemu/health" 2>/dev/null || true)"
-		if [[ "$body" == *'"services"'* ]]; then
-			# Signed call must also succeed — health alone can precede IAM.
-			if aws_emu iam list-roles --max-items 1 >/dev/null 2>&1; then
-				return 0
-			fi
-		fi
-		sleep 2
-	done
-	echo "FAIL: LocalEmu not ready (health/IAM)" >&2
-	return 1
-}
-wait_ready
+localemu_wait_ready "$EMU" 180
 
 ROLE="${P}-role"
 FN="${P}-fn"
@@ -125,7 +118,7 @@ echo "created ESM uuid=$UUID"
 # Flush ON_SHUTDOWN save, then recreate so /tmp is wiped but the volume stays.
 "${COMPOSE[@]}" -f "$OVERRIDE" stop localstack >/dev/null
 "${COMPOSE[@]}" -f "$OVERRIDE" up -d --force-recreate --no-deps localstack >/dev/null
-wait_ready
+localemu_wait_ready "$EMU" 180
 # Deferred Lambda/ESM restore (function Active wait up to ~10s + worker create).
 sleep 20
 

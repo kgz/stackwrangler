@@ -24,7 +24,7 @@ STACKWRANGLER_ENV_DEFER=1
 source "$ROOT/bin/stackwrangler-env.sh"
 stackwrangler_apply_defaults
 
-_ep_host="$(python3 -c "from urllib.parse import urlparse; print(urlparse('${AWSBOX_IAM_ENDPOINT}').hostname or '')")"
+_ep_host="$(python3 -c 'import sys; from urllib.parse import urlparse; print(urlparse(sys.argv[1]).hostname or "")' "${AWSBOX_IAM_ENDPOINT}")"
 case "$_ep_host" in
 	127.0.0.1|localhost|::1|host.docker.internal) ;;
 	*)
