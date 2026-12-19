@@ -33,7 +33,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 |-----------------|------|--------|-----|
 | Prove coverage report: matrix cell classifier (prose ≠ gap) + freeish/uncatalogued detection | happy + sad | covered | `./smokes/platform/coverage-report-smoke.sh` (`./bin/coverage-report.sh --self-test`) · [#676](https://github.com/kgz/stackwrangler/issues/676) |
 | Prove coverage report: test-paths / smoke-matrix tables keep counting across blank lines (stop at next heading) | happy | covered | `./smokes/platform/coverage-report-smoke.sh` (`./bin/coverage-report.sh --self-test`) · [#1011](https://github.com/kgz/stackwrangler/issues/1011) |
-| Mode CLI: `up --test|--dev`, `status` mode line, wipe-path markers, compose test/dev (no LocalEmu) | happy | covered | `./smokes/platform/mode-cli-smoke.sh` · [dev-mode.md](dev-mode.md) · [#288](https://github.com/kgz/stackwrangler/issues/288) |
+| Mode CLI: `up --test\|--dev`, `status` mode line, wipe-path markers, compose test/dev (no LocalEmu) | happy | covered | `./smokes/platform/mode-cli-smoke.sh` · [dev-mode.md](dev-mode.md) · [#288](https://github.com/kgz/stackwrangler/issues/288) |
 | `up` keeps compose overrides (`COMPOSE_EXTRA` / `override.yml` / `.awsbox/compose.local.yml`; dev `restart: unless-stopped`) | happy | covered | `./smokes/platform/up-compose-extra-smoke.sh` · [dev-mode.md](dev-mode.md) · [#748](https://github.com/kgz/stackwrangler/issues/748) |
 | Dev mode: core compose + RDS containers get `restart: unless-stopped`; ephemeral `--test` stays `no` | happy + sad/other | covered | `./smokes/platform/dev-restart-policy-smoke.sh` · [dev-mode.md](dev-mode.md) · [#763](https://github.com/kgz/stackwrangler/issues/763) |
 | `up` with custom keys in `.env`: S3 write probe uses them; a mismatch reports the key, not disk full (offline, stub `aws`) | happy + sad | covered | `./smokes/platform/up-env-keys-smoke.sh` · [#749](https://github.com/kgz/stackwrangler/issues/749) |
@@ -45,11 +45,6 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Dev keep-data: `up --dev` → `down` → `up --dev` keeps Seaweed + IAM; `reset` empties | happy | covered | `./smokes/platform/mode-dev-keep-data-smoke.sh` · [dev-mode.md](dev-mode.md) · [#288](https://github.com/kgz/stackwrangler/issues/288) |
 | Persist recreate: S3+IAM+Secrets+SSM+DDB+Lambda survive LocalEmu recreate | happy | covered | `./smokes/platform/persist-recreate-smoke.sh` · [dev-mode.md](dev-mode.md) · [#200](https://github.com/kgz/stackwrangler/issues/200) |
 | Reset wipes `localemu-rds-*` containers + `localemu-rds-*-data` volumes | happy | covered | `./smokes/platform/mode-reset-rds-wipe-smoke.sh` · [dev-mode.md](dev-mode.md) · [#200](https://github.com/kgz/stackwrangler/issues/200) |
-| `delete-db-instance` / `delete-db-cluster` remove `localemu-rds-<id>-data` volumes (test + dev) | happy | covered | `./smokes/data/rds-delete-volume-cleanup-smoke.sh` · [dev-mode.md](dev-mode.md) · [#844](https://github.com/kgz/stackwrangler/issues/844) |
-| Terraform S3+DDB empty plan after LocalEmu recreate | happy | covered | `./smokes/iac/terraform-backend-persist-recreate-smoke.sh` · [terraform-stackwrangler.md](terraform-stackwrangler.md) · [#742](https://github.com/kgz/stackwrangler/issues/742) (from #200) |
-| RDS MySQL SQL persist after hard LocalEmu recreate (`docker rm` + volume) | happy | covered | `./smokes/data/rds-mysql-persist-recreate-smoke.sh` · [#743](https://github.com/kgz/stackwrangler/issues/743) (from #200); Postgres: `rds-host-port-restart-persist-smoke.sh` · [#705](https://github.com/kgz/stackwrangler/issues/705) |
-| Aurora MySQL writer+reader SQL + cluster endpoints after hard LocalEmu recreate (`docker rm` + volume) | happy | covered | `./smokes/data/rds-aurora-mysql-persist-recreate-smoke.sh` · [#743](https://github.com/kgz/stackwrangler/issues/743) (from #200) |
-| Aurora MySQL failover then PERSISTENCE LocalEmu recreate keeps promoted writer + cluster endpoint | happy | covered | `./smokes/data/rds-aurora-mysql-failover-persist-smoke.sh` · [#839](https://github.com/kgz/stackwrangler/issues/839) (from #827) |
 | Aurora MySQL ReaderEndpoint second port round-robins ≥2 readers (read-only, not writer); port stable across failover; delete removes forwarder | happy | covered | `./smokes/data/rds-aurora-mysql-reader-endpoint-smoke.sh` · [#845](https://github.com/kgz/stackwrangler/issues/845) |
 | **RDS Describe Address VERIFY_IDENTITY rejects hostname not on leaf** | sad | covered | `./smokes/data/rds-endpoint-resolvable-smoke.sh` · [#846](https://github.com/kgz/stackwrangler/issues/846) |
 | RDS Describe Endpoint.Address (`host.docker.internal`) from container + host network ns | happy | covered | `./smokes/data/rds-endpoint-resolvable-smoke.sh` · [#846](https://github.com/kgz/stackwrangler/issues/846) |
@@ -91,7 +86,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | `ec2:CreateSecurityGroup` in other VPC / mismatched RequestTag denied | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:CreateSecurityGroup` denied when Resource is only `security-group/*` (omits VPC ARN) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` · [#813](https://github.com/kgz/stackwrangler/issues/813) |
 | Standalone `ec2:CreateTags` with matching RequestTag denied (no `ec2:CreateAction`) | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
-| Tag-on-create denied when Allow requires wrong `ec2:CreateAction` (e.g. CreateVpc vs CreateSecurityGroup) | sad/authz | covered (local-only) | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` — **local stricter**: real AWS allowed CreateSecurityGroup under CreateAction=CreateVpc (2026-12-01); do not treat as AWS-identical · [parity-cut-suites.md](parity-cut-suites.md) |
+| Tag-on-create denied when Allow requires wrong `ec2:CreateAction` (e.g. CreateVpc vs CreateSecurityGroup) | sad/authz | covered | local-only: `./smokes/security/ec2-vpc-condition-keys-smoke.sh` — **local stricter**: real AWS allowed CreateSecurityGroup under CreateAction=CreateVpc (2026-12-01); do not treat as AWS-identical · [parity-cut-suites.md](parity-cut-suites.md) |
 | `ec2:AuthorizeSecurityGroupEgress` / `DeleteSecurityGroup` with `ec2:Vpc` + `ec2:ResourceTag` | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:CreateTags` / `DeleteTags` with `ec2:Vpc` + `ec2:ResourceTag` + `aws:ResourceTag` on SG | happy | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
 | `ec2:CreateTags` on untagged SG denied by ResourceTag conditions | sad/authz | covered | `./smokes/security/ec2-vpc-condition-keys-smoke.sh` |
@@ -230,7 +225,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | ECS `CODE_DEPLOY` service starts blue tasks behind the listener | happy | covered | `./smokes/compute/ecs-ec2-smoke.sh` |
 | ECS CodeDeploy blue/green: v2 on green, listener swap, blue stopped | happy | covered | `./smokes/compute/ecs-ec2-smoke.sh`, `./smokes/compute/codedeploy-smoke.sh` |
 | ECS CodeDeploy revision names a missing task definition → Failed | sad/other | covered | `./smokes/compute/ecs-ec2-smoke.sh`, `./smokes/compute/codedeploy-smoke.sh` |
-| CodeDeploy Lambda app + canary deployment config + create-deployment Succeeded | happy | covered (control plane) | `./smokes/compute/codedeploy-smoke.sh` |
+| CodeDeploy Lambda app + canary deployment config + create-deployment Succeeded | happy | covered | control plane only: `./smokes/compute/codedeploy-smoke.sh` |
 | CodeDeploy Lambda canary alias weight shift | happy | missing | [#340](https://github.com/kgz/awsl/issues/340) |
 | CodeDeploy deny create-application → AccessDenied | sad/authz | covered | `./smokes/compute/codedeploy-authz-smoke.sh` · [#341](https://github.com/kgz/awsl/issues/341) |
 | **ECS deny `ecs:CreateService` → AccessDenied** | sad/authz | covered | `./smokes/compute/ecs-ec2-smoke.sh` |
@@ -360,7 +355,7 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Real AWS HF cheap: DDB GSI/condition, schedule→Lambda, REST Deny 403, API key/usage plan, S3 GW VPCE | happy+sad | covered | `./smokes/parity/aws-parity-hf-cheap.sh` (~$0–cents; `low` suite — not free-ci) · [aws-parity-hf-cheap.md](aws-parity-hf-cheap.md) |
 | Real AWS Trust (v0.0.3) | happy+sad | covered | `./smokes/parity/aws-parity-trust-v003.sh` (KMS 7d residual) |
 | Real AWS v0.0.8: awsvpc same-port + ALB SG member | happy | covered | `./smokes/parity/aws-parity-v008.sh --target both --approve-cost` (~$0.02–0.05) · [aws-parity-v008.md](aws-parity-v008.md) |
-| Real AWS HF skipped: WAF, R53 zone, ACM without DNS, Transfer, CodeDeploy target stack, Batch/ASG compute | — | skipped (cost) | [aws-parity-hf-cheap.md](aws-parity-hf-cheap.md) skipped gaps |
+| Real AWS HF skipped: WAF, R53 zone, ACM without DNS, Transfer, CodeDeploy target stack, Batch/ASG compute | — | n/a | skipped for cost in the cheap HF real-AWS run; local coverage is the per-service rows · [aws-parity-hf-cheap.md](aws-parity-hf-cheap.md) skipped gaps |
 | Prowler aws scan (isolated, scoped unused-services) | happy | covered | `./smokes/security/prowler-smoke.sh` · [prowler.md](prowler.md) |
 | Prowler failing-API count ≤ baseline (ratchet) | sad/other | covered | `./smokes/security/prowler-smoke.sh` |
 | S3 Control GetPublicAccessBlock / ListAccessPoints (account) | happy | covered | `./smokes/security/prowler-smoke.sh` spot-check |
@@ -412,7 +407,6 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | SNS → SQS queue CMK whose key policy Allows `sns.amazonaws.com` those actions → delivered | happy | covered | `./smokes/messaging/sns-sqs-fanout-smoke.sh` |
 | EventBridge put-events + rule | happy | covered | `./smokes/messaging/events-smoke.sh` |
 | EventBridge Scheduler create-schedule-group + one-off `at(...)` → SQS | happy | covered | `./smokes/messaging/scheduler-smoke.sh` · [#662](https://github.com/kgz/awsl/issues/662) |
-| EventBridge console rules + event buses list | ui | covered | `console/e2e/eventbridge-rules.spec.ts` |
 | EventBridge deny PutEvents | sad/authz | covered | `./smokes/messaging/events-authz-smoke.sh` |
 | Scheduler scoped `schedule-group/<name>` + `schedule/<group>/*` create/get/delete | happy | covered | `./smokes/security/scheduler-iam-arns-smoke.sh` · [#663](https://github.com/kgz/stackwrangler/issues/663) |
 | Scheduler CreateScheduleGroup on other group → AccessDenied cites `schedule-group/<name>` | sad/authz | covered | `./smokes/security/scheduler-iam-arns-smoke.sh` |
@@ -549,11 +543,11 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | **RDS wrong password → auth denied** | sad/authz | covered | `./smokes/data/rds-authz-smoke.sh` |
 | RDS IAM DB auth | sad/authz | n/a | out of scope (password connect covered by `rds-authz-smoke.sh`) |
 | RDS MySQL instance + managed secret | happy | covered | `./smokes/data/rds-mysql-smoke.sh` |
-| RDS delete removes `localemu-rds-<id>-data` (instance + Aurora writer/reader) | happy | covered | `./smokes/data/rds-delete-volume-cleanup-smoke.sh` · [#844](https://github.com/kgz/stackwrangler/issues/844) |
+| RDS delete removes `localemu-rds-<id>-data` (instance + Aurora writer/reader; test + dev) | happy | covered | `./smokes/data/rds-delete-volume-cleanup-smoke.sh` · [dev-mode.md](dev-mode.md) · [#844](https://github.com/kgz/stackwrangler/issues/844) |
 | RDS MySQL TLS VERIFY_IDENTITY with `.awsbox/tls/rds-ca.pem` | happy | covered | `./smokes/data/rds-mysql-tls-smoke.sh` · [#765](https://github.com/kgz/stackwrangler/issues/765) |
 | RDS MySQL / Aurora MySQL TLS VERIFY_IDENTITY from a container (`host.docker.internal`, container name, `<id>` alias, `<cluster>-writer`) | happy | covered | `./smokes/data/rds-mysql-tls-container-smoke.sh` · [#835](https://github.com/kgz/stackwrangler/issues/835) |
 | RDS MySQL TLS VERIFY_IDENTITY by bare container IP rejected (not on cert) | sad | covered | `./smokes/data/rds-mysql-tls-container-smoke.sh` · [#835](https://github.com/kgz/stackwrangler/issues/835) |
-| RDS MySQL host port + SQL row after hard PERSISTENCE recreate (`docker rm`) | happy | covered | `./smokes/data/rds-mysql-persist-recreate-smoke.sh` · [#743](https://github.com/kgz/stackwrangler/issues/743) |
+| RDS MySQL host port + SQL row after hard PERSISTENCE recreate (`docker rm`) | happy | covered | `./smokes/data/rds-mysql-persist-recreate-smoke.sh` · [#743](https://github.com/kgz/stackwrangler/issues/743) (from #200); Postgres: `rds-host-port-restart-persist-smoke.sh` · [#705](https://github.com/kgz/stackwrangler/issues/705) |
 | **RDS MySQL wrong password → access denied** | sad/authz | covered | `./smokes/data/rds-mysql-smoke.sh` |
 | Aurora MySQL writer SQL via `rds!` secret | happy | covered | `./smokes/data/rds-mysql-smoke.sh` |
 | **Aurora MySQL reader rejects writes** | sad/other | covered | `./smokes/data/rds-mysql-smoke.sh` |
@@ -582,10 +576,14 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Terraform bootstrap state bucket + DynamoDB lock, then remote-state apply | happy | covered | `AWSBOX_TERRAFORM_BACKEND_SMOKE=1 ./smokes/iac/terraform-backend-smoke.sh` · [terraform-stackwrangler.md](terraform-stackwrangler.md) |
 | Terraform second plan no-change with S3 backend on LocalEmu | happy | covered | `AWSBOX_TERRAFORM_BACKEND_SMOKE=1 ./smokes/iac/terraform-backend-smoke.sh` |
 | Terraform S3 state object + DynamoDB lock table intact after LocalEmu recreate | happy | covered | `./smokes/iac/terraform-backend-persist-recreate-smoke.sh` · [#742](https://github.com/kgz/stackwrangler/issues/742) |
-| Terraform plan no-change after LocalEmu recreate (`PERSISTENCE=1`) | happy | covered | `./smokes/iac/terraform-backend-persist-recreate-smoke.sh` · [#742](https://github.com/kgz/stackwrangler/issues/742) |
+| Terraform plan no-change after LocalEmu recreate (`PERSISTENCE=1`) | happy | covered | `./smokes/iac/terraform-backend-persist-recreate-smoke.sh` · [terraform-stackwrangler.md](terraform-stackwrangler.md) · [#742](https://github.com/kgz/stackwrangler/issues/742) (from #200) |
 | Terraform backend smoke canary: real AWS STS succeeds → abort | sad/other | covered | `AWSBOX_TERRAFORM_BACKEND_SMOKE=1 ./smokes/iac/terraform-backend-smoke.sh` |
 | `up` runs `STACKWRANGLER_DEV_APPLY_HOOK` / `.awsbox/dev-apply-hook` after healthy | happy | covered | `./smokes/iac/dev-apply-hook-smoke.sh` · [terraform-stackwrangler.md](terraform-stackwrangler.md) |
 | Failing / missing dev apply hook makes apply exit non-zero | sad/other | covered | `./smokes/iac/dev-apply-hook-smoke.sh` |
+| Real AWS batch10 messaging/data/crypto | happy+sad | covered | `./smokes/parity/aws-parity-batch10.sh` |
+| Dual-target parity suites (catalog) | happy+sad | covered | `./bin/parity list` / `./bin/parity run --tier free --target local` · CI: `.github/workflows/parity-free.yml` (`--suite free-ci --target local`) · [parity-suites.md](parity-suites.md) (#662–#666 checks + legacy) |
+| Curated local smokes on PR / main | happy+sad | covered | `./bin/ci-smokes.sh` · CI: `.github/workflows/smokes-ci.yml` · [e2e.md](e2e.md) · [#807](https://github.com/kgz/stackwrangler/issues/807) |
+| Console typecheck + build, docs-site build on PR / main | happy | covered | CI: `.github/workflows/web-build.yml` (`yarn tsc -b && yarn vite build`; `pnpm build`) · checks `console typecheck + build`, `docs-site build` · [e2e.md](e2e.md) · [#957](https://github.com/kgz/stackwrangler/issues/957) |
 
 ---
 
@@ -624,7 +622,3 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 ```
 
 Wire new paths here **in the same PR** as the smoke. If deferred → Debt ticket + link in the Status column.
-| Real AWS batch10 messaging/data/crypto | happy+sad | covered | `./smokes/parity/aws-parity-batch10.sh` |
-| Dual-target parity suites (catalog) | happy+sad | covered | `./bin/parity list` / `./bin/parity run --tier free --target local` · CI: `.github/workflows/parity-free.yml` (`--suite free-ci --target local`) · [parity-suites.md](parity-suites.md) (#662–#666 checks + legacy) |
-| Curated local smokes on PR / main | happy+sad | covered | `./bin/ci-smokes.sh` · CI: `.github/workflows/smokes-ci.yml` · [e2e.md](e2e.md) · [#807](https://github.com/kgz/stackwrangler/issues/807) |
-| Console typecheck + build, docs-site build on PR / main | happy | covered | CI: `.github/workflows/web-build.yml` (`yarn tsc -b && yarn vite build`; `pnpm build`) · checks `console typecheck + build`, `docs-site build` · [e2e.md](e2e.md) · [#957](https://github.com/kgz/stackwrangler/issues/957) |
