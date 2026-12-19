@@ -93,7 +93,7 @@ if [[ "$RC" -eq 0 ]]; then
 	echo "$OUT" >&2
 	exit 1
 fi
-if ! echo "$OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized'; then
+if ! grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized' <<<"$OUT"; then
 	echo "FAIL: expected AccessDenied in output:" >&2
 	echo "$OUT" >&2
 	exit 1

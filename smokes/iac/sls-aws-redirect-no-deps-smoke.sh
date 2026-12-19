@@ -105,7 +105,7 @@ ERR_OUT="$(call_ensure 2>&1 >/dev/null)"
 RC=$?
 set -e
 [[ "$RC" -ne 0 ]] || fail "ensure_aws_redirect succeeded while localstack stopped"
-echo "$ERR_OUT" | grep -q 'localstack is not running' \
+grep -q 'localstack is not running' <<<"$ERR_OUT" \
 	|| fail "missing clear 'localstack is not running' message: ${ERR_OUT}"
 RUNNING_NOW="$(localstack_id)"
 if [[ -n "$RUNNING_NOW" ]]; then

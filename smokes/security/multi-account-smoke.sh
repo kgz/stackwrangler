@@ -93,7 +93,7 @@ expect_denied() {
 		fail "$desc succeeded"
 	fi
 	# HeadBucket is a HEAD, so the CLI prints "403 Forbidden" and drops the AccessDenied body.
-	if ! echo "$out" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation|InvalidAccessKeyId|AllAccessDisabled|Forbidden|\(403\)'; then
+	if ! grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation|InvalidAccessKeyId|AllAccessDisabled|Forbidden|\(403\)' <<<"$out"; then
 		echo "$out" >&2
 		fail "$desc was not AccessDenied"
 	fi
@@ -117,16 +117,16 @@ aws_as "$KEY_A" "$SECRET" "" s3api create-bucket --bucket "$BUCKET_A" >/dev/null
 aws_as "$KEY_B" "$SECRET" "" s3api create-bucket --bucket "$BUCKET_B" >/dev/null
 
 names="$(aws_as "$KEY_B" "$SECRET" "" s3api list-buckets --query 'Buckets[].Name' --output text)"
-if echo "$names" | grep -qw "$BUCKET_A"; then
+if grep -qw "$BUCKET_A" <<<"$names"; then
 	fail "account B listed ${BUCKET_A}"
 fi
-if ! echo "$names" | grep -qw "$BUCKET_B"; then
+if ! grep -qw "$BUCKET_B" <<<"$names"; then
 	fail "account B did not list ${BUCKET_B}"
 fi
 expect_denied "B head-bucket on A's bucket" \
 	aws_as "$KEY_B" "$SECRET" "" s3api head-bucket --bucket "$BUCKET_A"
 names="$(aws_as "$KEY_A" "$SECRET" "" s3api list-buckets --query 'Buckets[].Name' --output text)"
-if echo "$names" | grep -qw "$BUCKET_B"; then
+if grep -qw "$BUCKET_B" <<<"$names"; then
 	fail "account A listed ${BUCKET_B}"
 fi
 echo "OK: S3 in A is hidden from B"
@@ -208,11 +208,11 @@ case "$ROLE_ARN" in
 esac
 
 b_roles="$(aws_as "$KEY_B" "$SECRET" "" iam list-roles --query 'Roles[].RoleName' --output text)"
-if echo "$b_roles" | grep -qw "$ROLE_A"; then
+if grep -qw "$ROLE_A" <<<"$b_roles"; then
 	fail "account B listed role ${ROLE_A}"
 fi
 a_roles="$(aws_as "$KEY_A" "$SECRET" "" iam list-roles --query 'Roles[].RoleName' --output text)"
-if echo "$a_roles" | grep -qw "$ROLE"; then
+if grep -qw "$ROLE" <<<"$a_roles"; then
 	fail "account A listed role ${ROLE}"
 fi
 echo "OK: IAM roles stay in their account"
@@ -258,10 +258,10 @@ esac
 echo "OK: user in A assumed role in B"
 
 seen="$(aws_as "$sess_key" "$sess_secret" "$sess_token" s3api list-buckets --query 'Buckets[].Name' --output text)"
-if echo "$seen" | grep -qw "$BUCKET_A"; then
+if grep -qw "$BUCKET_A" <<<"$seen"; then
 	fail "assumed role in B listed ${BUCKET_A}"
 fi
-if ! echo "$seen" | grep -qw "$BUCKET_B"; then
+if ! grep -qw "$BUCKET_B" <<<"$seen"; then
 	fail "assumed role in B did not list ${BUCKET_B}"
 fi
 echo "OK: assumed role sees B, not A"

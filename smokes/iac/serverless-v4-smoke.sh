@@ -110,13 +110,13 @@ assert_dns_fail_closed() {
 
 	# Live probe: dualstack AAAA must not be a public AWS IPv6 (local= → empty/NXDOMAIN).
 	dual="$(docker exec "$id" dig +short +time=2 +tries=1 @"$ip" AAAA s3.dualstack.us-east-1.amazonaws.com 2>/dev/null || true)"
-	if printf '%s\n' "$dual" | grep -Eq '^[0-9a-fA-F:]+$' && printf '%s\n' "$dual" | grep -Eqv '^(::|::1)$'; then
+	if grep -Eq '^[0-9a-fA-F:]+$' <<<"$dual" && grep -Eqv '^(::|::1)$' <<<"$dual"; then
 		echo "error: dualstack AAAA returned a public-looking IPv6 (fail-open):" >&2
 		echo "$dual" >&2
 		return 1
 	fi
 	# A still hits the proxy.
-	if ! docker exec "$id" dig +short +time=2 +tries=1 @"$ip" A s3.dualstack.us-east-1.amazonaws.com 2>/dev/null | grep -qx "$ip"; then
+	if ! docker exec "$id" dig +short +time=2 +tries=1 @"$ip" A s3.dualstack.us-east-1.amazonaws.com 2>/dev/null | grep -x "$ip" >/dev/null; then
 		echo "error: dualstack A did not resolve to proxy ${ip}" >&2
 		return 1
 	fi
@@ -286,7 +286,7 @@ negative_host_aws_without_endpoint() {
 		cat "$log" >&2
 		return 1
 	fi
-	if echo "$out" | grep -qiE 'Account[" ]*[:=].*[1-9][0-9]{11}'; then
+	if grep -qiE 'Account[" ]*[:=].*[1-9][0-9]{11}' <<<"$out"; then
 		echo "error: host aws without endpoint returned a real-looking Account id" >&2
 		cat "$log" >&2
 		return 1
@@ -546,7 +546,7 @@ aws sns publish \
 echo "==> wait for Lambda → S3 marker"
 found=""
 for _ in $(seq 1 40); do
-	if aws s3 ls "s3://${RESULTS_BUCKET}/got/" 2>/dev/null | grep -q .; then
+	if aws s3 ls "s3://${RESULTS_BUCKET}/got/" 2>/dev/null | grep . >/dev/null; then
 		found=1
 		break
 	fi
@@ -604,7 +604,7 @@ aws sns publish \
 	--message-attributes "kind={DataType=String,StringValue=keep}" >/dev/null
 found=""
 for _ in $(seq 1 40); do
-	if aws s3 ls "s3://${RESULTS_BUCKET}/got/" 2>/dev/null | grep -q .; then
+	if aws s3 ls "s3://${RESULTS_BUCKET}/got/" 2>/dev/null | grep . >/dev/null; then
 		found=1
 		break
 	fi

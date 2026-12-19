@@ -113,18 +113,18 @@ done
 
 # Container must use the relative URI (169.254 path), not host FULL_URI / static keys.
 ENV_OUT="$(docker exec "$NAME" printenv)"
-echo "$ENV_OUT" | grep -q '^AWS_CONTAINER_CREDENTIALS_RELATIVE_URI=/v2/credentials/' \
+grep -q '^AWS_CONTAINER_CREDENTIALS_RELATIVE_URI=/v2/credentials/' <<<"$ENV_OUT" \
 	|| fail "missing AWS_CONTAINER_CREDENTIALS_RELATIVE_URI: $ENV_OUT"
-echo "$ENV_OUT" | grep -q '^AWS_CONTAINER_CREDENTIALS_FULL_URI=' \
+grep -q '^AWS_CONTAINER_CREDENTIALS_FULL_URI=' <<<"$ENV_OUT" \
 	&& fail "awsvpc task should not set FULL_URI"
-echo "$ENV_OUT" | grep -qE '^AWS_ACCESS_KEY_ID=' \
+grep -qE '^AWS_ACCESS_KEY_ID=' <<<"$ENV_OUT" \
 	&& fail "task must not get static AWS_ACCESS_KEY_ID (host-side keys)"
 
 # Prove the relative URI answers from inside the task netns (DNAT path).
 REL_URI="$(docker exec "$NAME" printenv AWS_CONTAINER_CREDENTIALS_RELATIVE_URI)"
 CREDS_BODY="$(docker exec "$NAME" wget -qO- --timeout=5 "http://169.254.170.2${REL_URI}")" \
 	|| fail "in-container fetch of http://169.254.170.2${REL_URI} failed (DNAT?)"
-echo "$CREDS_BODY" | grep -q "$ROLE_ARN" || fail "creds RoleArn mismatch: $CREDS_BODY"
+grep -q "$ROLE_ARN" <<<"$CREDS_BODY" || fail "creds RoleArn mismatch: $CREDS_BODY"
 
 # In-container put under the empty task role — aws resolves RELATIVE_URI via DNAT.
 set +e
@@ -145,7 +145,7 @@ set -e
 if [[ "$RC" -eq 0 ]]; then
 	fail "put succeeded; expected AccessDenied under empty task role"$'\n'"$OUT"
 fi
-if ! echo "$OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny'; then
+if ! grep -qiE 'AccessDenied|not authorized|ExplicitDeny' <<<"$OUT"; then
 	fail "expected AccessDenied from in-container aws; got:"$'\n'"$OUT"
 fi
 

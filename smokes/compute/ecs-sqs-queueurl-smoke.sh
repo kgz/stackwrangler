@@ -148,15 +148,15 @@ LOGS=""
 CID="$(docker ps -aq --filter "label=localemu.task-arn=${TASK_ARN}" | head -1 || true)"
 [[ -n "$CID" ]] && LOGS="$(docker logs "$CID" 2>&1 || true)"
 if [[ "$EXIT_CODE" != "0" ]]; then
-	if echo "$LOGS" | grep -qiE 'ENOTFOUND|getaddrinfo'; then
+	if grep -qiE 'ENOTFOUND|getaddrinfo' <<<"$LOGS"; then
 		fail "ECS could not resolve QueueUrl host (exit=${EXIT_CODE}; logs=${LOGS}; reason=${REASON})"
 	fi
 	fail "sender exit ${EXIT_CODE} (reason=${REASON}; logs=${LOGS})"
 fi
-if echo "$LOGS" | grep -qiE 'ENOTFOUND|getaddrinfo'; then
+if grep -qiE 'ENOTFOUND|getaddrinfo' <<<"$LOGS"; then
 	fail "ECS could not resolve QueueUrl host (logs=${LOGS})"
 fi
-echo "$LOGS" | grep -qE '"ok"[[:space:]]*:[[:space:]]*true' \
+grep -qE '"ok"[[:space:]]*:[[:space:]]*true' <<<"$LOGS" \
 	|| fail "sender did not print ok (logs=${LOGS})"
 
 got=""

@@ -144,7 +144,7 @@ SFTP_RC=$?
 set -e
 
 # OpenSSH sftp batch often exits 0 even when put's CLOSE returns Permission denied.
-if ! echo "$SFTP_OUT" | grep -qiE 'Permission denied|PermissionDenied'; then
+if ! grep -qiE 'Permission denied|PermissionDenied' <<<"$SFTP_OUT"; then
 	echo "FAIL: SFTP put missing clear Permission denied (rc=${SFTP_RC}):" >&2
 	echo "$SFTP_OUT" >&2
 	exit 1

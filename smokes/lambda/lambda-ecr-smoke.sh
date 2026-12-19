@@ -68,7 +68,7 @@ fi
 aws ecr create-repository --repository-name "$REPO" >/dev/null
 URI="$(aws ecr describe-repositories --repository-names "$REPO" --query 'repositories[0].repositoryUri' --output text)"
 echo "URI=${URI}"
-if ! echo "$URI" | grep -qE '^[0-9]+\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/'; then
+if ! grep -qE '^[0-9]+\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/' <<<"$URI"; then
 	echo "FAIL: repositoryUri is not an ECR hostname: ${URI}" >&2
 	exit 1
 fi
@@ -95,10 +95,10 @@ echo "OK: pushed Lambda image ${REGISTRY}/${REPO}:latest"
 DESCRIBED=""
 for _ in $(seq 1 30); do
 	DESCRIBED="$(aws ecr describe-images --repository-name "$REPO" --query 'imageDetails[].imageTags[]' --output text 2>/dev/null || true)"
-	echo "$DESCRIBED" | grep -qw latest && break
+	grep -qw latest <<<"$DESCRIBED" && break
 	sleep 1
 done
-if ! echo "$DESCRIBED" | grep -qw latest; then
+if ! grep -qw latest <<<"$DESCRIBED"; then
 	echo "FAIL: describe-images missing tag latest (${DESCRIBED:-empty})" >&2
 	exit 1
 fi
@@ -157,7 +157,7 @@ if [[ "$ALLOW_STATUS" != "200" || -n "$ALLOW_ERR" ]]; then
 	echo "FAIL: allow invoke StatusCode=${ALLOW_STATUS} FunctionError=${ALLOW_ERR} body=${ALLOW_BODY}" >&2
 	exit 1
 fi
-if ! echo "$ALLOW_BODY" | grep -q "$TOKEN"; then
+if ! grep -q "$TOKEN" <<<"$ALLOW_BODY"; then
 	echo "FAIL: allow handler did not run (body=${ALLOW_BODY})" >&2
 	exit 1
 fi
@@ -195,11 +195,11 @@ if [[ -n "$DENY_META" ]]; then
 	DENY_ERR="$(echo "$DENY_META" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("FunctionError") or "")' 2>/dev/null || true)"
 fi
 DENY_BLOB="${DENY_ERR} ${DENY_BODY} ${DENY_META} ${DENY_STDERR}"
-if echo "$DENY_BODY" | grep -q "$TOKEN"; then
+if grep -q "$TOKEN" <<<"$DENY_BODY"; then
 	echo "FAIL: deny role still ran handler (body=${DENY_BODY})" >&2
 	exit 1
 fi
-if ! echo "$DENY_BLOB" | grep -qiE 'BatchGetImage|AccessDenied|not authorized|CannotPullContainerError'; then
+if ! grep -qiE 'BatchGetImage|AccessDenied|not authorized|CannotPullContainerError' <<<"$DENY_BLOB"; then
 	echo "FAIL: deny invoke missing pull authz (rc=${DENY_RC} status=${DENY_STATUS} err=${DENY_ERR} body=${DENY_BODY} stderr=${DENY_STDERR})" >&2
 	exit 1
 fi

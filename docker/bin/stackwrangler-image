@@ -255,7 +255,7 @@ cmd_console() {
 	export_image_defaults
 	load_data_env
 	# Ensure console service is up (full stack preferred).
-	if ! "${COMPOSE[@]}" ps --status running -q console 2>/dev/null | grep -q .; then
+	if ! "${COMPOSE[@]}" ps --status running -q console 2>/dev/null | grep . >/dev/null; then
 		echo "console not running — starting stack (up)…"
 		cmd_up
 	fi

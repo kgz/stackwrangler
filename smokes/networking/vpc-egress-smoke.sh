@@ -82,7 +82,7 @@ invoke() {
 }
 
 # --- public host on lo ---
-if ! ip -4 addr show dev lo | grep -q "${PUB_IP}/"; then
+if ! ip -4 addr show dev lo | grep "${PUB_IP}/" >/dev/null; then
 	sudo -n ip addr add "${PUB_IP}/32" dev lo
 	ADDED_IP=1
 fi
@@ -92,7 +92,7 @@ PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("'"${PUB_IP}"'", 0
 python3 -m http.server "$PORT" --bind "$PUB_IP" --directory "$WORKDIR" >/dev/null 2>&1 &
 SERVER_PID=$!
 sleep 0.2
-curl -sf --max-time 2 "http://${PUB_IP}:${PORT}/" | grep -q 'public-ok' || {
+curl -sf --max-time 2 "http://${PUB_IP}:${PORT}/" | grep 'public-ok' >/dev/null || {
 	echo "FAIL: public host ${PUB_IP}:${PORT} not reachable from this shell" >&2
 	exit 1
 }
@@ -164,7 +164,7 @@ PEER_IP="$(docker inspect "$PEER_CTR" --format '{{json .NetworkSettings.Networks
 [[ -n "$PEER_IP" ]] || { echo "FAIL: no peer container IP on ${VPC_B_NET}" >&2; docker logs "$PEER_CTR" >&2 || true; exit 1; }
 echo "peer ${PEER_CTR} at ${PEER_IP} on ${VPC_B_NET}"
 for _ in $(seq 1 20); do
-	docker exec "$PEER_CTR" python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1/', timeout=2).read().decode())" 2>/dev/null | grep -q peer-ok && break
+	docker exec "$PEER_CTR" python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1/', timeout=2).read().decode())" 2>/dev/null | grep peer-ok >/dev/null && break
 	sleep 1
 done
 
@@ -250,12 +250,12 @@ else
 	for _ in $(seq 1 30); do
 		RULES="$(docker run --rm --privileged --network "container:${CTR}" localemu/awsbox-rt:latest \
 			iptables -t mangle -S AWSBOX-RT 2>/dev/null || true)"
-		if echo "$RULES" | grep -q 'AWSBOX-RT -j DROP' && echo "$RULES" | grep -q '52.216.0.0/15'; then
+		if grep -q 'AWSBOX-RT -j DROP' <<<"$RULES" && grep -q '52.216.0.0/15' <<<"$RULES"; then
 			break
 		fi
 		sleep 0.5
 	done
-	if echo "$RULES" | grep -q 'AWSBOX-RT -j DROP' && echo "$RULES" | grep -q '52.216.0.0/15'; then
+	if grep -q 'AWSBOX-RT -j DROP' <<<"$RULES" && grep -q '52.216.0.0/15' <<<"$RULES"; then
 		ok "routes replayed after container restart"
 	else
 		bad "routes missing after restart: ${RULES}"

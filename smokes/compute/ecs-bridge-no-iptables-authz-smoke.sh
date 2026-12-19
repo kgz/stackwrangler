@@ -105,17 +105,17 @@ done
 [[ -n "$NAME" ]] || fail "task container not running"
 
 ENV_OUT="$(docker exec "$NAME" printenv)"
-echo "$ENV_OUT" | grep -q '^AWS_CONTAINER_CREDENTIALS_RELATIVE_URI=/v2/credentials/' \
+grep -q '^AWS_CONTAINER_CREDENTIALS_RELATIVE_URI=/v2/credentials/' <<<"$ENV_OUT" \
 	|| fail "missing AWS_CONTAINER_CREDENTIALS_RELATIVE_URI: $ENV_OUT"
-echo "$ENV_OUT" | grep -q '^AWS_CONTAINER_CREDENTIALS_FULL_URI=' \
+grep -q '^AWS_CONTAINER_CREDENTIALS_FULL_URI=' <<<"$ENV_OUT" \
 	&& fail "bridge task should not set FULL_URI (host path only)"
-echo "$ENV_OUT" | grep -qE '^AWS_ACCESS_KEY_ID=' \
+grep -qE '^AWS_ACCESS_KEY_ID=' <<<"$ENV_OUT" \
 	&& fail "task must not get static AWS_ACCESS_KEY_ID"
 
 REL_URI="$(docker exec "$NAME" printenv AWS_CONTAINER_CREDENTIALS_RELATIVE_URI)"
 CREDS_BODY="$(docker exec "$NAME" wget -qO- --timeout=8 "http://169.254.170.2${REL_URI}")" \
 	|| fail "in-container fetch of http://169.254.170.2${REL_URI} failed (sidecar DNAT?)"
-echo "$CREDS_BODY" | grep -q "$ROLE_ARN" || fail "creds RoleArn mismatch: $CREDS_BODY"
+grep -q "$ROLE_ARN" <<<"$CREDS_BODY" || fail "creds RoleArn mismatch: $CREDS_BODY"
 
 set +e
 OUT="$(
@@ -135,7 +135,7 @@ set -e
 if [[ "$RC" -eq 0 ]]; then
 	fail "put succeeded; expected AccessDenied under empty task role"$'\n'"$OUT"
 fi
-if ! echo "$OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny'; then
+if ! grep -qiE 'AccessDenied|not authorized|ExplicitDeny' <<<"$OUT"; then
 	fail "expected AccessDenied from in-container aws; got:"$'\n'"$OUT"
 fi
 

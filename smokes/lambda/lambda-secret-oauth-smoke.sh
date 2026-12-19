@@ -226,7 +226,7 @@ check "sad: wrong client secret -> mock 401, Lambda reports failure, no document
 # 5. sad authz: role without GetSecretValue
 : >"$TMP/m1.log"
 P="$(invoke "$FN_DENY" "$SA")"; echo "payload no-perm: $P"
-echo "$P" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny' && [[ "$(nreq m1)" == 0 ]] && pyc m1 "$P" 'not P["ok"] and P["step"]=="error"'
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny' <<<"$P" && [[ "$(nreq m1)" == 0 ]] && pyc m1 "$P" 'not P["ok"] and P["step"]=="error"'
 check "sad/authz: role without secretsmanager:GetSecretValue -> Lambda fails, mock saw no requests" $?
 
 [[ "$FAILS" == 0 ]] || { echo "FAILED: ${FAILS} check(s)" >&2; exit 1; }

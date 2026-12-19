@@ -19,8 +19,8 @@ out="$(docker run --rm -v "$HOOK:/hook.py:ro" python:3.12-alpine sh -ec '
 	stat -c "%u %n" /var/lib/localemu /var/lib/localemu/logs /var/lib/localemu/logs/x
 	su localemu -s /bin/sh -c "mkdir /var/lib/localemu/lib" && echo writable
 ')"
-echo "$out" | grep -q '^1000 /var/lib/localemu$' || fail "state dir not handed to uid 1000: $out"
-echo "$out" | grep -q '^1000 /var/lib/localemu/logs/x$' || fail "nested files not handed over: $out"
-echo "$out" | grep -q '^writable$' || fail "localemu still cannot write: $out"
+grep -q '^1000 /var/lib/localemu$' <<<"$out" || fail "state dir not handed to uid 1000: $out"
+grep -q '^1000 /var/lib/localemu/logs/x$' <<<"$out" || fail "nested files not handed over: $out"
+grep -q '^writable$' <<<"$out" || fail "localemu still cannot write: $out"
 
 echo "ok dev-state-owner"

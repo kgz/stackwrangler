@@ -191,7 +191,7 @@ wait_up() {
 			if [[ "$need_http" == "0" ]]; then
 				return 0
 			fi
-			if tcp_result "$(ctr "$iid")" 127.0.0.1 "$PORT" | grep -q open; then
+			if tcp_result "$(ctr "$iid")" 127.0.0.1 "$PORT" | grep open >/dev/null; then
 				return 0
 			fi
 		fi
@@ -349,7 +349,7 @@ aws rds create-db-instance \
 
 RDS_IP=""
 for _ in $(seq 1 30); do
-	if docker ps --format '{{.Names}}' | grep -q "^localemu-rds-${RDS_ID}$"; then
+	if docker ps --format '{{.Names}}' | grep "^localemu-rds-${RDS_ID}$" >/dev/null; then
 		RDS_IP="$(docker inspect -f "{{range \$k,\$v := .NetworkSettings.Networks}}{{if eq \$k \"localemu-vpc-${VPC}\"}}{{\$v.IPAddress}}{{end}}{{end}}" "localemu-rds-${RDS_ID}")"
 		[[ -n "$RDS_IP" ]] && break
 	fi

@@ -109,7 +109,7 @@ if [[ "$RC" -eq 0 ]]; then
 	echo "$OUT" >&2
 	exit 1
 fi
-echo "$OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation' || {
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation' <<<"$OUT" || {
 	echo "FAIL: expected AccessDenied in output:" >&2
 	echo "$OUT" >&2
 	exit 1
@@ -129,7 +129,7 @@ after_creds="$(find "$AWS_PROBE_HOME" -type f 2>/dev/null | sort | tr '\n' ' ')"
 
 # env helper prints exports (no daemon)
 env_out="$(docker run --rm "$IMAGE" env)"
-printf '%s\n' "$env_out" | grep -q 'AWS_ENDPOINT_URL=' || {
+grep -q 'AWS_ENDPOINT_URL=' <<<"$env_out" || {
 	echo "FAIL: env helper missing AWS_ENDPOINT_URL" >&2
 	exit 1
 }

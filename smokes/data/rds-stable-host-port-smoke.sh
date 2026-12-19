@@ -137,7 +137,7 @@ set -e
 	echo "FAIL: expected port conflict to fail" >&2
 	exit 1
 }
-echo "$ERR" | grep -qiE 'Host port|already in use|InvalidParameterValue' || {
+grep -qiE 'Host port|already in use|InvalidParameterValue' <<<"$ERR" || {
 	echo "FAIL: conflict error unclear: ${ERR}" >&2
 	exit 1
 }

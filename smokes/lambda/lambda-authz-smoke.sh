@@ -110,15 +110,15 @@ BODY="$(cat "$OUT")"
 echo "Payload=${BODY}"
 
 # Must NOT have succeeded the put.
-if echo "$BODY" | grep -qE '"wrote"[[:space:]]*:[[:space:]]*true|"ok"[[:space:]]*:[[:space:]]*true'; then
+if grep -qE '"wrote"[[:space:]]*:[[:space:]]*true|"ok"[[:space:]]*:[[:space:]]*true' <<<"$BODY"; then
 	# ok:true with wrote is failure of the sad path
-	if echo "$BODY" | grep -qE '"wrote"[[:space:]]*:[[:space:]]*true'; then
+	if grep -qE '"wrote"[[:space:]]*:[[:space:]]*true' <<<"$BODY"; then
 		echo "FAIL: put succeeded; expected AccessDenied under empty role" >&2
 		exit 1
 	fi
 fi
 
-if ! echo "$BODY" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized|Forbidden|Access Denied'; then
+if ! grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized|Forbidden|Access Denied' <<<"$BODY"; then
 	echo "FAIL: expected AccessDenied-class error in payload:" >&2
 	echo "$BODY" >&2
 	exit 1

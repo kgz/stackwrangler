@@ -165,7 +165,7 @@ if [[ "$DENY_STATUS" != "STOPPED" ]]; then
 	echo "FAIL: deny secrets task expected STOPPED, got ${DENY_STATUS}" >&2
 	exit 1
 fi
-if ! echo "$DENY_REASON" | grep -qiE 'ResourceInitializationError|AccessDenied|not authorized|unable to retrieve secret'; then
+if ! grep -qiE 'ResourceInitializationError|AccessDenied|not authorized|unable to retrieve secret' <<<"$DENY_REASON"; then
 	echo "FAIL: expected ResourceInitializationError in stoppedReason, got: ${DENY_REASON}" >&2
 	exit 1
 fi
@@ -433,11 +433,11 @@ if [[ "$USER_CFG" != "1000:1000" ]]; then
 fi
 
 USER_LOGS="$(docker logs "$USER_DOCKER" 2>&1 || true)"
-if ! echo "$USER_LOGS" | grep -q 'uid=1000'; then
+if ! grep -q 'uid=1000' <<<"$USER_LOGS"; then
 	echo "FAIL: container did not run as uid=1000; logs: ${USER_LOGS}" >&2
 	exit 1
 fi
-if ! echo "$USER_LOGS" | grep -q 'gid=1000'; then
+if ! grep -q 'gid=1000' <<<"$USER_LOGS"; then
 	echo "FAIL: container did not run as gid=1000; logs: ${USER_LOGS}" >&2
 	exit 1
 fi

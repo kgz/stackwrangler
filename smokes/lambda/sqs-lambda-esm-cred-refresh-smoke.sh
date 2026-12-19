@@ -130,7 +130,7 @@ s3_bodies() {
 		done
 }
 has_body() {
-	s3_bodies | grep -Fqx "$1"
+	s3_bodies | grep -Fx "$1" >/dev/null
 }
 wait_body() {
 	local body="$1" secs="${2:-60}" got=""

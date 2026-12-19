@@ -151,7 +151,7 @@ PY
 read -r SAK SSK SST <"$WORK/prod-ok.json.env"
 IDENT="$(AWS_ACCESS_KEY_ID="$SAK" AWS_SECRET_ACCESS_KEY="$SSK" AWS_SESSION_TOKEN="$SST" \
 	aws sts get-caller-identity --query Arn --output text)"
-echo "$IDENT" | grep -q "$PROD_ROLE" || { echo "FAIL: caller $IDENT" >&2; exit 1; }
+grep -q "$PROD_ROLE" <<<"$IDENT" || { echo "FAIL: caller $IDENT" >&2; exit 1; }
 echo "OK: prod sub assumed ${PROD_ROLE}"
 
 assume "$PROD_ARN" "$FEATURE_TOKEN" "$WORK/feature.json"
@@ -221,14 +221,14 @@ USER_KEY="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["AccessKey"]
 USER_SECRET="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["AccessKey"]["SecretAccessKey"])' <<<"$KEYS_JSON")"
 as_user() { AWS_ACCESS_KEY_ID="$USER_KEY" AWS_SECRET_ACCESS_KEY="$USER_SECRET" aws "$@"; }
 
-as_user iam get-role --role-name "$TAGGED_ROLE" --query 'Role.RoleName' --output text | grep -qx "$TAGGED_ROLE"
+as_user iam get-role --role-name "$TAGGED_ROLE" --query 'Role.RoleName' --output text | grep -x "$TAGGED_ROLE" >/dev/null
 echo "OK: GetRole allowed for aws:ResourceTag/env=prod"
 set +e
 TAG_OUT="$(as_user iam get-role --role-name "$PLAIN_ROLE" 2>&1)"
 TAG_RC=$?
 set -e
 [[ "$TAG_RC" -ne 0 ]] || { echo "FAIL: untagged GetRole succeeded" >&2; exit 1; }
-echo "$TAG_OUT" | grep -qiE 'AccessDenied|not authorized' || { echo "FAIL: $TAG_OUT" >&2; exit 1; }
+grep -qiE 'AccessDenied|not authorized' <<<"$TAG_OUT" || { echo "FAIL: $TAG_OUT" >&2; exit 1; }
 echo "OK: GetRole denied without aws:ResourceTag/env=prod"
 
 as_user events put-rule --name "$RULE" --event-pattern '{"source":["awsbox.oidc"]}' >/dev/null
@@ -245,6 +245,6 @@ if [[ "$SFN_RC" -eq 0 ]]; then
 	echo "FAIL: PassRole to states succeeded" >&2
 	exit 1
 fi
-echo "$SFN_OUT" | grep -q 'iam:PassRole' || { echo "FAIL: $SFN_OUT" >&2; exit 1; }
+grep -q 'iam:PassRole' <<<"$SFN_OUT" || { echo "FAIL: $SFN_OUT" >&2; exit 1; }
 echo "OK: PassRole denied for iam:PassedToService=states.amazonaws.com"
 echo "OK: oidc smoke"

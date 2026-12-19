@@ -38,7 +38,7 @@ aws iam put-role-policy --role-name "$ROLE" --policy-name send-sqs --policy-docu
 parity_wait_iam 12
 
 aws scheduler create-schedule-group --name "$GROUP" >/dev/null
-aws scheduler get-schedule-group --name "$GROUP" --query 'Name' --output text | grep -qx "$GROUP" \
+aws scheduler get-schedule-group --name "$GROUP" --query 'Name' --output text | grep -x "$GROUP" >/dev/null \
 	|| parity_die "schedule group ${GROUP} missing"
 
 create_sched() {
@@ -83,7 +83,7 @@ done
 [[ -n "$AT" ]] || parity_die "CreateSchedule failed after IAM retries"
 
 aws scheduler get-schedule --name "$SCHED" --group-name "$GROUP" \
-	--query 'ScheduleExpression' --output text | grep -qx "at(${AT})" \
+	--query 'ScheduleExpression' --output text | grep -x "at(${AT})" >/dev/null \
 	|| parity_die "schedule expression mismatch"
 
 echo "waiting for at(${AT}) → SQS…"
@@ -96,10 +96,10 @@ for _ in $(seq 1 45); do
 			--wait-time-seconds 1 \
 			--output json
 	)"
-	echo "$recv" | grep -q "$BODY" && break
+	grep -q "$BODY" <<<"$recv" && break
 	sleep 1
 done
-echo "$recv" | grep -q "$BODY" || parity_die "no SQS message with probe=${BODY} after at(${AT})"
+grep -q "$BODY" <<<"$recv" || parity_die "no SQS message with probe=${BODY} after at(${AT})"
 
 parity_pass "scheduler group + at() → SQS (${GROUP}/${SCHED})"
 parity_finish

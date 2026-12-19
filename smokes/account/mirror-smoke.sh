@@ -46,8 +46,8 @@ chmod +x "$FAKE_DIR/aws"
 
 echo "sad: dry-run lists reads and does not call aws"
 DRY="$(PATH="$FAKE_DIR:$PATH" "$ROOT/bin/awsl" mirror dry-run)"
-printf '%s\n' "$DRY" | grep -q 'ec2:DescribeVpcs' || fail "dry-run missing DescribeVpcs"
-printf '%s\n' "$DRY" | grep -q 'secretsmanager:ListSecrets' || fail "dry-run missing ListSecrets"
+grep -q 'ec2:DescribeVpcs' <<<"$DRY" || fail "dry-run missing DescribeVpcs"
+grep -q 'secretsmanager:ListSecrets' <<<"$DRY" || fail "dry-run missing ListSecrets"
 python3 - "$DRY" <<'PY'
 import sys
 text = sys.argv[1]

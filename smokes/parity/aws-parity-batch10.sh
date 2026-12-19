@@ -46,11 +46,11 @@ deny_until() {
 		out="$("$@" 2>&1)"
 		rc=$?
 		set -e
-		if echo "$out" | grep -qiE 'InvalidClientTokenId|UnrecognizedClientException|AuthFailure|does not exist in our records|InvalidAccessKeyId'; then
+		if grep -qiE 'InvalidClientTokenId|UnrecognizedClientException|AuthFailure|does not exist in our records|InvalidAccessKeyId' <<<"$out"; then
 			sleep 2
 			continue
 		fi
-		if [[ "$rc" -ne 0 ]] && echo "$out" | grep -qiE 'AccessDenied|UnauthorizedOperation|not authorized|ExplicitDeny|Forbidden'; then
+		if [[ "$rc" -ne 0 ]] && grep -qiE 'AccessDenied|UnauthorizedOperation|not authorized|ExplicitDeny|Forbidden' <<<"$out"; then
 			pass "$label"
 			return 0
 		fi
@@ -134,7 +134,7 @@ if [[ "${AWSBOX_PARITY_SKIP_REAL:-0}" != "1" ]]; then
 	[[ "$FC" == "0" ]] && pass "real put-events" || fail "real put-events failed=$FC"
 	aws_r events put-rule --name "$RULE" --event-pattern '{"source":["awsbox.parity"]}' --state ENABLED >/dev/null
 	on_cleanup "aws_r events delete-rule --name '$RULE'"
-	aws_r events describe-rule --name "$RULE" --query Name --output text | grep -qx "$RULE" && pass "real events rule" || fail "real events rule"
+	aws_r events describe-rule --name "$RULE" --query Name --output text | grep -x "$RULE" >/dev/null && pass "real events rule" || fail "real events rule"
 	mk_deny_user "awsbox-parity-eb-deny-${TS}" "awsbox-parity-deny-eb-${TS}" \
 		'{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Action":"events:PutEvents","Resource":"*"}]}'
 	deny_until "real events deny" env AWS_ACCESS_KEY_ID="$AK" AWS_SECRET_ACCESS_KEY="$SK" aws --region "$REAL_REGION" events put-events --entries '[{"Source":"x","DetailType":"y","Detail":"{}"}]'

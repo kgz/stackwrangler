@@ -96,7 +96,7 @@ OUT="$(as_role sns subscribe --topic-arn "$TOPIC_ARN" --protocol sqs \
 RC=$?
 set -e
 [[ "$RC" -ne 0 ]] || { echo "FAIL: other-queue subscribe succeeded" >&2; exit 1; }
-echo "$OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|IAM DENY' \
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny|IAM DENY' <<<"$OUT" \
 	|| { echo "FAIL: other-queue: $OUT" >&2; exit 1; }
 echo "OK: Subscribe other-queue denied"
 
@@ -106,6 +106,6 @@ OUT="$(as_role sns subscribe --topic-arn "$TOPIC_ARN" --protocol https \
 RC=$?
 set -e
 [[ "$RC" -ne 0 ]] || { echo "FAIL: https subscribe succeeded" >&2; exit 1; }
-echo "$OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|IAM DENY' \
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny|IAM DENY' <<<"$OUT" \
 	|| { echo "FAIL: https: $OUT" >&2; exit 1; }
 echo "OK: Subscribe protocol https denied"

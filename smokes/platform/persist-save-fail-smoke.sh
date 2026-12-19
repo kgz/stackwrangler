@@ -100,9 +100,9 @@ echo "== graceful stop (forced ${FAIL_STORE} save fail) =="
 "${COMPOSE[@]}" -f "$OVERRIDE" stop localstack >/dev/null
 
 LOGS="$(docker logs "$CID" 2>&1 || true)"
-echo "$LOGS" | grep -q "Failed to save moto backend ssm:" \
+grep -q "Failed to save moto backend ssm:" <<<"$LOGS" \
 	|| fail "missing per-store ERROR for ssm (Forced fail not logged)"
-echo "$LOGS" | grep -E -q "will be lost on restart:.*ssm\.moto" \
+grep -E -q "will be lost on restart:.*ssm\.moto" <<<"$LOGS" \
 	|| fail "missing summary ERROR naming ${FAIL_STORE}"
 
 MANIFEST="$(read_manifest)" || fail "could not read _manifest.json from volume"
@@ -133,7 +133,7 @@ got="$(aws_emu s3 cp "s3://${BUCKET}/obj" -)" || fail "S3 object missing after r
 
 sec="$(aws_emu secretsmanager get-secret-value --secret-id "$SECRET_NAME" --query 'SecretString' --output text)" \
 	|| fail "secret missing after recreate"
-echo "$sec" | grep -q "$MARKER" || fail "secret value mismatch (${sec})"
+grep -q "$MARKER" <<<"$sec" || fail "secret value mismatch (${sec})"
 
 if aws_emu ssm get-parameter --name "$SSM_NAME" >/dev/null 2>&1; then
 	fail "SSM parameter survived despite ${FAIL_STORE} save failure"

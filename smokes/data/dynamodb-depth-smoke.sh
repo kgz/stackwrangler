@@ -52,7 +52,7 @@ expect_err() {
 	rc=$?
 	set -e
 	[[ "$rc" -ne 0 ]] || fail "expected error /${pat}/, command succeeded: $*"
-	echo "$out" | grep -qE "$pat" || fail "expected /${pat}/, got: $out"
+	grep -qE "$pat" <<<"$out" || fail "expected /${pat}/, got: $out"
 }
 
 jq_py() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
@@ -71,7 +71,7 @@ done
 [[ "$st" == "ACTIVE" ]] || fail "table not ACTIVE (${st})"
 
 DESC="$(aws dynamodb describe-table --table-name "$TABLE" --output json)"
-echo "$DESC" | jq_py "[g['IndexName'] for g in d['Table'].get('GlobalSecondaryIndexes',[])]" | grep -q "$INDEX" \
+echo "$DESC" | jq_py "[g['IndexName'] for g in d['Table'].get('GlobalSecondaryIndexes',[])]" | grep "$INDEX" >/dev/null \
 	|| fail "GSI ${INDEX} missing from describe-table"
 TABLE_ARN="$(echo "$DESC" | jq_py "d['Table']['TableArn']")"
 INDEX_ARN="${TABLE_ARN}/index/${INDEX}"
@@ -126,7 +126,7 @@ UPD="$(aws dynamodb update-item --table-name "$TABLE" --key "$KEY" \
 	--return-values ALL_NEW --output json)"
 [[ "$(echo "$UPD" | jq_py "d['Attributes']['uses']['N']")" == "1" ]] || fail "update uses: $UPD"
 [[ "$(echo "$UPD" | jq_py "d['Attributes']['lastUsed']['N']")" == "${NOW}" ]] || fail "update if_not_exists: $UPD"
-echo "$UPD" | jq_py "'tokenHash' in d['Attributes']" | grep -q False || fail "REMOVE tokenHash: $UPD"
+echo "$UPD" | jq_py "'tokenHash' in d['Attributes']" | grep False >/dev/null || fail "REMOVE tokenHash: $UPD"
 Q="$(aws dynamodb query --table-name "$TABLE" --index-name "$INDEX" \
 	--key-condition-expression 'tokenHash = :h' --expression-attribute-values '{":h":{"S":"hash-a"}}' --select COUNT --output json)"
 [[ "$(echo "$Q" | jq_py "d['Count']")" == "0" ]] || fail "item still in GSI after REMOVE of key attr: $Q"

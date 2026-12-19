@@ -213,20 +213,20 @@ EOF
 			;;
 	esac
 	blob="$(events_blob "$stack_deny")"
-	echo "$blob" | grep -qiE 'iam:GetRole' || {
+	grep -qiE 'iam:GetRole' <<<"$blob" || {
 		echo "FAIL (${label}): expected iam:GetRole in events" >&2
 		echo "$blob" >&2
 		teardown
 		return 1
 	}
-	echo "$blob" | grep -qiE 'not authorized|AccessDenied' || {
+	grep -qiE 'not authorized|AccessDenied' <<<"$blob" || {
 		echo "FAIL (${label}): expected AccessDenied in events" >&2
 		echo "$blob" >&2
 		teardown
 		return 1
 	}
 	# LocalEmu cites role/<name>; real IAM error text uses "role <name>".
-	echo "$blob" | grep -qE "role(/| )${app_role}" || {
+	grep -qE "role(/| )${app_role}" <<<"$blob" || {
 		echo "FAIL (${label}): expected pathless role ${app_role} in deny reason" >&2
 		echo "$blob" >&2
 		teardown

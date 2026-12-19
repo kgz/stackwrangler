@@ -296,8 +296,8 @@ echo "$LOGS"
 echo "EOF"
 [[ "$running" == "false" ]] || fail "probe still running"
 [[ "$exit_code" == "0" ]] || fail "probe exit=${exit_code}"
-echo "$LOGS" | grep -qE '"ok"[[:space:]]*:[[:space:]]*true' \
+grep -qE '"ok"[[:space:]]*:[[:space:]]*true' <<<"$LOGS" \
 	|| fail "probe JSON missing ok"
-echo "$LOGS" | grep -q 'java-ca-ok' || fail "probe missing payload"
+grep -q 'java-ca-ok' <<<"$LOGS" || fail "probe missing payload"
 
 echo "OK: ecs java endpoint CA (#771)"

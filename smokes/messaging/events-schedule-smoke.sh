@@ -91,11 +91,11 @@ deploy "awsbox-sched-noperm-${TS}" "$FN_NOPERM" "awsbox-sched-noperm-rule-${TS}"
 deploy "awsbox-sched-cron-${TS}" "$FN_CRON" "$RULE_CRON" ENABLED true 'cron(* * * * ? *)'
 deploy "awsbox-sched-${TS}" "$FN" "$RULE" ENABLED true
 
-aws events describe-rule --name "$RULE" --query 'ScheduleExpression' --output text | grep -qx 'rate(1 minute)' \
+aws events describe-rule --name "$RULE" --query 'ScheduleExpression' --output text | grep -x 'rate(1 minute)' >/dev/null \
 	|| fail "rule ${RULE} missing rate(1 minute)"
-aws events list-targets-by-rule --rule "$RULE" --query 'Targets[0].Arn' --output text | grep -q ":function:${FN}\$" \
+aws events list-targets-by-rule --rule "$RULE" --query 'Targets[0].Arn' --output text | grep ":function:${FN}\$" >/dev/null \
 	|| fail "rule ${RULE} target is not ${FN}"
-if aws lambda get-policy --function-name "$FN_NOPERM" --query Policy --output text 2>/dev/null | grep -q 'events.amazonaws.com'; then
+if aws lambda get-policy --function-name "$FN_NOPERM" --query Policy --output text 2>/dev/null | grep 'events.amazonaws.com' >/dev/null; then
 	fail "${FN_NOPERM} unexpectedly has an events.amazonaws.com policy"
 fi
 
@@ -114,7 +114,7 @@ done
 echo "invocations: rate=${N} cron=${NC}"
 
 aws events disable-rule --name "$RULE"
-aws events describe-rule --name "$RULE" --query 'State' --output text | grep -qx DISABLED \
+aws events describe-rule --name "$RULE" --query 'State' --output text | grep -x DISABLED >/dev/null \
 	|| fail "rule ${RULE} not DISABLED"
 # Let an invocation already in flight finish before taking the baseline.
 sleep 10

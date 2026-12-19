@@ -58,7 +58,7 @@ for _ in $(seq 1 90); do
 		--query 'DBInstances[0].Endpoint.Port' --output text 2>/dev/null || true)"
 	if [[ -n "$PORT" && "$PORT" != "None" ]]; then
 		if rds_endpoint_ready "$HOST" \
-			|| docker ps --format '{{.Names}}' | grep -q "localemu-rds-${ID}"; then
+			|| docker ps --format '{{.Names}}' | grep "localemu-rds-${ID}" >/dev/null; then
 			HOST=127.0.0.1
 			break
 		fi
@@ -94,7 +94,7 @@ if [[ "$RC" -eq 0 ]]; then
 	echo "$OUT" >&2
 	exit 1
 fi
-if ! echo "$OUT" | grep -qiE 'password authentication failed|fe_sendauth|authentication failed|FATAL'; then
+if ! grep -qiE 'password authentication failed|fe_sendauth|authentication failed|FATAL' <<<"$OUT"; then
 	echo "FAIL: expected auth failure in output:" >&2
 	echo "$OUT" >&2
 	exit 1

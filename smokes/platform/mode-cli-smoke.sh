@@ -11,9 +11,9 @@ fail() {
 }
 
 usage="$("$ROOT/bin/stackwrangler" 2>&1 || true)"
-echo "$usage" | grep -q -- '--test' || fail "usage missing --test"
-echo "$usage" | grep -q -- '--dev' || fail "usage missing --dev"
-echo "$usage" | grep -q reset || fail "usage missing reset"
+grep -q -- '--test' <<<"$usage" || fail "usage missing --test"
+grep -q -- '--dev' <<<"$usage" || fail "usage missing --dev"
+grep -q reset <<<"$usage" || fail "usage missing reset"
 
 # Intended wipe paths for reset (marker-only — do not call full stackwrangler reset).
 mkdir -p "$ROOT/.awsbox/dev/localemu" "$ROOT/.awsbox/dev/ecr"
@@ -37,8 +37,8 @@ grep -qF 'localemu-rds-*-data' "$ROOT/bin/stackwrangler" || fail "reset missing 
 
 # status shows mode without requiring a live stack
 out="$("$ROOT/bin/stackwrangler" status 2>&1 || true)"
-echo "$out" | grep -qE '^mode:[[:space:]]+test' || fail "status missing mode: test"
-echo "$out" | grep -qE '^persist:[[:space:]]+off' || fail "status missing persist: off"
+grep -qE '^mode:[[:space:]]+test' <<<"$out" || fail "status missing mode: test"
+grep -qE '^persist:[[:space:]]+off' <<<"$out" || fail "status missing persist: off"
 
 # Leftover .awsbox/dev must not appear in test-mode compose (smokes stay hermetic).
 mkdir -p "$ROOT/.awsbox/dev/localemu" "$ROOT/.awsbox/dev/ecr"
@@ -47,22 +47,22 @@ echo leftover >"$ROOT/.awsbox/dev/localemu/leftover"
 export STACKWRANGLER_PERSISTENCE=0
 export STACKWRANGLER_SEAWEED_VOLUME=seaweed-data
 cfg_test="$(docker compose -f "$ROOT/docker-compose.yml" config 2>/dev/null)" || fail "compose config (test) failed"
-echo "$cfg_test" | grep -qE 'PERSISTENCE:[[:space:]]*"?0"?' || fail "test compose missing PERSISTENCE=0"
-echo "$cfg_test" | grep -q '.awsbox/dev/localemu' && fail "test compose must not bind .awsbox/dev/localemu" || true
-echo "$cfg_test" | grep -q '.awsbox/dev/ecr' && fail "test compose must not bind .awsbox/dev/ecr" || true
-if echo "$cfg_test" | grep -q '.awsbox/dev/'; then
+grep -qE 'PERSISTENCE:[[:space:]]*"?0"?' <<<"$cfg_test" || fail "test compose missing PERSISTENCE=0"
+grep -q '.awsbox/dev/localemu' <<<"$cfg_test" && fail "test compose must not bind .awsbox/dev/localemu" || true
+grep -q '.awsbox/dev/ecr' <<<"$cfg_test" && fail "test compose must not bind .awsbox/dev/ecr" || true
+if grep -q '.awsbox/dev/' <<<"$cfg_test"; then
 	fail "test compose must not reference .awsbox/dev (leftover dir ignored)"
 fi
-echo "$cfg_test" | grep -q 'seaweed-data-dev' && fail "test compose must not use seaweed-data-dev" || true
+grep -q 'seaweed-data-dev' <<<"$cfg_test" && fail "test compose must not use seaweed-data-dev" || true
 
 # Compose config for --dev wiring (no up): dry-check override file + env
 export STACKWRANGLER_PERSISTENCE=1
 export STACKWRANGLER_SEAWEED_VOLUME=seaweed-data-dev
 cfg="$(docker compose -f "$ROOT/docker-compose.yml" -f "$ROOT/docker-compose.dev.yml" config 2>/dev/null)" || fail "compose config with dev override failed"
-echo "$cfg" | grep -qE 'PERSISTENCE:[[:space:]]*"?1"?' || fail "dev compose missing PERSISTENCE=1"
-echo "$cfg" | grep -q '.awsbox/dev/localemu' || fail "dev compose missing localemu bind"
-echo "$cfg" | grep -q '.awsbox/dev/ecr' || fail "dev compose missing ecr bind"
-echo "$cfg" | grep -q 'seaweed-data-dev' || fail "dev compose missing seaweed-data-dev"
+grep -qE 'PERSISTENCE:[[:space:]]*"?1"?' <<<"$cfg" || fail "dev compose missing PERSISTENCE=1"
+grep -q '.awsbox/dev/localemu' <<<"$cfg" || fail "dev compose missing localemu bind"
+grep -q '.awsbox/dev/ecr' <<<"$cfg" || fail "dev compose missing ecr bind"
+grep -q 'seaweed-data-dev' <<<"$cfg" || fail "dev compose missing seaweed-data-dev"
 # #763: --dev restart policy on core compose services (full list in
 # smokes/platform/dev-restart-policy-smoke.sh).
 printf '%s\n' "$cfg" | python3 -c "

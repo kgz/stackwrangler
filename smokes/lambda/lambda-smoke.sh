@@ -76,7 +76,7 @@ BODY="$(cat /tmp/awsbox-lambda-out.json)"
 echo "StatusCode=${OUT}"
 echo "Payload=${BODY}"
 
-echo "$BODY" | grep -q '"ok": *true\|"ok":true' || {
+grep -q '"ok": *true\|"ok":true' <<<"$BODY" || {
 	echo "FAIL: unexpected payload" >&2
 	exit 1
 }

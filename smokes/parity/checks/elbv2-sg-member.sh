@@ -212,7 +212,7 @@ else
 		ENI_SGS="$(aws ec2 describe-network-interfaces --filters "Name=vpc-id,Values=${VPC}" \
 			--query "NetworkInterfaces[?contains(Description, 'ELB') || contains(Description, 'elbv2')].Groups[].GroupId" --output text)"
 	fi
-	echo "$ENI_SGS" | tr '\t' '\n' | grep -qx "$SG_A" \
+	echo "$ENI_SGS" | tr '\t' '\n' | grep -x "$SG_A" >/dev/null \
 		|| parity_die "LB ENIs missing SG_A=${SG_A} (got ${ENI_SGS})"
 	parity_pass "real: LB ENIs members of SG_A"
 fi

@@ -65,6 +65,6 @@ grep -q '"ok": *true\|"ok":true' /tmp/awsbox-cfn-out.json
 
 LIST="$(aws s3 ls "s3://${BUCKET}/writes/" || true)"
 echo "$LIST"
-echo "$LIST" | grep -q .
+grep -q . <<<"$LIST"
 
 echo "OK: cloudformation S3+Lambda (${STACK} / ${BUCKET} / ${FN})"

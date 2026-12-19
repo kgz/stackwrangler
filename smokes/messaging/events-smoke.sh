@@ -22,7 +22,7 @@ cleanup() {
 }
 trap cleanup EXIT
 ENTRIES="$(python3 -c "import json; print(json.dumps([{'Source':'awsbox.smoke','DetailType':'ping','Detail':json.dumps({'ts':$TS})}]))")"
-aws events put-events --entries "$ENTRIES" --query 'FailedEntryCount' --output text | grep -qx 0
+aws events put-events --entries "$ENTRIES" --query 'FailedEntryCount' --output text | grep -x 0 >/dev/null
 aws events put-rule --name "$RULE" --event-pattern '{"source":["awsbox.smoke"]}' --state ENABLED >/dev/null
-aws events describe-rule --name "$RULE" --query 'Name' --output text | grep -qx "$RULE"
+aws events describe-rule --name "$RULE" --query 'Name' --output text | grep -x "$RULE" >/dev/null
 echo "OK: events put-events + rule (${RULE})"

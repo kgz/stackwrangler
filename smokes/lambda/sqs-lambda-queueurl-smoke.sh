@@ -87,13 +87,13 @@ BODY="qurl-${TS}"
 META="$(aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out \
 	--payload "{\"body\":\"${BODY}\"}" "$OUT")"
 PAYLOAD="$(cat "$OUT")"
-if echo "$META" | grep -q FunctionError; then
+if grep -q FunctionError <<<"$META"; then
 	fail "invoke FunctionError (meta=${META}; payload=${PAYLOAD})"
 fi
-if echo "$PAYLOAD" | grep -qiE 'ENOTFOUND|getaddrinfo'; then
+if grep -qiE 'ENOTFOUND|getaddrinfo' <<<"$PAYLOAD"; then
 	fail "Lambda could not resolve QueueUrl host (payload=${PAYLOAD})"
 fi
-echo "$PAYLOAD" | grep -qE '"ok"[[:space:]]*:[[:space:]]*true' \
+grep -qE '"ok"[[:space:]]*:[[:space:]]*true' <<<"$PAYLOAD" \
 	|| fail "handler did not return ok (payload=${PAYLOAD})"
 
 got=""

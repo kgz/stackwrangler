@@ -65,8 +65,8 @@ expect_deny() {
 	rc=$?
 	set -e
 	[[ "$rc" -ne 0 ]] || { echo "FAIL: ${label} succeeded" >&2; exit 1; }
-	echo "$out" | grep -qiE 'AccessDenied' || { echo "FAIL: ${label} expected AccessDenied: ${out}" >&2; exit 1; }
-	echo "$out" | grep -qi 'explicit deny in a resource-based policy' \
+	grep -qiE 'AccessDenied' <<<"$out" || { echo "FAIL: ${label} expected AccessDenied: ${out}" >&2; exit 1; }
+	grep -qi 'explicit deny in a resource-based policy' <<<"$out" \
 		|| { echo "FAIL: ${label} missing resource-based deny phrase: ${out}" >&2; exit 1; }
 	echo "OK: ${label}"
 }

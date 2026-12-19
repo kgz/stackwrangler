@@ -173,7 +173,7 @@ host_port_busy() {
 	if ! command -v ss >/dev/null 2>&1; then
 		return 1
 	fi
-	ss -H -ltn "sport = :${port}" 2>/dev/null | grep -q .
+	ss -H -ltn "sport = :${port}" 2>/dev/null | grep . >/dev/null
 }
 
 # Compose project for this checkout (directory name, or COMPOSE_PROJECT_NAME / compose name:).

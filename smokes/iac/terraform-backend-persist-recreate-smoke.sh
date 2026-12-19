@@ -213,7 +213,7 @@ echo "== assert state object + lock table before recreate =="
 aws_emu s3api head-object --bucket "$STATE_BUCKET" --key "$STATE_KEY" >/dev/null \
 	|| fail "state object missing before recreate"
 aws_emu dynamodb describe-table --table-name "$LOCK_TABLE" \
-	--query 'Table.TableStatus' --output text | grep -qx ACTIVE \
+	--query 'Table.TableStatus' --output text | grep -x ACTIVE >/dev/null \
 	|| fail "lock table not ACTIVE before recreate"
 
 echo "== recreate LocalEmu (PERSISTENCE volume kept) =="
@@ -225,7 +225,7 @@ echo "== assert state object + lock table after recreate =="
 aws_emu s3api head-object --bucket "$STATE_BUCKET" --key "$STATE_KEY" >/dev/null \
 	|| fail "state object missing after recreate"
 aws_emu dynamodb describe-table --table-name "$LOCK_TABLE" \
-	--query 'Table.TableStatus' --output text | grep -qx ACTIVE \
+	--query 'Table.TableStatus' --output text | grep -x ACTIVE >/dev/null \
 	|| fail "lock table not ACTIVE after recreate"
 
 echo "app: plan after recreate (expect no changes)"

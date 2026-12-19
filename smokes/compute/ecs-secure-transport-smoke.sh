@@ -142,17 +142,17 @@ done
 [[ -n "$NAME" ]] || fail "task container not running"
 
 ENV_OUT="$(docker exec "$NAME" printenv)"
-echo "$ENV_OUT" | grep -qE '^AWS_ENDPOINT_URL=https://localemu\.awsbox:' \
+grep -qE '^AWS_ENDPOINT_URL=https://localemu\.awsbox:' <<<"$ENV_OUT" \
 	|| fail "expected https://localemu.awsbox endpoint: $ENV_OUT"
-echo "$ENV_OUT" | grep -q '^AWS_CA_BUNDLE=/etc/awsbox/certs/ca-bundle.crt$' \
+grep -q '^AWS_CA_BUNDLE=/etc/awsbox/certs/ca-bundle.crt$' <<<"$ENV_OUT" \
 	|| fail "missing AWS_CA_BUNDLE: $ENV_OUT"
-echo "$ENV_OUT" | grep -q '^NODE_EXTRA_CA_CERTS=/etc/awsbox/certs/ca.crt$' \
+grep -q '^NODE_EXTRA_CA_CERTS=/etc/awsbox/certs/ca.crt$' <<<"$ENV_OUT" \
 	|| fail "missing NODE_EXTRA_CA_CERTS: $ENV_OUT"
-echo "$ENV_OUT" | grep -q '^SSL_CERT_FILE=/etc/awsbox/certs/ca-bundle.crt$' \
+grep -q '^SSL_CERT_FILE=/etc/awsbox/certs/ca-bundle.crt$' <<<"$ENV_OUT" \
 	|| fail "missing SSL_CERT_FILE: $ENV_OUT"
-echo "$ENV_OUT" | grep -qE '^PHP_INI_SCAN_DIR=.*(/etc/awsbox/php)' \
+grep -qE '^PHP_INI_SCAN_DIR=.*(/etc/awsbox/php)' <<<"$ENV_OUT" \
 	|| fail "missing PHP_INI_SCAN_DIR: $ENV_OUT"
-echo "$ENV_OUT" | grep -q 'JAVA_TOOL_OPTIONS=.*javax.net.ssl.trustStore=/etc/awsbox/certs/truststore.p12' \
+grep -q 'JAVA_TOOL_OPTIONS=.*javax.net.ssl.trustStore=/etc/awsbox/certs/truststore.p12' <<<"$ENV_OUT" \
 	|| fail "missing JAVA_TOOL_OPTIONS trustStore: $ENV_OUT"
 
 docker exec "$NAME" test -f /etc/awsbox/certs/ca.crt \
@@ -184,7 +184,7 @@ HTTP_DENY="$(
 HTTP_RC=$?
 set -e
 [[ "$HTTP_RC" -ne 0 ]] || fail "expected task http GetObject denied by SecureTransport: $HTTP_DENY"
-echo "$HTTP_DENY" | grep -qiE 'AccessDenied|ExplicitDeny|Denied|Forbidden|SecureTransport|\(403\)' \
+grep -qiE 'AccessDenied|ExplicitDeny|Denied|Forbidden|SecureTransport|\(403\)' <<<"$HTTP_DENY" \
 	|| fail "task http deny missing AccessDenied: $HTTP_DENY"
 
 # Task-role GetObject over https must succeed.
@@ -243,9 +243,9 @@ for _ in $(seq 1 90); do
 done
 [[ -n "$NAME_PRESERVE" ]] || fail "preserve task container not running"
 PRESERVE_OUT="$(docker exec "$NAME_PRESERVE" printenv)"
-echo "$PRESERVE_OUT" | grep -q '^SSL_CERT_FILE=/mnt/dev/cert.pem$' \
+grep -q '^SSL_CERT_FILE=/mnt/dev/cert.pem$' <<<"$PRESERVE_OUT" \
 	|| fail "task-def SSL_CERT_FILE overwritten: $PRESERVE_OUT"
-echo "$PRESERVE_OUT" | grep -q '^AWS_CA_BUNDLE=/etc/awsbox/certs/ca-bundle.crt$' \
+grep -q '^AWS_CA_BUNDLE=/etc/awsbox/certs/ca-bundle.crt$' <<<"$PRESERVE_OUT" \
 	|| fail "missing AWS_CA_BUNDLE on preserve task: $PRESERVE_OUT"
 
 echo "OK: ecs secure-transport (#687, #764)"

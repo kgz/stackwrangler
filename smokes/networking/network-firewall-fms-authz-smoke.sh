@@ -73,7 +73,7 @@ OUT_NFW="$(AWS_ACCESS_KEY_ID="$DENIED_KEY" AWS_SECRET_ACCESS_KEY="$DENIED_SECRET
 RC_NFW=$?
 set -e
 [[ "$RC_NFW" -ne 0 ]] || { echo "FAIL: create-rule-group succeeded" >&2; exit 1; }
-echo "$OUT_NFW" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation' || {
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation' <<<"$OUT_NFW" || {
 	echo "FAIL: network-firewall: $OUT_NFW" >&2
 	exit 1
 }
@@ -97,7 +97,7 @@ OUT_FMS="$(AWS_ACCESS_KEY_ID="$DENIED_KEY" AWS_SECRET_ACCESS_KEY="$DENIED_SECRET
 RC_FMS=$?
 set -e
 [[ "$RC_FMS" -ne 0 ]] || { echo "FAIL: put-policy succeeded" >&2; exit 1; }
-echo "$OUT_FMS" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation' || {
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny|UnauthorizedOperation' <<<"$OUT_FMS" || {
 	echo "FAIL: fms: $OUT_FMS" >&2
 	exit 1
 }

@@ -240,7 +240,7 @@ PY
 sleep 2
 for name in "target.${ZONE_NAME}" "api.${ZONE_NAME}" "www.${ZONE_NAME}"; do
 	out="$(resolve_a "$name")"
-	echo "$out" | grep -q "203.0.113.50" || fail "dig @127.0.0.1 ${name} expected 203.0.113.50, got: ${out:-empty}"
+	grep -q "203.0.113.50" <<<"$out" || fail "dig @127.0.0.1 ${name} expected 203.0.113.50, got: ${out:-empty}"
 	echo "ok dig @127.0.0.1 ${name} -> 203.0.113.50"
 done
 
@@ -285,7 +285,7 @@ PY
 }
 host_out=""
 for _ in $(seq 1 20); do
-	if host_out="$(resolve_a_host "target.${ZONE_NAME}" 2>/dev/null)" && echo "$host_out" | grep -q "203.0.113.50"; then
+	if host_out="$(resolve_a_host "target.${ZONE_NAME}" 2>/dev/null)" && grep -q "203.0.113.50" <<<"$host_out"; then
 		break
 	fi
 	host_out=""
@@ -333,7 +333,7 @@ DENY_ERR="$(AWS_ACCESS_KEY_ID="$DENY_KEY" AWS_SECRET_ACCESS_KEY="$DENY_SECRET" \
 DENY_RC=$?
 set -e
 [[ "$DENY_RC" -ne 0 ]] || fail "route53 list-hosted-zones succeeded for deny user"
-echo "$DENY_ERR" | grep -qiE 'AccessDenied|not authorized|ExplicitDenial|Denied' \
+grep -qiE 'AccessDenied|not authorized|ExplicitDenial|Denied' <<<"$DENY_ERR" \
 	|| fail "deny error missing AccessDenied: ${DENY_ERR}"
 echo "ok route53 ListHostedZones denied"
 

@@ -116,7 +116,7 @@ BAD="$(mysql_q 127.0.0.1 "$S_PORT" "$S_USER" "$WRONG" 'SELECT 1' 2>&1)"
 BAD_RC=$?
 set -e
 [[ "$BAD_RC" -ne 0 ]]
-echo "$BAD" | grep -qiE 'Access denied|ERROR 1045' || {
+grep -qiE 'Access denied|ERROR 1045' <<<"$BAD" || {
 	echo "FAIL: standalone wrong password did not deny: $BAD" >&2
 	exit 1
 }
@@ -210,7 +210,7 @@ RO="$(mysql_q 127.0.0.1 "$R_PORT" "$W_USER" "$W_PASS" \
 RO_RC=$?
 set -e
 [[ "$RO_RC" -ne 0 ]]
-echo "$RO" | grep -qiE 'read-only|read only|ERROR 1290' || {
+grep -qiE 'read-only|read only|ERROR 1290' <<<"$RO" || {
 	echo "FAIL: reader accepted a write: $RO" >&2
 	exit 1
 }

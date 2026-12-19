@@ -73,7 +73,7 @@ expect_deny() {
 		echo "FAIL: ${label}: expected deny, succeeded: ${out}" >&2
 		return 1
 	}
-	echo "$out" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Forbidden' || {
+	grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Forbidden' <<<"$out" || {
 		echo "FAIL: ${label}: expected AccessDenied-class error: ${out}" >&2
 		return 1
 	}

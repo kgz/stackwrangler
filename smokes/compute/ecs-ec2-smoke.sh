@@ -148,7 +148,7 @@ DENY_OUT="$(
 DENY_RC=$?
 set -e
 [[ "$DENY_RC" -ne 0 ]] || fail "CreateService succeeded for the deny user"
-echo "$DENY_OUT" | grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized' \
+grep -qiE 'AccessDenied|not authorized|ExplicitDeny|Unauthorized' <<<"$DENY_OUT" \
 	|| fail "expected AccessDenied, got: ${DENY_OUT}"
 echo "OK: CreateService AccessDenied"
 
@@ -340,7 +340,7 @@ host_port_of() {
 }
 
 wait_healthy "$TG" 2
-echo "$(tg_ids "$TG")" | grep -qx "$IID" || fail "targets are not the ASG instance"
+echo "$(tg_ids "$TG")" | grep -x "$IID" >/dev/null || fail "targets are not the ASG instance"
 PORTS_BEFORE="$(tg_ports "$TG")"
 echo "ports=${PORTS_BEFORE}"
 [[ "$(echo "$PORTS_BEFORE" | wc -w)" -eq 2 ]] || fail "expected 2 host ports (${PORTS_BEFORE})"
@@ -379,9 +379,9 @@ for _ in $(seq 1 40); do
 	echo "health after kill healthy=${HN}"
 	PORTS_AFTER="$(tg_ports "$TG")"
 	if [[ "$HN" == "2" ]] && [[ "$(echo "$PORTS_AFTER" | wc -w)" -eq 2 ]] \
-		&& ! echo " ${PORTS_AFTER} " | grep -q " ${DEAD_PORT} "; then
+		&& ! echo " ${PORTS_AFTER} " | grep " ${DEAD_PORT} " >/dev/null; then
 		NAMES2="$(nlb_names "$NLB_PORT" || true)"
-		if ! echo "$NAMES2" | grep -qx "$VICTIM"; then
+		if ! grep -qx "$VICTIM" <<<"$NAMES2"; then
 			UNIQUE2="$(echo "$NAMES2" | sort -u | grep -c . || true)"
 			if [[ "$UNIQUE2" -eq 2 ]]; then
 				REPLACED=1
@@ -441,7 +441,7 @@ for _ in $(seq 1 45); do
 	if [[ "$HN" == "2" ]]; then
 		NAMES_P="$(nlb_names "$NLB_PORT" || true)"
 		if [[ "$(echo "$NAMES_P" | grep -c '^v2-')" -eq 12 ]] \
-			&& ! echo "$NAMES_P" | grep -qx "v2-${VICTIM2}" \
+			&& ! grep -qx "v2-${VICTIM2}" <<<"$NAMES_P" \
 			&& [[ "$(echo "$NAMES_P" | sort -u | grep -c .)" -eq 2 ]]; then
 			PEND_OK=1
 			break
@@ -617,7 +617,7 @@ for _ in $(seq 1 40); do
 	STILL_GREEN="$(aws elbv2 describe-listeners --listener-arns "$LIS_BG" --query 'Listeners[0].DefaultActions[0].TargetGroupArn' --output text)"
 	if [[ "$HN" == "1" && -n "$NEW_PORT" && "$NEW_PORT" != "$GPORT" && "$STILL_GREEN" == "$TG_GREEN" ]]; then
 		NEW_NAMES="$(nlb_names "$BG_PORT" || true)"
-		if ! echo "$NEW_NAMES" | grep -qx "v2-${GREEN_NAME}"; then
+		if ! grep -qx "v2-${GREEN_NAME}" <<<"$NEW_NAMES"; then
 			GREEN_REPLACED=1
 			break
 		fi
