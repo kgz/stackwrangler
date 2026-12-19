@@ -69,7 +69,7 @@ test.describe('CloudFormation drift + notification chrome (#564)', () => {
           '--output',
           'text',
         ]).trim()
-        if (st === 'CREATE_COMPLETE' || st === 'CREATE_FAILED') break
+        if (st.endsWith('_COMPLETE') || st.endsWith('_FAILED')) break
         await new Promise((r) => setTimeout(r, 2000))
       }
 
@@ -98,7 +98,11 @@ test.describe('CloudFormation drift + notification chrome (#564)', () => {
       await expect(page.getByTestId('cfn-detect-drift')).toHaveText('Detect drift')
       await expect(page.getByTestId('cfn-view-drift')).toHaveText('View drift results')
     } finally {
-      aws(['cloudformation', 'delete-stack', '--stack-name', stack])
+      try {
+        aws(['cloudformation', 'delete-stack', '--stack-name', stack])
+      } catch {
+        /* ignore */
+      }
     }
   })
 })
