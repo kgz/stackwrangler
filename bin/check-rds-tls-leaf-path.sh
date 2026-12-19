@@ -57,6 +57,18 @@ with tempfile.TemporaryDirectory() as tmp:
     check((inst / "db").is_dir(), "'db' leaf removed for an id that normalises to empty")
     check((inst / "keep").is_dir(), "unrelated leaf removed")
 
+    # Symlinked leaves (outside TLS_DIR or onto a sibling leaf) drop only the link.
+    outside = Path(tmp) / "outside"
+    (outside / "server-cert.pem").write_text("x")
+    (inst / "evil").symlink_to(outside, target_is_directory=True)
+    (inst / "alias").symlink_to(inst / "keep", target_is_directory=True)
+    mod.remove_instance_leaf("evil")
+    mod.remove_instance_leaf("alias")
+    check((outside / "server-cert.pem").is_file(), "removed through symlink to outside dir")
+    check((inst / "keep" / "server-cert.pem").is_file(), "removed through symlink to sibling leaf")
+    check(not (inst / "evil").is_symlink(), "outside symlink itself not dropped")
+    check(not (inst / "alias").is_symlink(), "sibling symlink itself not dropped")
+
     mod.remove_instance_leaf("MyId")
     check(not (inst / "myid").exists(), "MyId did not remove rds-instances/myid")
     mod.remove_instance_leaf("../x")

@@ -110,7 +110,15 @@ def remove_instance_leaf(db_instance_id: str) -> None:
     import shutil
 
     root = (TLS_DIR / INSTANCES_DIRNAME).resolve()
-    inst_dir = (root / safe).resolve()
+    link = root / safe
+    if link.is_symlink():
+        # Drop the link itself; never delete whatever it points at.
+        try:
+            link.unlink()
+        except Exception:
+            LOG.warning("rds TLS leaf symlink cleanup failed for %s", db_instance_id, exc_info=True)
+        return
+    inst_dir = link.resolve()
     if inst_dir.parent != root:
         LOG.warning("rds TLS leaf cleanup refused for %r -> %s", db_instance_id, inst_dir)
         return
