@@ -62,8 +62,17 @@ if ! LOCALEMU_READY_BASE_CALLS="sts get-caller-identity;ec2 describe-vpcs --max-
 	docker logs "$CID" 2>&1 | tail -80 >&2
 	fail "emulator did not become ready on ${EP}"
 fi
-docker logs "$CID" 2>&1 | grep -q 'mirror resource-id pin enabled' || {
-	docker logs "$CID" >&2 || true
+# No `grep -q` on a live pipe: under pipefail an early grep exit makes docker logs fail.
+pin_loaded=0
+for _ in $(seq 1 30); do
+	if docker logs "$CID" 2>&1 | grep 'mirror resource-id pin enabled' >/dev/null; then
+		pin_loaded=1
+		break
+	fi
+	sleep 1
+done
+[[ "$pin_loaded" -eq 1 ]] || {
+	docker logs "$CID" 2>&1 | tail -80 >&2
 	fail "resource-id pin hook did not load"
 }
 
@@ -73,8 +82,8 @@ export AWS_DEFAULT_REGION=us-east-1
 export AWS_EC2_METADATA_DISABLED=true
 unset AWS_PROFILE AWS_ENDPOINT_URL AWS_SESSION_TOKEN || true
 
-AWSBOX_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
-AWSBOX_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
+STACKWRANGLER_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
+STACKWRANGLER_IAM_ENDPOINT="$EP" "$ROOT/bin/awsl" apply "$FIXTURE"
 
 python3 - "$FIXTURE" "$EP" <<'PY'
 import json, os, subprocess, sys
