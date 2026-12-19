@@ -20,7 +20,8 @@ call AWS and does not write a fixture. --out inside this repo is refused
 unless that path is gitignored.
 
 apply creates VPC, subnet, route table, and security group resources from a
-synthetic fixture on AWSBOX_IAM_ENDPOINT (default http://127.0.0.1:4566). The
+synthetic fixture on STACKWRANGLER_IAM_ENDPOINT (fallback AWSBOX_IAM_ENDPOINT,
+default http://127.0.0.1:4566). The
 endpoint must be loopback. Ids are pinned with the tag awsbox:resource-id,
 which LocalEmu honors after
 localemu-patches/init/start.d/20-mirror-resource-ids.py is loaded (recreate

@@ -591,6 +591,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | `awsl apply` fixture tags (Name, CDK subnet, Tier=private RT) + TF data sources | happy | covered | `./smokes/account/mirror-tags-smoke.sh` · [mirror.md](mirror.md) |
 | `awsl mirror --out` inside the repo (not gitignored) | sad/other | covered | `./smokes/account/mirror-smoke.sh` |
 | `awsl apply` non-local endpoint | sad/other | covered | `./smokes/account/mirror-smoke.sh` |
+| `awsl apply` non-local `STACKWRANGLER_IAM_ENDPOINT` shadowing a local `AWSBOX_IAM_ENDPOINT` (#1020) | sad/other | covered | `./smokes/account/mirror-smoke.sh` |
+| `awsl apply` non-local `AWSBOX_IAM_ENDPOINT` fallback (#1020) | sad/other | covered | `./smokes/account/mirror-smoke.sh` |
 | Real-account `awsl mirror` read (Describe/List/Get only) | happy | missing | [#220](https://github.com/kgz/awsl/issues/220) |
 | Create VPC/subnet/SG with `_custom_id_` + account id in OwnerId/STS/ARNs | happy | covered | `./smokes/account/custom-id-smoke.sh` · [custom-ids.md](custom-ids.md) |
 | Create route table, IGW, peering, instance, LB/TG suffix, REST/HTTP API, hosted zone, ECS cluster ARN with `_custom_id_` | happy | covered | `./smokes/account/custom-id-smoke.sh` |
