@@ -422,3 +422,4 @@
 612	backlog	Debt: API Gateway REST authorizer + Actions controls (from #543)
 899	backlog	Doc: WAFv2 console Web ACLs screenshot (from #324)
 905	backlog	Doc: Firewall Manager console screenshots (from #439)
+1001	in-review	Debt: dedupe shadowed _start_cluster_endpoint (from #988)
