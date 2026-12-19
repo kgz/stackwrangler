@@ -428,4 +428,4 @@
 1004	backlog	Debt: multi-account CI path for fms-sg-common-local parity check (from #998)
 1001	in-review	Debt: dedupe shadowed _start_cluster_endpoint (from #988)
 1014	in-review	defect: host-held pinned RDS port swallowed; smokes N+1 ports
-1016	backlog	Debt: CreateDBCluster pinned port held outside LocalEmu (from #1014)
+1016	in-review	Debt: CreateDBCluster pinned port held outside LocalEmu (from #1014)
