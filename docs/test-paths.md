@@ -21,6 +21,7 @@ Smokes live in `smokes/<area>/` ([smokes.md](smokes.md)). Paths below are `./smo
 | thin | Partial / incidental only |
 | missing | No automated check |
 | debt | Tracked gap (link the issue) |
+| pending | Script written, not yet run on the named target (e.g. real AWS awaiting cost approval); not scored |
 
 Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 
@@ -104,6 +105,13 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Trust `StringEquals` `aws:PrincipalOrgID` does not allow | sad/authz | covered | `./smokes/security/multi-account-smoke.sh` |
 | Cross-account resource policy Allow | sad/authz | covered | `./smokes/security/resource-policy-cross-account-smoke.sh` |
 | Real AWS: deny-user + empty role simulate PutObject | sad/authz | covered | `./smokes/parity/aws-parity-iam-denied.sh` (~$0; default creds) · [docs/aws-parity-agent-iam.md](aws-parity-agent-iam.md) |
+| Parity (local + real): NLB TCP listener → instance target healthy, serves run marker | happy | covered | `./smokes/parity/aws-parity-nlb-dataplane.sh` (local verified; real ≈$0.02, needs approval) · [aws-parity-networking.md](aws-parity-networking.md) · [#980](https://github.com/kgz/stackwrangler/issues/980) |
+| Parity (local + real): NLB deregistered target no longer served | sad/other | covered | `./smokes/parity/aws-parity-nlb-dataplane.sh` · [#980](https://github.com/kgz/stackwrangler/issues/980) |
+| Parity (local + real): private hosted zone ↔ VPC association (`ListHostedZonesByVPC`, associate/disassociate) | happy | covered | `./smokes/parity/aws-parity-r53-private-zone.sh` (local verified; real $0 if deleted <12h, needs approval) · [#980](https://github.com/kgz/stackwrangler/issues/980) |
+| Parity (local + real): disassociate last VPC → `LastVPCAssociation`; non-empty zone delete → `HostedZoneNotEmpty` | sad/other | covered | `./smokes/parity/aws-parity-r53-private-zone.sh` · [#980](https://github.com/kgz/stackwrangler/issues/980) |
+| Parity (local + real): ECS_CLUSTER user-data instance registers; EC2 service task RUNNING on it | happy | covered | `./smokes/parity/aws-parity-ecs-ec2.sh` (local verified; real ≈$0.01, needs approval) · [#980](https://github.com/kgz/stackwrangler/issues/980) |
+| Parity (local + real): EC2-only bridge task def with `--launch-type FARGATE` → `InvalidParameterException` | sad/other | covered | `./smokes/parity/aws-parity-ecs-ec2.sh` · [#980](https://github.com/kgz/stackwrangler/issues/980) |
+| Parity teardown leaves no tagged resources / no new EIP (fails loudly otherwise) | sad/other | covered | `PARITY_LEFTOVER_CHECK` in the three `aws-parity-*` scripts above · [parity-suites.md](parity-suites.md) |
 | Lambda MemorySize → Docker mem_limit; REPORT Max Memory Used from cgroup peak | happy | covered | `./smokes/lambda/lambda-memory-limit-smoke.sh` · [#688](https://github.com/kgz/stackwrangler/issues/688) |
 | Lambda MemorySize → Docker NanoCpus (1769 MB = 1 vCPU, host-capped) | happy | covered | `./smokes/lambda/lambda-memory-limit-smoke.sh` · [#689](https://github.com/kgz/stackwrangler/issues/689) |
 | Lambda allocate past MemorySize → Runtime.OutOfMemory | sad/other | covered | `./smokes/lambda/lambda-memory-limit-smoke.sh` · [#688](https://github.com/kgz/stackwrangler/issues/688) |

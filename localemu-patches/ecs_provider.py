@@ -24,7 +24,7 @@ import time
 
 import moto.backends as moto_backends
 
-from localemu.aws.api import RequestContext, ServiceRequest, ServiceResponse
+from localemu.aws.api import CommonServiceException, RequestContext, ServiceRequest, ServiceResponse
 from localemu.aws.skeleton import DispatchTable, Skeleton
 from localemu.services.moto import _proxy_moto, call_moto, call_moto_with_request
 from localemu.services.plugins import Service, ServiceLifecycleHook
@@ -297,12 +297,33 @@ def _ensure_synthetic_instance(context: RequestContext, cluster_name: str, launc
         LOG.warning("Failed to ensure synthetic instance for %s: %s", cluster_name, e)
 
 
+def _reject_non_fargate_task_def(
+    context: RequestContext, request: ServiceRequest, launch_type: str
+) -> None:
+    """AWS never computes FARGATE compatibility for bridge/host/none task defs (#980)."""
+    if str(launch_type or "").upper() != "FARGATE":
+        return
+    try:
+        td = _get_ecs_backend(context).describe_task_definition(request.get("taskDefinition") or "")
+    except Exception:
+        return
+    mode = str(getattr(td, "network_mode", None) or "bridge").lower()
+    if mode == "awsvpc":
+        return
+    raise CommonServiceException(
+        code="InvalidParameterException",
+        message="Task definition does not support launch_type FARGATE.",
+        status_code=400,
+    )
+
+
 def _handle_run_task(
     context: RequestContext, request: ServiceRequest
 ) -> ServiceResponse:
     """RunTask: let Moto create the task record, then start real Docker containers."""
     # Extract launch type to distinguish FARGATE from EC2
     launch_type = request.get("launchType", "EC2")
+    _reject_non_fargate_task_def(context, request, launch_type)
 
     # Real AWS treats `securityGroups` as optional in `awsvpcConfiguration`
     # (falls back to the VPC's default security group when omitted). Moto's

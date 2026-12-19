@@ -182,6 +182,13 @@ for c in json.loads(os.environ["CHECKS_JSON"]):
 		echo "========================================"
 	fi
 
+	# parity_setup refuses PARITY_TARGET=real without this marker.
+	if [[ "$APPROVE" -eq 1 && ( "$TARGET" == "real" || "$TARGET" == "both" ) ]]; then
+		export PARITY_COST_APPROVED=1
+	else
+		unset PARITY_COST_APPROVED || true
+	fi
+
 	TARGETS=()
 	case "$TARGET" in
 	local) TARGETS=(local) ;;
