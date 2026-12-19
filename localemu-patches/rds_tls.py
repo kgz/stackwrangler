@@ -104,11 +104,16 @@ def ensure_instance_leaf(
 
 def remove_instance_leaf(db_instance_id: str) -> None:
     """Drop ``rds-instances/<id>`` once the instance is deleted or never started."""
-    if not db_instance_id:
+    safe = _norm_leaf_id(db_instance_id)
+    if not safe:
         return
     import shutil
 
-    inst_dir = TLS_DIR / INSTANCES_DIRNAME / _safe_id(db_instance_id)
+    root = (TLS_DIR / INSTANCES_DIRNAME).resolve()
+    inst_dir = (root / safe).resolve()
+    if inst_dir.parent != root:
+        LOG.warning("rds TLS leaf cleanup refused for %r -> %s", db_instance_id, inst_dir)
+        return
     try:
         shutil.rmtree(inst_dir)
     except FileNotFoundError:
@@ -178,8 +183,15 @@ def is_mysql_family(engine: str) -> bool:
     return e in ("mysql", "mariadb") or e.startswith("aurora-mysql")
 
 
+def _norm_leaf_id(db_instance_id: str) -> str:
+    # RDS ids are [a-z0-9-] and Moto lowercases them; anything else (dots,
+    # slashes) must never reach a filesystem path.
+    raw = (db_instance_id or "").lower()
+    return re.sub(r"[^a-z0-9-]+", "-", raw).strip("-")[:128]
+
+
 def _safe_id(db_instance_id: str) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", db_instance_id)[:128] or "db"
+    return _norm_leaf_id(db_instance_id) or "db"
 
 
 def _endpoint_hostname(db_instance_id: str, region: str) -> str:
