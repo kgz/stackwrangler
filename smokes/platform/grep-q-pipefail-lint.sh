@@ -170,9 +170,10 @@ class Lexer:
             self.streams.append(mapped)
         return '`...`'
 
-    def read_arith(self):
-        depth = 2
-        while not self.at_end() and depth > 0:
+    def try_read_arith(self):
+        saved = (self.li, self.ci, list(self.heredocs), len(self.streams))
+        inner = 0
+        while not self.at_end():
             self.consume_line_cont()
             if self.at_end():
                 break
@@ -181,7 +182,13 @@ class Lexer:
                 self.li += 1
                 self.ci = 0
                 continue
-            if s.startswith('$(', self.ci) and not s.startswith('$((', self.ci):
+            if s.startswith('$((', self.ci):
+                self.ci += 3
+                if not self.try_read_arith():
+                    self.ci -= 1
+                    self.scan_cmd_subst()
+                continue
+            if s.startswith('$(', self.ci):
                 self.ci += 2
                 self.scan_cmd_subst()
                 continue
@@ -196,9 +203,26 @@ class Lexer:
             elif c == '`':
                 self.read_bt(in_dq=False)
             elif c == '(':
-                depth += 1
+                inner += 1
             elif c == ')':
-                depth -= 1
+                if inner > 0:
+                    inner -= 1
+                else:
+                    self.consume_line_cont()
+                    s2 = self.cur_line()
+                    if not self.at_end() and self.ci < len(s2) and s2[self.ci] == ')':
+                        self.ci += 1
+                        return True
+                    break
+        self.li, self.ci, self.heredocs, n_st = saved
+        del self.streams[n_st:]
+        return False
+
+    def read_dol_arith_or_subst(self):
+        self.ci += 3
+        if not self.try_read_arith():
+            self.ci -= 1
+            self.scan_cmd_subst()
         return '$((...))'
 
     def read_braced(self):
@@ -213,8 +237,7 @@ class Lexer:
                 self.ci = 0
                 continue
             if s.startswith('$((', self.ci):
-                self.ci += 3
-                self.read_arith()
+                self.read_dol_arith_or_subst()
                 continue
             if s.startswith('$(', self.ci):
                 self.ci += 2
@@ -255,8 +278,7 @@ class Lexer:
                 out.append('\n')
                 continue
             if s.startswith('$((', self.ci):
-                self.ci += 3
-                out.append(self.read_arith())
+                out.append(self.read_dol_arith_or_subst())
                 continue
             if s.startswith('$(', self.ci):
                 self.ci += 2
@@ -293,8 +315,7 @@ class Lexer:
             if self.ci >= len(s) or s[self.ci] in META:
                 break
             if s.startswith('$((', self.ci):
-                self.ci += 3
-                out.append(self.read_arith())
+                out.append(self.read_dol_arith_or_subst())
                 continue
             if s.startswith('$(', self.ci):
                 self.ci += 2
@@ -357,12 +378,15 @@ class Lexer:
             if s[self.ci] == '#' and (self.ci == 0 or s[self.ci - 1] in ' \t'):
                 self.ci = len(s)
                 continue
-            if s.startswith(']]', self.ci) and (self.ci + 2 >= len(s) or s[self.ci + 2] in META or s[self.ci + 2] == '#'):
+            if (
+                (self.ci == 0 or s[self.ci - 1] in META)
+                and s.startswith(']]', self.ci)
+                and (self.ci + 2 >= len(s) or s[self.ci + 2] in META or s[self.ci + 2] == '#')
+            ):
                 self.ci += 2
                 return
             if s.startswith('$((', self.ci):
-                self.ci += 3
-                self.read_arith()
+                self.read_dol_arith_or_subst()
             elif s.startswith('$(', self.ci):
                 self.ci += 2
                 self.scan_cmd_subst()
@@ -449,9 +473,10 @@ class Lexer:
             if c == '(':
                 if s.startswith('((', self.ci):
                     self.ci += 2
-                    self.read_arith()
-                    at_cmd_start = False
-                    continue
+                    if self.try_read_arith():
+                        at_cmd_start = False
+                        continue
+                    self.ci -= 2
                 if not at_cmd_start and s.startswith('()', self.ci):
                     self.ci += 2
                     at_cmd_start = True
@@ -602,6 +627,30 @@ def quiet(args):
     return False
 
 
+YAML_DQ_ESC = {'"': '"', '\\': '\\', '/': '/', 'n': '\n', 'r': '\r', 't': '\t', '0': '\0'}
+
+
+def unquote_yaml_dq(code):
+    buf = []
+    k = 1
+    n = len(code)
+    while k < n:
+        c = code[k]
+        if c == '\\' and k + 1 < n:
+            nxt = code[k + 1]
+            buf.append(YAML_DQ_ESC.get(nxt, '\\' + nxt))
+            k += 2
+            continue
+        if c == '"':
+            tail = code[k + 1:].lstrip()
+            if not tail or tail.startswith('#'):
+                return ''.join(buf)
+            return None
+        buf.append(c)
+        k += 1
+    return None
+
+
 def yaml_scripts(raw_lines):
     scripts = []
     n = len(raw_lines)
@@ -636,8 +685,10 @@ def yaml_scripts(raw_lines):
                     endq = code.find("'", endq + 2)
                 if endq != -1 and (endq == len(code) - 1 or code[endq + 1:].lstrip().startswith('#')):
                     code = code[1:endq].replace("''", "'")
-            elif len(code) >= 2 and code[0] == '"' and code.endswith('"') and '"' not in code[1:-1]:
-                code = code[1:-1]
+            elif len(code) >= 2 and code[0] == '"':
+                unq = unquote_yaml_dq(code)
+                if unq is not None:
+                    code = unq
             scripts.append([(i + 1, code, line)])
             i += 1
     return scripts
@@ -732,9 +783,17 @@ self_test() {
 		'foo | sudo -u root grep -q bar'
 		'foo | time grep -q bar'
 		'foo | time -p grep -q bar'
+		'foo | command grep -q bar'
+		'foo | command -p grep -q bar'
+		'foo | nice grep -q bar'
+		'foo | nice -n 10 grep -q bar'
+		'foo | nohup grep -q bar'
 		'foo | ( grep -q bar )'
 		'foo | (grep -q bar)'
 		'foo | { grep -q bar; }'
+		'((echo a; echo b) | grep -q a)'
+		'x="$((echo a; echo b) | grep -q a)"'
+		'(( i++ )); (( 1 << EOF )); foo | grep -q bar'
 		'foo | grep -A 1 -q bar'
 		'foo | grep --max-count=1 -q bar'
 		'foo | grep -e x -q'
@@ -742,8 +801,10 @@ self_test() {
 		"foo | grep 'x' -q"
 		'foo | grep -m1 -q bar'
 		'foo | grep --quiet bar'
+		'foo | grep --silent bar'
 		'x="$(foo | grep -q bar && echo y)"'
 		'x=`foo | grep -q bar`'
+		'y="$( [[ $x =~ ([[:space:]]|foo) ]] && tr -d '\''"'\'' <<<"$x" )"; foo | grep -q bar'
 		$'foo |\n\tgrep -q bar'
 		$'foo |\n\n\t# comment\n\tgrep -q bar'
 		$'foo |&\n\tgrep -q bar'
@@ -777,6 +838,9 @@ self_test() {
 		$'foo |\n\n\tgrep -q bar # grep-q-ok'
 		'grep -q bar file | true'
 		'[[ $x =~ ^(foo|grep)$ ]]'
+		'y="$( [[ $x =~ ([[:space:]]|foo) ]] && tr -d '\''"'\'' <<<"$x" )"; echo "safe | grep -q literal"'
+		'(( i++ )); (( (a | b) << 1 )); z=$(( (1 + 2) * 3 ))'
+		'foo | command -v grep -q >/dev/null'
 		'case "$x" in a|grep) echo ok ;; esac'
 	)
 	for i in "${!bad[@]}"; do
@@ -791,11 +855,17 @@ self_test() {
 	printf '#!/usr/bin/env bash\nfoo | grep -q bar\n' >"$tmp/no-pipefail.sh"
 	scan "$tmp/no-pipefail.sh" || { echo "FAIL self-test: file without pipefail flagged" >&2; rc=1; }
 
-	mkdir -p "$tmp/smokes/lib" "$tmp/.github/workflows"
+	mkdir -p "$tmp/smokes/lib" "$tmp/smokes/parity/lib" "$tmp/.github/workflows"
 	printf 'helper() { foo | grep -q bar; }\n' >"$tmp/smokes/lib/helper.sh"
 	(cd "$tmp" && scan smokes/lib/helper.sh >/dev/null) && { echo "FAIL self-test: smokes/lib without pipefail not flagged" >&2; rc=1; }
+	printf 'phelper() { foo | grep -q bar; }\n' >"$tmp/smokes/parity/lib/phelper.sh"
+	(cd "$tmp" && scan smokes/parity/lib/phelper.sh >/dev/null) && { echo "FAIL self-test: smokes/parity/lib without pipefail not flagged" >&2; rc=1; }
 	printf 'jobs:\n  a:\n    steps:\n      - run: git diff --name-only | grep -qE x\n' >"$tmp/.github/workflows/w.yml"
 	(cd "$tmp" && scan .github/workflows/w.yml >/dev/null) && { echo "FAIL self-test: workflow -qE not flagged" >&2; rc=1; }
+	printf 'jobs:\n  a:\n    steps:\n      - run: "git diff \\"$BASE\\" | grep -qE x" # trailing yaml comment\n' >"$tmp/.github/workflows/wdq.yml"
+	(cd "$tmp" && scan .github/workflows/wdq.yml >/dev/null) && { echo "FAIL self-test: workflow double-quoted run not flagged" >&2; rc=1; }
+	printf 'jobs:\n  a:\n    steps:\n      - run: "echo \\"a | grep -q b\\"" # trailing yaml comment\n      - run: "git diff \\"$BASE\\" | grep -qE x" # grep-q-ok\n' >"$tmp/.github/workflows/wdq-good.yml"
+	(cd "$tmp" && scan .github/workflows/wdq-good.yml) || { echo "FAIL self-test: workflow double-quoted safe/opt-out flagged" >&2; rc=1; }
 	printf 'jobs:\n  a:\n    steps:\n      - run: |\n          grep -q x file\n' >"$tmp/.github/workflows/block.yml"
 	(cd "$tmp" && scan .github/workflows/block.yml) || { echo "FAIL self-test: YAML block scalar joined into a pipe" >&2; rc=1; }
 
