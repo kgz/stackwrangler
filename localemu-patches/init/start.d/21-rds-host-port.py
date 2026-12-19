@@ -44,6 +44,11 @@ _PORT_ALLOC_ERROR: contextvars.ContextVar[int | None] = contextvars.ContextVar(
     default=None,
 )
 
+# port_can_be_bound runs in LocalEmu's netns, so host-only listeners (IDE
+# port-forwarders, other stacks) only surface as a Docker start failure on the
+# worker thread. Keyed by DB instance id; guarded by _PENDING_LOCK (#1014).
+_BIND_CONFLICTS: dict[str, int] = {}
+
 _HOST_PORT_TAG_KEYS = ("stackwrangler:host-port", "awsbox:host-port")
 
 
@@ -144,6 +149,46 @@ def _set_pending_host_port(db_id: object, port: int | None) -> None:
 def _take_pending_host_port(db_id: str) -> int | None:
     with _PENDING_LOCK:
         return _PENDING_HOST_PORTS.pop(db_id, None)
+
+
+def _bind_conflict_text(exc: BaseException) -> str | None:
+    # start_container raises a bare ContainerException() from the APIError, so
+    # the daemon text lives on __cause__ and str(exc) is empty.
+    cur: BaseException | None = exc
+    for _ in range(5):
+        if cur is None:
+            break
+        text = f"{getattr(cur, 'message', '') or ''} {cur}"
+        low = text.lower()
+        if "address already in use" in low or "port is already allocated" in low:
+            return text.strip()
+        cur = cur.__cause__ or cur.__context__
+    return None
+
+
+def _record_bind_conflict(db_id: str, port: int) -> None:
+    with _PENDING_LOCK:
+        _BIND_CONFLICTS[db_id] = int(port)
+
+
+def _take_bind_conflict(db_id: object) -> int | None:
+    if not isinstance(db_id, str) or not db_id:
+        return None
+    with _PENDING_LOCK:
+        return _BIND_CONFLICTS.pop(db_id, None)
+
+
+def _drop_moto_instance(context, db_id: str) -> None:
+    try:
+        import moto.backends as moto_backends
+
+        backend = moto_backends.get_backend("rds")[context.account_id][
+            context.region or "us-east-1"
+        ]
+        if db_id in backend.databases:
+            backend.delete_db_instance(db_id)
+    except Exception:
+        LOG.debug("moto cleanup after bind conflict failed for %s", db_id, exc_info=True)
 
 
 def _host_port_free(port: int, *, exclude_db_id: str | None = None) -> bool:
@@ -591,6 +636,15 @@ def _install() -> None:
             return orig_do(self, db_instance_id, engine, *args, **kwargs)
         except HostPortInUse:
             raise
+        except Exception as exc:
+            detail = _bind_conflict_text(exc) if preferred is not None else None
+            if detail is not None:
+                LOG.warning(
+                    "RDS %s: host port %s is held outside LocalEmu (%s)",
+                    db_instance_id, preferred, detail,
+                )
+                _record_bind_conflict(db_instance_id, preferred)
+            raise
         finally:
             _PREFERRED_HOST_PORT.reset(token)
 
@@ -610,6 +664,10 @@ def _install() -> None:
                     _raise_port_in_use(exc.port)
                 _apply_preferred_to_request(request, preferred)
             result = orig_create_instance(context, request)
+            conflict = _take_bind_conflict(db_id)
+            if conflict is not None:
+                _drop_moto_instance(context, db_id)
+                _raise_port_in_use(conflict)
             _raise_if_port_alloc_failed(preferred)
             return result
         except HostPortInUse as exc:
