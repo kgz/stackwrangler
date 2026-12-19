@@ -19,7 +19,7 @@ import {
   type DBParameterGroup,
   type Parameter,
 } from '@aws-sdk/client-rds'
-import { emuCreds } from './emu'
+import { emuCreds, emuSendOpts } from './emu'
 
 let cached: RDSClient | undefined
 function client() {
@@ -27,8 +27,13 @@ function client() {
   return cached
 }
 
-export async function listDbInstances(): Promise<DBInstance[]> {
-  const out = await client().send(new DescribeDBInstancesCommand({}))
+export async function listDbInstances(
+  signal?: AbortSignal,
+): Promise<DBInstance[]> {
+  const out = await client().send(
+    new DescribeDBInstancesCommand({}),
+    emuSendOpts(signal),
+  )
   return out.DBInstances ?? []
 }
 

@@ -445,6 +445,39 @@ try {
     'vite ssr: topology exposes abandonTopologyInflight',
     isRecord(abandonHook) && typeof abandonHook.abandonTopologyInflight === 'function',
   )
+  const s3Mod: unknown = await viteApp.ssrLoadModule('/src/lib/s3.ts')
+  const s3Cfg: unknown =
+    isRecord(s3Mod) && isRecord(s3Mod.s3) && isRecord(s3Mod.s3.config) ? s3Mod.s3.config : null
+  const s3MaxAttempts: unknown =
+    isRecord(s3Cfg) && typeof s3Cfg.maxAttempts === 'function' ? await s3Cfg.maxAttempts() : null
+  check('vite ssr: s3 client uses emuCreds maxAttempts=2', s3MaxAttempts === 2, String(s3MaxAttempts))
+
+  // emuLimit: queued task of an aborted run skips without taking a slot (#977).
+  if (isRecord(emu) && typeof emu.emuLimit === 'function') {
+    const runLimit = emu.emuLimit
+    const releaseHolders: Array<() => void> = []
+    const holders: Array<Promise<unknown>> = []
+    for (let i = 0; i < 12; i += 1) {
+      holders.push(
+        runLimit(() => new Promise<void>((resolve) => { releaseHolders.push(resolve) })),
+      )
+    }
+    let queuedRan = false
+    const ac = new AbortController()
+    const queued: Promise<unknown> = runLimit(async () => {
+      queuedRan = true
+    }, ac.signal)
+    ac.abort(new Error('aborted while queued'))
+    let queuedErr = false
+    try {
+      await queued
+    } catch {
+      queuedErr = true
+    }
+    for (const rel of releaseHolders) rel()
+    await Promise.all(holders)
+    check('emuLimit: aborted queued task rejects immediately without running', queuedErr && !queuedRan)
+  }
   const main = await rawRequest(port, 'GET', '/src/main.tsx', { host: evil })
   check('vite: bad Host refused on other paths', main.status === 403, String(main.status))
   for (const method of ['PUT', 'GET', 'HEAD', 'DELETE']) {

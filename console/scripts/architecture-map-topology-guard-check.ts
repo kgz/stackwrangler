@@ -3,10 +3,14 @@
  * isAccountTopology shape guard + GET /_awsl/topology middleware method handling
  * against a fake Vite server. No LocalEmu, no browser.
  */
+import { createServer as createNetServer, type Socket } from 'node:net'
+import { fileURLToPath } from 'node:url'
+import { createServer as createViteServer } from 'vite'
 import { isAccountTopology } from '../src/lib/topologyGuard.ts'
 import { singleFlight } from '../src/lib/singleFlight.ts'
 import {
   DEFAULT_TOPOLOGY_DEADLINE_MS,
+  loadTopologySnapshot,
   TOPOLOGY_DEADLINE_ENV,
   topologyDeadlineMs,
   topologySnapshotPlugin,
@@ -268,26 +272,25 @@ check('deadline: late result does not rewrite response', late.res.statusCode ===
   releaseNext(2)
   check('flight: fresh run resolves', (await nextRun) === 2 && fresh.join() === '2', JSON.stringify(fresh))
   check('flight: slot cleared after settle', flight.run(() => Promise.resolve(3)) !== nextRun)
+  let seenSignal: AbortSignal | undefined
+  const f = singleFlight<number>(() => {})
+  void f.run((sig) => {
+    seenSignal = sig
+    return new Promise<number>(() => {})
+  })
+  check('flight: abandon aborts the run signal', f.abandon() && seenSignal?.aborted === true)
 }
 
 {
-  let healthy = false
-  let calls = 0
-  const flight = singleFlight<unknown>(() => {})
-  const recovering = installMiddleware(async () => ({
-    fetchAccountTopology: () =>
-      flight.run(() => {
-        calls += 1
-        return healthy ? Promise.resolve(valid) : new Promise<never>(() => {})
-      }),
-    abandonTopologyInflight: () => flight.abandon(),
-  }), 120)
-  const first = await timedCall(recovering)
-  check('recover: hung fan-out → 502', first.res.statusCode === 502 && first.ms < 2000, `${first.res.statusCode} ${first.ms}ms`)
-  healthy = true
-  const second = await timedCall(recovering)
-  check('recover: next request after LocalEmu recovers → 200 (no restart)', second.res.statusCode === 200, `${second.res.statusCode} ${second.res.body.slice(0, 80)}`)
-  check('recover: deadline started a fresh fan-out', calls === 2, String(calls))
+  const f = singleFlight<number>(() => {})
+  let settleFirst: (v: number) => void = () => {}
+  const p1 = f.run(() => new Promise<number>((r) => { settleFirst = r }))
+  check('flight: targeted abandon matches current', f.abandon(p1))
+  settleFirst(1)
+  await p1
+  const p2 = f.run(() => new Promise<number>(() => {}))
+  check('flight: stale target cannot abandon newer run', !f.abandon(p1))
+  check('flight: newer run stays current', f.run(() => Promise.resolve(0)) === p2)
 }
 
 {
@@ -299,10 +302,226 @@ check('deadline: late result does not rewrite response', late.res.statusCode ===
         calls += 1
         return new Promise<never>(() => {})
       }),
-    abandonTopologyInflight: () => flight.abandon(),
+    abandonTopologyInflight: (target?: Promise<unknown>) => flight.abandon(target),
   }), 60)
   for (let i = 0; i < 5; i += 1) await timedCall(stuck)
-  check('bound: repeated timeouts keep ≤2 fan-outs alive', calls === 2, String(calls))
+  check('bound: repeated un-abortable timeouts keep ≤2 fan-outs alive', calls === 2, String(calls))
+}
+
+// --- end-to-end Vite SSR + real topology.ts/emuLimit/s3.ts vs node:net (#977) ---
+{
+  type HangMode = 'all' | 's3' | 'none'
+  let hangMode: HangMode = 'all'
+  let hungHits = 0
+  let healthyHits = 0
+  const openSockets = new Set<Socket>()
+
+  function buildAwsEmptyReply(
+    method: string,
+    path: string,
+    headers: Record<string, string>,
+    reqBody: string,
+  ): { contentType: string; body: string } {
+    if (headers['x-amz-target']) {
+      return { contentType: 'application/x-amz-json-1.1', body: '{}' }
+    }
+    if (method === 'GET' && path.startsWith('/2015-03-31/functions')) {
+      return { contentType: 'application/json', body: '{"Functions":[]}' }
+    }
+    if (method === 'GET' && path.startsWith('/2013-04-01/hostedzone')) {
+      return {
+        contentType: 'application/xml',
+        body: '<ListHostedZonesResponse xmlns="https://route53.amazonaws.com/doc/2013-04-01/"><HostedZones/><IsTruncated>false</IsTruncated><MaxItems>100</MaxItems></ListHostedZonesResponse>',
+      }
+    }
+    if (method === 'GET') {
+      return {
+        contentType: 'application/xml',
+        body: '<ListAllMyBucketsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Buckets/></ListAllMyBucketsResult>',
+      }
+    }
+    const action = /Action=([A-Za-z0-9]+)/.exec(reqBody)?.[1] ?? 'Describe'
+    return {
+      contentType: 'text/xml',
+      body: `<${action}Response><${action}Result/></${action}Response>`,
+    }
+  }
+
+  const fakeEmu = createNetServer((socket) => {
+    openSockets.add(socket)
+    socket.on('close', () => openSockets.delete(socket))
+    socket.on('error', () => {})
+    let buf = Buffer.alloc(0)
+    let handled = false
+    socket.on('data', (chunk: Buffer) => {
+      if (handled) return
+      buf = Buffer.concat([buf, chunk])
+      const headerEnd = buf.indexOf('\r\n\r\n')
+      if (headerEnd < 0) return
+      const headText = buf.subarray(0, headerEnd).toString('utf8')
+      const lines = headText.split('\r\n')
+      const [method = 'GET', path = '/'] = (lines[0] ?? '').split(' ')
+      const headers: Record<string, string> = {}
+      for (const line of lines.slice(1)) {
+        const colon = line.indexOf(':')
+        if (colon > 0) {
+          headers[line.slice(0, colon).trim().toLowerCase()] = line
+            .slice(colon + 1)
+            .trim()
+        }
+      }
+      const contentLen = Number(headers['content-length'] ?? '0') || 0
+      if (buf.length < headerEnd + 4 + contentLen) return
+      handled = true
+      const reqBody = buf
+        .subarray(headerEnd + 4, headerEnd + 4 + contentLen)
+        .toString('utf8')
+      const isS3 =
+        method === 'GET' &&
+        !path.startsWith('/2015-03-31/') &&
+        !path.startsWith('/2013-04-01/')
+      if (hangMode === 'all' || (hangMode === 's3' && isS3)) {
+        hungHits += 1
+        return
+      }
+      healthyHits += 1
+      const reply = buildAwsEmptyReply(method, path, headers, reqBody)
+      const payload = Buffer.from(reply.body, 'utf8')
+      socket.write(
+        `HTTP/1.1 200 OK\r\nContent-Type: ${reply.contentType}\r\nContent-Length: ${payload.length}\r\nConnection: close\r\n\r\n`,
+      )
+      socket.end(payload)
+    })
+  })
+
+  await new Promise<void>((resolve) => {
+    fakeEmu.listen(0, '127.0.0.1', () => resolve())
+  })
+  const emuAddr = fakeEmu.address()
+  if (!emuAddr || typeof emuAddr === 'string') throw new Error('fakeEmu has no port')
+  const emuUrl = `http://127.0.0.1:${emuAddr.port}`
+
+  const prevIam = process.env.VITE_IAM_PROXY_TARGET
+  const prevDeadline = process.env[TOPOLOGY_DEADLINE_ENV]
+  process.env.VITE_IAM_PROXY_TARGET = emuUrl
+  // Short deadline (<< EMU_SERVER_REQUEST_TIMEOUT_MS): proves AbortSignal +
+  // emuLimit cancellation free all 12 slots immediately instead of waiting ~8s.
+  process.env[TOPOLOGY_DEADLINE_ENV] = '250'
+
+  const vite = await createViteServer({
+    configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
+    root: fileURLToPath(new URL('..', import.meta.url)),
+    logLevel: 'silent',
+    server: { host: '127.0.0.1', port: 0, strictPort: false },
+    define: {
+      'import.meta.env.VITE_IAM_PROXY_TARGET': JSON.stringify(emuUrl),
+    },
+  })
+
+  try {
+    await vite.listen()
+    // Pre-warm Vite's SSR module transform (~700ms cold) so the 250ms deadline
+    // tests actual SDK fan-out / socket hang + recovery, not cold transform.
+    await vite.ssrLoadModule('/src/lib/topology.ts')
+    const viteAddr = vite.httpServer?.address()
+    if (!viteAddr || typeof viteAddr === 'string') throw new Error('vite has no port')
+    const snapUrl = `http://127.0.0.1:${viteAddr.port}/_awsl/topology`
+
+    async function fetchSnap(): Promise<{ status: number; body: unknown; ms: number }> {
+      const t0 = Date.now()
+      const r = await fetch(snapUrl, { signal: AbortSignal.timeout(4000) })
+      return { status: r.status, body: await r.json(), ms: Date.now() - t0 }
+    }
+
+    // Run 1: TCP accepts and hangs → 502 within the 250ms deadline.
+    const r1 = await fetchSnap()
+    check(
+      'net ssr: hung LocalEmu → 502 within short deadline',
+      r1.status === 502 && r1.ms >= 230 && r1.ms < 2000 && hungHits > 0,
+      `status=${r1.status} ms=${r1.ms} hungHits=${hungHits}`,
+    )
+
+    // Run 2 (immediate, no restart): LocalEmu answers → 200 within 250ms budget.
+    hangMode = 'none'
+    const r2 = await fetchSnap()
+    check(
+      'net ssr: immediate next request → 200 without restart',
+      r2.status === 200 &&
+        r2.ms < 2000 &&
+        isAccountTopology(r2.body) &&
+        r2.body.source === 'server-snapshot' &&
+        healthyHits >= 20,
+      `status=${r2.status} ms=${r2.ms} healthyHits=${healthyHits} body=${JSON.stringify(r2.body).slice(0, 120)}`,
+    )
+
+    // Runs 3–4: S3 ListBuckets hangs twice in a row (regression check for s3.ts + singleFlight).
+    hangMode = 's3'
+    hungHits = 0
+    const s3Hang1 = await fetchSnap()
+    const s3Hang2 = await fetchSnap()
+    check(
+      'net ssr: two consecutive S3 ListBuckets hangs → both 502',
+      s3Hang1.status === 502 && s3Hang2.status === 502 && hungHits >= 2,
+      `s1=${s3Hang1.status} s2=${s3Hang2.status} hungHits=${hungHits}`,
+    )
+
+    // Run 5: S3 recovers → loadTopologySnapshot and HTTP route both succeed.
+    hangMode = 'none'
+    const direct = await loadTopologySnapshot(vite, 500)
+    check('net ssr: loadTopologySnapshot recovers after S3 hangs', isAccountTopology(direct))
+    const r5 = await fetchSnap()
+    check('net ssr: GET /_awsl/topology 200 after two S3 hangs', r5.status === 200, String(r5.status))
+
+    // Active draft /api/draft/spec against the same server: hang → unavailable, recover → ok.
+    const draftUrl = `http://127.0.0.1:${viteAddr.port}/api/draft/spec`
+    const putDraft = await fetch(draftUrl, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'net-recover',
+        draft_delta: {
+          added_resources: [{ ref: 'q1', kind: 'sqs', name: 'q1' }],
+          added_connections: [],
+          placement: [],
+        },
+      }),
+    })
+    check('net ssr: draft PUT 200', putDraft.status === 200, String(putDraft.status))
+    hangMode = 'all'
+    const d1Res = await fetch(draftUrl, { signal: AbortSignal.timeout(4000) })
+    const d1: unknown = await d1Res.json()
+    const d1Base = d1 && typeof d1 === 'object' && 'current_baseline' in d1 ? d1.current_baseline : null
+    check(
+      'net ssr: hung draft baseline → unavailable within deadline',
+      d1Res.status === 200 &&
+        !!d1Base &&
+        typeof d1Base === 'object' &&
+        'status' in d1Base &&
+        d1Base.status === 'unavailable',
+      JSON.stringify(d1Base),
+    )
+    hangMode = 'none'
+    const d2Res = await fetch(draftUrl, { signal: AbortSignal.timeout(4000) })
+    const d2: unknown = await d2Res.json()
+    const d2Base = d2 && typeof d2 === 'object' && 'current_baseline' in d2 ? d2.current_baseline : null
+    check(
+      'net ssr: next draft GET recovers → ok without restart',
+      d2Res.status === 200 &&
+        !!d2Base &&
+        typeof d2Base === 'object' &&
+        'status' in d2Base &&
+        d2Base.status === 'ok',
+      JSON.stringify(d2Base),
+    )
+  } finally {
+    if (prevIam === undefined) delete process.env.VITE_IAM_PROXY_TARGET
+    else process.env.VITE_IAM_PROXY_TARGET = prevIam
+    if (prevDeadline === undefined) delete process.env[TOPOLOGY_DEADLINE_ENV]
+    else process.env[TOPOLOGY_DEADLINE_ENV] = prevDeadline
+    await vite.close()
+    for (const s of openSockets) s.destroy()
+    await new Promise<void>((resolve) => fakeEmu.close(() => resolve()))
+  }
 }
 if (failed > 0) {
   console.error(`${failed} topology guard check(s) failed`)

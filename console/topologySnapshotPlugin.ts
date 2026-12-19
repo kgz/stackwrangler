@@ -63,13 +63,17 @@ export function loadTopologySnapshot(
     ) {
       throw new Error('topology module missing fetchAccountTopology')
     }
-    if ('abandonTopologyInflight' in mod && typeof mod.abandonTopologyInflight === 'function') {
+    const raw: unknown = mod.fetchAccountTopology({ force: true })
+    if (
+      'abandonTopologyInflight' in mod &&
+      typeof mod.abandonTopologyInflight === 'function'
+    ) {
       const drop = mod.abandonTopologyInflight
       abandon = () => {
-        drop()
+        drop(raw instanceof Promise ? raw : undefined)
       }
     }
-    const topo: unknown = await mod.fetchAccountTopology({ force: true })
+    const topo: unknown = await raw
     if (!isAccountTopology(topo)) {
       throw new Error('topology snapshot returned empty or malformed')
     }

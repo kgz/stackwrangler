@@ -33,9 +33,10 @@ dump_via_vite() {
 		echo "architecture-map-topology-snapshot: yarn install in console/" >&2
 		yarn install --frozen-lockfile >&2
 	fi
-	TOPOLOGY_OUT="${OUT}" VITE_IAM_PROXY_TARGET="$IAM" node --input-type=module <<'EOF'
+	TOPOLOGY_OUT="${OUT}" VITE_IAM_PROXY_TARGET="$IAM" node --experimental-strip-types --input-type=module <<'EOF'
 import { createServer } from 'vite'
 import { writeFileSync } from 'node:fs'
+import { loadTopologySnapshot } from './topologySnapshotPlugin.ts'
 
 const outPath = process.env.TOPOLOGY_OUT || ''
 const iam = process.env.VITE_IAM_PROXY_TARGET || 'http://127.0.0.1:4566'
@@ -50,11 +51,7 @@ const server = await createServer({
 })
 
 try {
-  const mod = await server.ssrLoadModule('/src/lib/topology.ts')
-  if (typeof mod.fetchAccountTopology !== 'function') {
-    throw new Error('fetchAccountTopology missing')
-  }
-  const topo = await mod.fetchAccountTopology({ force: true })
+  const topo = await loadTopologySnapshot(server)
   const body = { ...topo, source: 'server-snapshot' }
   const json = JSON.stringify(body, null, 2)
   if (outPath) {

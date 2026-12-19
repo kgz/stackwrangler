@@ -1,12 +1,14 @@
 import { config } from './config'
 
 /**
- * Server-side (SSR topology snapshot) per-request bound: a hung LocalEmu call
- * must fail and free its emuLimit slot, or every later fan-out queues behind it.
- * Worst case per call ≈ maxAttempts × (connect + request) ≈ 14s.
+ * Server-side (SSR topology snapshot) per-attempt SDK bounds, sized under
+ * DEFAULT_TOPOLOGY_DEADLINE_MS (10s): with maxAttempts:2, a stalled non-aborted
+ * call settles in ~2 × 4s ≈ 8.1s so optional reads degrade to gaps before the
+ * 10s deadline. When the overall deadline fires first, AbortSignal aborts
+ * in-flight calls and drops queued emuLimit tasks immediately.
  */
-export const EMU_SERVER_CONNECT_TIMEOUT_MS = 2000
-export const EMU_SERVER_REQUEST_TIMEOUT_MS = 5000
+export const EMU_SERVER_CONNECT_TIMEOUT_MS = 1500
+export const EMU_SERVER_REQUEST_TIMEOUT_MS = 4000
 
 /**
  * Shared credentials + LocalEmu endpoint (via Vite /aws-iam proxy in browser).
@@ -34,6 +36,18 @@ export function emuCreds() {
   }
 }
 
+export function emuSendOpts(
+  signal?: AbortSignal,
+): { abortSignal: AbortSignal } | undefined {
+  return signal ? { abortSignal: signal } : undefined
+}
+
+export function emuAbortReason(signal: AbortSignal): unknown {
+  return (
+    signal.reason ?? new DOMException('The operation was aborted.', 'AbortError')
+  )
+}
+
 /**
  * Browsers cap ~6 connections per host — unbounded Promise.all to /aws-iam stalls.
  * Server-side snapshot (#913) talks to LocalEmu directly → higher concurrency.
@@ -45,11 +59,41 @@ const EMU_LIMIT =
 let emuActive = 0
 const emuWait: Array<() => void> = []
 
-export async function emuLimit<T>(fn: () => Promise<T>): Promise<T> {
-  if (emuActive >= EMU_LIMIT) {
-    await new Promise<void>((resolve) => {
-      emuWait.push(resolve)
+export async function emuLimit<T>(
+  fn: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (signal?.aborted) throw emuAbortReason(signal)
+  while (emuActive >= EMU_LIMIT) {
+    await new Promise<void>((resolve, reject) => {
+      let settled = false
+      const wake = () => {
+        if (settled) return
+        settled = true
+        signal?.removeEventListener('abort', onAbort)
+        resolve()
+      }
+      const onAbort = () => {
+        if (settled) return
+        settled = true
+        const idx = emuWait.indexOf(wake)
+        if (idx >= 0) emuWait.splice(idx, 1)
+        reject(
+          signal
+            ? emuAbortReason(signal)
+            : new DOMException('The operation was aborted.', 'AbortError'),
+        )
+      }
+      emuWait.push(wake)
+      signal?.addEventListener('abort', onAbort, { once: true })
     })
+    if (signal?.aborted) {
+      if (emuActive < EMU_LIMIT) {
+        const next = emuWait.shift()
+        if (next) next()
+      }
+      throw emuAbortReason(signal)
+    }
   }
   emuActive += 1
   try {

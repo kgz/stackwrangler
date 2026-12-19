@@ -12,18 +12,15 @@ import {
   type Bucket,
 } from '@aws-sdk/client-s3'
 import { config } from './config'
+import { emuCreds, emuSendOpts } from './emu'
 
 export type S3Bucket = Bucket
 export type S3Object = _Object
 
 export const s3 = new S3Client({
-  region: config.region,
+  ...emuCreds(),
   endpoint: config.endpoint,
   forcePathStyle: true,
-  credentials: {
-    accessKeyId: config.accessKeyId,
-    secretAccessKey: config.secretAccessKey,
-  },
   // Local / path-style S3 often reject flexible checksum headers
   requestChecksumCalculation: 'WHEN_REQUIRED',
   responseChecksumValidation: 'WHEN_REQUIRED',
@@ -41,8 +38,8 @@ export function formatS3Error(err: unknown): string {
   return String(err)
 }
 
-export async function listBuckets(): Promise<S3Bucket[]> {
-  const out = await s3.send(new ListBucketsCommand({}))
+export async function listBuckets(signal?: AbortSignal): Promise<S3Bucket[]> {
+  const out = await s3.send(new ListBucketsCommand({}), emuSendOpts(signal))
   return out.Buckets ?? []
 }
 
