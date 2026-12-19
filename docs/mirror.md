@@ -22,7 +22,7 @@ Synthetic topology fixtures for the local emulator. This pass applies a VPC, sub
 
 `mirror dry-run` prints the read APIs a later pass would call, and the calls it will not make (`GetSecretValue`, `GetParameter`, task-definition environment, Lambda environment). No client calls go out.
 
-`apply` creates resources on `AWSBOX_IAM_ENDPOINT` (default `http://127.0.0.1:4566`). The host must be loopback (`127.0.0.1`, `localhost`, `::1`, or `*.localhost`). Any other endpoint, including real AWS, is refused before the CLI runs.
+`apply` creates resources on `STACKWRANGLER_IAM_ENDPOINT` (fallback `AWSBOX_IAM_ENDPOINT`, default `http://127.0.0.1:4566`). The effective endpoint's host must be loopback (`127.0.0.1`, `localhost`, `::1`, or `*.localhost`). Any other endpoint, including real AWS, is refused before the CLI runs.
 
 ## Fixture
 
