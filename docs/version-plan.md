@@ -166,7 +166,7 @@ Productize the live-account **honesty map** (land [#389](https://github.com/kgz/
 
 Catalogue width (ElastiCache, Cognito, SES, Code*, FinOps, TGW, AI stubs, niche IaC, …). Milestone only. Label `v1.0.0` only per the scope in that cut. Draft Mode / MCP / deep reachability children stay here until pulled into a cut.
 
-### v1.0.0 — Hosting-company ready *(active — `CURRENT_RELEASE`)*
+### v1.0.0 — Hosting-company ready *(shipped 2026-12-19)*
 
 Declaration cut after `v0.1.9` map productization (and prior `v0.1.4`–`v0.1.8`). Open deliberately; do not park catalogue Debt here by default.
 
@@ -182,6 +182,18 @@ Declaration cut after `v0.1.9` map productization (and prior `v0.1.4`–`v0.1.8`
 **Ship bar (target):** Dependabot lane landed as of the batch merge (PRs opened after it, plus code scanning, roll to v1.0.1 hygiene); `smokes-ci` + `parity-free` + console build green on `main`; gap-check + `./bin/coverage-report.sh` held. Persona gaps (ElastiCache, SES, CW Metrics/Alarms, IAM console) stay unlabelled unless pulled in deliberately.
 
 **Next after ship:** `v1.0.1` patch — cut hygiene (open Code scanning alerts + remaining Dependabot) plus any escaped defects. Theme width stays unlabelled. See [versioning.md — Cut hygiene](versioning.md#cut-hygiene-every-cut--code-scanning--dependabot).
+
+### v1.0.1 — Hosting-company patch *(active — `CURRENT_RELEASE`)*
+
+Cut hygiene + leftovers from `v1.0.0`. Gate: Impact ≥ 3 escaped defects, hygiene, or deferred v1.0.0 scope.
+
+**Scope:**
+
+- Hygiene: code scanning [#988](https://github.com/kgz/stackwrangler/issues/988) · Dependabot [#989](https://github.com/kgz/stackwrangler/issues/989).
+- Topology load deadline for `/api/draft/spec` + `/_awsl/topology` [#977](https://github.com/kgz/stackwrangler/issues/977).
+- Real-AWS parity scripts for NLB / R53 private zone / ECS-on-EC2 [#980](https://github.com/kgz/stackwrangler/issues/980) → closes [#302](https://github.com/kgz/stackwrangler/issues/302) once run (separate cost approval).
+
+**Ship bar:** no open critical/high Dependabot alert on `console/` / `docs-site/`; every open Dependabot PR merged or closed with reason; code-scanning alerts fixed or dismissed; `main` CI green.
 
 ---
 
