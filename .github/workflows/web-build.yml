@@ -1,6 +1,6 @@
 # Typecheck + build console/ and docs-site/ on PRs (#957).
 # Both jobs always report a status so they can be required checks; the heavy
-# steps skip when the PR does not touch the relevant paths.
+# steps skip when the PR / push does not touch the relevant paths.
 name: web-build
 
 on:
@@ -30,10 +30,10 @@ jobs:
         id: changed
         env:
           EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if [ "$EVENT" != "pull_request" ] \
+          if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
             || git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(console/|\.github/workflows/web-build\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
@@ -78,10 +78,10 @@ jobs:
         id: changed
         env:
           EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if [ "$EVENT" != "pull_request" ] \
+          if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
             || git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(docs-site/|\.github/workflows/web-build\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
