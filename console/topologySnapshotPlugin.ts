@@ -5,6 +5,8 @@ import type { AccountTopology } from './src/lib/topology.ts'
 import {
   DEFAULT_TOPOLOGY_DEADLINE_MS,
   parseTopologyDeadlineMs,
+  TOPOLOGY_TIMEOUT_CODE,
+  TopologyTimeoutError,
   withTopologyDeadline,
 } from './src/lib/topologyDeadline.ts'
 
@@ -105,7 +107,13 @@ function topologyMiddleware(server: ViteDevServer, timeoutMs: number | undefined
       sendJson(res, 200, body)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
-      sendJson(res, 502, { error: message, source: 'server-snapshot' })
+      sendJson(res, 502, {
+        error: message,
+        source: 'server-snapshot',
+        ...(err instanceof TopologyTimeoutError
+          ? { code: TOPOLOGY_TIMEOUT_CODE, timeoutMs: err.timeoutMs }
+          : {}),
+      })
     }
   }
 }

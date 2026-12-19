@@ -3,6 +3,8 @@
  * Browser fallback path of fetchAccountTopology: /_awsl/topology 502s, the
  * /aws-iam SDK fan-out hangs on a node:net fake LocalEmu → rejects with
  * TopologyUnreachableError within the deadline, and the next call starts fresh.
+ * A 502 carrying code "topology_timeout" fails fast without any SDK calls;
+ * 404 / uncoded 502 still fall back to the fan-out.
  * No LocalEmu, no real browser (window is stubbed so topology.ts takes the
  * browser branch; Vite SSR loads the real topology/emu/singleFlight modules).
  */
@@ -13,7 +15,9 @@ import { isAccountTopology } from '../src/lib/topologyGuard.ts'
 import {
   DEFAULT_TOPOLOGY_DEADLINE_MS,
   parseTopologyDeadlineMs,
+  TOPOLOGY_TIMEOUT_CODE,
   TopologyUnreachableError,
+  unreachableFromSnapshotBody,
 } from '../src/lib/topologyDeadline.ts'
 
 let failed = 0
@@ -33,6 +37,14 @@ for (const bad of ['', '0', '-1', '1.5', '10s']) {
   const err = new TopologyUnreachableError(250)
   check('error: names LocalEmu unreachable', err.message.startsWith('LocalEmu unreachable'), err.message)
   check('error: carries timeout', err.timeoutMs === 250 && err.name === 'TopologyUnreachableError')
+  const fromServer = unreachableFromSnapshotBody({ error: 'topology load timed out after 9000ms', code: TOPOLOGY_TIMEOUT_CODE, timeoutMs: 9000 })
+  check(
+    'error: coded 502 body → unreachable with server message',
+    fromServer?.timeoutMs === 9000 && fromServer.message.includes('topology load timed out after 9000ms'),
+    fromServer?.message ?? 'null',
+  )
+  check('error: uncoded 502 body → fall back', unreachableFromSnapshotBody({ error: 'topology load timed out after 9000ms' }) === null)
+  check('error: non-object body → fall back', unreachableFromSnapshotBody(null) === null)
 }
 
 const DEADLINE_MS = 250
@@ -112,13 +124,20 @@ const emuAddr = fakeEmu.address()
 if (!emuAddr || typeof emuAddr === 'string') throw new Error('fakeEmu has no port')
 const emuUrl = `http://127.0.0.1:${emuAddr.port}`
 
+type SnapshotMode = 'plain-502' | 'timeout-502' | '404'
+let snapshotMode: SnapshotMode = 'plain-502'
 let snapshotHits = 0
 const realFetch = globalThis.fetch
 async function browserFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   if (url === '/_awsl/topology') {
     snapshotHits += 1
-    return new Response(JSON.stringify({ error: 'topology load timed out after 10000ms' }), {
+    if (snapshotMode === '404') return new Response('not found', { status: 404 })
+    const body =
+      snapshotMode === 'timeout-502'
+        ? { error: 'topology load timed out after 10000ms', source: 'server-snapshot', code: TOPOLOGY_TIMEOUT_CODE, timeoutMs: 10_000 }
+        : { error: 'topology module missing fetchAccountTopology', source: 'server-snapshot' }
+    return new Response(JSON.stringify(body), {
       status: 502,
       headers: { 'content-type': 'application/json' },
     })
@@ -200,12 +219,40 @@ try {
   }
   check('browser: tried /_awsl/topology first', snapshotHits >= 2, String(snapshotHits))
 
+  // Server already proved LocalEmu hung: fail fast, no browser SDK calls.
+  snapshotMode = 'timeout-502'
+  hungHits = 0
+  const fast = await settle(mod.fetchAccountTopology({ force: true }))
+  check(
+    'browser: coded timeout 502 → unreachable well under the deadline',
+    !fast.ok && fast.ms < DEADLINE_MS / 2,
+    `ok=${fast.ok} ms=${fast.ms} err=${errName(fast.value)}`,
+  )
+  check(
+    'browser: coded timeout 502 carries the server message',
+    fast.value instanceof Error &&
+      fast.value.name === 'TopologyUnreachableError' &&
+      fast.value.message.includes('topology load timed out after 10000ms'),
+    errName(fast.value),
+  )
+  check('browser: coded timeout 502 makes no SDK calls', hungHits === 0 && healthyHits === 0, `hung=${hungHits} healthy=${healthyHits}`)
+
   hang = false
+  snapshotMode = 'plain-502'
   const ok = await settle(mod.fetchAccountTopology({ force: true }))
   check(
     'browser: next call after timeout starts fresh and succeeds',
     ok.ok && isAccountTopology(ok.value) && ok.value.source === 'client-fanout' && ok.ms < 2000 && healthyHits >= 20,
     `ok=${ok.ok} ms=${ok.ms} healthyHits=${healthyHits} err=${ok.ok ? '' : errName(ok.value)}`,
+  )
+
+  snapshotMode = '404'
+  const before = healthyHits
+  const viaPreview = await settle(mod.fetchAccountTopology({ force: true }))
+  check(
+    'browser: 404 (preview / no snapshot route) still falls back to fan-out',
+    viaPreview.ok && isAccountTopology(viaPreview.value) && viaPreview.value.source === 'client-fanout' && healthyHits > before,
+    `ok=${viaPreview.ok} err=${viaPreview.ok ? '' : errName(viaPreview.value)}`,
   )
 } finally {
   await vite.close()

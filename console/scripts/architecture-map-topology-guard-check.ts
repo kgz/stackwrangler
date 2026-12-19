@@ -180,6 +180,10 @@ check(
     'error' in badBody &&
     badBody.error === 'boom',
 )
+check(
+  'assembly failure has no timeout code',
+  !!badBody && typeof badBody === 'object' && !('code' in badBody),
+)
 
 const noFetch = installMiddleware(async () => ({}))
 const missing = await call(noFetch, 'GET', '/_awsl/topology')
@@ -229,6 +233,19 @@ check(
   errorOf(hung.res.body) === 'topology load timed out after 150ms',
   hung.res.body,
 )
+{
+  const parsed: unknown = JSON.parse(hung.res.body || 'null')
+  check(
+    'deadline: 502 carries code topology_timeout + timeoutMs',
+    !!parsed &&
+      typeof parsed === 'object' &&
+      'code' in parsed &&
+      parsed.code === 'topology_timeout' &&
+      'timeoutMs' in parsed &&
+      parsed.timeoutMs === 150,
+    hung.res.body,
+  )
+}
 
 process.env[TOPOLOGY_DEADLINE_ENV] = '120'
 try {

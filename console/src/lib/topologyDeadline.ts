@@ -8,7 +8,19 @@ export function parseTopologyDeadlineMs(raw: string | undefined): number {
   return ms > 0 ? ms : DEFAULT_TOPOLOGY_DEADLINE_MS
 }
 
-/** Rejects once `ms` passes (late result dropped), running `onTimeout` first. */
+/** Stable `code` on the /_awsl/topology 502 body when the server load hit its deadline. */
+export const TOPOLOGY_TIMEOUT_CODE = 'topology_timeout'
+
+export class TopologyTimeoutError extends Error {
+  readonly timeoutMs: number
+  constructor(timeoutMs: number) {
+    super(`topology load timed out after ${timeoutMs}ms`)
+    this.name = 'TopologyTimeoutError'
+    this.timeoutMs = timeoutMs
+  }
+}
+
+/** Rejects with TopologyTimeoutError once `ms` passes (late result dropped), running `onTimeout` first. */
 export function withTopologyDeadline<T>(
   work: Promise<T>,
   ms: number,
@@ -18,21 +30,47 @@ export function withTopologyDeadline<T>(
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       onTimeout?.()
-      reject(new Error(`topology load timed out after ${ms}ms`))
+      reject(new TopologyTimeoutError(ms))
     }, ms)
   })
   return Promise.race([work, deadline]).finally(() => clearTimeout(timer))
 }
 
-/** Browser /aws-iam fan-out hit its deadline — LocalEmu is hung or unreachable. */
+/** Server snapshot or browser /aws-iam fan-out hit its deadline — LocalEmu is hung or unreachable. */
 export class TopologyUnreachableError extends Error {
   readonly timeoutMs: number
-  constructor(timeoutMs: number) {
+  constructor(
+    timeoutMs: number,
+    detail = `topology load timed out after ${timeoutMs}ms`,
+  ) {
     super(
-      `LocalEmu unreachable — topology load timed out after ${timeoutMs}ms. ` +
+      `LocalEmu unreachable — ${detail}. ` +
         'Check ./bin/stackwrangler status, then Refresh to retry.',
     )
     this.name = 'TopologyUnreachableError'
     this.timeoutMs = timeoutMs
   }
+}
+
+/** Unreachable error when a /_awsl/topology error body carries the timeout code; else null. */
+export function unreachableFromSnapshotBody(
+  body: unknown,
+): TopologyUnreachableError | null {
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    !('code' in body) ||
+    body.code !== TOPOLOGY_TIMEOUT_CODE
+  ) {
+    return null
+  }
+  const ms =
+    'timeoutMs' in body && typeof body.timeoutMs === 'number'
+      ? body.timeoutMs
+      : DEFAULT_TOPOLOGY_DEADLINE_MS
+  const detail =
+    'error' in body && typeof body.error === 'string' && body.error
+      ? body.error
+      : undefined
+  return new TopologyUnreachableError(ms, detail)
 }

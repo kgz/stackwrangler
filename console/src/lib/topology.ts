@@ -97,6 +97,7 @@ import { singleFlight } from './singleFlight'
 import {
   parseTopologyDeadlineMs,
   TopologyUnreachableError,
+  unreachableFromSnapshotBody,
   withTopologyDeadline,
 } from './topologyDeadline'
 
@@ -2046,16 +2047,28 @@ const TOPOLOGY_CACHE_MS = 5000
 
 /**
  * Prefer console host snapshot (#913). Browser-only — SSR must not recurse
- * into /_awsl/topology while assembling it.
+ * into /_awsl/topology while assembling it. null = endpoint unavailable
+ * (preview / 404, dev server unreachable, non-timeout 5xx, bad body) → fan-out.
+ * Throws TopologyUnreachableError when the server already hit its deadline.
  */
 async function fetchTopologySnapshot(): Promise<AccountTopology | null> {
   if (typeof window === 'undefined') return null
   const t0 = performance.now()
+  let res: Response
   try {
-    const res = await fetch('/_awsl/topology', {
+    res = await fetch('/_awsl/topology', {
       headers: { accept: 'application/json' },
     })
-    if (!res.ok) return null
+  } catch {
+    return null
+  }
+  if (!res.ok) {
+    const errBody: unknown = await res.json().catch(() => null)
+    const unreachable = unreachableFromSnapshotBody(errBody)
+    if (unreachable) throw unreachable
+    return null
+  }
+  try {
     const body: unknown = await res.json()
     if (!isAccountTopology(body)) return null
     const roundTrip = Math.round(performance.now() - t0)
