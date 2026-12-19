@@ -11,7 +11,8 @@
 #       Squash-merges land in a scope that can't read the PR's cache, so this
 #       covers the main run right after a merge.
 #
-# CI_PASS_SALT busts every key (bump to force full reruns).
+# CI_PASS_SALT busts every key (bump to force full reruns). The UTC ISO week is
+# also hashed so floating base images (FROM tags, apt) get a full rerun weekly.
 set -euo pipefail
 
 cmd="${1:?usage: $0 key|prior …}"
@@ -24,7 +25,7 @@ key_for() {
 		PASS_ONLY="$only" PASS_EX="$exclude" awk -F'\t' '
 			{ only = ENVIRON["PASS_ONLY"]; ex = ENVIRON["PASS_EX"] }
 			(only == "" || $2 ~ only) && (ex == "" || $2 !~ ex) { print }' |
-		{ cat; printf 'salt:%s\n' "${CI_PASS_SALT:-1}"; } |
+		{ cat; printf 'salt:%s week:%s\n' "${CI_PASS_SALT:-1}" "$(date -u +%G-W%V)"; } |
 		sha256sum | cut -c1-40
 }
 
