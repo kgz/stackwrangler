@@ -200,7 +200,8 @@ def refuse_endpoint(url: str) -> None:
     local = host in {"127.0.0.1", "localhost", "::1", "awsbox.localhost"} or host.endswith(
         ".localhost"
     )
-    if parsed.scheme == "http" and local:
+    clean = "\\" not in url and parsed.username is None and parsed.password is None
+    if parsed.scheme == "http" and local and clean:
         return
     sys.stderr.write(f"refusing apply: endpoint is not local ({url})\n")
     raise SystemExit(1)
@@ -288,6 +289,8 @@ def aws(*args, check=True):
         "AWS_DEFAULT_REGION": region,
         "AWS_EC2_METADATA_DISABLED": "true",
         "AWS_PAGER": "",
+        "AWS_CONFIG_FILE": "/dev/null",
+        "AWS_SHARED_CREDENTIALS_FILE": "/dev/null",
     }
     result = subprocess.run(cmd, env=env, text=True, capture_output=True, check=False)
     if check and result.returncode != 0:

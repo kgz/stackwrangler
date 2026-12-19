@@ -119,6 +119,18 @@ set -e
 grep -q 'endpoint is not local' "$FAKE_DIR/ep3.err" || fail "fallback non-local message missing"
 [[ ! -s "$INVOCATIONS" ]] || fail "fallback non-local apply invoked aws"
 
+echo "sad: apply refuses crafted loopback-looking endpoints"
+for bad in 'http://198.51.100.1\@127.0.0.1:4566' 'http://user:pw@127.0.0.1:4566'; do
+	set +e
+	STACKWRANGLER_IAM_ENDPOINT="$bad" PATH="$FAKE_DIR:$PATH" \
+		"$ROOT/bin/awsl" apply "$FIXTURE" >"$FAKE_DIR/ep4.out" 2>"$FAKE_DIR/ep4.err"
+	ep4_rc=$?
+	set -e
+	[[ "$ep4_rc" -eq 1 ]] || fail "crafted endpoint $bad exit $ep4_rc"
+	grep -q 'endpoint is not local' "$FAKE_DIR/ep4.err" || fail "crafted endpoint $bad message missing"
+	[[ ! -s "$INVOCATIONS" ]] || fail "crafted endpoint $bad invoked aws"
+done
+
 echo "happy: ephemeral LocalEmu + apply + describe"
 digest="$(grep -E '^sha256:[0-9a-f]{64}$' "$IMAGE_DIGEST_FILE" | tail -n 1)"
 [[ -n "$digest" ]] || fail "bad image digest file"
