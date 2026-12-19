@@ -10,7 +10,7 @@ Run a smoke by path:
 
 `./bin/e2e.sh` invokes the broad local set via `./smokes/<area>/…` directly. CI runs the curated subset via `./bin/ci-smokes.sh` (`.github/workflows/smokes-ci.yml`, #807).
 
-**CI pass cache.** `smokes-ci` and `parity-free` hash the tracked files that can change their result (`./bin/ci-pass-cache.sh key`, which leaves out `docs/`, `docs-site/`, `design/`, `openspec/`, `*.md` and unrelated workflows). If that hash already passed, the job reports green without bringing LocalEmu up: either the Actions cache has a pass marker, or on `main` the merged PR's head passed with the same hash. Any code, smoke, patch or lockfile change reruns in full. To force a rerun everywhere, bump `CI_PASS_SALT` in `bin/ci-pass-cache.sh` (default `1`) or delete the `ci-pass-*` caches under **Actions → Caches** (`gh cache list --key ci-pass` then `gh cache delete <key>`).
+**CI pass cache.** `smokes-ci`, `parity-free` and `core-mode` hash the tracked files that can change their result (`./bin/ci-pass-cache.sh key`, leaving out `docs/`, `docs-site/`, `openspec/`, `*.md` and unrelated workflows; `core-mode` scopes via `--only` to image/console/patch/Core-Mode-smoke inputs). If that hash already passed, the job reports green without bringing LocalEmu up: either the Actions cache has a pass marker, or on `main` the merged PR's head passed with the same hash. Any code, smoke, patch or lockfile change reruns in full. To force a rerun everywhere, bump `CI_PASS_SALT` in `bin/ci-pass-cache.sh` (default `1`) or delete the `ci-pass-*` caches under **Actions → Caches** (`gh cache list --key ci-pass` then `gh cache delete <key>`).
 
 Inside a smoke, the repo root is two levels up:
 

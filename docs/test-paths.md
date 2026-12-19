@@ -58,6 +58,8 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 | Public path: console HTTP on release nginx image | happy | covered | `./smokes/platform/docker-image-install-smoke.sh` |
 | Public path: `aws --profile local` sts + s3 ls after image up | happy | covered | `./smokes/platform/docker-image-install-smoke.sh` |
 | Public path: orchestrator `up` without `/var/run/docker.sock` | sad/other | covered | `./smokes/platform/docker-image-install-smoke.sh` |
+| Core Mode: `docker run -p 14566:4566 -p 13000:3000` single-container STS + S3 + baked console HTTP + `env` helper + no `~/.aws` write | happy | covered | `./smokes/platform/docker-core-mode-smoke.sh` (`./bin/parity run --id core-mode-local --target local`) · CI: `.github/workflows/core-mode.yml` · [#831](https://github.com/kgz/stackwrangler/issues/831) · [#1003](https://github.com/kgz/stackwrangler/issues/1003) |
+| Core Mode: IAM explicit Deny `s3:ListAllMyBuckets` → `AccessDenied` inside single-container image | sad/authz | covered | `./smokes/platform/docker-core-mode-smoke.sh` · [#831](https://github.com/kgz/stackwrangler/issues/831) |
 | Public path: after image `ensure_env` + profile write, `~/.stackwrangler` / `~/.aws` files match mount owner (not root) + credentials `0600` | happy | covered | `./smokes/platform/docker-host-owned-smoke.sh` · [docker-install.md](docker-install.md) · [#746](https://github.com/kgz/stackwrangler/issues/746) |
 | `aws s3` mb/ls/cp/rm (SeaweedFS profile) | happy | covered | `./smokes/s3/s3-parity.sh` |
 | LocalEmu S3 `PERSISTENCE=1` recreate: GetObject + PutObject on restored bucket | happy | covered | `./smokes/s3/s3-persist-recreate-smoke.sh` · [#712](https://github.com/kgz/stackwrangler/issues/712) · [s3-backends.md](s3-backends.md) |
@@ -641,6 +643,6 @@ Score with the matrix via `./bin/coverage-report.sh` (`thin` = half credit).
 
 Wire new paths here **in the same PR** as the smoke. If deferred → Debt ticket + link in the Status column.
 | Real AWS batch10 messaging/data/crypto | happy+sad | covered | `./smokes/parity/aws-parity-batch10.sh` |
-| Dual-target parity suites (catalog) | happy+sad | covered | `./bin/parity list` / `./bin/parity run --tier free --target local` · CI: `.github/workflows/parity-free.yml` (`--suite free-ci --target local`) · [parity-suites.md](parity-suites.md) (#662–#666 checks + legacy) |
+| Dual-target parity suites (catalog) | happy+sad | covered | `./bin/parity list` / `./bin/parity run --tier free --target local` · CI: `.github/workflows/parity-free.yml` (`--suite free-ci --exclude-id core-mode-local --target local`) + `.github/workflows/core-mode.yml` (`--id core-mode-local --target local` · [#1003](https://github.com/kgz/stackwrangler/issues/1003)) · [parity-suites.md](parity-suites.md) (#662–#666 checks + legacy) |
 | Curated local smokes on PR / main | happy+sad | covered | `./bin/ci-smokes.sh` · CI: `.github/workflows/smokes-ci.yml` · [e2e.md](e2e.md) · [#807](https://github.com/kgz/stackwrangler/issues/807) |
 | Console typecheck + build, docs-site build on PR / main | happy | covered | CI: `.github/workflows/web-build.yml` (`yarn tsc -b && yarn vite build`; `pnpm build`) · checks `console typecheck + build`, `docs-site build` · [e2e.md](e2e.md) · [#957](https://github.com/kgz/stackwrangler/issues/957) |

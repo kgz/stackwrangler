@@ -11,7 +11,9 @@ Permanent, re-runnable checks that exercise the **same assertions** against Loca
 ./bin/parity run --tier free --target local
 
 # CI (`parity-free` / job `free-ci local parity`): free-ci suite on LocalEmu
-# ./bin/parity run --suite free-ci --target local
+# (core-mode-local runs in its own `.github/workflows/core-mode.yml` job without Full Mode `up` — #1003)
+# ./bin/parity run --suite free-ci --exclude-id core-mode-local --target local
+# ./bin/parity run --id core-mode-local --target local
 
 # Real AWS (prints cost/residual banner; refuses without flag)
 ./bin/parity run --suite v005 --target real --approve-cost

@@ -19,7 +19,7 @@ concurrency:
 
 env:
   CHECK_NAME: curated local smokes
-  PASS_EXCLUDE: '^(docs|docs-site|design|openspec|\.cursor)/|\.md$|^\.github/(codeql/|dependabot\.yml$|CODEOWNERS$)|^\.github/workflows/(codeql|dependency-review|deploy-docs|publish-images|web-build|parity-free)\.yml$'
+  PASS_EXCLUDE: '^(docs|docs-site|design|openspec|\.cursor)/|\.md$|^\.github/(codeql/|dependabot\.yml$|CODEOWNERS$)|^\.github/workflows/(codeql|dependency-review|deploy-docs|publish-images|web-build|parity-free|core-mode)\.yml$'
 
 jobs:
   ci-smokes:
