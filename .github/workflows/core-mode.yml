@@ -1,0 +1,117 @@
+# Standalone CI job for core-mode-local parity check (#1003, from #998).
+# Core Mode builds release images (docker/Dockerfile*) and boots its own
+# single-container LocalEmu + nginx (`sw-core-mode-smoke`), so it runs on a
+# clean runner without a competing Full Mode `./bin/stackwrangler up` stack.
+# Skips (still green) when the same test inputs already passed — bin/ci-pass-cache.sh.
+name: core-mode
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+
+concurrency:
+  group: core-mode-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CHECK_NAME: core-mode local parity
+  PASS_ONLY: '^(\.dockerignore|\.env\.example|\.github/workflows/core-mode\.yml|bin/(parity|build-release-images\.sh|ci-pass-cache\.sh|stackwrangler.*)|console/|design/stackwrangler/|design/stackwrangler-console/assets/|docker/|localemu-patches/|tools/(aws-endpoint-redirect|ecr-hostname-proxy)/|smokes/(lib/|parity/(catalog\.yaml|lib/|checks/core-mode-local\.sh)|platform/docker-core-mode-smoke\.sh))'
+
+jobs:
+  core-mode:
+    name: core-mode local parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test-input key
+        id: key
+        run: echo "key=ci-pass-core-mode-$(./bin/ci-pass-cache.sh key HEAD --only "$PASS_ONLY")" >> "$GITHUB_OUTPUT"
+
+      - name: Already passed (cache)
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ci-pass
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+      - name: Already passed (merged PR head)
+        id: prior
+        if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./bin/ci-pass-cache.sh prior "$CHECK_NAME" --only "$PASS_ONLY" >> "$GITHUB_OUTPUT"
+
+      - name: Decide
+        id: run
+        run: |
+          if [ "${{ steps.cache.outputs.cache-hit }}" = "true" ] || [ "${{ steps.prior.outputs.hit }}" = "true" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Same test inputs already passed (${{ steps.key.outputs.key }}); skipping."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install AWS CLI
+        if: steps.run.outputs.run == 'true'
+        run: |
+          curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+          unzip -q /tmp/awscliv2.zip -d /tmp
+          sudo /tmp/aws/install --update
+
+      - name: Install host tools
+        if: steps.run.outputs.run == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-yaml jq curl
+
+      - name: Core-mode local parity
+        if: steps.run.outputs.run == 'true'
+        run: |
+          chmod +x bin/parity bin/build-release-images.sh smokes/parity/checks/core-mode-local.sh smokes/platform/docker-core-mode-smoke.sh
+          rm -f /tmp/ci-peak-mem-kb
+          (
+            peak_kb=0
+            while sleep 2; do
+              used_kb=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print t-a}' /proc/meminfo)
+              if [ "${used_kb:-0}" -gt "$peak_kb" ]; then
+                peak_kb="$used_kb"
+                echo "$peak_kb" > /tmp/ci-peak-mem-kb
+              fi
+            done
+          ) </dev/null >/dev/null 2>&1 &
+          SAMPLER_PID=$!
+          start_ts=$(date +%s)
+          report_metrics() {
+            kill "$SAMPLER_PID" 2>/dev/null || true
+            wait "$SAMPLER_PID" 2>/dev/null || true
+            elapsed=$(( $(date +%s) - start_ts ))
+            peak_mib=$(( $(cat /tmp/ci-peak-mem-kb 2>/dev/null || echo 0) / 1024 ))
+            total_mib=$(awk '/^MemTotal:/{printf "%d", $2/1024}' /proc/meminfo)
+            echo "core-mode-local metrics: duration=${elapsed}s peak_mem=${peak_mib}MiB/${total_mib}MiB"
+          }
+          trap report_metrics EXIT
+          ./bin/parity run --id core-mode-local --target local
+
+      - name: Tear down
+        if: always() && steps.run.outputs.run == 'true'
+        run: docker rm -f sw-core-mode-smoke >/dev/null 2>&1 || true
+
+      - name: Record pass
+        if: success() && steps.cache.outputs.cache-hit != 'true'
+        run: mkdir -p .ci-pass && echo "${{ github.sha }}" > .ci-pass/sha
+
+      - name: Save pass
+        if: success() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ci-pass
+          key: ${{ steps.key.outputs.key }}

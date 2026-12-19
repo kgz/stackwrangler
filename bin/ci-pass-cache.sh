@@ -7,11 +7,13 @@
 # key   prints a hash of the tracked blobs at <commit> that can affect the job
 #       (paths filtered by --only / --exclude). Same hash ⇒ same test inputs.
 # prior (push events) finds the PR merged into $GITHUB_SHA; if <check-name>
-#       succeeded on that PR's head and its key matches HEAD's, prints hit=true.
+#       succeeded on that PR's head in the current UTC ISO week and its key
+#       matches HEAD's, prints hit=true.
 #       Squash-merges land in a scope that can't read the PR's cache, so this
 #       covers the main run right after a merge.
 #
-# CI_PASS_SALT busts every key (bump to force full reruns).
+# CI_PASS_SALT busts every key (bump to force full reruns). The UTC ISO week is
+# also hashed so floating base images (FROM tags, apt) get a full rerun weekly.
 set -euo pipefail
 
 cmd="${1:?usage: $0 key|prior …}"
@@ -24,7 +26,7 @@ key_for() {
 		PASS_ONLY="$only" PASS_EX="$exclude" awk -F'\t' '
 			{ only = ENVIRON["PASS_ONLY"]; ex = ENVIRON["PASS_EX"] }
 			(only == "" || $2 ~ only) && (ex == "" || $2 !~ ex) { print }' |
-		{ cat; printf 'salt:%s\n' "${CI_PASS_SALT:-1}"; } |
+		{ cat; printf 'salt:%s week:%s\n' "${CI_PASS_SALT:-1}" "$(date -u +%G-W%V)"; } |
 		sha256sum | cut -c1-40
 }
 
@@ -58,8 +60,13 @@ prior)
 		echo "hit=false"
 		exit 0
 	fi
-	ok=$(gh api "repos/$repo/commits/$head/check-runs?check_name=$(jq -rn --arg c "$check" '$c|@uri')" \
-		--jq '[.check_runs[] | select(.conclusion == "success")] | length' 2>/dev/null || echo 0)
+	week="$(date -u +%G-W%V)"
+	ok=0
+	while IFS= read -r done_at; do
+		[[ -n "$done_at" ]] || continue
+		[[ "$(date -u -d "$done_at" +%G-W%V 2>/dev/null || true)" == "$week" ]] && { ok=1; break; }
+	done < <(gh api "repos/$repo/commits/$head/check-runs?check_name=$(jq -rn --arg c "$check" '$c|@uri')" \
+		--jq '.check_runs[] | select(.conclusion == "success") | .completed_at // empty' 2>/dev/null || true)
 	if [[ "$ok" == "0" ]]; then
 		echo "hit=false"
 		exit 0

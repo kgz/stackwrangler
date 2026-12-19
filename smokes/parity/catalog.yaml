@@ -227,6 +227,7 @@ checks:
   suites:
   - v014
   - platform
+  - free-ci
   script: smokes/parity/checks/core-mode-local.sh
   targets:
   - local

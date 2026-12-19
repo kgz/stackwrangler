@@ -19,7 +19,7 @@ concurrency:
 
 env:
   CHECK_NAME: free-ci local parity
-  PASS_EXCLUDE: '^(docs|docs-site|design|openspec|\.cursor)/|\.md$|^\.github/(codeql/|dependabot\.yml$|CODEOWNERS$)|^\.github/workflows/(codeql|dependency-review|deploy-docs|publish-images|web-build|smokes-ci)\.yml$'
+  PASS_EXCLUDE: '^(docs|docs-site|design|openspec|\.cursor)/|\.md$|^\.github/(codeql/|dependabot\.yml$|CODEOWNERS$)|^\.github/workflows/(codeql|dependency-review|deploy-docs|publish-images|web-build|smokes-ci|core-mode)\.yml$'
 
 jobs:
   free-ci:
@@ -35,7 +35,7 @@ jobs:
 
       - name: Already passed (cache)
         id: cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ci-pass
           key: ${{ steps.key.outputs.key }}
@@ -83,7 +83,8 @@ jobs:
 
       - name: Free-ci local parity
         if: steps.run.outputs.run == 'true'
-        run: ./bin/parity run --suite free-ci --target local
+        # core-mode-local runs in .github/workflows/core-mode.yml without a competing Full Mode stack (#1003).
+        run: ./bin/parity run --suite free-ci --exclude-id core-mode-local --target local
 
       - name: Tear down
         if: always() && steps.run.outputs.run == 'true'
@@ -95,7 +96,7 @@ jobs:
 
       - name: Save pass
         if: success() && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ci-pass
           key: ${{ steps.key.outputs.key }}
