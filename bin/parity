@@ -110,6 +110,9 @@ for c in data.get("checks") or []:
     if tier and c.get("cost_tier") != tier:
         continue
     out.append(c)
+# Checks that recreate the localstack container go last so a slow restart
+# cannot bleed into the next check.
+out.sort(key=lambda c: bool(c.get("recreates_stack")))
 print(json.dumps(out))
 ' "$CATALOG"
 }
@@ -189,6 +192,20 @@ for c in json.loads(os.environ["CHECKS_JSON"]):
 	both) TARGETS=(local real) ;;
 	esac
 
+	# shellcheck disable=SC1091
+	source "$ROOT/smokes/lib/localemu-ready.sh"
+	LOCAL_EP="${STACKWRANGLER_IAM_ENDPOINT:-${AWSBOX_IAM_ENDPOINT:-http://127.0.0.1:4566}}"
+	local_ready_gate() {
+		localemu_health_ok "$LOCAL_EP" && return 0
+		echo "---- local endpoint ${LOCAL_EP} not answering before id=$1; waiting up to 120s ----" >&2
+		local t0=$SECONDS
+		if localemu_wait_ready "$LOCAL_EP" 120; then
+			echo "---- local endpoint ready after $((SECONDS - t0))s ----" >&2
+			return 0
+		fi
+		return 1
+	}
+
 	FAIL=0
 	FAILED_IDS=()
 	while IFS= read -r line; do
@@ -213,6 +230,12 @@ for c in json.loads(os.environ["CHECKS_JSON"]):
 				continue
 			fi
 			echo "======== RUN id=${id} name=${title:-?} target=${t} ========"
+			if [[ "$t" == "local" ]] && ! local_ready_gate "$id"; then
+				echo "FAIL: id=${id} name=${title:-?} target=${t} (local endpoint not ready)" >&2
+				FAILED_IDS+=("$id")
+				FAIL=1
+				continue
+			fi
 			if [[ "$legacy" == "1" ]]; then
 				env_args=()
 				[[ "$KEEP" == "1" ]] && env_args+=(AWSBOX_PARITY_KEEP=1)
