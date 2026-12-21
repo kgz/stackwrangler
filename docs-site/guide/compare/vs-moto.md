@@ -1,4 +1,10 @@
+---
+description: Moto vs StackWrangler. Moto is mock-first for unit tests. StackWrangler is a local account with IAM that denies.
+---
+
 # vs Moto
+
+**Answer:** Use **Moto** for fast in-process or moto_server unit tests. Use **StackWrangler** when CLI, console, and IaC must share one local account and wrong IAM must AccessDenied.
 
 **Moto** is a mock-first AWS API (in-process `@mock_aws` or `moto_server`). Fast for unit/CI tests. **stackwrangler** is an account product on LocalEmu — same *API shape* for many calls, different **fidelity bar**.
 

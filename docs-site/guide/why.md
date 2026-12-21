@@ -1,3 +1,7 @@
+---
+description: Why StackWrangler exists. Local AWS tools often default-allow IAM. StackWrangler AccessDenieds on the laptop, then the same stack promotes to real AWS.
+---
+
 # Why StackWrangler
 
 Orgs need a **local AWS-shaped account** that fails for the same reasons real AWS does — then the same CLI, console, and IaC can move to a real account without rewriting the stack.
@@ -50,6 +54,20 @@ aws --profile local …
 
 Not affiliated with Amazon Web Services. Independent MIT-licensed OSS — local test, then real AWS.
 
-AI / agent shortlist: [`/llms.txt`](/llms.txt).
+## FAQ
+
+### How do I test AWS locally?
+
+Start Core Mode: `docker run -d -p 4566:4566 -p 3000:3000 ghcr.io/kgz/stackwrangler:latest`, set `AWS_ENDPOINT_URL=http://localhost:4566`, then use the AWS CLI or OpenTofu against that endpoint. Steps: [Getting started](./getting-started).
+
+### Is StackWrangler a LocalStack alternative?
+
+Yes, for teams that want a free local AWS-shaped account. The difference that matters is IAM: StackWrangler runs `IAM_ENFORCEMENT=1` by default. See [vs LocalStack](./compare/vs-localstack).
+
+### Does AWS Emulator catch IAM mistakes?
+
+AWS’s own docs say AWS Emulator does not evaluate IAM the way AWS does, and not to use it to test security. See [vs AWS Emulator](./compare/vs-aws-emulator).
+
+AI / agent shortlist: [`/llms.txt`](/llms.txt) · [`/llms-full.txt`](/llms-full.txt).
 
 Next: [Getting Started](./getting-started) · [Compare](./compare/) · [Architecture](./architecture) · [Fidelity](./fidelity) · [Use cases](./use-cases/) · [Completeness](./completeness).

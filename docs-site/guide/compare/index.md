@@ -1,4 +1,10 @@
+---
+description: Compare StackWrangler with AWS Emulator, LocalStack, LocalEmu, Floci, fakecloud, and Moto. IAM enforcement on by default.
+---
+
 # Compare
+
+**Answer:** Pick StackWrangler when you need a local AWS-shaped account that **AccessDenied**s on wrong IAM. Pick a schema emulator or a thin `:4566` engine when API shape or catalogue width is the job and you will catch permissions later.
 
 **Biggest gap in most local AWS stacks: permissions default-allow.** Missing or wrong IAM still “succeeds.” You only learn on real AWS.
 

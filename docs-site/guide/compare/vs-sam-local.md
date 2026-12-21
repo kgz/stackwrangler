@@ -1,4 +1,10 @@
+---
+description: SAM Local and serverless-offline run Lambda. StackWrangler is one local AWS-shaped account for IaC, messaging, IAM, and compute together.
+---
+
 # vs SAM Local / serverless-offline
+
+**Answer:** Use **SAM Local** or **serverless-offline** to invoke functions and a thin HTTP front door. Use **StackWrangler** when OpenTofu or CDK must create IAM, messaging, and compute on one local account.
 
 **AWS SAM Local** and **serverless-offline** run Lambda (and a limited API Gateway / HTTP surface) on your laptop. They are compute runners, not a full AWS-shaped account.
 

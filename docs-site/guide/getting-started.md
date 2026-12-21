@@ -1,6 +1,10 @@
+---
+description: Start StackWrangler with Docker, open the local console on port 3000, and point the AWS CLI at localhost:4566.
+---
+
 # Getting Started
 
-Bring up a local AWS-shaped account, open the console, and talk to it with the AWS CLI.
+Bring up a local AWS-shaped account, open the console, and talk to it with the AWS CLI. This is the first run for a local AWS emulator with IAM enforcement.
 
 **Not affiliated with Amazon Web Services.** StackWrangler is independent OSS: test locally, then deploy to real AWS. New here? Start with [Why](./why).
 

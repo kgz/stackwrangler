@@ -1,4 +1,10 @@
+---
+description: LocalEmu is the emulator engine. StackWrangler is the product on top, with IAM_ENFORCEMENT=1 on by default, a console, and deny-path smokes.
+---
+
 # vs LocalEmu
+
+**Answer:** Use raw **LocalEmu** if you want the engine and will turn on enforcement yourself. Use **StackWrangler** if you want that engine assembled as one local account with IAM enforcement on by default, a console, and smokes.
 
 **LocalEmu** is the free AWS API emulator. **stackwrangler** runs on it — a hardened, opinionated assembly (patches, sidecars, console, profile, smokes), not a second emulator. Lead difference: **we default to IAM enforcement**, not default-allow.
 

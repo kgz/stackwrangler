@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import fs from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vitepress'
 import { withMermaid } from 'vitepress-plugin-mermaid'
@@ -15,7 +16,7 @@ const siteHostname = 'https://stackwrangler.dev'
 const siteBasePath = '/'
 const siteUrl = `${siteHostname}/`
 const siteDescription =
-  'Local AWS-shaped account for real APIs, console, and IaC — then deploy to real AWS'
+  'Local AWS emulator with IAM that denies (AccessDenied). OpenTofu and Terraform pre-flight, local console, then deploy the same shape to real AWS.'
 
 /** Root short aliases (Cloudflare 301s bare paths → /guide/…; slash forms hit Pages). */
 const shortGuideAliases = [
@@ -71,6 +72,100 @@ async function collectHtmlPages(dir: string, base = dir): Promise<string[]> {
 }
 
 /** cleanUrls pages 404 on a trailing slash; emit index stubs + short-alias /foo/ stubs. */
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[*_#>]+/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function clipDescription(text: string): string {
+  if (text.length <= 160) return text
+  const cut = text.slice(0, 157)
+  const at = cut.lastIndexOf(' ')
+  const clipped = (at > 80 ? cut.slice(0, at) : cut).trim()
+  return `${clipped}…`
+}
+
+/** Unique meta description from the first prose paragraph when frontmatter has none. */
+function descriptionFromSource(srcDir: string, relativePath: string): string | undefined {
+  const full = path.join(srcDir, relativePath)
+  if (!existsSync(full)) return undefined
+  const raw = readFileSync(full, 'utf8')
+  const withoutFm = raw.startsWith('---') ? raw.replace(/^---[\s\S]*?---\s*/, '') : raw
+  const lines = withoutFm.split(/\r?\n/)
+  const paras: string[] = []
+  let buf = ''
+  let inFence = false
+  for (const line of lines) {
+    if (line.startsWith('```')) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+    const trimmed = line.trim()
+    if (
+      trimmed === '' ||
+      trimmed.startsWith('#') ||
+      trimmed.startsWith('<') ||
+      trimmed.startsWith('|') ||
+      trimmed.startsWith(':::') ||
+      trimmed.startsWith('![')
+    ) {
+      if (buf.trim()) {
+        paras.push(buf.trim())
+        buf = ''
+      }
+      continue
+    }
+    buf += ` ${line}`
+  }
+  if (buf.trim()) paras.push(buf.trim())
+  const first = paras.find((p) => stripMarkdown(p).length > 40)
+  if (!first) return undefined
+  return clipDescription(stripMarkdown(first))
+}
+
+async function collectMarkdownFiles(dir: string): Promise<string[]> {
+  const entries = await fs.readdir(dir, { withFileTypes: true })
+  const out: string[] = []
+  for (const ent of entries) {
+    const full = path.join(dir, ent.name)
+    if (ent.isDirectory()) {
+      out.push(...(await collectMarkdownFiles(full)))
+      continue
+    }
+    if (ent.name.endsWith('.md')) out.push(full)
+  }
+  return out
+}
+
+async function writeLlmsFull(srcDir: string, outDir: string): Promise<void> {
+  const files = (await collectMarkdownFiles(path.join(srcDir, 'guide'))).sort()
+  const chunks = [
+    '# StackWrangler full documentation',
+    '',
+    '> Local AWS-shaped account with IAM that denies (`IAM_ENFORCEMENT=1`). Full text of the public docs for agents.',
+    '',
+    `Short index: ${siteHostname}/llms.txt`,
+    '',
+    '## Home',
+    '',
+    await fs.readFile(path.join(srcDir, 'index.md'), 'utf8'),
+    '',
+  ]
+  for (const file of files) {
+    const rel = path.relative(srcDir, file).split(path.sep).join('/')
+    chunks.push(`## ${rel}`, '', await fs.readFile(file, 'utf8'), '')
+  }
+  await fs.writeFile(path.join(outDir, 'llms-full.txt'), chunks.join('\n'))
+}
+
 async function writeTrailingSlashRedirects(outDir: string): Promise<void> {
   const pages = await collectHtmlPages(outDir)
   for (const rel of pages) {
@@ -95,12 +190,14 @@ export default withMermaid(
     title: 'StackWrangler',
     description: siteDescription,
     lang: 'en-US',
+    titleTemplate: ':title | StackWrangler',
     base: '/',
     ignoreDeadLinks: true,
     lastUpdated: true,
     cleanUrls: true,
     async buildEnd(siteConfig) {
       await writeTrailingSlashRedirects(siteConfig.outDir)
+      await writeLlmsFull(siteConfig.srcDir, siteConfig.outDir)
     },
     // Drop maintainer README from the public map; locs are already on siteHostname.
     sitemap: {
@@ -121,6 +218,10 @@ export default withMermaid(
         const llms = `${siteHostname}/llms.txt`
         if (!mapped.some((item) => item.url === llms)) {
           mapped.push({ url: llms })
+        }
+        const llmsFull = `${siteHostname}/llms-full.txt`
+        if (!mapped.some((item) => item.url === llmsFull)) {
+          mapped.push({ url: llmsFull })
         }
         return mapped
       },
@@ -185,16 +286,23 @@ export default withMermaid(
         }),
       ],
     ],
-    transformHead({ pageData }) {
-      const path = pagePathFromRelative(pageData.relativePath)
-      const url = `${siteHostname}${path}`
-      const title = pageData.title
-        ? `${pageData.title} | StackWrangler`
-        : 'StackWrangler'
-      const description =
+    transformHead({ pageData, siteConfig }) {
+      const pagePath = pagePathFromRelative(pageData.relativePath)
+      const url = `${siteHostname}${pagePath}`
+      const isHome = pageData.relativePath === 'index.md'
+      const title = isHome
+        ? 'Local AWS emulator with IAM enforcement | StackWrangler'
+        : pageData.title
+          ? `${pageData.title} | StackWrangler`
+          : 'StackWrangler'
+      const fromFrontmatter =
         pageData.description && pageData.description.length > 0
           ? pageData.description
-          : siteDescription
+          : undefined
+      const description =
+        fromFrontmatter ??
+        descriptionFromSource(siteConfig.srcDir, pageData.relativePath) ??
+        siteDescription
       return [
         ['link', { rel: 'canonical', href: url }],
         ['meta', { property: 'og:url', content: url }],
@@ -352,7 +460,7 @@ export default withMermaid(
       ],
       footer: {
         message:
-          'Not affiliated with Amazon Web Services. Independent MIT-licensed OSS. · <a href="/llms.txt">llms.txt</a>',
+          'Not affiliated with Amazon Web Services. Independent MIT-licensed OSS. · <a href="/llms.txt">llms.txt</a> · <a href="/llms-full.txt">llms-full.txt</a>',
         copyright: 'Copyright © StackWrangler contributors',
       },
       search: { provider: 'local' },

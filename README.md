@@ -97,7 +97,7 @@ Contributor clone path: `./bin/stackwrangler up` copies `.env.example` → `.env
 | Mode | Core (default image) / Full (`up`) · contributor `test`/`dev` — [dev-mode.md](docs/dev-mode.md) |
 | Config / data | Core: container `/data` · Full: `~/.stackwrangler` |
 
-Images publish to GHCR on product tags (`vX.Y.Z`) and `:latest` (current latest: **v0.1.1**). Public path is `docker pull` / `docker run` only — no clone. Local image builds (`./bin/build-release-images.sh`) are for contributors; see [docs/docker-install.md](docs/docker-install.md).
+Images publish to GHCR on product tags (`vX.Y.Z`) and `:latest` (current latest: **v1.0.1**). Public path is `docker pull` / `docker run` only — no clone. Local image builds (`./bin/build-release-images.sh`) are for contributors; see [docs/docker-install.md](docs/docker-install.md).
 
 ## Contributors (git clone)
 

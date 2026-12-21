@@ -1,6 +1,12 @@
+---
+description: LocalStack alternative with IAM that denies. StackWrangler is MIT, IAM_ENFORCEMENT=1 by default, and a local console.
+---
+
 # vs LocalStack
 
-**LocalStack** (current product) is a commercial emulator with tiers. **LocalEmu** is the free open lineage we build on. **stackwrangler** productizes LocalEmu into a hardened local account.
+**Answer:** Use **LocalStack** if your org is already licensed and standardized on it. Use **StackWrangler** as a LocalStack alternative when you want free local IAM that denies by default, a console, and honest Working / Partial labels.
+
+**LocalStack** (current product) is a commercial emulator. LocalStack Community was archived in March 2026; current LocalStack needs an account and auth token. **LocalEmu** is the free open lineage we build on. **StackWrangler** productizes LocalEmu into a hardened local account.
 
 We are not LocalStack. We chose LocalEmu because we need enforcement and open dataplane depth without a paid emulator tier for core authz — then we add patches, console, and honesty about depth.
 

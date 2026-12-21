@@ -1,4 +1,10 @@
+---
+description: Floci, fakecloud, and MiniStack vs StackWrangler. Compare IAM defaults, license, console, and whether a green apply is false confidence.
+---
+
 # vs other free emulators
+
+**Answer:** Use **Floci**, **fakecloud**, or **MiniStack** when you want a thin free `:4566` engine. Use **StackWrangler** when the local stack must deny wrong IAM by default and you want one console and call log on that account.
 
 After LocalStack Community went away, several free `:4566`-class projects showed up (**Floci**, **fakecloud**, **MiniStack**, raw **LocalEmu**, …). Names change; the product question does not.
 
@@ -23,12 +29,13 @@ Use fakecloud when you want a thin conformance harness or AGPL is fine. Use stac
 
 ## Floci / MiniStack
 
-Often **permissive by default** — missing workload policies can still “succeed.” Some Docker-backed compute exists; false-green IAM remains the gap.
+Check each project’s current IAM default before you trust a green apply. Several of these engines are permissive or opt-in unless you turn enforcement on. Floci also ships a web console; a console alone does not mean IAM denies.
 
 | | **Floci / MiniStack-class** | **stackwrangler** |
 |--|-----------------------------|-------------------|
-| IAM default | Permissive / DIY | Deny-by-default (`IAM_ENFORCEMENT=1`) |
-| Product | Emulator / happy-path containers | Hardened assembly + call log + Completeness |
+| IAM default | Check the project; often permissive / DIY / opt-in | Deny-by-default (`IAM_ENFORCEMENT=1`) |
+| Product | Emulator; some ship a console | Hardened assembly + call log + Completeness |
+| Networking | Floci may still win some EC2 packet-filter cases | VPC / SG is **Partial** — see [Completeness](../completeness) |
 
 ## What stackwrangler adds on LocalEmu
 

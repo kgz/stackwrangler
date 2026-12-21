@@ -430,3 +430,65 @@
 1014	in-review	defect: host-held pinned RDS port swallowed; smokes N+1 ports
 1016	in-review	Debt: CreateDBCluster pinned port held outside LocalEmu (from #1014)
 1013	backlog	Debt: VPC RunInstances on GitHub runner drops 127.0.0.1:4566 (from #998)
+1030	backlog	defect: S3 request condition keys prefix, delimiter, SSE, x-amz-acl
+1031	backlog	defect: kms:EncryptionContext not set on Encrypt/Decrypt
+1032	backlog	defect: dynamodb:LeadingKeys not set on GetItem
+1033	backlog	defect: Lambda function resource policy not evaluated on Invoke
+1034	backlog	defect: EventBridge bus policy cannot store explicit Deny
+1035	backlog	defect: CopyObject checks GetObject on the destination
+1036	backlog	defect: kms:EncryptionContextKeys not set on Encrypt
+1037	backlog	defect: StartExecution action or resource mismatch
+1038	backlog	defect: trust aws:PrincipalArn does not allow the named user
+1039	backlog	defect: dynamodb:Attributes not set on GetItem
+1040	backlog	defect: aws:ResourceTag not loaded for SSM parameters
+1041	backlog	defect: GetSessionToken denied with no identity policy
+1042	backlog	defect: sts:RoleSessionName not set on AssumeRole
+1043	backlog	defect: Organizations SCP Deny not evaluated
+1044	backlog	defect: SimulatePrincipalPolicy InternalError on inline policy
+1045	backlog	defect: STS federation and session tokens return the root example key
+1046	backlog	defect: cross-account GetRole returns NoSuchEntity
+1047	backlog	defect: AssumeRole on a missing role returns credentials
+1048	backlog	defect: AssumeRole with Tags succeeds without sts:TagSession
+1049	backlog	defect: transitive session tag does not satisfy aws:PrincipalTag
+1050	backlog	defect: kms:KeySpec is not set on CreateKey
+1051	backlog	defect: AssumeRole SourceIdentity is not present on the session
+1052	backlog	defect: kms:KeyUsage is not set on CreateKey
+1053	backlog	defect: KMS grant does not authorize the grantee to Encrypt
+1054	backlog	defect: CreateSecret denied when secretsmanager:Name matches prod/*
+1055	backlog	defect: GetObjectVersion denied when s3:VersionId matches
+1056	backlog	defect: PutObject denied when s3:object-lock-mode is GOVERNANCE
+1057	backlog	defect: presigned GET and PUT return SignatureDoesNotMatch
+1058	backlog	defect: GetObjectAttributes denied when the policy allows only s3:GetObject
+1059	backlog	defect: dynamodb:Select is not set, so a Query Allow for COUNT is denied
+1060	backlog	defect: dynamodb:ReturnValues is not set, so an UpdateItem Allow for NONE is denied
+1061	backlog	defect: ExecuteStatement SELECT is authorized as dynamodb:ExecuteStatement, so PartiQLSelect is denied
+1062	backlog	defect: DescribeStream is authorized as dynamodbstreams:DescribeStream, so dynamodb:DescribeStream is denied
+1063	backlog	defect: dynamodb:ReturnConsumedCapacity is not set, so a GetItem Allow for NONE still allows TOTAL
+1064	backlog	defect: lambda:FunctionUrlAuthType is not set, so CreateFunctionUrlConfig AWS_IAM is denied
+1065	backlog	defect: Function URL AuthType AWS_IAM accepts an unsigned GET
+1066	backlog	defect: lambda:Principal is not set, so an AddPermission Allow for s3.amazonaws.com is denied
+1067	backlog	defect: a DISABLED EventBridge rule still delivers PutEvents to its target
+1068	backlog	defect: ListStateMachines is checked as stepfunctions:ListStateMachines, so states:ListStateMachines Allow is denied
+1069	backlog	defect: CreateStateMachine is checked as stepfunctions:CreateStateMachine, so states:CreateStateMachine Allow is denied
+1070	backlog	defect: RDS Postgres loopback listener does not offer TLS
+1071	backlog	defect: RDS IAM database authentication token is rejected on the loopback listener
+1072	backlog	defect: ECR repository policy Deny of ecr:BatchGetImage does not deny BatchGetImage
+1073	backlog	defect: ECR repository policy Allow of ecr:BatchGetImage does not allow BatchGetImage
+1074	backlog	defect: docker pull succeeds after an ECR repository policy Deny of ecr:BatchGetImage
+1075	backlog	defect: VPC Lambda GetObject succeeds with no NAT and no S3 gateway endpoint
+1076	backlog	defect: REST API resource policy Deny of execute-api:Invoke does not deny invoke
+1077	backlog	defect: unhealthy VPC link target returns HTTP 500
+1078	backlog	defect: CreateStack accepts an unrecognized resource type
+1079	backlog	defect: CreateStack marks a denied bucket CREATE_COMPLETE
+1080	backlog	defect: CreateStack RoleARN leaves the stack empty
+1081	backlog	defect: ELBv2 IAM checks elbv2: instead of elasticloadbalancing:
+1082	backlog	defect: ELBv2 HTTP health check stays healthy after HTTP 500
+1083	backlog	defect: ELBv2 listener ports are not reachable on 127.0.0.1
+1084	backlog	defect: ListBuckets succeeds with the wrong secret key
+1085	backlog	defect: tampered session token is accepted by GetCallerIdentity
+1086	backlog	defect: SigV4 request beyond the clock-skew window lists buckets
+1087	backlog	defect: DescribeBackupVault and StartBackupJob are not implemented
+1088	backlog	defect: FMS PutPolicy succeeds without an organization admin account
+1089	backlog	defect: one-off scheduler at() does not deliver to SQS
+1090	backlog	defect: DAX DescribeClusters omits the discovery endpoint address
+1091	backlog	defect: ALB security group does not refuse a client outside the allowed group

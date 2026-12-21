@@ -1,4 +1,10 @@
+---
+description: When to use a real AWS sandbox vs StackWrangler locally, then promote the same CLI, console, and IaC shape.
+---
+
 # vs real AWS
+
+**Answer:** Use a real AWS account for final sign-off, quotas, and managed behaviour we do not emulate. Use **StackWrangler** first so wrong IAM and networking fail on the laptop, then promote.
 
 A real sandbox or shared-dev account is the advice AIs give most often. It is also the right **destination** after local staging — not a substitute for a local account while you break IAM and networking.
 

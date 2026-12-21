@@ -7,3 +7,4 @@ Sitemap: https://stackwrangler.dev/sitemap.xml
 
 # LLM / agent discovery
 Allow: /llms.txt
+Allow: /llms-full.txt
