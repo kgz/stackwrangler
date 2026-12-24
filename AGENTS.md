@@ -90,7 +90,7 @@ When you use StackWrangler to check a stack, a policy or a workload, **act as th
 
 ## Maintainers
 
-Maintainers with GitHub **project** access may use `bin/board-status.sh` / `bin/board-tracker.tsv` / `bin/issue-score.sh`. Board lifecycle: **Backlog** → **Designing** → **In progress** → **In review** → **Done** (`ready` aliases to backlog). That loop is optional for external contributors (private board; clone ≠ project access).
+Maintainers with GitHub **project** access may use `bin/board-status.sh` / `bin/board-tracker.tsv` / `bin/issue-score.sh`. Board lifecycle: **Backlog** → **Designing** → **In progress** → **In review** → **Done** (`ready` aliases to backlog). That loop is optional for external contributors (private board; clone ≠ project access). Repo-specific values and extras for the maintainer's global `ticket-batch` / `release-version` skills live in [.cursor/workflow.md](.cursor/workflow.md).
 
 ## Code scanning / CodeQL (emulator false positives)
 
