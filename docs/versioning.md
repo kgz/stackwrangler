@@ -97,7 +97,7 @@ When **opening or re-evaluating** a cut (theme or patch), always inventory open 
 - Breaking majors that need a product decision get their **own** ticket (or a documented Dependabot ignore) — still labelled for the cut.
 - Patch cuts (`vX.Y.Z+1`) default to escaped defects **plus** a fresh hygiene inventory.
 
-Agent procedure: skill `release-version` → [Cut hygiene](.cursor/skills/release-version/SKILL.md#cut-hygiene-every-cut).
+Agent procedure: skill `release-version` (maintainer, global) with the cut hygiene steps in [.cursor/workflow.md](../.cursor/workflow.md).
 
 **Evaluate and place** — score, pick the matching cut (or none), stop. Do **not** bump other tickets out of a cut when filing Debt. Hygiene tickets are the floor of a cut’s ship bar — do not demote them off to keep WIP soft.
 
